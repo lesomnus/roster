@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/lesomnus/roster/ldap/wire"
+	"github.com/lesomnus/roster/server/front"
 )
 
 // entry is one thing in the tree, with its attributes looked up without
@@ -307,7 +308,7 @@ func (e *entry) eval(f *wire.Filter) truth {
 		if asksNothing(f) {
 			return no
 		}
-		fold := strings.ToLower
+		fold := front.FoldForSearch
 		if exact[strings.ToLower(f.Attr)] {
 			fold = func(v string) string { return v }
 		}
@@ -335,8 +336,7 @@ func (e *entry) has(attr string, match func(string) bool) truth {
 
 // substringMatch is whether `v` holds the filter's fragments in their order.
 // `fold` is what is done to each fragment before it is looked for, and has
-// been done to `v`: lower-casing, for an attribute matched without regard to
-// case.
+// been done to `v`: simple case folding for a case-insensitive attribute.
 func substringMatch(v string, f *wire.Filter, fold func(string) string) bool {
 	if f.Initial != "" {
 		i := fold(f.Initial)

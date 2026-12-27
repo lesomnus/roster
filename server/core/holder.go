@@ -19,6 +19,7 @@ import (
 	sqlpage "github.com/protobuf-orm/ent/dialect/sql/sqlpage"
 
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/portrait"
 	"github.com/lesomnus/roster/server/vouch"
 )
@@ -797,7 +798,7 @@ const (
 // to the end of the people its caller may see, as a call that finds nothing
 // always did.
 func (s coreHolder) Search(ctx context.Context, req *app.HolderSearchRequest) (*app.HolderSearchResponse, error) {
-	q := strings.ToLower(strings.TrimSpace(req.GetQ()))
+	q := front.FoldForSearch(strings.TrimSpace(req.GetQ()))
 	department := strings.TrimSpace(req.GetDepartment())
 	employeeNo := strings.TrimSpace(req.GetEmployeeNo())
 	if q == "" && department == "" && employeeNo == "" {
@@ -816,7 +817,7 @@ func (s coreHolder) Search(ctx context.Context, req *app.HolderSearchRequest) (*
 			return true
 		}
 		for _, field := range []string{v.GetAlias(), v.GetName(), p.GetDisplayName()} {
-			if strings.Contains(strings.ToLower(field), q) {
+			if strings.Contains(front.FoldForSearch(field), q) {
 				return true
 			}
 		}

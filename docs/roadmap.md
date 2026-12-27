@@ -1258,6 +1258,7 @@ is not a request* -- which survives because the generated check sits in the
 | #847 | one language from the same directory update | **done** — `preferredLanguage` wins over `locale` in one object. Later PATCH operations can change or clear the value. `TestPreferredLanguageWinsWithinOneOperation` |
 | #848 | a person appears once across SCIM pages | **done** — app and declared holders take no place in a page or its count. `TestAUserOccupiesOnePlaceAcrossPages` |
 | #849 | addresses after the first page | **done** — SCIM includes every address, with the primary first and once. The account page keeps earlier addresses visible when a later page needs a retry. `TestAUserAnswersWithEveryAddress` · `TestAUserIsNotAnsweredWithHalfTheirAddresses` · `ts/e2e/account.spec.ts` |
+| #850 | the same name in a direct LDAP lookup and a search | **done** — the directory and `Holder.Search` use the same Unicode case folding for a name and its fragments. `TestACommonNameMatchesInBothSearchScopes` |
 
 ## Open, for whoever picks this up next
 
