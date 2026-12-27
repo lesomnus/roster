@@ -40,7 +40,8 @@
  * @module
  */
 
-import { Section, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@lesomnus/nox'
+import { useState } from 'react'
+import { Button, Section, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@lesomnus/nox'
 import { useQuery } from '@lesomnus/payday/react'
 
 import { covers } from '#lib/covers.js'
@@ -56,9 +57,9 @@ import { Hosts } from '#lib/tenant/hosts.js'
 import { Connections } from '#lib/tenant/connections.js'
 import { MailDomains } from '#lib/tenant/maildomains.js'
 import { Apps } from '#lib/tenant/apps.js'
-import { Sites } from '#lib/tenant/sites.js'
+import { Sites, TeamMembers } from '#lib/tenant/sites.js'
 import { Groups } from '#lib/tenant/groups.js'
-import { TeamManagerMarker, uuid } from '#lib/tenant/parts.js'
+import { TeamManagerMarker, uuid, type May } from '#lib/tenant/parts.js'
 import { Roles } from '#lib/tenant/roles.js'
 import { Trail } from '#lib/tenant/trail.js'
 import { Tenant } from '#lib/tenant/tenant.js'
@@ -218,30 +219,46 @@ function Screens(props: {
 			{props.at === 'roles' && <Roles tenant={tenant} may={props.may} />}
 			{props.at === 'trail' && <Trail tenant={tenant} />}
 			{props.at === 'you' && <>
-				{props.teams.length > 0 && <MyTeams teams={props.teams} />}
+				{props.teams.length > 0 && id !== undefined && <MyTeams teams={props.teams} tenant={id} may={props.may} />}
 				<You methods={props.methods} />
 			</>}
 		</Console>
 	)
 }
 
-function MyTeams({ teams }: { teams: readonly MeTeam[] }): React.ReactNode {
+function teamScope(team: MeTeam): string {
+	return team.site.length === 0 ? 'Tenant-wide' : team.siteAlias || uuid(team.site)
+}
+
+function MyTeams({ teams, tenant, may }: { teams: readonly MeTeam[]; tenant: Uint8Array; may: May }): React.ReactNode {
+	// A site's team and a team of no site can have the same alias.
+	const [open, setOpen] = useState<string | null>(null)
+	const canList = may('/roster.TeamMembershipService/List')
+	const selected = canList ? teams.find((team) => uuid(team.id) === open) : undefined
 	return <Section>
 		<h2>Your teams</h2>
 		<Table aria-label="Your teams" className="user-teams-table">
 			<TableHeader><TableRow><TableHead>Team</TableHead><TableHead>Site</TableHead><TableHead>Role</TableHead></TableRow></TableHeader>
 			<TableBody>
-				{teams.map((team) => <TableRow key={uuid(team.id)}>
-					<TableCell>
-						<span className="team-member-name">
-							{team.dateAppointed !== undefined && <TeamManagerMarker />}
-							{team.name || team.alias}
-						</span>
-					</TableCell>
-					<TableCell>{team.site.length === 0 ? 'Tenant-wide' : team.siteAlias || '—'}</TableCell>
-					<TableCell>{team.role || '—'}</TableCell>
-				</TableRow>)}
+				{teams.map((team) => {
+					const id = uuid(team.id)
+					const name = team.name || team.alias
+					const scope = teamScope(team)
+					return <TableRow key={id} selected={id === open}>
+						<TableCell>
+							<span className="team-member-name">
+								{team.dateAppointed !== undefined && <TeamManagerMarker />}
+								{canList ? <Button type="button" aria-expanded={id === open} aria-label={`Members of ${name} (${scope})`}
+									onClick={() => setOpen(id === open ? null : id)}>{name}</Button> : name}
+							</span>
+						</TableCell>
+						<TableCell>{scope}</TableCell>
+						<TableCell>{team.role || '—'}</TableCell>
+					</TableRow>
+				})}
 			</TableBody>
 		</Table>
+		{selected !== undefined && <TeamMembers key={uuid(selected.id)} tenant={tenant} team={selected} may={may}
+			overview={{ scope: teamScope(selected), manager: selected.dateAppointed !== undefined }} />}
 	</Section>
 }

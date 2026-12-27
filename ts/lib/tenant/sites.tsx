@@ -84,7 +84,7 @@ function SiteList(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 			<p className="note">
 				A site is the set a role can be scoped to — a binding made in a site
 				reaches that site, one made without reaches the whole tenant. Teams
-				live in a site; people are members of one.
+				with no site are listed on You for their members.
 			</p>
 
 			<Bar>
@@ -577,6 +577,7 @@ export function SiteMembers(props: SiteSectionProps & { holderLink?: HolderLink 
 
 export function Teams(props: SiteSectionProps & { teamLink?: SiteRowLink }): React.ReactNode {
 	const { teamLink } = props
+	const canListMembers = props.may('/roster.TeamMembershipService/List')
 	const detail = teamLink !== undefined
 	const list = useSiteDirectory(TeamService.method.list, (after) => ({ filters: [{ site: ref(props.site) }], after }), { eager: !detail })
 	const add = useCall(TeamService.method.add)
@@ -613,7 +614,7 @@ export function Teams(props: SiteSectionProps & { teamLink?: SiteRowLink }): Rea
 									<span className="under">{v.name}</span>
 								</TableCell>
 								<TableCell className="acts">
-									<Button onClick={() => go(k === at ? null : k)}>
+									<Button disabled={!canListMembers} onClick={() => go(k === at ? null : k)}>
 										{k === at ? 'hide' : 'members'}
 									</Button>
 									<Menu
@@ -645,7 +646,8 @@ export function Teams(props: SiteSectionProps & { teamLink?: SiteRowLink }): Rea
 		{table}
 		{items.length > 0 && list.retry !== undefined && <SiteDirectoryStatus pending={list.pending} error={list.error} retry={list.retry} empty="" />}
 		{bad !== null && <p className="bad site-directory-status">{bad}</p>}
-		{selected !== undefined && <TeamMembers tenant={props.tenant} team={selected} may={props.may} />}
+		{selected !== undefined && canListMembers &&
+			<TeamMembers key={uuid(selected.id)} tenant={props.tenant} team={selected} may={props.may} />}
 	</Section>
 }
 
@@ -824,71 +826,77 @@ export function SiteAccessLists({ tenant, site, may, groupLink, roleLink }: Site
 	</>
 }
 
-function TeamMembers(props: {
+export function TeamMembers(props: {
 	tenant: Uint8Array
-	team: { id?: Uint8Array; alias?: string } | undefined
+	team: { id: Uint8Array; alias: string }
 	may: May
+	overview?: { scope: string; manager: boolean }
 }): React.ReactNode {
-	const team = props.team?.id ?? new Uint8Array()
-	const vs = useQuery(TeamMembershipService.method.list, {
-		filters: [{ team: ref(team) }],
-	})
-	const roles = useQuery(RoleService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
+	const team = props.team.id
+	const { may, overview } = props
+	// Me.methods is a union across teams. On Your teams an appointment opens
+	// plain membership changes only on the team that carries it. The site
+	// directory still offers role selection to people who can list roles.
+	const manage = overview?.manager ?? true
+	const canAdd = manage && may('/roster.TeamMembershipService/Add') && may('/roster.HolderService/List')
+	const canRemove = manage && may('/roster.TeamMembershipService/Erase')
+	const offerRoles = overview === undefined && may('/roster.RoleService/List')
+	const [adding, openAdd] = useState(false)
+	const list = useSiteDirectory(TeamMembershipService.method.list, (after) => ({
+		filters: [{ team: ref(team) }], after,
+		select: {
+			holder: may('/roster.HolderService/List') ? { alias: true } : {},
+			role: may('/roster.RoleService/List') ? { alias: true } : {},
+			dateAppointed: true,
+		},
+	}), { eager: true })
+	const roles = useSiteDirectory(RoleService.method.list, (after) => ({
+		...by(props.tenant), select: { alias: true }, after,
+	}), { enabled: canAdd && adding && offerRoles, eager: true })
 	const add = useCall(TeamMembershipService.method.add)
 	const erase = useCall(TeamMembershipService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
 	const [bad, setBad] = useState<string | null>(null)
-	const [adding, openAdd] = useState(false)
-
-	if (props.team?.id === undefined) return null
-	if (vs.state === 'pending') return <p className="loading">…</p>
-	if (vs.state === 'error') return <p className="bad">{said(vs.error)}</p>
-
-	const items = (vs.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
-	const rs = roles.data?.items ?? []
+	const items = list.items.filter((v) => !gone.includes(uuid(v.id)))
+	const label = overview === undefined ? props.team.alias : `${props.team.alias} (${overview.scope})`
 
 	return (
 		<Section className="within">
-			<h6>{props.team?.alias} — members</h6>
-			<p className="note">
-				A membership may name a role, and then it is a <strong>grant</strong>: the
+			<h6>{label} — members</h6>
+			{canAdd && offerRoles && <p className="note">
+				A membership may name a role, and then it is a <strong>grant</strong>. The
 				person holds that role in this team's site. The server refuses one that
 				hands out more than you hold.
-			</p>
-			<Bar>
+			</p>}
+			{canAdd && <Bar>
 				<Fill />
-				<Button
-					variant="solid" className="add"
-					disabled={!props.may('/roster.TeamMembershipService/Add')}
-					onClick={() => openAdd(true)}
-				>
+				<Button variant="solid" className="add" onClick={() => { setBad(null); openAdd(true) }}>
 					add somebody
 				</Button>
-			</Bar>
-
-			{items.length === 0 && <p className="none">nobody in this team</p>}
+			</Bar>}
+			{list.subscriptions}
 			{items.length > 0 && (
-				<NoxTable>
+				<NoxTable aria-label={`Members of ${label}`} aria-busy={list.pending}>
 					<TableBody>
 						{items.map((v) => (
 							<TableRow key={uuid(v.id)}>
 								<TableCell>
 									<span className="team-member-name">
-									{v.dateAppointed !== undefined && <TeamManagerMarker />}
-									<Alias id={v.holder?.id} />
-								</span>
+										{v.dateAppointed !== undefined && <TeamManagerMarker />}
+										<Alias id={v.holder?.id} />
+									</span>
 								</TableCell>
 								<TableCell className="mono">
 									<RoleName id={v.role?.id} />
 								</TableCell>
-								<TableCell className="acts">
-									<Menu
+								{canRemove && <TableCell className="acts">
+									{(overview === undefined || v.dateAppointed === undefined) && <Menu
 										label="more for this member"
 										items={[
 											{
 												label: 'take out of team',
 												danger: true,
-												disabled: !props.may('/roster.TeamMembershipService/Erase'),
+												disabled: erase.state === 'pending',
 												run: () => {
 													setBad(null)
 													void erase
@@ -898,55 +906,49 @@ function TeamMembers(props: {
 												},
 											},
 										]}
-									/>
-								</TableCell>
+									/>}
+								</TableCell>}
 							</TableRow>
 						))}
 					</TableBody>
 				</NoxTable>
 			)}
-			<Sheet at={adding} onClose={() => openAdd(false)} title="put somebody in this team" bad={bad}>
-			<Form
-				onSubmit={(e) => {
+			{(items.length === 0 || list.retry !== undefined) &&
+				<SiteDirectoryStatus pending={list.pending} error={list.error} retry={list.retry} empty="nobody in this team" />}
+			{canAdd && <Sheet at={adding} onClose={() => openAdd(false)}
+				title={overview === undefined ? 'put somebody in this team' : `Add somebody to ${label}`} bad={bad}>
+				<Form onSubmit={(e) => {
 					e.preventDefault()
 					const form = e.currentTarget
 					const f = new FormData(form)
 					const who = bytesOf(String(f.get('who') ?? ''))
-					if (who === undefined) return
-					const role = bytesOf(String(f.get('role') ?? ''))
-
+					if (who === undefined || add.state === 'pending') return
+					const role = offerRoles ? bytesOf(String(f.get('role') ?? '')) : undefined
 					setBad(null)
 					void add
-						.call(
-							role === undefined
-								? { holder: ref(who), team: ref(team) }
-								: { holder: ref(who), team: ref(team), role: ref(role) },
-						)
+						.call({ holder: ref(who), team: ref(team), role: role === undefined ? undefined : ref(role) })
 						.then(() => {
 							form.reset()
 							openAdd(false)
 						})
 						.catch((e: unknown) => setBad(said(e)))
-				}}
-			>
-				<PickHolder tenant={props.tenant} name="who" />
-				<Choice name="role" defaultValue="">
-					<option value="">no role — a member and nothing more</option>
-					{rs.map((r) => (
-						<option key={uuid(r.id)} value={uuid(r.id)}>
-							{r.alias}
-						</option>
-					))}
-				</Choice>
-				<Button
-					type="submit"
-					disabled={add.state === 'pending' || !props.may('/roster.TeamMembershipService/Add')}
-				>
-					add to team
-				</Button>
-			</Form>
-			</Sheet>
-			{bad !== null && <p className="bad">{bad}</p>}
+				}}>
+					<PickHolder tenant={props.tenant} name="who" />
+					{roles.subscriptions}
+					{offerRoles && <Choice name="role" defaultValue="">
+						<option value="">no role — a member and nothing more</option>
+						{roles.items.map((r) => (
+							<option key={uuid(r.id)} value={uuid(r.id)}>
+								{r.alias}
+							</option>
+						))}
+					</Choice>}
+					{roles.retry !== undefined &&
+						<SiteDirectoryStatus pending={roles.pending} error={roles.error} retry={roles.retry} empty="" />}
+					<Button type="submit" disabled={add.state === 'pending'}>add to team</Button>
+				</Form>
+			</Sheet>}
+			{bad !== null && !adding && <p className="bad" role="alert">{bad}</p>}
 		</Section>
 	)
 }

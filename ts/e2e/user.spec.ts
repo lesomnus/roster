@@ -181,13 +181,7 @@ test('you shows team appointments independently of membership roles', async ({ p
 	await page.getByRole('button', { name: 'sign in', exact: true }).click()
 	await expect(page.locator('nav .who')).toHaveText(who)
 
-	const post = async (method: string, data: unknown) => {
-		const response = await page.request.post(new URL(`/roster.${method}`, base).href, {
-			data, headers: { 'Connect-Protocol-Version': '1' },
-		})
-		expect(response.ok(), await response.text()).toBe(true)
-		return await response.json() as { id: string }
-	}
+	const post = provision(page)
 	const tenant = { alias: 'contoso' }
 	const holder = { slug: { tenant, alias: who } }
 	const site = await post('SiteService/Add', { tenant, alias: 'team-overview-site' })
@@ -311,6 +305,16 @@ test('a tenant names its front door, and the sign-in page sends people there', a
 // person's sign-in deletes every mirror but their own -- whether the one
 // before signed out, or only went away and left a session to end by itself.
 const grace = process.env['E2E_GRACE_PASSWORD'] ?? ''
+
+function provision(page: Page) {
+	return async (method: string, data: unknown) => {
+		const response = await page.request.post(new URL(`/roster.${method}`, base).href, {
+			data, headers: { 'Connect-Protocol-Version': '1' },
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+		return await response.json() as { id: string }
+	}
+}
 
 async function signIn(page: Page, alias: string, secret: string): Promise<void> {
 	await page.locator('input[name=alias]').fill(alias)
@@ -515,4 +519,70 @@ test('where the tenant asks for a second factor, somebody with none sets one up 
 
 	// The seed went to no other origin.
 	expect(away).toEqual([])
+})
+
+// Me.methods includes the appointment's two writes whichever row is open.
+// Grace manages only the team with no site. Its namesake is read-only for her.
+test('a manager opens a tenant-wide team from Your teams and changes only its members', async ({ page }) => {
+	await page.goto(base)
+	await signIn(page, who, password)
+	const post = provision(page)
+	const tenant = { alias: 'contoso' }
+	const alias = 'same-team'
+	const site = await post('SiteService/Add', { tenant, alias: 'other-site' })
+	const scoped = await post('TeamService/Add', { tenant, alias, site: { id: site.id } })
+	const wide = await post('TeamService/Add', { tenant, alias })
+	const role = await post('RoleService/Add', {
+		tenant, alias: 'members-reader', methods: [
+			'/roster.TeamMembershipService/List', '/roster.HolderService/List',
+			'/roster.HolderService/Get', '/roster.TenantService/Get',
+		],
+	})
+	const holder = { slug: { tenant, alias: 'grace' } }
+	const team = { id: wide.id }
+	const membership = await post('TeamMembershipService/Add', { team, holder, role: { id: role.id } })
+	await post('TeamMembershipService/Promote', { id: membership.id })
+	await post('TeamMembershipService/Add', { team: { id: scoped.id }, holder })
+
+	// The last existing member and the candidate are past a default page.
+	for (let i = 1; i <= 20; i++) {
+		const member = await post('HolderService/Add', { tenant, alias: `wide-member-${i}` })
+		await post('TeamMembershipService/Add', { team, holder: { id: member.id } })
+	}
+	await post('HolderService/Add', { tenant, alias: 'wide-candidate' })
+
+	await page.getByRole('button', { name: 'sign out' }).click()
+	await signIn(page, 'grace', grace)
+	await page.locator('nav button', { hasText: 'you' }).click()
+	const overview = page.getByRole('table', { name: 'Your teams' })
+	const open = overview.getByRole('button', { name: 'Members of same-team (Tenant-wide)' })
+	await open.click()
+	const members = page.getByRole('table', { name: 'Members of same-team (Tenant-wide)' })
+	await expect(members.getByText('wide-member-20', { exact: true })).toBeVisible()
+	await expect(members.getByRole('row').filter({ hasText: 'grace' }).getByRole('button')).toHaveCount(0)
+	await page.getByRole('button', { name: 'add somebody', exact: true }).click()
+	const sheet = page.locator('.sheet')
+	await expect(sheet).toContainText('same-team (Tenant-wide)')
+	await expect(sheet.locator('select[name=role]')).toHaveCount(0)
+	await sheet.locator('select[name=who]').selectOption({ label: 'wide-candidate' })
+	await sheet.getByRole('button', { name: 'add to team' }).click()
+	await expect(sheet).toHaveCount(0)
+	const candidate = members.getByRole('row').filter({ hasText: 'wide-candidate' })
+	await expect(candidate).toBeVisible()
+
+	await overview.getByRole('button', { name: 'Members of same-team (other-site)' }).click()
+	const other = page.getByRole('table', { name: 'Members of same-team (other-site)' })
+	await expect(other.getByText('grace', { exact: true })).toBeVisible()
+	await expect(other.getByRole('row')).toHaveCount(1)
+	await expect(other.getByRole('button')).toHaveCount(0)
+	await expect(page.getByRole('button', { name: 'add somebody', exact: true })).toHaveCount(0)
+
+	await open.click()
+	await candidate.getByRole('button', { name: 'more for this member' }).click()
+	await page.getByRole('menuitem', { name: 'take out of team' }).click()
+	await expect(candidate).toHaveCount(0)
+	await page.reload()
+	await open.click()
+	await expect(members.getByText('wide-member-20', { exact: true })).toBeVisible()
+	await expect(candidate).toHaveCount(0)
 })
