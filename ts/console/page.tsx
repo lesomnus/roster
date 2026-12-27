@@ -60,7 +60,7 @@ import { Broken, Console, type Tab } from '#lib/console.js'
 import { MeService } from '#gen/app/me_pb.js'
 
 import type { Writes } from '#lib/client.js'
-import { adminPath, goAdmin, setAdminSearch, useAdminRoute, useAdminSearch, type Screen } from './routes.js'
+import { adminPath, goAdmin, setAdminSearch, useAdminRoute, useAdminSearch, useSiteSearch, type Screen } from './routes.js'
 import { Tenants, Chosen } from './tenants.js'
 
 const directories: Partial<Record<Screen, { label: string; method?: string; readOnly?: boolean }>> = {
@@ -98,10 +98,11 @@ export function Page(props: {
 	const me = useQuery(MeService.method.get, {})
 	const at = useAdminRoute()
 	const search = useAdminSearch()
+	const site = useSiteSearch()
 
 	// Keep the last tenant's screens reachable from the tenant picker.
 	const [last, setLast] = useState<string | null>(null)
-	const remembered = useRef(new Map<string, string>())
+	const remembered = useRef(new Map<string, { search: string; site: string }>())
 	const [adding, setAdding] = useState(false)
 	const [actionTarget, setActionTarget] = useState<HTMLDivElement | null>(null)
 	const [detailTitle, setDetailTitle] = useState<HTMLDivElement | null>(null)
@@ -109,8 +110,8 @@ export function Page(props: {
 	if (at.alias !== null && at.alias !== last) setLast(at.alias)
 	const currentFilter = filterKey(at.at, at.alias)
 	useEffect(() => {
-		if (at.who === null) remembered.current.set(currentFilter, search)
-	}, [at.who, currentFilter, search])
+		if (at.who === null) remembered.current.set(currentFilter, { search, site })
+	}, [at.who, currentFilter, search, site])
 	useEffect(() => {
 		setAdding(false)
 	}, [at.at, at.alias, at.who])
@@ -132,7 +133,7 @@ export function Page(props: {
 	const backLabel = `Back to ${directory?.label ?? 'holders'}`
 	const searchLabel = `Search ${directory?.label ?? 'tenants'}`
 	const maySearch = directory === undefined ? mayListTenants : directory.method === undefined || may(directory.method)
-	const openScreen = (screen: Screen) => goAdmin(adminPath(screen, alias), { search: remembered.current.get(filterKey(screen, alias)) ?? '' })
+	const openScreen = (screen: Screen) => goAdmin(adminPath(screen, alias), remembered.current.get(filterKey(screen, alias)))
 
 	// What is worth drawing, and never what is allowed. The server refuses
 	// either way, and a client that treated this as the decision would be one an
@@ -243,7 +244,7 @@ export function Page(props: {
 						alias={alias}
 						at={at.at}
 						who={at.who}
-						listControls={{ filter: detail ? remembered.current.get(currentFilter) ?? search : search, actionTarget }}
+						listControls={{ filter: detail ? remembered.current.get(currentFilter)?.search ?? search : search, actionTarget }}
 						detailTitleTarget={detailTitle}
 						ungated={props.ungated}
 						dev={props.dev}

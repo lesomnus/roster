@@ -51,9 +51,9 @@ import { BindingService, RoleService, type BindingListResponse } from '#gen/app/
 import type { Site } from '#gen/app/site_pb.js'
 import { SiteService } from '#gen/app/site_svc_pb.js'
 
-import { Alias, PickHolder, bytesOf, ref, said, uuid, type May } from './parts.js'
+import { Alias, PickHolder, by, bytesOf, ref, said, uuid, type May } from './parts.js'
 import { Bar, Fill, Menu, Sheet } from '#lib/ui.js'
-import { ListPage, useListPages } from '#lib/list-pages.js'
+import { ListPage, useAccessList, useListPages } from '#lib/list-pages.js'
 import { SiteAdd } from './sites.js'
 
 export function Roles(props: {
@@ -332,6 +332,31 @@ function RoleList(props: { tenant: Uint8Array; may: May }): React.ReactNode {
 	)
 }
 
+// Only the open form needs the tenant's choices. Each selector follows its own
+// cursor, independently of how many existing bindings the table has loaded.
+function BindingChoices({ tenant, may, to }: { tenant: Uint8Array; may: May; to: 'holder' | 'group' }): React.ReactNode {
+	const names = { ...by(tenant), select: { alias: true } }
+	const groups = useAccessList(GroupService.method.list, names, to === 'group' && may('/roster.GroupService/List'))
+	const sites = useAccessList(SiteService.method.list, names, may('/roster.SiteService/List'))
+
+	return <>
+		{groups.subscriptions}
+		{sites.subscriptions}
+		{to === 'holder' ? <PickHolder tenant={tenant} name="who" /> : <>
+			<Choice name="who" defaultValue="" required aria-busy={groups.pending}>
+				<option value="" disabled>which group</option>
+				{groups.items.map((group) => <option key={uuid(group.id)} value={uuid(group.id)}>{group.alias}</option>)}
+			</Choice>
+			{groups.onRetry && <p role="alert">Could not load all groups. <Button type="button" onClick={groups.onRetry}>Retry groups</Button></p>}
+		</>}
+		<Choice name="site" defaultValue="" aria-busy={sites.pending}>
+			<option value="">whole tenant</option>
+			{sites.items.map((site) => <option key={uuid(site.id)} value={uuid(site.id)}>in {site.alias}</option>)}
+		</Choice>
+		{sites.onRetry && <p role="alert">Could not load all sites. <Button type="button" onClick={sites.onRetry}>Retry sites</Button></p>}
+	</>
+}
+
 export function RoleBindings(props: {
 	tenant: Uint8Array
 	role: { id?: Uint8Array; alias?: string } | undefined
@@ -345,12 +370,10 @@ export function RoleBindings(props: {
 	const input = (after: string) => ({
 		filters: [{ role: ref(role) }],
 		after,
-		...(props.heading === undefined ? {} : { select: {
-			holder: holderLinkSelect, group: { alias: true, name: true }, site: { alias: true }, app: { alias: true },
-		} }),
+		select: props.heading === undefined
+			? { holder: { alias: true }, group: { alias: true }, site: { alias: true } }
+			: { holder: holderLinkSelect, group: { alias: true, name: true }, site: { alias: true }, app: { alias: true } },
 	})
-	const groups = useQuery(GroupService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
-	const sites = useQuery(SiteService.method.list, { filters: [{ tenant: ref(props.tenant) }] })
 	const add = useCall(BindingService.method.add)
 	const erase = useCall(BindingService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
@@ -371,8 +394,6 @@ export function RoleBindings(props: {
 	const detail = props.heading !== undefined
 	const selection = useRangeSelection({ items: detail ? items.map(({ id }) => uuid(id)) : [], selected, onSelectionChange: setSelected })
 	const checked = items.filter(({ id }) => selected.has(uuid(id)))
-	const gs = groups.data?.items ?? []
-	const ss = sites.data?.items ?? []
 	const canAdd = props.may('/roster.BindingService/Add')
 	const canErase = props.may('/roster.BindingService/Erase')
 	const retry = list.retry(method, input)
@@ -440,18 +461,11 @@ export function RoleBindings(props: {
 		</TableRow>
 	})
 	const fields = <>
-		<Choice value={to} onChange={(event) => setTo(event.currentTarget.value === 'group' ? 'group' : 'holder')}>
+		<Choice aria-label="Bind to" value={to} onChange={(event) => setTo(event.currentTarget.value === 'group' ? 'group' : 'holder')}>
 			<option value="holder">a person</option>
-			<option value="group">a group</option>
+			<option value="group" disabled={!props.may('/roster.GroupService/List')}>a group</option>
 		</Choice>
-		{to === 'holder' ? <PickHolder tenant={props.tenant} name="who" /> : <Choice name="who" defaultValue="" required>
-			<option value="" disabled>which group</option>
-			{gs.map((group) => <option key={uuid(group.id)} value={uuid(group.id)}>{group.alias}</option>)}
-		</Choice>}
-		<Choice name="site" defaultValue="">
-			<option value="">whole tenant</option>
-			{ss.map((site) => <option key={uuid(site.id)} value={uuid(site.id)}>in {site.alias}</option>)}
-		</Choice>
+		<BindingChoices tenant={props.tenant} may={props.may} to={to} />
 	</>
 	if (props.heading !== undefined) {
 		let status: React.ReactNode

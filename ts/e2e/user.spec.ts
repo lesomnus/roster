@@ -249,6 +249,11 @@ test('a tenant administrator changes what a role holds', async ({ page }) => {
 	// The role the tenant administers itself with, from everybody who holds
 	// it -- the administrator and erin, both through it: refused, and said.
 	const everything = page.locator('tr', { hasText: 'everything' })
+	await everything.getByRole('button', { name: 'who has it' }).click()
+	await expect(page.getByRole('heading', { name: 'everything — who has it' })).toBeVisible()
+	await expect(page.getByRole('cell', { name: 'admin', exact: true })).toBeVisible()
+	await expect(page.getByRole('cell', { name: 'erin', exact: true })).toBeVisible()
+	await everything.getByRole('button', { name: 'hide' }).click()
 	await everything.getByRole('button', { name: 'take /roster.*/* out of everything' }).click()
 	await expect(page.locator('p.bad')).toContainText('nobody administering the tenant')
 	await expect(everything).toContainText('/roster.*/*')
