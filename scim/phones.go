@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -35,12 +36,6 @@ import (
 // "work"].value`, Entra's -- and says one for each. So a number said for a
 // kind replaces whatever that kind held, and a kind it does not mention is
 // left, for [changes]'s reason: the directory owns what it sends.
-
-// phone is one number, and which of somebody's it is.
-type phone struct {
-	kind   string
-	number string
-}
 
 // phoneKinds is SCIM's words for which number one is (RFC 7643 §4.1.2), which
 // are what roster keeps (`core.PhoneKinds`). Named here because a consumer
@@ -87,25 +82,28 @@ func dialled(v string) (string, bool) {
 	return v, ok
 }
 
-// phonesIn is the numbers a list of `phoneNumbers` says: `[{value, type}]`.
-func phonesIn(raw json.RawMessage) ([]phone, error) {
+// setPhones records even an empty list. A null still leaves the numbers alone.
+func (c *changes) setPhones(raw json.RawMessage) error {
 	var vs []struct {
 		Value string `json:"value"`
 		Type  string `json:"type"`
 	}
-	if s := strings.TrimSpace(string(raw)); s == "" || s == "null" {
-		return nil, nil
+	if len(raw) == 0 {
+		return nil
 	}
 	if err := json.Unmarshal(raw, &vs); err != nil {
-		return nil, badRequest("invalidValue", "phoneNumbers: a list of {value, type}")
+		return badRequest("invalidValue", "phoneNumbers: a list of {value, type}")
+	}
+	if vs == nil {
+		return nil
 	}
 
-	out := make([]phone, 0, len(vs))
+	edits := c.phoneEdits()
 	for _, v := range vs {
-		out = append(out, phone{kind: kindOf(v.Type), number: v.Value})
+		edits[kindOf(v.Type)] = v.Value
 	}
 
-	return out, nil
+	return nil
 }
 
 // phonePath is the kind a path names: `phoneNumbers[type eq "work"].value`,
@@ -133,12 +131,11 @@ func phonePath(path string) (string, bool) {
 	return kindOf(value), true
 }
 
-// say is a number said for a kind; empty takes that kind's away.
-func (c *changes) say(kind, number string) {
+func (c *changes) phoneEdits() map[string]string {
 	if c.phones == nil {
 		c.phones = map[string]string{}
 	}
-	c.phones[kind] = number
+	return c.phones
 }
 
 // phonesOf is somebody's numbers, in the order roster lists them.
@@ -229,23 +226,13 @@ func (s *Server) shownUser(ctx context.Context, t *tenancy, seen bosses, p *pers
 // a User replaced -- is every number they have, and what it does not name
 // goes too.
 //
-// There is no verb that changes a row, so a change is the old row erased and
-// a new one made; nothing reads a `Phone` by its id from one write to the
-// next.
+// The directory's key changes a number by erasing the row and adding another.
 func (s *Server) dial(ctx context.Context, r *http.Request, holder []byte, c *changes) error {
-	if c.phones == nil && c.allPhones == nil {
+	if len(c.phones) == 0 && !c.replacePhones {
 		return nil
 	}
 
-	want := map[string]string{}
-	for k, v := range c.phones {
-		want[k] = v
-	}
-	if c.allPhones != nil {
-		for _, v := range *c.allPhones {
-			want[v.kind] = v.number
-		}
-	}
+	want := maps.Clone(c.phones)
 	for k, v := range want {
 		if v == "" {
 			continue
@@ -274,7 +261,7 @@ func (s *Server) dial(ctx context.Context, r *http.Request, holder []byte, c *ch
 			continue
 		case said:
 			// This kind's, and not the number it is now.
-		case c.allPhones != nil:
+		case c.replacePhones:
 			// Every number was said, and this is none of them.
 		default:
 			continue

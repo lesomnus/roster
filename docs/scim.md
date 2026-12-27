@@ -262,7 +262,7 @@ reaches, and one that can write any record of the zone: the environment is of
 | enterprise `department`, `employeeNumber` | `profile.department`, `profile.employee_no` |
 | `title` | `profile.title`: the core User's (RFC 7643 §4.1.1), not the enterprise extension's |
 | enterprise `manager` | a `Relation` from them to their manager, labelled `manager` |
-| `preferredLanguage`, `locale` | `profile.locale` |
+| `preferredLanguage`, `locale` | `profile.locale`, returned as `preferredLanguage`. In one User or one PATCH operation, `preferredLanguage` wins when both are present. A later operation can change or remove the value by either name. |
 | `timezone` | `profile.time_zone`: a name the time zone database knows, or the User is refused `400 invalidValue` |
 | `phoneNumbers` | a `Phone` row each, one number a kind (`type`) |
 | `active` | a suspension of the directory's, and its lifting |
@@ -293,9 +293,13 @@ moves. **Not of somebody who holds more than the directory's key does**: a
 tenant's administrator, somebody bound a role. Their number is theirs and their
 tenant's to write, as their address is; what the directory says of it is said
 in the log (`scim: a number was not kept`, `scim: a number was not taken
-away`), left as it is, and the rest of the request is written. A number said for a kind is that
-kind's one number, a kind not mentioned is left, and a whole User that speaks of
-numbers says every one of them. One number said for two kinds is kept as both
+away`), left as it is, and the rest of the request is written.
+
+A PUT that omits `phoneNumbers` or sends `null` leaves the numbers alone. A list
+on a whole User replaces all numbers, so an empty list clears them. A PATCH
+sets or removes the kinds it names. Removing `phoneNumbers` as a whole clears
+every kind, including those added earlier in the same PATCH. Only numbers
+set after that survive. One number said for two kinds is kept as both
 -- a mobile that is also where a desk rings, and Microsoft's validator says one
 for all six -- and each is answered. What a directory sends in that field that
 is not a number is said in the log and refuses nothing.
@@ -766,6 +770,8 @@ answered `403`.
 | the page itself, run by a person against a roster stood up for it | `scripts/scim-check.sh`, by the workflow `scim-check` |
 | what the page sent each time it was, replayed and held to what it wanted; and a dozen creates at once | `TestWhatMicrosoftsValidatorSent` · `TestTheValidatorAsksAtOnce` |
 | one thing a person is called, and which | `TestWhatSomebodyIsCalledIsTheirDisplayName` |
+| the language kept when both attributes are present | `TestPreferredLanguageWinsWithinOneOperation` |
+| clearing numbers by a whole User or an ordered PATCH | `TestADirectoryClearsAllNumbers` |
 | a number is written and replaced, one a kind and one number as many kinds as it is said for; and is left where it is somebody's who holds more than the directory | `TestADirectoryKeepsSomebodysNumbers` · `TestADirectoryLeavesTheNumbersOfSomebodyWiderThanIt` · `TestANumberIsSomebodysAsAnAddressIs` |
 | who somebody reports to is one relation, and one word in it | `TestADirectorySaysWhoSomebodyReportsTo` · `TestWhatSomebodyIsToSomebodyIsARecordNothingReads` |
 | and the word is written into a row somebody else wrote, which keeps its identifier and what else it says; by an older key it is made again, and the log says so | `TestAManagerIsWrittenIntoTheRowSomebodyElseWrote` · `TestAManagerIsNotWrittenOverARowThatMoved` · `TestAManagersRowErasedInBetweenIsNoRefusal` · `TestARowThatSaidManagerAloneGoesWithTheManager` · `TestAKeyThatUpdatesNoRelationStillKeepsAManager` |

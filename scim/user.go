@@ -56,11 +56,10 @@ type changes struct {
 	userName   *string
 	email      *string
 
-	// Their numbers (`phones.go`): one said for a kind, where empty takes
-	// that kind's away; and every one of them, when a write said the whole
-	// list, which a replaced User does.
-	phones    map[string]string
-	allPhones *[]phone
+	// Their numbers (`phones.go`), one per kind. An empty value takes that
+	// kind away. A full replacement also takes away every kind absent here.
+	phones        map[string]string
+	replacePhones bool
 
 	// Who they report to, by their id (`manager.go`); empty is nobody.
 	manager *string
@@ -119,9 +118,18 @@ func (c *changes) called() *string {
 	return c.formatted
 }
 
+// userAttributes reads one whole User or one operation of a PATCH. Roster
+// answers its one locale as preferredLanguage, so that attribute wins within
+// an object, whichever member the JSON map yields first. Each new operation
+// gets its own choice and can overwrite the previous one.
+type userAttributes struct {
+	*changes
+	hasPreferredLanguage bool
+}
+
 // set is one attribute, by its path as a directory writes it: bare, or
 // behind the core URN ([bare]).
-func (c *changes) set(path string, raw json.RawMessage) error {
+func (c *userAttributes) set(path string, raw json.RawMessage) error {
 	path = bare(path, userSchema)
 	p := strings.ToLower(path)
 	ext := strings.ToLower(enterpriseSchema)
@@ -186,6 +194,10 @@ func (c *changes) set(path string, raw json.RawMessage) error {
 		if err != nil {
 			return badRequest("invalidValue", path+": "+err.Error())
 		}
+		if p == "locale" && c.hasPreferredLanguage {
+			break
+		}
+		c.hasPreferredLanguage = p == "preferredlanguage"
 		c.locale = &v
 
 	case p == "timezone":
@@ -262,13 +274,7 @@ func (c *changes) set(path string, raw json.RawMessage) error {
 		c.email = &v
 
 	case p == "phonenumbers":
-		vs, err := phonesIn(raw)
-		if err != nil {
-			return err
-		}
-		for _, v := range vs {
-			c.say(v.kind, v.number)
-		}
+		return c.setPhones(raw)
 
 	case p == "schemas", p == "id", p == "meta":
 		// The envelope, not an attribute of anybody.
@@ -279,7 +285,7 @@ func (c *changes) set(path string, raw json.RawMessage) error {
 			if err != nil {
 				return badRequest("invalidValue", path+": "+err.Error())
 			}
-			c.say(kind, v)
+			c.phoneEdits()[kind] = v
 
 			break
 		}
@@ -312,10 +318,12 @@ func (c *changes) clear(path string) {
 	case managerPath, managerPath + ".value":
 		c.manager = &empty
 	case "phonenumbers":
-		c.allPhones = &[]phone{}
+		// Only operations after this remove can put a number back.
+		clear(c.phones)
+		c.replacePhones = true
 	default:
 		if kind, ok := phonePath(path); ok {
-			c.say(kind, "")
+			c.phoneEdits()[kind] = ""
 
 			break
 		}
@@ -446,6 +454,7 @@ func parseUser(body []byte) (*incoming, error) {
 	}
 
 	u := &incoming{}
+	attrs := userAttributes{changes: &u.changes}
 	for k, v := range all {
 		switch strings.ToLower(k) {
 		case "username":
@@ -477,7 +486,7 @@ func parseUser(body []byte) (*incoming, error) {
 				}
 			}
 		default:
-			if err := u.set(k, v); err != nil {
+			if err := attrs.set(k, v); err != nil {
 				return nil, err
 			}
 		}
@@ -494,17 +503,9 @@ func parseUser(body []byte) (*incoming, error) {
 	if len(u.emails) > 0 {
 		u.changes.email = &u.emails[0]
 	}
-	// And every number they have: what a whole User does not name, it says is
-	// not theirs. Only where it speaks of numbers at all, since a directory
-	// that maps none sends none, and must not take away what somebody else
-	// wrote.
-	if u.changes.phones != nil {
-		all := make([]phone, 0, len(u.changes.phones))
-		for k, v := range u.changes.phones {
-			all = append(all, phone{kind: k, number: v})
-		}
-		u.changes.allPhones, u.changes.phones = &all, nil
-	}
+	// A directory that omits phoneNumbers manages none of them. An explicit
+	// empty list says the person has none.
+	u.replacePhones = u.phones != nil
 
 	return u, nil
 }
