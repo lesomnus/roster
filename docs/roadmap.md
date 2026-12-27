@@ -1264,6 +1264,7 @@ is not a request* -- which survives because the generated check sits in the
 | #853 | groups and sites in Add binding | **done** — each selector follows its own pages. The form keeps earlier choices on a failed read and offers a retry. `ts/e2e/console.spec.ts` |
 | #854 | returning to a filtered directory | **done** — Back to teams, groups or roles restores the text search and the site scope together, including Tenant-wide. `ts/e2e/console.spec.ts` |
 | #855 | members from Your teams | **done** — somebody who can list members can open a team by identifier, even without a site. Its appointed manager can add and remove people there. `ts/e2e/user.spec.ts` |
+| #856 | all matching holder identifiers | **done** — `roster holder ids` follows each page in order and reports an incomplete export if a later one fails. `TestHolderIDsFollowsEveryPage` · `TestHolderIDsReportsAnIncompleteExport` |
 
 ## Open, for whoever picks this up next
 

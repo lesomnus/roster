@@ -151,11 +151,12 @@ roster --as admin control holder list                                   # the ho
 `control key add` names who runs it, and nobody can be named before `init` has
 made the first operator, so it does not run before `roster init`: `init` first.
 
-The entity commands are all there except `tenant add`, `tenant close` and
-`tenant restore`: the control plane has one tenant, `owner`, and it is the
-deployment. `--as`, `control vouch` and `control key add` name an
-operator by alias alone because of it; an entity command's reference is
-written whole, `@owner/admin`. What answers
+The control plane has one tenant, `owner`, for the deployment. Its entity
+commands omit `tenant add`, `tenant close` and `tenant restore`. The
+`holder ids` export is for the data plane only.
+
+`--as`, `control vouch` and `control key add` name an operator by alias alone.
+An entity command takes the whole reference, `@owner/admin`. What answers
 across both planes stays outside -- `roster key list` and `roster key revoke`,
 because a key's identifier does not say which database it is in.
 
@@ -230,12 +231,27 @@ roster --as admin holder list -n 100                 # ends with `next: WyIyMDI2
 roster --as admin holder list -n 100 --next WyIyMDI2…
 ```
 
-`pretty` prints that as its last line, and `json`, `protojson` and `prototext`
-print the answer whole, its `next` included. **`name`, `table`, `wide` and
-`template` print the rows and nothing else**: twenty lines of `-o name` are all
-there is or the first twenty, and nothing on either stream says which. A script
-that wants every row reads `next` out of `-o json` and asks again until there
-is none. Every `list` this manual shows is one page.
+`pretty` prints the cursor as its last line. `json`, `protojson` and `prototext`
+print the answer whole, including `next`. `name`, `table` and `wide` keep standard
+output for the rows and say on standard error how to continue when there is
+another page. A template prints only what it asks for. A script that needs every
+row can read `next` from `-o json` and ask again until there is none.
+
+**To export every matching holder identifier**, use `roster holder ids`.
+It follows the cursors and prints one identifier per line in the order of
+`holder list -o name`. It takes the same filters, including references
+written as aliases, and accepts `-` for a request on standard input.
+
+```sh
+roster --as admin holder ids '{"filters":[{"tenant":"@newco"}]}'
+roster --as admin holder ids --reverse -n 100
+```
+
+Here `-n` sets the size of each page. The command prints nothing and succeeds
+when nothing matches. Each page is a fresh read, so changes made during the
+export may affect later pages. Check the exit status before using the output.
+If a later page fails, the command exits nonzero and reports the incomplete
+export on standard error. Discard any lines already written.
 
 An **alias** is unique within a tenant and among the living: two tenants may both
 have an `admin`, and a tenant may reuse an alias after the person holding it is

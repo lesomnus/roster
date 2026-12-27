@@ -204,6 +204,10 @@ func NewCmdEntities(c *cmd.Config) xli.Commands {
 		panic(err)
 	}
 
+	if err := t.Add("holder/ids", newCmdHolderIDs(connector{c})); err != nil {
+		panic(err)
+	}
+
 	overlays(t)
 	handsOverSaid(t)
 	nowhere(t)
