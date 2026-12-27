@@ -496,10 +496,15 @@ A holder whose row says it is no person is not among them: one that carries
 writes on an app's (`rstr.Holder.NoPerson`, the test the directory asks too,
 [ldap.md](ldap.md)). `GET /Users/{id}` of one is `404`, no page and no filter
 answers it, and a write that names it as a member is refused as one naming
-nobody. Its `totalResults` is counted by asking after each of them what reads nothing
-personal, so it may count somebody no page shows -- such a row that
-has an account at the connection, which only an operator writing one makes, or
-somebody erased between the count and the page -- and a page skips them.
+nobody. Both `startIndex` and `totalResults` count the people the endpoint
+can show. An app with an account at this connection takes no place in that
+order. The labels that identify a machine are read with the page of accounts,
+so counting leaves at most one access record per page of accounts. Somebody
+erased between counting and reading the page is skipped.
+
+Each User includes every address, even when roster returns them in several
+pages. The primary address appears first and only once. If a later page of
+addresses cannot be read, the request fails so the directory can try again.
 
 **The directory lifts its own suspensions and no other.** It is one way: it never
 hears that an operator suspended somebody, and restarting its provisioning says
@@ -766,6 +771,8 @@ answered `403`.
 | and is not suspended by their directory until they are linked; what it calls them is kept and believed by nothing | `TestSomebodyMatchedIsNotSuspendedByTheirDirectoryUntilTheyAreLinked` · `TestWhatADirectorySaysIsKeptAndBelievedByNothing` |
 | an operator links who the directory matched, from the list they read, or nothing | `TestAnOperatorLinksWhoTheDirectoryMatched` · `TestAdoptLinksTheListThatWasReadOrNothing` · `TestAdoptsConfirmAndItsDigestGoTogether` |
 | a changed `userName` is kept and answered, and the address stays | `TestAChangedUserNameIsKeptAndAnsweredAndTheAddressStays` |
+| a User appears once across consecutive pages, even among accounts belonging to apps | `TestAUserOccupiesOnePlaceAcrossPages` |
+| a User carries all their addresses, including one matched by a filter on a later page | `TestAUserAnswersWithEveryAddress` · `TestAUserIsNotAnsweredWithHalfTheirAddresses` |
 | what Microsoft's validator asks, request by request; and `/Schemas` lists what is kept | `TestWhatMicrosoftsValidatorAsks` · `TestTheSchemaListsWhatIsKept` |
 | the page itself, run by a person against a roster stood up for it | `scripts/scim-check.sh`, by the workflow `scim-check` |
 | what the page sent each time it was, replayed and held to what it wanted; and a dozen creates at once | `TestWhatMicrosoftsValidatorSent` · `TestTheValidatorAsksAtOnce` |

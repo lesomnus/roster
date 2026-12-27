@@ -41,6 +41,60 @@ test('a password signs her in, and a wrong one does not', async ({ page }) => {
 	await signOut(page)
 })
 
+test('the account keeps all addresses when a later page needs a retry', async ({ page }) => {
+	test.setTimeout(90_000)
+	await signIn(page)
+	await signedIn(page)
+
+	// Fill the first page through the account app as Erin, then add one more
+	// on the page itself. Only the first read past the cursor is interrupted.
+	const call = async (method: string, data: object) => {
+		const response = await page.request.post(new URL(`/roster.${method}`, base).href, {
+			data, headers: { 'Connect-Protocol-Version': '1' },
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+		return await response.json() as { id: string }
+	}
+	const holder = { id: (await call('MeService/Get', {})).id }
+	const ids: string[] = []
+	for (let i = 0; i < 20; i++) {
+		const email = await call('EmailService/Add', { holder, address: `page-${i}@example.com` })
+		ids.push(email.id)
+	}
+	await page.reload()
+	const addresses = page.locator('section', { has: page.getByRole('heading', { name: 'addresses', exact: true }) })
+	const rows = addresses.getByRole('row')
+	await expect(rows).toHaveCount(20)
+	let nextRequests = 0
+	await page.route('**/roster.EmailService/List', async (route) => {
+		const body = route.request().postDataJSON() as { after?: string }
+		if (body.after && ++nextRequests === 1) {
+			await route.fulfill({ status: 503, json: { code: 'unavailable', message: 'Interrupted page' } })
+			return
+		}
+		await route.continue()
+	})
+	const last = 'last-page@example.com'
+	await addresses.locator('input[name=address]').fill(last)
+	await addresses.getByRole('button', { name: 'add address', exact: true }).click()
+	const retry = addresses.getByRole('button', { name: 'Retry' })
+	await expect(retry).toBeVisible()
+	await expect(rows).toHaveCount(20)
+	await retry.click()
+	await expect(rows).toHaveCount(21)
+	expect(nextRequests).toBe(2)
+
+	await page.reload()
+	await expect(rows).toHaveCount(21)
+	const row = rows.filter({ hasText: last })
+	await expect(row.getByRole('button', { name: 'confirm', exact: true })).toBeEnabled()
+	await row.getByRole('button', { name: 'remove' }).click()
+	await expect(row).toHaveCount(0)
+	await expect(rows).toHaveCount(20)
+	for (const id of ids) await call('EmailService/Erase', { id })
+	await signOut(page)
+})
+
 test('the HTML employee ID saves a name and photo against the deployment', async ({ page }) => {
 	// Multiple card edits, two image writes and sign-out share a software WebGL renderer.
 	test.setTimeout(90_000)

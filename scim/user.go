@@ -588,11 +588,10 @@ func (s *Server) answers(ctx context.Context, t *tenancy, id []byte) (bool, erro
 // # What it does not ask
 //
 // Whether their row says they are a machine, which only `labels` says. A
-// front door's row, or an app's, has an account at the connection, or a place
-// in a group, or is somebody's manager, only where an operator wrote one, which
-// nothing the endpoint does makes; so it is counted, or named among `members`
-// or as a `manager`, while `GET /Users/{id}` of it is `404`.
-// That is said here and not mended by reading `labels` for everybody.
+// front door's row or an app's may be named among `members` or as a
+// `manager` where an operator wrote that relation, while `GET /Users/{id}`
+// of it is `404`. [Server.everybody] has the labels from the identities it
+// lists and leaves machines out before counting.
 func (s *Server) present(ctx context.Context, t *tenancy, id []byte) (bool, error) {
 	return s.ask(ctx, t, id, rstr.HolderSelect_builder{DirectoryStanding: proto.Bool(true)}.Build(), standing)
 }
@@ -644,16 +643,25 @@ func (s *Server) read(ctx context.Context, t *tenancy, id []byte) (*person, erro
 
 	p := &person{holder: h}
 
-	es, err := s.roster.Email().List(ctx, rstr.EmailListRequest_builder{
+	addresses := rstr.EmailListRequest_builder{
 		Filters: []*rstr.EmailFilter{rstr.EmailFilter_builder{
 			Holder: rstr.HolderRef_builder{Id: id}.Build(),
 		}.Build()},
-	}.Build())
-	if err != nil {
-		return nil, err
-	}
-	for _, e := range es.GetItems() {
-		p.emails = append(p.emails, e.GetAddress())
+		// Include the tenant so filing this read needs no second lookup.
+		Select: rstr.EmailSelect_builder{Address: proto.Bool(true), TenantId: proto.Bool(true)}.Build(),
+	}.Build()
+	for {
+		es, err := s.roster.Email().List(ctx, addresses)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range es.GetItems() {
+			p.emails = append(p.emails, e.GetAddress())
+		}
+		if es.GetNext() == "" {
+			break
+		}
+		addresses.SetAfter(es.GetNext())
 	}
 
 	ids, err := s.roster.Identity().List(ctx, rstr.IdentityListRequest_builder{

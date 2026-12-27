@@ -1256,6 +1256,8 @@ is not a request* -- which survives because the generated check sits in the
 | #830 | the user console stops listing somebody once it erased them | **done** — the page remembers whom it erased, because nothing asks a list again for a write the page made, and leaves them out by identifier; what it remembered was the alias, which is no identifier, so the row stayed until a reload and read as an erase that did not take. It remembers the identifier of whoever's panel was open. `ts/e2e/user.spec.ts` erases somebody added in the same visit and somebody the list had read, with a filter typed and then cleared, and changes its mind once. Nothing of the server and nothing stored changes |
 | #846 | clearing the last phone number | **done** — a whole User with an empty list clears the numbers. Leaving the field out keeps them. A PATCH that removes all numbers drops earlier edits and keeps later ones. `TestADirectoryClearsAllNumbers` |
 | #847 | one language from the same directory update | **done** — `preferredLanguage` wins over `locale` in one object. Later PATCH operations can change or clear the value. `TestPreferredLanguageWinsWithinOneOperation` |
+| #848 | a person appears once across SCIM pages | **done** — app and declared holders take no place in a page or its count. `TestAUserOccupiesOnePlaceAcrossPages` |
+| #849 | addresses after the first page | **done** — SCIM includes every address, with the primary first and once. The account page keeps earlier addresses visible when a later page needs a retry. `TestAUserAnswersWithEveryAddress` · `TestAUserIsNotAnsweredWithHalfTheirAddresses` · `ts/e2e/account.spec.ts` |
 
 ## Open, for whoever picks this up next
 
