@@ -77,7 +77,7 @@ func (s *Server) listUsers(ctx context.Context, w http.ResponseWriter, r *http.R
 		}
 		items := []any{}
 		if p != nil && start == 1 && count > 0 {
-			u, err := s.shownUser(ctx, p)
+			u, err := s.shownUser(ctx, t, bosses{}, p)
 			if err != nil {
 				return err
 			}
@@ -96,7 +96,7 @@ func (s *Server) listUsers(ctx context.Context, w http.ResponseWriter, r *http.R
 	if err != nil {
 		return err
 	}
-	items := []any{}
+	items, seen := []any{}, bosses{}
 	for i := start - 1; i < len(ids) && len(items) < count; i++ {
 		// Somebody counted and not answered -- erased since, or a front
 		// door's row or an app's -- is skipped, where the whole list was
@@ -110,7 +110,7 @@ func (s *Server) listUsers(ctx context.Context, w http.ResponseWriter, r *http.R
 
 			return err
 		}
-		u, err := s.shownUser(ctx, p)
+		u, err := s.shownUser(ctx, t, seen, p)
 		if err != nil {
 			return err
 		}
@@ -381,7 +381,7 @@ func (s *Server) getUser(ctx context.Context, w http.ResponseWriter, r *http.Req
 	if err != nil {
 		return err
 	}
-	u, err := s.shownUser(ctx, p)
+	u, err := s.shownUser(ctx, t, bosses{}, p)
 	if err != nil {
 		return err
 	}
@@ -508,7 +508,7 @@ func (s *Server) createUser(ctx context.Context, w http.ResponseWriter, r *http.
 	if err != nil {
 		return err
 	}
-	return s.created(ctx, w, p)
+	return s.created(ctx, w, t, p)
 }
 
 // named is what a create writes after `Provision`: the directory's word that
@@ -545,12 +545,12 @@ func (s *Server) finish(ctx context.Context, w http.ResponseWriter, t *tenancy, 
 		return err
 	}
 
-	return s.created(ctx, w, p)
+	return s.created(ctx, w, t, p)
 }
 
 // created answers a create with who was made.
-func (s *Server) created(ctx context.Context, w http.ResponseWriter, p *person) error {
-	made, err := s.shownUser(ctx, p)
+func (s *Server) created(ctx context.Context, w http.ResponseWriter, t *tenancy, p *person) error {
+	made, err := s.shownUser(ctx, t, bosses{}, p)
 	if err != nil {
 		return err
 	}
@@ -662,7 +662,7 @@ func (s *Server) change(ctx context.Context, w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		return err
 	}
-	u, err := s.shownUser(ctx, p)
+	u, err := s.shownUser(ctx, t, bosses{}, p)
 	if err != nil {
 		return err
 	}

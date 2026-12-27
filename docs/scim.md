@@ -317,6 +317,13 @@ said, which loses what somebody else wrote where the request ends between the
 two; the log says so, once a request, and `provision` mints a key that does not.
 A manager who is nobody here is said in the log and refuses nothing.
 
+**A manager is shown while the endpoint speaks of them.** One the directory
+deleted, or somebody erased, is not named as anybody's `manager`, the relation
+stays as it is, and an operator bringing them back brings the reference back;
+one who is suspended is still named. That is asked with nothing personal, as
+`members` is, so a relation an operator wrote to a row that is no person would
+be named, though a read of it is `404`; nothing the endpoint does writes one.
+
 **A `userName` that is not their address is kept, and they are found by it.** A
 directory says two things that are each an address in shape: what it looks
 somebody up by, and where they are written to -- Entra's `userPrincipalName`
@@ -762,6 +769,7 @@ answered `403`.
 | a number is written and replaced, one a kind and one number as many kinds as it is said for; and is left where it is somebody's who holds more than the directory | `TestADirectoryKeepsSomebodysNumbers` · `TestADirectoryLeavesTheNumbersOfSomebodyWiderThanIt` · `TestANumberIsSomebodysAsAnAddressIs` |
 | who somebody reports to is one relation, and one word in it | `TestADirectorySaysWhoSomebodyReportsTo` · `TestWhatSomebodyIsToSomebodyIsARecordNothingReads` |
 | and the word is written into a row somebody else wrote, which keeps its identifier and what else it says; by an older key it is made again, and the log says so | `TestAManagerIsWrittenIntoTheRowSomebodyElseWrote` · `TestAManagerIsNotWrittenOverARowThatMoved` · `TestAManagersRowErasedInBetweenIsNoRefusal` · `TestARowThatSaidManagerAloneGoesWithTheManager` · `TestAKeyThatUpdatesNoRelationStillKeepsAManager` |
+| and a manager the endpoint no longer speaks of is not shown, and is again once an operator brings them back | `TestAManagerTheDirectoryDeletedIsNotShown` · `TestAPageAsksAboutAManagerOnce` |
 | a key minted before a method was added goes on provisioning without it | `TestAKeyMintedBeforeNumbersWereKeptStillProvisions` |
 | and a request that needs a method the key lacks is `403` naming it, and nobody is said gone; the table above is what the key lists and the role holds | `TestAKeyThatLacksAMethodIsRefusedAndNobodyIsSaidGone` · `TestTheEndpointsKeyIsTheManualsList` |
 | the directory lifts only its own suspensions | `TestADirectoryLiftsOnlyItsOwnSuspension` · `TestTheDirectoryDoesNotLiftAnOperatorsSuspension` |

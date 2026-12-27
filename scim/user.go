@@ -588,9 +588,9 @@ func (s *Server) answers(ctx context.Context, t *tenancy, id []byte) (bool, erro
 //
 // Whether their row says they are a machine, which only `labels` says. A
 // front door's row, or an app's, has an account at the connection, or a place
-// in a group, only where an operator wrote one, which nothing the endpoint does
-// makes; so it is counted, or named among `members`, while `GET /Users/{id}`
-// of it is `404`.
+// in a group, or is somebody's manager, only where an operator wrote one, which
+// nothing the endpoint does makes; so it is counted, or named among `members`
+// or as a `manager`, while `GET /Users/{id}` of it is `404`.
 // That is said here and not mended by reading `labels` for everybody.
 func (s *Server) present(ctx context.Context, t *tenancy, id []byte) (bool, error) {
 	return s.ask(ctx, t, id, rstr.HolderSelect_builder{DirectoryStanding: proto.Bool(true)}.Build(), standing)
