@@ -81,15 +81,37 @@ func (s *Server) relationsOf(ctx context.Context, holder []byte) ([]*rstr.Relati
 	}
 }
 
+// bosses is whether each manager a request has come upon is there to be shown,
+// by their id, so that a page of people who report to one person asks about
+// that person once. It is one request's, and nothing of it is kept after.
+type bosses map[string]bool
+
 // managerOf is who somebody reports to, by their id, or nil.
-func (s *Server) managerOf(ctx context.Context, holder []byte) ([]byte, error) {
+//
+// Somebody erased since, or deleted by the directory, is not named: their
+// relation stays as it is, and `GET /Users/{id}` of them is `404`. Asked by
+// [Server.present], so that a manager shown is no row of the access record;
+// and so a relation an operator wrote to a row that is no person is named,
+// which nothing the endpoint does writes ([Server.reports]).
+func (s *Server) managerOf(ctx context.Context, t *tenancy, seen bosses, holder []byte) ([]byte, error) {
 	vs, _, err := s.relationsOf(ctx, holder)
 	if err != nil {
 		return nil, err
 	}
 	for _, v := range vs {
-		if _, ok := v.GetLabels()[managerLabel]; ok {
-			return v.GetOther().GetId(), nil
+		if _, ok := v.GetLabels()[managerLabel]; !ok {
+			continue
+		}
+		who := v.GetOther().GetId()
+		there, ok := seen[string(who)]
+		if !ok {
+			if there, err = s.present(ctx, t, who); err != nil {
+				return nil, err
+			}
+			seen[string(who)] = there
+		}
+		if there {
+			return who, nil
 		}
 	}
 

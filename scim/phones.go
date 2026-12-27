@@ -173,8 +173,9 @@ func (s *Server) phonesOf(ctx context.Context, holder []byte) ([]*rstr.Phone, er
 }
 
 // shownUser is a person as SCIM writes one, with what is kept of them in rows
-// of their own: their numbers, and who they report to.
-func (s *Server) shownUser(ctx context.Context, p *person) (map[string]any, error) {
+// of their own: their numbers, and who they report to. `seen` is the managers
+// the request has asked about, handed to each person it shows.
+func (s *Server) shownUser(ctx context.Context, t *tenancy, seen bosses, p *person) (map[string]any, error) {
 	u := p.user()
 
 	vs, err := s.phonesOf(ctx, p.holder.GetId())
@@ -203,7 +204,7 @@ func (s *Server) shownUser(ctx context.Context, p *person) (map[string]any, erro
 
 	// And who they report to, beside what else their organisation says of
 	// them.
-	boss, err := s.managerOf(ctx, p.holder.GetId())
+	boss, err := s.managerOf(ctx, t, seen, p.holder.GetId())
 	if err != nil {
 		return nil, err
 	}
