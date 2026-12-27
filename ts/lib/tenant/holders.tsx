@@ -236,7 +236,7 @@ export function Holders(props: {
 					writes={props.writes}
 					may={props.may}
 					onErased={() => {
-						setGone((was) => [...was, at])
+						setGone((was) => [...was, ...items.filter((v) => v.alias === at).map((v) => uuid(v.id))])
 						props.onOpen(null)
 					}}
 				/>

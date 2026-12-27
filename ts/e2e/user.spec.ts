@@ -115,6 +115,65 @@ test('a tenant administrator signs in and sees their own tenant', async ({ page 
 	await expect(page.getByRole('cell', { name: /^proved\.example\.com/ })).toHaveCount(0)
 })
 
+// Somebody erased is let go of by the list with no reload: a list query is not
+// asked again by a write this page made, so the page itself remembers whom it
+// erased, whether the row was read or was added on the same visit.
+test('the user console stops listing somebody once it erased them', async ({ page }) => {
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(who)
+	await page.locator('input[name=password]').fill(password)
+	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
+	await expect(page.locator('nav .who')).toHaveText(who)
+
+	// A person's row says `hide` while their panel is open under the list.
+	const row = (alias: string, act = 'signs in with') => page.locator('tr', { hasText: alias })
+		.filter({ has: page.getByRole('button', { name: act, exact: true }) })
+	const listed = (alias: string) => page.getByRole('cell', { name: alias, exact: true })
+	const find = page.getByRole('searchbox', { name: 'filter holders' })
+	const dialog = page.getByRole('dialog', { name: 'Erase holder', exact: true })
+	const ask = async (alias: string) => {
+		await row(alias).getByRole('button', { name: 'signs in with' }).click()
+		await page.getByRole('button', { name: 'Erase holder', exact: true }).click()
+		await expect(dialog).toContainText(alias)
+	}
+	const erase = async () => {
+		await dialog.getByRole('button', { name: 'Erase', exact: true }).click()
+		await expect(dialog).toHaveCount(0)
+		await expect(page).toHaveURL(/\/holders$/)
+	}
+	await expect(row(who)).toBeVisible()
+
+	// Added and erased in one visit.
+	await page.locator('button.add', { hasText: 'add somebody' }).click()
+	const form = page.locator('.sheet .new-holder form')
+	await form.locator('input[name=alias]').fill('passing')
+	await form.locator('button[type=submit]').click()
+	await expect(page.locator('.sheet')).toHaveCount(0)
+	await ask('passing')
+
+	// Asked about and not done, they stay.
+	await dialog.getByRole('button', { name: 'Cancel' }).click()
+	await expect(dialog).toHaveCount(0)
+	await expect(row('passing', 'hide')).toBeVisible()
+
+	await page.getByRole('button', { name: 'Erase holder', exact: true }).click()
+	await erase()
+	await expect(listed(who)).toBeVisible()
+	await expect(listed('passing')).toHaveCount(0)
+
+	// Somebody the list read, found by typing: clearing what was typed does not
+	// bring them back. ivan is the seed's, so the first page of the list has him,
+	// and the account spec, which runs before this one, is done with him.
+	await find.fill('ivan')
+	await expect(listed(who)).toHaveCount(0)
+	await ask('ivan')
+	await erase()
+	await expect(listed('ivan')).toHaveCount(0)
+	await find.fill('')
+	await expect(listed(who)).toBeVisible()
+	await expect(listed('ivan')).toHaveCount(0)
+})
+
 test('you shows team appointments independently of membership roles', async ({ page }) => {
 	await page.goto(base)
 	await page.locator('input[name=alias]').fill(who)
