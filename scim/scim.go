@@ -88,6 +88,7 @@ var Methods = []string{
 
 	// Who they report to (`manager.go`): a record no rule reads.
 	rstr.RelationService_Add_FullMethodName,
+	rstr.RelationService_Update_FullMethodName,
 	rstr.RelationService_Erase_FullMethodName,
 	rstr.RelationService_List_FullMethodName,
 
