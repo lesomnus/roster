@@ -30,6 +30,18 @@ import (
 // so the word is taken out of the row it was in -- and the row with it when
 // that was all it said -- rather than the row erased for what somebody else
 // wrote into it.
+//
+// # The word is written into the row
+//
+// A row that says something else too is updated, once, with all it is to say
+// and under the version it was read at (`Relation.Update`), and keeps its
+// identifier. It was erased and made again, and a request that ended between
+// the two left no row: what somebody else had written was gone, and the
+// directory sending the request again could not know of it. Where the row
+// moved since it was read, the write is refused and answered `409`, and the
+// directory's next try reads it afresh. One erased since it was read has
+// nothing left in it to keep: taking the word out of it is done, and putting it
+// in adds a row that says `manager` alone.
 
 // managerLabel is the label that says `other` is who `holder` reports to.
 const managerLabel = "manager"
@@ -146,6 +158,36 @@ func (s *Server) reports(ctx context.Context, r *http.Request, t *tenancy, holde
 
 		return err
 	}
+	told := false
+	// say writes what a row says, whole, and answers whether the row was there
+	// to write.
+	say := func(v *rstr.Relation, labels map[string]string) (bool, error) {
+		_, err := s.roster.Relation().Update(ctx, rstr.RelationUpdateRequest_builder{
+			Ref:         rstr.RelationRef_builder{Id: v.GetId()}.Build(),
+			Labels:      labels,
+			DateUpdated: v.GetDateUpdated(),
+		}.Build())
+		switch status.Code(err) {
+		case codes.NotFound:
+			return false, nil
+		case codes.PermissionDenied:
+		default:
+			return true, err
+		}
+
+		// A key minted before the endpoint called that verb. The row is erased
+		// and made again, as it was for every key.
+		if !told {
+			told = true
+			s.c.Log.WarnContext(r.Context(), "scim: this key does not hold RelationService/Update, so a relation was erased and made again; "+
+				"`roster scim provision` mints a key that does", "path", r.URL.Path)
+		}
+		if err := drop(v); err != nil {
+			return true, err
+		}
+
+		return true, put(v.GetOther().GetId(), labels)
+	}
 
 	said := false
 	for _, v := range have {
@@ -157,17 +199,16 @@ func (s *Server) reports(ctx context.Context, r *http.Request, t *tenancy, holde
 
 		case is:
 			// Who they reported to, and do not now. The word comes out of the
-			// row, and the row goes when that was all it said: there is no
-			// verb that changes one, so it is erased and made again.
+			// row, and the row goes when that was all it said.
 			rest := maps.Clone(v.GetLabels())
 			delete(rest, managerLabel)
-			if err := drop(v); err != nil {
-				return err
+			if len(rest) == 0 {
+				err = drop(v)
+			} else {
+				_, err = say(v, rest)
 			}
-			if len(rest) > 0 {
-				if err := put(v.GetOther().GetId(), rest); err != nil {
-					return err
-				}
+			if err != nil {
+				return err
 			}
 
 		case same:
@@ -178,13 +219,13 @@ func (s *Server) reports(ctx context.Context, r *http.Request, t *tenancy, holde
 				with = map[string]string{}
 			}
 			with[managerLabel] = ""
-			if err := drop(v); err != nil {
+			there, err := say(v, with)
+			if err != nil {
 				return err
 			}
-			if err := put(want, with); err != nil {
-				return err
-			}
-			said = true
+			// Erased since it was read, it is nobody's word any more, and the
+			// manager is given a row below as one with none is.
+			said = there
 		}
 	}
 	if want != nil && !said {

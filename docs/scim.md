@@ -301,13 +301,21 @@ for all six -- and each is answered. What a directory sends in that field that
 is not a number is said in the log and refuses nothing.
 
 **Who somebody reports to is a relation, and one word.** roster keeps who one
-person is to another and reads none of it ([entity.md](entity.md) §
-*Relation*), so `manager` is a `Relation` from the person to their manager that
-says `manager` among its labels: the word this endpoint writes and the LDAP
-front reads. One at a time, as a directory says it -- a new manager replaces the
-old -- and the word is taken out of a row somebody else also wrote into, rather
-than the row erased for it. A manager who is nobody here is said in the log and
-refuses nothing.
+person is to another and reads none of it ([entity.md](entity.md) § *Relation*),
+so `manager` is a `Relation` from the person to their manager that says
+`manager` among its labels: the word this endpoint writes and the LDAP front
+reads. One at a time, as a directory says it -- a new manager replaces the old
+-- and a row somebody else also wrote into has the word written into it and
+taken out of it, in one write, and keeps its identifier and what else it says;
+one that said `manager` alone is erased. Where that row changed between the
+endpoint's read and its write, nothing is written and the answer is `409`; sent
+again, the word is written beside what is there now. Where it was erased in
+between, the request goes on: there is no word left to take out, and a new
+manager is a row that says `manager` alone. A key minted before the endpoint
+called `RelationService/Update` has such a row erased and made again with all it
+said, which loses what somebody else wrote where the request ends between the
+two; the log says so, once a request, and `provision` mints a key that does not.
+A manager who is nobody here is said in the log and refuses nothing.
 
 **A `userName` that is not their address is kept, and they are found by it.** A
 directory says two things that are each an address in shape: what it looks
@@ -676,7 +684,7 @@ it.
 | `HolderService/Update`, `Get` | a profile, and reading it back: anybody's of the tenant no file declares, an administrator's among them |
 | `HolderService/Tell` | what it calls somebody, kept beside them: reaches anybody but its own holder, a front door's and an app's, and is believed by nothing |
 | `PhoneService/Add`, `Erase`, `List` | where somebody is reached: written onto whoever holds no more than this key does, which is everybody it provisions |
-| `RelationService/Add`, `Erase`, `List` | who somebody reports to: a record no rule reads |
+| `RelationService/Add`, `Update`, `Erase`, `List` | who somebody reports to: a record no rule reads |
 | `EmailService/Get`, `List`, `IdentityService/Get`, `List` | finding somebody by an address or an `externalId`; asked of roster itself, every person's addresses and accounts at providers |
 | `MeService/Get`, `ConnectionService/List` | which tenant the key is, and its provisioning connection |
 | `GroupService/Add`, `Get`, `List`, `GroupMembershipService/List` | making a group, which makes its holder the group's manager, and reading the tenant's |
@@ -719,11 +727,13 @@ rotation.
 again**, and the new key pasted where the directory keeps the old. Only
 `provision` writes the role and the key; `serve` opens the listener and writes
 neither. Until then, a request that needs a method the key lacks is answered
-`403` with roster's sentence naming the method -- never `404` and never an
-empty list, so a directory does not read it as somebody gone. Three are passed
-over instead, and said in the log: a number, who somebody reports to, and a
-group's erase (above). And a create whose `userName` is not the person's
-address, by a key without `Tell`, makes the person and is answered `403`.
+`403` with roster's sentence naming the method -- never `404` and never an empty
+list, so a directory does not read it as somebody gone. Three are passed over
+instead, and said in the log: a number, who somebody reports to, and a group's
+erase (above). A key without `RelationService/Update` alone keeps who somebody
+reports to all the same, by the older way (above). And a create whose `userName`
+is not the person's address, by a key without `Tell`, makes the person and is
+answered `403`.
 
 ## Where each fact is
 
@@ -751,6 +761,7 @@ address, by a key without `Tell`, makes the person and is answered `403`.
 | one thing a person is called, and which | `TestWhatSomebodyIsCalledIsTheirDisplayName` |
 | a number is written and replaced, one a kind and one number as many kinds as it is said for; and is left where it is somebody's who holds more than the directory | `TestADirectoryKeepsSomebodysNumbers` · `TestADirectoryLeavesTheNumbersOfSomebodyWiderThanIt` · `TestANumberIsSomebodysAsAnAddressIs` |
 | who somebody reports to is one relation, and one word in it | `TestADirectorySaysWhoSomebodyReportsTo` · `TestWhatSomebodyIsToSomebodyIsARecordNothingReads` |
+| and the word is written into a row somebody else wrote, which keeps its identifier and what else it says; by an older key it is made again, and the log says so | `TestAManagerIsWrittenIntoTheRowSomebodyElseWrote` · `TestAManagerIsNotWrittenOverARowThatMoved` · `TestAManagersRowErasedInBetweenIsNoRefusal` · `TestARowThatSaidManagerAloneGoesWithTheManager` · `TestAKeyThatUpdatesNoRelationStillKeepsAManager` |
 | a key minted before a method was added goes on provisioning without it | `TestAKeyMintedBeforeNumbersWereKeptStillProvisions` |
 | and a request that needs a method the key lacks is `403` naming it, and nobody is said gone; the table above is what the key lists and the role holds | `TestAKeyThatLacksAMethodIsRefusedAndNobodyIsSaidGone` · `TestTheEndpointsKeyIsTheManualsList` |
 | the directory lifts only its own suspensions | `TestADirectoryLiftsOnlyItsOwnSuspension` · `TestTheDirectoryDoesNotLiftAnOperatorsSuspension` |
