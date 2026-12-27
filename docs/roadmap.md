@@ -1259,6 +1259,7 @@ is not a request* -- which survives because the generated check sits in the
 | #848 | a person appears once across SCIM pages | **done** — app and declared holders take no place in a page or its count. `TestAUserOccupiesOnePlaceAcrossPages` |
 | #849 | addresses after the first page | **done** — SCIM includes every address, with the primary first and once. The account page keeps earlier addresses visible when a later page needs a retry. `TestAUserAnswersWithEveryAddress` · `TestAUserIsNotAnsweredWithHalfTheirAddresses` · `ts/e2e/account.spec.ts` |
 | #850 | the same name in a direct LDAP lookup and a search | **done** — the directory and `Holder.Search` use the same Unicode case folding for a name and its fragments. `TestACommonNameMatchesInBothSearchScopes` |
+| #851 | quoted kinds in a declaration | **done** — single and double quotes around a resource kind leave its meaning unchanged. `TestQuotedResourceKinds` |
 
 ## Open, for whoever picks this up next
 
