@@ -889,6 +889,11 @@ roster --as admin email add '{"holder":{"slug":{"alias":"alice","tenant":{"alias
 `date_verified` is **not** a field a caller writes. It is stamped by whatever
 did the verifying, and `Add` refuses a request carrying one.
 
+The account page lists all of your addresses under **addresses**. It reads
+the remaining pages automatically, including after a reload. If a page fails
+to load, the addresses already shown stay in place. Choose **Retry** to
+fetch the missing page.
+
 ⚠️ **And an address nobody has checked names nobody.** Signing in by an address, and
 asking for a recovery link at one, both read that stamp — so the row above is a
 contact detail and not yet a way in. Two consequences worth knowing before you

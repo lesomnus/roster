@@ -403,7 +403,7 @@ func readResourceFile(p string) ([]Resource, error) {
 	}
 	var list ast.Node
 	for _, kv := range top {
-		k := keyOf(kv)
+		k := resourceWord(kv.Key)
 		if k != "resources" {
 			return nil, at(kv.Key, k, "nothing reads this key; a resources file holds one, resources")
 		}
@@ -428,8 +428,8 @@ func readResourceFile(p string) ([]Resource, error) {
 		kind := ""
 		var kindAt ast.Node
 		for _, kv := range kvs {
-			if keyOf(kv) == "kind" {
-				kind, kindAt = strings.TrimSpace(kv.Value.String()), kv.Value
+			if resourceWord(kv.Key) == "kind" {
+				kind, kindAt = resourceWord(kv.Value), kv.Value
 			}
 		}
 		if kindAt == nil || kind == "" {
@@ -458,7 +458,7 @@ func readResourceFile(p string) ([]Resource, error) {
 		// no secret, and a reference is how it names one.
 		if err := core.ReferencedInAFile(r.SecretRef); err != nil {
 			for _, kv := range kvs {
-				if keyOf(kv) == "secret_ref" {
+				if resourceWord(kv.Key) == "secret_ref" {
 					return nil, at(kv.Key, entry+".secret_ref", "%s", err.Error())
 				}
 			}
@@ -467,7 +467,7 @@ func readResourceFile(p string) ([]Resource, error) {
 		// tenant's: one of another form is no row the run could make, and the
 		// store would say so only at the write, which a dry run stops short of.
 		for _, kv := range kvs {
-			if keyOf(kv) == "id" && !tenantIdentifier(r.Id) {
+			if resourceWord(kv.Key) == "id" && !tenantIdentifier(r.Id) {
 				return nil, at(kv.Key, entry+".id", "%q is not a tenant's identifier; "+
 					"write one as roster prints a tenant's, or leave id out for roster to make one", r.Id)
 			}
@@ -492,7 +492,7 @@ func tenantIdentifier(v string) bool {
 // block it does.
 func readOnly(at func(ast.Node, string, string, ...any) error, kvs []*ast.MappingValueNode, key, whose string, read keysRead) error {
 	for _, kv := range kvs {
-		k := keyOf(kv)
+		k := resourceWord(kv.Key)
 		sub, ok := read[k]
 		if !ok {
 			return at(kv.Key, key+"."+k, "%s does not read this key; it reads %s", whose, read)
@@ -535,12 +535,14 @@ func posOf(n ast.Node) *token.Position {
 	return n.GetToken().Position
 }
 
-func keyOf(kv *ast.MappingValueNode) string {
-	if v, ok := kv.Key.(*ast.StringNode); ok {
+// Keys and kinds are compared as YAML values. Rendering a node would keep
+// the quotes a serializer put around a string.
+func resourceWord(n ast.Node) string {
+	if v, ok := n.(*ast.StringNode); ok {
 		return v.Value
 	}
 
-	return strings.TrimSpace(kv.Key.String())
+	return strings.TrimSpace(n.String())
 }
 
 func isComment(n ast.Node) bool {

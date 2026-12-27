@@ -528,6 +528,13 @@ or standing down a manager (`Promote`, `Demote`), not the team itself. The gate
 lets them through for the two methods, and `server/core` refuses every team but
 the one they manage -- as for a role held in a team.
 
+In the user console, open **You → Your teams** and select the team's name.
+The Site column says **Tenant-wide** for a team with no site. Check it when a
+site has a team of the same name. Reading the list takes
+`TeamMembershipService/List`. On a team you manage, **add somebody** lets you
+choose a holder (with `HolderService/List`) and add them without a role. To
+remove an ordinary member, choose **take out of team** in their row's menu.
+
 - **What they put in or take out is held to what they hold through a
   binding**, as for anybody. A manager adds somebody with no role; naming one
   they hold by no binding is refused. They take out somebody whose place gives

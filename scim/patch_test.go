@@ -59,13 +59,13 @@ func TestBothDialectsOfAPatchReadTheSame(t *testing.T) {
 			{"op":"remove","path":"phoneNumbers[type eq \"fax\"].value"}]}`))
 		x.NoError(err)
 		x.Equal(map[string]string{"work": "+82 2 000", "mobile": "010-0000-0000", "other": "1", "fax": ""}, c.phones)
-		x.Nil(c.allPhones, "a PATCH says the kinds it names, and leaves the rest")
+		x.False(c.replacePhones, "a PATCH says the kinds it names, and leaves the rest")
 		x.Empty(c.ignored)
 
 		c, err = parsePatch([]byte(`{"Operations":[{"op":"remove","path":"phoneNumbers"}]}`))
 		x.NoError(err)
-		x.NotNil(c.allPhones, "every number, by naming none")
-		x.Empty(*c.allPhones)
+		x.True(c.replacePhones, "every number, by naming none")
+		x.Empty(c.phones)
 	})
 
 	t.Run("none at all says nothing, which Microsoft's validator sends", func(t *testing.T) {

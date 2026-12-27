@@ -170,8 +170,12 @@ export function adminPath(screen: Screen, alias?: string | null, item?: string) 
 
 export type AdminDestination = ReturnType<typeof adminPath>
 
-export function goAdmin(destination: AdminDestination, options?: { search?: string; replace?: boolean }): void {
-	void router.navigate({ ...destination, search: { q: options?.search || undefined }, replace: options?.replace ?? false })
+export function goAdmin(destination: AdminDestination, options?: { search?: string; site?: string; replace?: boolean }): void {
+	void router.navigate({
+		...destination,
+		search: { q: options?.search || undefined, site: options?.site || undefined },
+		replace: options?.replace ?? false,
+	})
 }
 
 export function resetAdminRoute(): void {

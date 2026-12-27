@@ -2,6 +2,7 @@ package cmd_test
 
 import (
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -267,5 +268,38 @@ func TestALineByNobodyIsReadAsNobodys(t *testing.T) {
 		cols := strings.Split(line, "\t")
 		x.Len(cols, 4, line)
 		x.Equal("-", cols[3], "a line by nobody is not read as nobody's: %s", line)
+	}
+}
+
+func TestTrailReadReportsWriteFailures(t *testing.T) {
+	var c cmd.Config
+	b, ctx := build(t, func(cc *cmd.Config) {
+		cc.Audit.Archive = t.TempDir()
+		cc.Audit.Retain = time.Nanosecond
+		cc.Audit.Checkpoints.Key = pdtest.Key(t)
+		c = *cc
+	})
+	b.holder(t, ctx, b.Contoso, "archived")
+	require.NoError(t, cli.Cmd(&c).Run(ctx, []string{"trail", "prune"}))
+
+	for _, format := range []string{"plain", "json"} {
+		t.Run(format, func(t *testing.T) {
+			args := []string{"trail", "read"}
+			if format == "json" {
+				args = append(args, "--json")
+			}
+			r, w := io.Pipe()
+			require.NoError(t, r.Close())
+			defer w.Close()
+			run := func(args []string) error {
+				k := cli.Cmd(&c)
+				k.Writer = w
+				return k.Run(ctx, args)
+			}
+			require.NoError(t, run(append(args, "--action", "no-such-action")))
+			err := run(args)
+			require.ErrorIs(t, err, io.ErrClosedPipe)
+			require.Equal(t, 1, cli.Status(err))
+		})
 	}
 }

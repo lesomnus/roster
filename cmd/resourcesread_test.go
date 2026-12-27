@@ -225,3 +225,19 @@ func TestAFileThatDeclaresNothingIsSaid(t *testing.T) {
 		x.Contains(said, "declares nothing")
 	})
 }
+
+// A serializer may quote a scalar without changing its value.
+func TestQuotedResourceKinds(t *testing.T) {
+	for _, kind := range []string{"Tenant", "'Tenant'", `"Tenant"`, `"Tena\u006et"`} {
+		t.Run(kind, func(t *testing.T) {
+			rows, err := cmd.ReadResources(declare(t, "resources:\n  - kind: "+kind+"\n    alias: example\n"))
+			require.NoError(t, err)
+			require.Len(t, rows, 1)
+			require.Equal(t, "Tenant", rows[0].Kind)
+			require.Equal(t, "example", rows[0].Alias)
+		})
+	}
+
+	_, err := cmd.ReadResources(declare(t, "resources:\n  - kind: 'tenant'\n    alias: example\n"))
+	require.ErrorContains(t, err, `:2:11: resources[0].kind: "tenant" is not a kind this applies`)
+}

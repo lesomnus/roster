@@ -98,9 +98,7 @@ func (s *Server) listUsers(ctx context.Context, w http.ResponseWriter, r *http.R
 	}
 	items, seen := []any{}, bosses{}
 	for i := start - 1; i < len(ids) && len(items) < count; i++ {
-		// Somebody counted and not answered -- erased since, or a front
-		// door's row or an app's -- is skipped, where the whole list was
-		// `404`.
+		// Somebody erased since the count can no longer be shown.
 		p, err := s.read(ctx, t, ids[i])
 		if err != nil {
 			var nf *problem
@@ -323,13 +321,12 @@ func asProblem(err error, p **problem) bool {
 // count measured in thousands at the most, and a cycle that lists them is not
 // a request somebody waits on.
 //
-// Each is asked [Server.present], one call that reads nothing personal. It
-// read each person whole, three calls and three rows of the access record, on
-// every page. So the count may hold somebody no page shows: a front door's
-// holder or an app's with an account at the connection, which nothing makes unless
-// an operator writes one, or somebody erased between the count and the page,
-// which skips whom [Server.read] does not answer. It is not made exact by
-// reading `labels`, which are personal, for everybody.
+// Count the same people the page can show. Skipping a machine only while
+// filling the page borrows a person from the next one, who then appears
+// twice (#848). The labels that say who is a machine come with the page
+// of identities, in place of the subjects we do not need. That keeps the
+// access record to at most one row a page. [Server.present] checks each
+// person's standing without asking for anything personal.
 //
 // What would make it a call a hundred people is `HolderService/List`, which
 // is not on the key's list; adding it mints every key again.
@@ -341,13 +338,18 @@ func (s *Server) everybody(ctx context.Context, t *tenancy) ([][]byte, error) {
 	for {
 		vs, err := s.roster.Identity().List(ctx, rstr.IdentityListRequest_builder{
 			Filters: []*rstr.IdentityFilter{rstr.IdentityFilter_builder{TenantId: t.tenant}.Build()},
-			After:   after,
+			Select: rstr.IdentitySelect_builder{
+				Provider: proto.Bool(true),
+				TenantId: proto.Bool(true),
+				Holder:   rstr.HolderSelect_builder{Labels: proto.Bool(true)}.Build(),
+			}.Build(),
+			Size: 100, After: after,
 		}.Build())
 		if err != nil {
 			return nil, err
 		}
 		for _, v := range vs.GetItems() {
-			if v.GetProvider() != t.provider {
+			if v.GetProvider() != t.provider || v.GetHolder().NoPerson() {
 				continue
 			}
 			id := v.GetHolder().GetId()

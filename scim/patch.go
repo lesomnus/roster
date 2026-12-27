@@ -49,8 +49,9 @@ func parsePatch(body []byte) (*changes, error) {
 	for _, op := range p.Operations {
 		switch strings.ToLower(strings.TrimSpace(op.Op)) {
 		case "add", "replace":
+			attrs := userAttributes{changes: c}
 			if strings.TrimSpace(op.Path) != "" {
-				if err := c.set(op.Path, op.Value); err != nil {
+				if err := attrs.set(op.Path, op.Value); err != nil {
 					return nil, err
 				}
 
@@ -62,7 +63,7 @@ func parsePatch(body []byte) (*changes, error) {
 				return nil, badRequest("invalidSyntax", "an operation with no path takes an object of attributes")
 			}
 			for k, v := range all {
-				if err := c.set(k, v); err != nil {
+				if err := attrs.set(k, v); err != nil {
 					return nil, err
 				}
 			}

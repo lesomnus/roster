@@ -35,7 +35,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Provider, useApp, useCall, useQuery } from '@lesomnus/payday/react'
+import { Provider, useApp, useCall, useList, useQuery } from '@lesomnus/payday/react'
 import type { App } from '@lesomnus/payday/react'
 
 import { ApiKeyService } from '#gen/app/apikey_svc_pb.js'
@@ -180,7 +180,12 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 				)}
 				<Profile own={own} alias={v.alias} provisioned={v.provisionedThrough} may={may} />
 				<Ways of={props.of} own={own} identities={v.identities} credentials={v.credentials} may={may} />
-				<Addresses own={own} may={may} />
+				{may('/roster.EmailService/List') ? <Addresses own={own} may={may} /> : (
+					<Section className="account-section">
+						<SectionHeading title="addresses" />
+						<Needs method="/roster.EmailService/List" />
+					</Section>
+				)}
 				<Password own={own} has={v.credentials.some((c) => c.kind === 'password')} offered={props.of.password} may={may} />
 				<Factors
 					own={own}
@@ -574,23 +579,17 @@ function Ways(props: {
 
 /** Addresses is where recovery goes, and whether anybody checked each. */
 function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): React.ReactNode {
-	const allowed = props.may('/roster.EmailService/List')
-	const vs = useQuery(EmailService.method.list, allowed ? { filters: [{ holder: ref(props.own) }] } : {})
+	const { items, more, pending, error, retry } = useList(EmailService.method.list, { filters: [{ holder: ref(props.own) }] })
 	const add = useCall(EmailService.method.add)
 	const erase = useCall(EmailService.method.erase)
 	const [gone, setGone] = useState<string[]>([])
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
 
-	if (!allowed) {
-		return (
-			<Section className="account-section">
-				<SectionHeading title="addresses" />
-				<Needs method="/roster.EmailService/List" />
-			</Section>
-		)
-	}
-
-	const items = (vs.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
+	// All of one person's addresses, including one just added past the end of a full page.
+	useEffect(() => {
+		if (!pending && error === undefined) more?.()
+	}, [more, pending, error])
+	const visible = items.filter((v) => !gone.includes(uuid(v.id)))
 
 	return (
 		<Section className="account-section">
@@ -598,11 +597,10 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
 			<p className="note">
 				where a link that recovers or deletes your account goes. An address counts once it is confirmed from your mailbox.
 			</p>
-			{items.length === 0 && <p className="none">none — a link has nowhere to go</p>}
-			{items.length > 0 && (
+			{visible.length > 0 && (
 				<Table>
 					<TableBody>
-						{items.map((v) => (
+						{visible.map((v) => (
 							<TableRow key={uuid(v.id)}>
 								<TableCell className="mono">{v.address}</TableCell>
 								<TableCell>
@@ -653,6 +651,13 @@ function Addresses(props: { own: Uint8Array; may: (m: string) => boolean }): Rea
 					</TableBody>
 				</Table>
 			)}
+			{error !== undefined ? (
+				<div role="alert" className="bad">
+					Could not load all addresses. {retry && <Button type="button" onClick={retry}>Retry</Button>}
+				</div>
+			) : pending || more ? (
+				<p className="dim" role="status">Loading addresses…</p>
+			) : visible.length === 0 && <p className="none">none — a link has nowhere to go</p>}
 			<Form
 				onSubmit={(e) => {
 					e.preventDefault()

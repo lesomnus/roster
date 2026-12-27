@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { drawn } from './drawn.js'
 import { kept, mirrors, movedOn } from './mirror.js'
@@ -1717,6 +1717,89 @@ test('site resource names open their team, group and role details', async ({ pag
 	await page.goBack()
 	await roleLink.click()
 	await expect(heading).toHaveText('Linked Role')
+})
+
+async function newDirectory(page: Page, alias: string) {
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(operator)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(operator)
+
+	const add = async (kind: string, data: unknown) => {
+		const response = await page.request.post(new URL(`/roster.${kind}Service/Add`, base).href, {
+			data, headers: { 'Connect-Protocol-Version': '1' },
+		})
+		expect(response.ok(), await response.text()).toBe(true)
+		return await response.json() as { id: string }
+	}
+	const tenant = { alias }
+	await add('Tenant', tenant)
+	return (kind: string, data: object) => add(kind, { tenant, ...data })
+}
+
+test('binding choices follow both the group and site cursors and can retry a later page', async ({ page }) => {
+	const add = await newDirectory(page, 'binding-pages')
+	for (const name of ['first', 'last']) {
+		const site = await add('Site', { alias: `${name}-site` })
+		await add('Group', { alias: `${name}-group`, site: { id: site.id } })
+	}
+	await add('Role', { alias: 'binding-reader', methods: ['/roster.HolderService/Get'] })
+
+	// Keep the real filters and cursors. With a single row per response a
+	// larger first request alone cannot make either last choice available.
+	let interrupted = false
+	await page.route(/\/roster\.(Group|Site)Service\/List$/, async (route) => {
+		const request = route.request()
+		const body = request.postDataJSON() as { after?: string }
+		if (!interrupted && body.after && request.url().endsWith('GroupService/List')) {
+			interrupted = true
+			await route.fulfill({ status: 503, json: { code: 'unavailable', message: 'Interrupted page' } })
+			return
+		}
+		await route.continue({ postData: JSON.stringify({ ...body, size: 1 }) })
+	})
+	await page.goto(new URL('/tenant/@binding-pages/role', base).href)
+	await page.getByRole('link', { name: 'binding-reader', exact: true }).click()
+	await page.getByRole('button', { name: 'Add binding', exact: true }).click()
+	const form = page.getByRole('dialog', { name: 'Add binding', exact: true })
+	const site = form.getByRole('combobox', { name: 'site', exact: true })
+	await site.selectOption({ label: 'in last-site' })
+	await form.getByRole('combobox', { name: 'Bind to' }).selectOption('group')
+	const who = form.getByRole('combobox', { name: 'who', exact: true })
+	const retry = form.getByRole('button', { name: 'Retry groups' })
+	await expect(retry).toBeVisible()
+	await expect(who.locator('option')).toHaveText(['which group', 'first-group'])
+	await retry.click()
+	await who.selectOption({ label: 'last-group' })
+	await form.getByRole('button', { name: 'Confirm', exact: true }).click()
+	await expect(form).toHaveCount(0)
+	const row = page.getByRole('table', { name: 'Role bindings' }).getByRole('row').filter({ hasText: 'last-group' })
+	await expect(row.getByRole('cell', { name: 'last-site', exact: true })).toBeVisible()
+})
+
+test('Back to a directory restores the site scope alongside the text search', async ({ page }) => {
+	const add = await newDirectory(page, 'scope-return')
+	const site = await add('Site', { alias: 'south' })
+	const siteId = Buffer.from(site.id, 'base64').toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
+	for (const [kind, scope] of [['Team', 'tenant-wide'], ['Group', siteId], ['Role', siteId]] as const) {
+		const resource = kind.toLowerCase()
+		const fields = kind === 'Role' ? { methods: ['/roster.HolderService/Get'] } : {}
+		await add(kind, { ...fields, alias: `${resource}-wide` })
+		await add(kind, { ...fields, alias: `${resource}-local`, site: { id: site.id } })
+
+		const url = new URL(`/tenant/@scope-return/${resource}?q=${resource}-&site=${scope}`, base)
+		await page.goto(url.href)
+		const list = page.getByRole('table', { name: `${kind} list`, exact: true })
+		const wide = list.getByRole('link', { name: `${resource}-wide`, exact: true })
+		const local = list.getByRole('link', { name: `${resource}-local`, exact: true })
+		const [shown, hidden] = scope === 'tenant-wide' ? [wide, local] as const : [local, wide] as const
+		await shown.click()
+		await page.getByRole('button', { name: `Back to ${resource}s`, exact: true }).click()
+		await expect(page).toHaveURL(url.href)
+		await expect(shown).toBeVisible()
+		await expect(hidden).toHaveCount(0)
+	}
 })
 
 // A team's manager is an appointment beside the role, and not a role (#678):
