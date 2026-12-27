@@ -323,18 +323,18 @@ func newCmdTrailRead(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 						return err
 					}
 
-					fmt.Fprintf(os.Stdout, "%s\n", b)
+					_, err = cl.Printf("%s\n", b)
 
-					return nil
+					return err
 				}
 
-				fmt.Fprintf(os.Stdout, "%s\t%s\t%s\t%s\n",
+				_, err := cl.Printf("%s\t%s\t%s\t%s\n",
 					v.GetDateCreated().AsTime().UTC().Format(time.RFC3339),
 					v.GetAction(),
 					named(v.GetObjectId()),
 					named(v.GetActorId()))
 
-				return nil
+				return err
 			}
 
 			// Files named on the command line are files: a chunk somebody took
