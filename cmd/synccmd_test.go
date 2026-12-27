@@ -2,23 +2,58 @@ package cmd_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"io"
+	"net"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 
 	"github.com/lesomnus/payday/pdid"
+
+	"github.com/lesomnus/roster/cmd"
+	app "github.com/lesomnus/roster/rstr"
 )
+
+// pipeLines is what is written to the pipe, a line at a time, closed when the
+// pipe is.
+func pipeLines(r io.Reader) <-chan string {
+	lines := make(chan string, 32)
+	go func() {
+		defer close(lines)
+		sc := bufio.NewScanner(r)
+		for sc.Scan() {
+			lines <- sc.Text()
+		}
+	}()
+
+	return lines
+}
+
+// nextLine is the next line, or a failure where none comes.
+func nextLine(t *testing.T, lines <-chan string, none string) string {
+	t.Helper()
+
+	select {
+	case v, ok := <-lines:
+		require.True(t, ok, "the command ended: %s", none)
+		return v
+	case <-time.After(30 * time.Second):
+		require.Fail(t, none)
+		return ""
+	}
+}
 
 // TestSyncWatchFromATerminal is the one stream a person can hold: the same
 // subscription an app makes, printed a line at a time.
 //
-// The poke loop is `cmd/sync_test.go`'s trick for the same reason: there is no
-// snapshot, so nothing says the server has got as far as subscribing, and
-// `Invalidate` moves a stamp forward every time -- a poke idempotence cannot
-// suppress.
+// There is no snapshot, so what says the server has subscribed is the line on
+// standard error, and one change made after it is heard.
 func TestSyncWatchFromATerminal(t *testing.T) {
 	x := require.New(t)
 
@@ -27,39 +62,24 @@ func TestSyncWatchFromATerminal(t *testing.T) {
 	wctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	pr, pw := io.Pipe()
+	or, ow := io.Pipe()
+	er, ew := io.Pipe()
 	k := root(t, &b.Hers)
-	k.Writer = pw
+	k.Writer, k.ErrWriter = ow, ew
 
 	done := make(chan error, 1)
 	go func() {
 		done <- k.Run(wctx, []string{"sync", "watch"})
-		pw.Close()
+		ow.Close()
+		ew.Close()
 	}()
 
-	lines := make(chan string, 32)
-	go func() {
-		defer close(lines)
-		sc := bufio.NewScanner(pr)
-		for sc.Scan() {
-			lines <- sc.Text()
-		}
-	}()
+	out, said := pipeLines(or), pipeLines(er)
+	x.Equal("roster: listening", nextLine(t, said, "nothing said the stream listens"))
 
-	got := ""
-	for range 100 {
-		_, err := cliRun(t, &b.Hers, "holder", "invalidate", "@newco/bob")
-		x.NoError(err)
-
-		select {
-		case got = <-lines:
-		case <-time.After(50 * time.Millisecond):
-			continue
-		}
-
-		break
-	}
-	x.NotEmpty(got, "the stream never subscribed")
+	_, err := cliRun(t, &b.Hers, "holder", "invalidate", "@newco/bob")
+	x.NoError(err)
+	got := nextLine(t, out, "a change made once the stream listens was not heard")
 
 	bob, _ := pdid.From(b.Bob.GetId())
 	tn, _ := pdid.From(b.Tenant.GetId())
@@ -72,11 +92,89 @@ func TestSyncWatchFromATerminal(t *testing.T) {
 	cancel()
 	x.NoError(<-done)
 
+	// One change is one line, and the note is on the other pipe alone.
+	x.True(strings.HasPrefix(got, bob.String()+"\t"), "the first thing printed is the event: %q", got)
+	for v := range out {
+		x.Fail("standard output carries the events and nothing else", "%q", v)
+	}
+	for v := range said {
+		x.Fail("it is said once that the stream listens", "%q", v)
+	}
+
 	t.Run("and locally it is a refusal, since events are the serving stack's", func(t *testing.T) {
 		x := require.New(t)
 
 		_, err := cliRun(t, &b.Local, "sync", "watch")
 		x.Error(err)
 		x.ErrorContains(err, "client.addr")
+	})
+}
+
+// deafSync is a sync stream that never says it listens: it holds the call
+// until the caller goes away, and tells `asked` that it has it.
+type deafSync struct {
+	app.UnimplementedSyncServiceServer
+	asked chan struct{}
+}
+
+func (s deafSync) Watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[app.SyncEvent]) error {
+	close(s.asked)
+	<-out.Context().Done()
+
+	return out.Context().Err()
+}
+
+// TestSyncWatchThatNeverListenedDoesNotSayItDid: the line is the server's
+// header and not the call having been made, so a stream that ended before its
+// header has none.
+func TestSyncWatchThatNeverListenedDoesNotSayItDid(t *testing.T) {
+	t.Run("refused, to a key without the method", func(t *testing.T) {
+		x := require.New(t)
+
+		b := cliUp(t, "/roster.HolderService/Invalidate")
+		out, said := &bytes.Buffer{}, &bytes.Buffer{}
+		k := root(t, &b.Hers)
+		k.Writer, k.ErrWriter = out, said
+
+		err := k.Run(t.Context(), []string{"sync", "watch"})
+		x.ErrorContains(err, codes.PermissionDenied.String())
+		x.Empty(said.String())
+		x.Empty(out.String())
+	})
+
+	t.Run("interrupted while it waits", func(t *testing.T) {
+		x := require.New(t)
+
+		s := deafSync{asked: make(chan struct{})}
+		g := grpc.NewServer()
+		app.RegisterSyncServiceServer(g, s)
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		x.NoError(err)
+		t.Cleanup(g.Stop)
+		go func() { _ = g.Serve(l) }()
+
+		c := cmd.Config{Client: cmd.ClientConfig{
+			Addr: l.Addr().String(), Insecure: true,
+			Auth: cmd.ClientAuthConfig{Scheme: "bearer", Credential: credentialOf("rt_anything")},
+		}}
+		out, said := &bytes.Buffer{}, &bytes.Buffer{}
+		k := root(t, &c)
+		k.Writer, k.ErrWriter = out, said
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- k.Run(ctx, []string{"sync", "watch"}) }()
+
+		select {
+		case <-s.asked:
+		case err := <-done:
+			x.Fail("the command ended before it was interrupted", "%v", err)
+		}
+		cancel()
+
+		x.NoError(<-done)
+		x.Empty(said.String())
+		x.Empty(out.String())
 	})
 }

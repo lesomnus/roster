@@ -42,6 +42,14 @@ func newCmdSync(c *cmd.Config) *xli.Command {
 // newCmdSyncWatch prints one line per event: who, whose tenant, the word for
 // what moved, and the timestamps that are the actual message ([syncLine]).
 //
+// # It says when it listens
+//
+// On standard error, one line, when the response header arrives: the server
+// has subscribed this stream, so a change committed from then on is heard
+// (`sync.proto`). Without it an empty screen is a stream that has seen nothing
+// or one that was not there yet. It says nothing of any other follower, and a
+// stream that ended before its header says nothing at all.
+//
 // # It fails when the stream ends
 //
 // The same stance `pdcmd`'s `watch` takes, for the same reason: a watch has no
@@ -53,6 +61,8 @@ func newCmdSyncWatch(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "watch",
 		Brief: "hear it, one line per event, until interrupted",
+		Synop: "It writes `roster: listening` to standard error once the server has subscribed this stream: " +
+			"a change made after that line is heard, and one made before it may not be.",
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			if c.Client.Local || c.Client.Addr == "" {
@@ -65,6 +75,12 @@ func newCmdSyncWatch(c *cmd.Config) *xli.Command {
 				app.SyncWatchRequest_builder{}.Build())
 			if err != nil {
 				return err
+			}
+
+			// No header is a stream that ended before it listened, and `Recv`
+			// says how it ended.
+			if md, err := s.Header(); err == nil && md != nil {
+				fmt.Fprintln(cl.ErrWriter, "roster: listening")
 			}
 
 			for {
