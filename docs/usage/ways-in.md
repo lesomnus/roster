@@ -1445,7 +1445,10 @@ un-suspend anybody, and a suspension cannot lose a race with somebody editing a
 profile. `roster --as admin holder signs-in @newco/alice` is the read beside them: how
 somebody signs in, every key of theirs included, with no verifier anywhere in the answer. And
 `roster sync watch` is where a stop can be seen landing — one line per event,
-the same stream every app holds.
+the same stream every app holds. It writes `roster: listening` to standard error
+once the server has subscribed it: a change made after that line is heard, and
+one made before it may not be. The line is about this stream and says nothing of
+any app's.
 
 The same shape holds for every other overlay verb, so there is nothing a
 console can do that a terminal cannot: `roster holder reaches`, `holder search`, `tenant update`,
