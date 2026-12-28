@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: roster-hydra
+spec:
+  template:
+    spec:
+      containers:
+        - name: hydra
+          env:
+            - { name: URLS_LOGIN, value: "https://login.example.test/login" }
+            - { name: URLS_CONSENT, value: "https://login.example.test/consent" }
+            - { name: URLS_LOGOUT, value: "https://login.example.test/logout" }
+            - { name: URLS_POST_LOGOUT_REDIRECT, value: "https://login.example.test/signed-out" }
+            - { name: URLS_DEVICE_VERIFICATION, value: "https://login.example.test/device" }

@@ -200,6 +200,9 @@ jobs:
           node-version: 26
       - run: npm ci --prefix ts
 
+      - name: Check the rendered shared cluster example without contacting a cluster
+        run: ./scripts/check-shared-cluster.sh
+
       # The plugin above is still needed for pd gen --check --ts.
       - run: ./scripts/test.sh
         env:

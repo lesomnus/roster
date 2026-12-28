@@ -1,0 +1,19 @@
+# A site chooses these names and budgets. See README.md before using them.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: roster
+resources:
+  - ../../deploy
+  - ingress.yaml
+
+patches:
+  - path: server.yaml
+  - path: hydra.yaml
+
+# For envFrom on a separate account app. The base runs only the Login App.
+configMapGenerator:
+  - name: roster-account-limits
+    literals:
+      - ROSTER_ACCOUNT_LIMIT_ADDRESS_FROM=X-Real-IP
+      - ROSTER_ACCOUNT_LIMIT_ADDRESS_BURST=20
+      - ROSTER_ACCOUNT_LIMIT_ADDRESS_EVERY=3s
