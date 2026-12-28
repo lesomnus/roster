@@ -250,6 +250,44 @@ got=$(c -o "${page}" -w '%{http_code}' -H 'Authorization: Bearer rk_somebody-pas
 [ "$(saw x-auth-request-user)" = "${sub}" ] || die "a deployment's key changed who the session is: $(cat "${page}")"
 step "a session, and the app's own token" "it reaches the app; a key of roster's does not"
 
+# A cookie issued by the shared proxy names the same person at both
+# hosts. Keep it untouched while changing what that person may enter.
+if [ "${DOOR_OIDC:-}" = 1 ]; then
+	tenant="${SEED_CUSTOMER:-contoso}"
+	role="@${tenant}/wiki-entry"
+	as_operator() { roster --as "${SEED_OPERATOR:-admin}" "$@" >/dev/null; }
+	entry_denied() {
+		[ "${got}" = 403 ] && [ -z "$(answered location)" ] && [ -z "$(answered x-auth-request-user)" ] \
+			|| die "$1 expected a denial with no redirect or identity, got ${got}"
+	}
+	entry_allowed() {
+		[ "${got}" = 200 ] && [ "$(saw x-auth-request-user)" = "${sub}" ] \
+			|| die "$1 expected the signed-in holder, got ${got}"
+	}
+	ask "${WIKI}/controlled" -b "${jar}"
+	entry_denied "before the grant"
+	as_operator role add "${role}" "$(printf '{"app":{"slug":{"alias":"door","tenant":{"alias":"%s"}}},"methods":["/door.Wiki/Enter"]}' "${tenant}")"
+	printf '{"role":{"slug":{"alias":"wiki-entry","tenant":{"alias":"%s"}}},"holder":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}}}' \
+		"${tenant}" "${SEED_USER}" "${tenant}" | as_operator binding add -
+	ask "${WIKI}/controlled/page?view=1" -b "${jar}"
+	entry_allowed "the shared cookie at wiki"
+	ask "${NOTES}/" -b "${jar}"
+	entry_allowed "the same browser through the original proxy at notes"
+	ask "${NOTES}/controlled" -b "${jar}" -H "X-Forwarded-Host: ${wiki}"
+	entry_denied "the same cookie at notes"
+	ask "${WIKI}/controlled-more" -b "${jar}" -H 'X-Forwarded-Uri: /controlled'
+	entry_denied "a different path segment"
+	ask "${WIKI}/controlled" -H "${bearer}"
+	entry_allowed "the scoped key at wiki"
+	[ -z "$(saw authorization)" ] || die "the page received the key"
+	as_operator role narrow "${role}" '{"methods":["/door.Wiki/Enter"]}'
+	ask "${WIKI}/controlled" -b "${jar}"
+	entry_denied "the same cookie after grant removal"
+	ask "${WIKI}/controlled" -H "${bearer}"
+	entry_denied "the same key after grant removal"
+	step "one browser, two services" "only wiki, then neither by cookie or key"
+fi
+
 # 9. The same two hosts over TLS use Door itself as the OIDC client. One
 # replica starts the flow, the other handles the callback and logout. All
 # requests to the page go through Traefik and ask the first replica.

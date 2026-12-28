@@ -159,6 +159,7 @@ type Caller struct {
 	// [Callers.Subject], whose token says its own.
 	Expires time.Time
 
+	byKey bool     // true only for an introspected key
 	key   []string // what the key was narrowed to
 	whole bool     // there is no key to narrow them, or it narrows nothing
 	holds []string // what the person holds at the app, across the tenant
@@ -293,7 +294,7 @@ func (c *Callers) Subject(ctx context.Context, sub string, issued time.Time) (Ca
 
 // reaching is `v` with what its person holds at the app.
 func (c *Callers) reaching(ctx context.Context, v Caller) (Caller, error) {
-	holds, err := ask(ctx, c, c.reach, v.Holder, func() ([]string, error) { return c.roster.reaches(ctx, v.Holder) })
+	holds, err := ask(ctx, c, c.reach, v.Holder, func() ([]string, error) { return c.roster.reaches(ctx, v.Holder, "") })
 	if err != nil {
 		return Caller{}, err
 	}

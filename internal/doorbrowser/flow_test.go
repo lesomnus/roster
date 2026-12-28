@@ -48,6 +48,8 @@ type deployment struct {
 	site     doorbrowser.SiteConfig
 	postgres doorbrowser.Secret
 	standing atomic.Int32
+	services []door.Service
+	allowed  atomic.Bool
 }
 
 func deploy(t *testing.T) *deployment {
@@ -70,6 +72,10 @@ func deploy(t *testing.T) *deployment {
 		}
 	})
 	mux.HandleFunc("POST /roster.HolderService/Reaches", func(w http.ResponseWriter, r *http.Request) {
+		if d.allowed.Load() {
+			fmt.Fprint(w, `{"everywhere":["/door.Reports/Enter"]}`)
+			return
+		}
 		fmt.Fprint(w, `{"everywhere":[]}`)
 	})
 	mux.HandleFunc("POST /payday.TokenService/Introspect", func(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +99,7 @@ func (d *deployment) open(t *testing.T, others ...doorbrowser.SiteConfig) replic
 	s, err := doorbrowser.Open(t.Context(), append([]doorbrowser.SiteConfig{d.site}, others...), d.postgres, keys)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
-	p, err := door.New(door.Config{Keys: keys, App: "door", Account: "https://account.example.test", Browser: door.Browser{Sites: s.Sites}})
+	p, err := door.New(door.Config{Keys: keys, App: "door", Account: "https://account.example.test", Browser: door.Browser{Sites: s.Sites}, Services: d.services})
 	require.NoError(t, err)
 	return replica{public: s, private: p}
 }
@@ -224,6 +230,31 @@ func TestTheDoorCompletesLoginOnAnotherReplica(t *testing.T) {
 	refused := poll(after, host, c)
 	x.Equal(401, refused.Code)
 	x.Empty(refused.Header().Get("Location"))
+}
+
+// One site cookie can identify a holder at two paths. Grant changes
+// reach the service check even while the original session remains valid.
+func TestDoorChecksServiceEntryDuringAnExistingLogin(t *testing.T) {
+	d := deploy(t)
+	d.services = []door.Service{
+		{ID: "reports", Hosts: []string{host}, Permission: "/door.Reports/Enter"},
+		{ID: "admin", Hosts: []string{host}, Path: "/admin", Permission: "/door.Admin/Enter"},
+	}
+	d.allowed.Store(true)
+	a, b := d.open(t), d.open(t)
+	cookie := finish(t, b, d.begin(t, a, host))
+	require.Equal(t, http.StatusOK, poll(a, host, cookie).Code)
+	r := forward(host)
+	r.AddCookie(cookie)
+	r.Header.Set("X-Forwarded-Uri", "/admin/users")
+	denied := serve(a.private, r)
+	require.Equal(t, http.StatusForbidden, denied.Code)
+	require.Empty(t, denied.Header().Get("Location"))
+	d.allowed.Store(false)
+	require.Equal(t, http.StatusForbidden, poll(a, host, cookie).Code)
+	require.Equal(t, http.StatusForbidden, poll(b, host, cookie).Code)
+	d.allowed.Store(true)
+	require.Equal(t, http.StatusOK, poll(b, host, cookie).Code)
 }
 
 func TestARefusedFlowCannotMintADoorSession(t *testing.T) {

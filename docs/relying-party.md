@@ -387,7 +387,10 @@ somebody gets a redirect to a page it cannot use. **The door** checks a
 person's key and tells a script without one how to get one. For browsers,
 the door can keep asking the existing sign-in proxy as shown below, or
 [handle OIDC for selected sites](#browser-sign-in-at-the-door).
-See `door/door.go` and [operating.md](operating.md) § *One process, or six*.
+Either way it can [check entry to each service](#who-may-enter-each-service)
+before returning the person's ID. The flow below shows the default with no
+service policy. See `door/door.go` and [operating.md](operating.md) § *One
+process, or six*.
 
 For the delegated flow the rig runs three services beside `behind`. Traefik
 (`gate`) serves two sites, `door` runs `roster door serve` and `page` answers
@@ -444,23 +447,21 @@ roster: door's key is answered as @acme/door in acme.
 roster: door has no key yet: roster control key add --narrowed door.
 ```
 
-There is no `--serves`, since the door declares no method. The key is the
-deployment's one, answered in each tenant as the door's holder there; a tenant
-that runs a door of its own gives it a tenant's key on that holder instead, and
-says no `door.tenant` ([apps.md](apps.md) § *Installing one: `roster app
-install`*). Either goes to `door.key` as a `${file:…}` value
+This installation omits `--serves`. The deployment key is answered in each
+tenant as the door's holder there. A tenant that runs a door of its own
+gives it a tenant key on that holder and omits `door.tenant`
+([installing an app](apps.md#installing-one-roster-app-install)).
+Either key goes to `door.key` as a `${file:…}` value
 ([operating.md](operating.md) § *One process, or six*).
 
 The account front door that `door.account` names has to offer a terminal's
 sign-in, `account.terminal`, which is off unless it is said: that is where a key
 is asked for and where its person says yes to it.
 
-**Everybody of the tenant may have a key for it**, as everybody may sign in. The
-key allows nothing and says who its person is, so there is no role to bind
-(`TestInstallingTheDoorLeavesNothingToBind`), and what that person may do behind
-the door is the app's to say, as it is for a browser. A tenant that wants only
-some of its people to pass does not do it with the key: the app behind decides
-what somebody may do, or the proxy routes only what it should.
+**Everybody of the tenant may have a key for it.** A key can name its person
+without granting a single method (`TestInstallingTheDoorLeavesNothingToBind`).
+With `door.services` omitted, the app behind the door decides what the person
+may do, just as it does for a browser.
 
 **What holds a key** is three things:
 
@@ -489,6 +490,109 @@ key 01a2b1e3-aa00-8c7b-bd0e-01e586c98480 for @acme/nightly, for @acme/door, allo
 
 It says both, since a key with no scope is good at no host and one with no end is
 not taken. At the box it writes what `ApiKeyService/Issue` makes over the wire.
+
+### Who may enter each service
+
+When several services share a sign-in proxy, one cookie can identify the
+same person at all of them. Set `door.services` to require an entry
+permission for each request. This also applies to the door's own OIDC
+sessions and to keys. The services can use the verified identity without
+calling roster themselves.
+
+Here Erin can open the wiki under either name. The same cookie gets a
+`403` at payroll unless she also holds its permission.
+
+```yaml
+door:
+  addr: :4181
+  connect: https://roster.example.com
+  key: ${file:/run/roster-door/door.key}
+  tenant: acme
+  app: door
+  account: https://account.example.com
+  browser:
+    auth: http://oauth2-proxy:4180/oauth2/auth
+    sign_in: https://auth.example.com/oauth2/start?rd={url}
+  services:
+    - id: wiki
+      hosts: [wiki.example.com, docs.example.com]
+      permission: /door.Wiki/Enter
+    - id: payroll
+      hosts: [staff.example.com]
+      path: /payroll
+      permission: /door.Payroll/Enter
+```
+
+**Grant entry.** Each `permission` names one concrete method in an app's
+roles. The door can check a permission such as `/door.Wiki/Enter` without
+serving an RPC of that name. By default the app is the door. After the
+installation above, the operator can grant Erin entry at the box.
+
+```sh
+roster --as admin role add @acme/wiki-entry \
+  '{"app":{"slug":{"alias":"door","tenant":{"alias":"acme"}}},"methods":["/door.Wiki/Enter"]}'
+echo '{"role":{"slug":{"alias":"wiki-entry","tenant":{"alias":"acme"}}},
+       "holder":{"slug":{"alias":"erin","tenant":{"alias":"acme"}}}}' \
+  | roster --as admin binding add -
+```
+
+To grant entry to a [group of the same app](usage/permissions.md#a-group),
+use `group` in place of `holder` in the binding. A member gets entry through
+the role. Membership alone grants nothing. The door checks the tenant-wide
+permissions in `HolderService/Reaches` (`everywhere`). A binding confined to
+a roster site cannot grant entry across the tenant.
+
+**Reuse an app's existing roles.** For a service backed by an existing
+roster app, set `app` on that service to the app holder's UUID and
+`permission` to its entry permission. In addition to `Reaches`, give the
+door's holder `/roster.BindingService/List`
+[for that app](apps.md#an-apps-administrators) so it may ask about those
+roles. The top-level `door.app` still identifies the app the key is for.
+
+**Match the request.** Give each service a stable, distinct `id` written as
+one HTTP token. List aliases together as lowercase hostnames without ports
+or trailing dots. The door ignores host case, a final dot and the numeric
+port when matching.
+A missing `path` covers the host. The longest matching path wins at segment
+boundaries, so `/payroll` includes `/payroll/march` and excludes
+`/payroll-old`. The query never selects a service. Send a single URI.
+A literal comma followed by a slash anywhere in it can also represent
+joined headers, so encode such a comma as `%2C` in a query. An empty list,
+duplicate IDs or a repeated host and path pair fail at startup.
+Include every protected route
+before enabling this policy. An unmapped route gets `403`.
+
+Keep `door.addr` private to the reverse proxy. Have it replace client-supplied
+`X-Forwarded-Host`, `X-Forwarded-Method`, `X-Forwarded-Proto` and
+`X-Forwarded-Uri` with one value each. Send the original path and query
+before any prefix rewrite. The door refuses paths with repeated slashes,
+dot segments or encoded separators. Keep the
+[header replacement rules below](#what-the-proxy-is-told).
+A delegated sign-in proxy must return exactly one `X-Auth-Request-User`
+containing the holder's canonical UUID. With service checks enabled the
+door supplies identity headers from `door.headers` just as it does for a
+key. Check any app that relies on the proxy's extra headers, such as groups,
+before switching.
+
+**Keys and revocation.** A key must still be unexpired and cover the actual
+host and HTTP method. A key scoped to the wiki's first host cannot reach its
+alias. The key's holder must have entry, including a job or robot using its
+own key. A person's `rt_` key is checked as its holder, even when obtained
+by a script on their behalf. A restricted door refuses a deployment key
+(`rk_`) or delegation (`rd_`) even beside a valid cookie. If the key names
+methods, one must cover the permission at the door itself. Omit `app` for
+that case. Any explicit app UUID is refused for such a key.
+
+The door asks roster for the current grant on every check. Once the last
+binding granting entry is gone, the next check refuses entry even with the
+same cookie. Roster also checks suspension and tenant closure in this query.
+The external proxy remains responsible for ending its browser sessions.
+Allow up to 30 seconds for cached key and account checks (`bearer.Ttl`).
+A caller needing authentication gets a
+`401` or a browser sign-in. A signed-in caller without permission gets a
+`403` without another login. Failure to check the grant or to identify the
+holder in a successful proxy response gets a `503`. The door logs the
+service ID and HTTP status for each decision.
 
 ### What the proxy is told
 
@@ -542,10 +646,11 @@ the door.
 `_` as `-`. Without the option all four reached the page, whatever was in the
 list. Traefik has it from v3.7.12, and its default is to keep them.
 
-**`trustForwardHeader: false`** is what the door's two questions rest on: which
-host, and which method. A client's `X-Forwarded-Method: GET` on a `POST` must not
-reach the door. Traefik's entry point has a setting of its own for whether such
-headers are believed, and this is what a `POST` with a key that only reads was
+**`trustForwardHeader: false`** makes the proxy supply the host, method,
+scheme and original request URI the door checks. A client's
+`X-Forwarded-Method: GET` on a `POST` must never reach the door. Traefik's
+entry point has a setting of its own for whether such headers are believed,
+and this is what a `POST` with a key that only reads was
 answered under each:
 
 | the entry point | `trustForwardHeader: false` | `trustForwardHeader: true` |
@@ -568,20 +673,17 @@ that the forwarded scheme matches the registered origin.
 or a redirect. The door sends a browser to sign in itself, and such a middleware
 would rewrite what a script is told.
 
-For a proxy that is not Traefik, the same in words:
+Apply the same rules to any reverse proxy.
 
-- its forward-auth asks the door, at any path, about every request to the site;
-- the host and the method asked about are the proxy's own words, in
-  `X-Forwarded-Host` and `X-Forwarded-Method`, and what a client wrote in them is
-  dropped;
-- every identity header, and `Authorization`, is replaced with the door's answer,
-  and removed where the answer has none;
-- a header whose name differs from one of those only by `_`, `.` or the like
-  never reaches the app;
-- a `401`, a `403` and a `302` of the door's are answered to the caller as they
-  are, and nothing on the route turns one into something else;
-- `door.addr` is open to the proxy alone, since whoever reaches it directly
-  writes the two headers themselves.
+- Ask the door about every request to the protected service.
+- Set `X-Forwarded-Host`, `X-Forwarded-Method`, `X-Forwarded-Proto` and
+  `X-Forwarded-Uri` at the proxy, replacing values supplied by the client.
+- Replace every identity header and `Authorization` with the door's answer.
+  Remove each header where the answer has none.
+- Drop header names differing from those only by `_`, `.` or the like.
+- Return the door's `401`, `403`, `503` and `302` to the caller unchanged.
+- Open `door.addr` to the proxy alone. Whoever reaches it directly can
+  write the forwarded headers themselves.
 
 And the sign-in proxy, which is now asked about other hosts than its own, is told
 three things (`behind` in `compose.yaml`): its cookie is for the domain the sites
@@ -790,6 +892,10 @@ themselves, so what they hold is the door, given a proxy that does as it is told
   `X-Forwarded-…` says;
 - a browser that signed in is back at the address it asked for, query and all,
   as the same person the key was.
+
+With the service policy enabled, the walk presents a single proxy cookie
+at two services. It checks that the person may enter only the wiki, removes
+that grant and checks that the same cookie and key are both refused.
 
 The HTTPS routes in `docker/door-oidc.yaml` start a login on one replica
 and send the callback to the other. The wiki uses an encrypted cookie and

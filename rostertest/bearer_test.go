@@ -491,7 +491,7 @@ func TestEachFieldATokenCheckReadsIsAFieldOfRosters(t *testing.T) {
 
 	for name, m := range messages {
 		for _, f := range m.fields.List {
-			json := reflect.StructTag(strings.Trim(f.Tag.Value, "`")).Get("json")
+			json, _, _ := strings.Cut(reflect.StructTag(strings.Trim(f.Tag.Value, "`")).Get("json"), ",")
 			at := fmt.Sprintf("%s.%s", name, f.Names[0].Name)
 			fd := m.d.Fields().ByJSONName(json)
 			x.NotNil(fd, "%s: %s has no field written %q", at, m.d.FullName(), json)

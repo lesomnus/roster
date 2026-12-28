@@ -48,6 +48,7 @@ type (
 	// roster.HolderReachesRequest
 	reachesRequest struct {
 		Ref holderRef `json:"ref"`
+		App holderRef `json:"app,omitzero"`
 	}
 
 	// roster.HolderReachesResponse
@@ -141,20 +142,27 @@ func (r roster) introspect(ctx context.Context, token string) (Caller, error) {
 		Credential: formatId(v.CredentialId),
 		Scope:      v.Scope,
 		Expires:    v.DateExpired,
+		byKey:      true,
 		key:        v.Grant.Actions,
 		whole:      v.Grant.AnyAction,
 	}, nil
 }
 
-func (r roster) reaches(ctx context.Context, holder string) ([]string, error) {
+func (r roster) reaches(ctx context.Context, holder, app string) ([]string, error) {
 	id, err := parseId(holder)
 	if err != nil {
 		return nil, failed(ctx, err)
 	}
-	// Asked as the app, and naming none, so the answer is of the app's own
-	// roles. `methods` beside it is not read: it counts a role held at one site,
-	// which an app that does not narrow by sites would hand everywhere.
-	v, err := call[reachesResponse](ctx, r, reaches, reachesRequest{Ref: holderRef{Id: id}})
+	req := reachesRequest{Ref: holderRef{Id: id}}
+	if app != "" {
+		req.App.Id, err = parseId(app)
+		if err != nil {
+			return nil, failed(ctx, err)
+		}
+	}
+	// An omitted app asks about the caller's own roles. In either case only
+	// everywhere applies. Methods includes roles held at a single site.
+	v, err := call[reachesResponse](ctx, r, reaches, req)
 
 	return v.Everywhere, err
 }
