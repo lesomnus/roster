@@ -49,8 +49,14 @@ test('at a console, an SVG is kept as a banner, drawn from its route with the po
 	const img = banner.locator('img')
 
 	let chooser = page.waitForEvent('filechooser')
-	await banner.getByRole('button', { name: 'add a banner', exact: true }).click()
+	const manage = page.getByRole('button', { name: 'Manage profile images' })
+	const upload = page.getByRole('button', { name: 'Upload banner' })
+	const editor = page.getByRole('dialog', { name: 'Edit banner' })
+	const save = editor.getByRole('button', { name: 'Save' })
+	await manage.click()
+	await upload.click()
 	await (await chooser).setFiles({ name: 'mark.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(drawing) })
+	await save.click()
 	await expect(img).toHaveAttribute('src', /\/banners\/[0-9a-f-]{36}\?v=sha256%3A[0-9a-f]{64}$/)
 	await expect.poll(() => drawn(img)).toBe(300)
 	const at = new URL((await img.getAttribute('src'))!, page.url()).href
@@ -80,10 +86,19 @@ test('at a console, an SVG is kept as a banner, drawn from its route with the po
 	expect(again.headers()['content-security-policy']).toBe(policy)
 	expect(await again.text()).toContain('rotate(90)')
 
+	// Reopen the server-side crop, then reset to the full vector original.
+	await manage.click()
+	await page.getByRole('button', { name: 'Edit banner' }).click()
+	await expect(editor.getByRole('slider', { name: 'Rotate' })).toHaveValue('90')
+	await editor.getByRole('button', { name: 'Reset' }).click()
+	await save.click()
+	await expect.poll(() => drawn(img)).toBe(300)
+
 	// One that runs is refused, and the finding is shown.
 	chooser = page.waitForEvent('filechooser')
-	await banner.getByRole('button', { name: 'another', exact: true }).click()
+	await upload.click()
 	await (await chooser).setFiles({ name: 'runs.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(running) })
+	await save.click()
 	await expect(page.getByRole('alert').filter({ hasText: 'line 2: a <script> element, which runs' })).toBeVisible()
-	await expect.poll(() => drawn(img)).toBe(100)
+	await expect.poll(() => drawn(img)).toBe(300)
 })

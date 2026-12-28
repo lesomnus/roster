@@ -1,3 +1,4 @@
+import { tenantConsole } from './runtime.js'
 import { EraseIcon } from '@lesomnus/nox/icons/semantic'
 import type { SiteFilter } from './site-filter.js'
 import { column } from '#lib/list-columns.js'
@@ -133,7 +134,7 @@ function ConnectionFields({ row, draft }: { row?: Connection; draft?: Connection
 		<Input name="client_id" label="Client ID" defaultValue={row?.clientId} required />
 		<Input name="scopes" label="Scopes beyond openid" defaultValue={row?.scopes.join(' ') ?? draft?.scopes} />
 		<SecretField label="Client secret" secretRef={row?.secretRef ?? ''} />
-		<Input name="secret_ref" label="Secret reference" placeholder="env:NAME, or a secret typed above" defaultValue={named(row)} />
+		{!tenantConsole && <Input name="secret_ref" label="Secret reference" placeholder="env:NAME, or a secret typed above" defaultValue={named(row)} />}
 		<Picker name="subject_claim" label="Subject claim" initial={row?.subjectClaim ?? draft?.subjectClaim ?? ''}
 			options={[{ value: '', label: 'sub' }, { value: 'oid', label: 'oid (Entra)' }]} />
 		<Input name="desc" label="Description" defaultValue={row?.desc} />
@@ -154,7 +155,7 @@ function connectionFields(data: FormData, row?: Connection) {
 	const secretRef = read(data, 'secret_ref')
 	return {
 		issuer: read(data, 'issuer'), clientId: read(data, 'client_id'), scopes: words(data, 'scopes'),
-		...secretOf(data), ...(row !== undefined && secretRef === named(row) ? {} : { secretRef }),
+		...secretOf(data), ...(tenantConsole || (row !== undefined && secretRef === named(row)) ? {} : { secretRef }),
 		subjectClaim: read(data, 'subject_claim'), desc: read(data, 'desc'),
 	}
 }
@@ -287,7 +288,7 @@ function RoleSitePicker({ tenant, may }: { tenant: Uint8Array; may: May }): Reac
 	]} /></>
 }
 
-type RoleDetailScope = { tenant: Uint8Array; tenantAlias: string; may: May; titleTarget: HTMLElement | null }
+type RoleDetailScope = { tenant: Uint8Array; tenantAlias: string | null; may: May; titleTarget: HTMLElement | null }
 
 export function RoleDetailPage({ id, ...scope }: RoleDetailScope & { id: string }): ReactNode {
 	const role = bytesOf(id)
@@ -317,7 +318,7 @@ function RoleDetailContent({ id, tenant, tenantAlias, may, titleTarget }: RoleDe
 	</>
 }
 
-function BindingEntity({ binding, tenantAlias, may }: { binding: Binding; tenantAlias: string; may: May }): ReactNode {
+function BindingEntity({ binding, tenantAlias, may }: { binding: Binding; tenantAlias: string | null; may: May }): ReactNode {
 	const edge = binding.group ?? binding.holder
 	const kind = binding.group === undefined ? 'Holder' : 'Group'
 	const entity = useRow<NonNullable<typeof edge>>(`roster.${kind}`, edge?.id) ?? edge
@@ -326,7 +327,7 @@ function BindingEntity({ binding, tenantAlias, may }: { binding: Binding; tenant
 	const id = uuid(entity.id)
 	const name = entity.name || entity.alias || id.slice(0, 8)
 	const target = kind === 'Holder' ? entity.alias : id
-	if (!target || !may(`/roster.${kind}Service/List`)) return <span>{kind} {name}</span>
+	if (!target || (tenantAlias === null && kind === 'Group') || !may(`/roster.${kind}Service/List`)) return <span>{kind} {name}</span>
 
 	const icon = entity.$typeName === 'roster.Holder'
 		? <HolderAvatar holder={entity} may={may} label="Holder" />
@@ -334,11 +335,11 @@ function BindingEntity({ binding, tenantAlias, may }: { binding: Binding; tenant
 			strokeLinecap="round" strokeLinejoin="round" role="img" aria-label={kind}>
 			<path d="M3 8h7l2 3h9v10H3zM3 8V4h7l2 3h9v4" />
 		</svg>
-	return <AliasNameLink {...adminRowLink(adminPath(kind === 'Holder' ? 'holders' : 'groups', tenantAlias, target))}
+	return <AliasNameLink {...adminRowLink(adminPath(tenantAlias === null ? 'operators' : kind === 'Holder' ? 'holders' : 'groups', tenantAlias, target))}
 		name={name} alias={entity.name ? entity.alias : ''} icon={icon} arrow="up-right" />
 }
 
-function RoleDetails({ role, tenant, tenantAlias, may }: { role: Role; tenant: Uint8Array; tenantAlias: string; may: May }): ReactNode {
+function RoleDetails({ role, tenant, tenantAlias, may }: { role: Role; tenant: Uint8Array; tenantAlias: string | null; may: May }): ReactNode {
 	const widen = useCall(RoleService.method.widen)
 	const narrow = useCall(RoleService.method.narrow)
 	const [error, setError] = useState<{ anchor: HTMLElement; message: string }>()
@@ -406,15 +407,15 @@ function RoleDetails({ role, tenant, tenantAlias, may }: { role: Role; tenant: U
 	</SectionGroup>
 }
 
-export function RolesDirectory({ tenant, tenantAlias, may, siteFilter, ...controls }: Scope & { tenantAlias: string; siteFilter: SiteFilter }): ReactNode {
+export function RolesDirectory({ tenant, tenantAlias, may, siteFilter, ...controls }: Scope & { tenantAlias: string | null; siteFilter: SiteFilter }): ReactNode {
 	const add = useCall(RoleService.method.add)
 	const erase = useCall(RoleService.method.erase)
-	const siteTenant = may('/roster.SiteService/List') ? tenantAlias : undefined
+	const siteTenant = may('/roster.SiteService/List') ? tenantAlias ?? undefined : undefined
 	return <Directory {...controls} label="Roles" singular="Role" method={RoleService.method.list}
 		include={siteFilter.includes} input={(after) => ({ filters: siteFilter.filters, after, reverse: true, select: { alias: true, name: true, desc: true, methods: true,
 			dateCreated: true, site: { alias: true, name: true } } })}
 		name={({ name, alias }) => ({ name, alias })}
-		link={(row) => ({ ...adminRowLink(adminPath('roles', tenantAlias, uuid(row.id))), emptyName: '-' })}
+		link={(row) => ({ ...adminRowLink(adminPath(tenantAlias === null ? 'operatorRoles' : 'roles', tenantAlias, uuid(row.id))), emptyName: '-' })}
 		match={({ name, alias, desc, methods }) => `${name} ${alias} ${desc} ${methods.join(' ')}`} columns={[
 			{ ...column.site, header: siteFilter.header, onFilter: siteFilter.onFilter, width: 168, cell: ({ site }) => <SiteLabel id={site?.id} tenantAlias={siteTenant} /> },
 			{ ...column.methods, cell: ({ methods }) => <span className="directory-method-summary">

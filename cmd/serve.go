@@ -843,7 +843,26 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 		return nil, err
 	}
 
-	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, core.On(drv, Locking(client)), core.WithBreached(core.Breached(leaked)), core.WithKeyring(keyring), core.WithPrefix(prefix), core.WithLockout(lockout), core.WithPassword(password), core.WithBadge(badge), core.WithProving(c.Host.Asking()), core.WithRestoreWithin(c.Tenant.RestoreWithin), core.WithDelegationLife(c.Delegation.Life), core.WithAssets(assets), core.WithErase(erasing(client, assets))), core.SelfBuild(), pd.AuditBuild(), pd.GateBuild(pd.GateAssets(assets)))
+	walledOptions := []core.Option{
+		core.On(drv, Locking(client)),
+		core.WithBreached(core.Breached(leaked)),
+		core.WithKeyring(keyring),
+		core.WithPrefix(prefix),
+		core.WithLockout(lockout),
+		core.WithPassword(password),
+		core.WithBadge(badge),
+		core.WithProving(c.Host.Asking()),
+		core.WithRestoreWithin(c.Tenant.RestoreWithin),
+		core.WithDelegationLife(c.Delegation.Life),
+		core.WithAssets(assets),
+		core.WithErase(erasing(client, assets)),
+	}
+	if prefix == keys.PrefixDeployment {
+		// Manage operator sessions in this plane's own store. Keep the
+		// control wall and gate, including the caller's holder scope.
+		walledOptions = append(walledOptions, core.WithSessionEnd(session.New(client, content).EndForHolder))
+	}
+	stacked, err := app.Build(walled.WithWatch(w), core.Build(rules, walledOptions...), core.SelfBuild(), pd.AuditBuild(), pd.GateBuild(pd.GateAssets(assets)))
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -2062,7 +2081,7 @@ func (s *Server) Serve(ctx context.Context, c Config, l net.Listener) error {
 		return err
 	}
 
-	stopAdminHttp, err := s.serveAdminHttp(ctx, c, admin)
+	stopAdminHttp, err := s.serveAdminHttp(ctx, c, admin, control)
 	if err != nil {
 		return err
 	}
@@ -2736,10 +2755,21 @@ func (s *Server) ControlHttp(ctx context.Context, c Config, g *grpc.Server) (*we
 // the browser needs on reload. What the files are served with is [Page]'s,
 // which is where what a browser may keep of them is decided.
 func ConsoleMount(c ConsoleConfig) func(*web.Mux) {
+	return consoleMount(c, "tenant")
+}
+
+// Each listener serves the same immutable bundle. The mode only selects
+// the UI. Authentication and authorization stay on the listener.
+func consoleMount(c ConsoleConfig, mode string) func(*web.Mux) {
 	return func(m *web.Mux) {
 		if c.Dir == "" {
 			return
 		}
+		m.Handle("GET /console-config.json", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
+			fmt.Fprintf(w, `{"mode":%q}`, mode)
+		}))
 		page := Page(c.Dir)
 		m.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			at := filepath.Join(c.Dir, filepath.FromSlash(strings.TrimPrefix(r.URL.Path, "/")))
@@ -2764,16 +2794,40 @@ func ConsoleMount(c ConsoleConfig) func(*web.Mux) {
 // console cannot reach -- and until this, the only transcoder was in front of
 // the **data plane**, where an operator's session names nobody. The admin console
 // could sign in and then had nothing to call.
-//
-// A second listener rather than a route on the first, because both servers
-// register `roster.HolderService` and a transcoder routes by the method's own
-// path. There is nowhere to put a prefix that the name does not already occupy.
-func (s *Server) serveAdminHttp(ctx context.Context, c Config, g *grpc.Server) (func(context.Context), error) {
+func (s *Server) serveAdminHttp(ctx context.Context, c Config, g, control *grpc.Server) (func(context.Context), error) {
 	if g == nil {
 		return func(context.Context) {}, nil
 	}
-
-	return s.http(ctx, "admin.http", c.Admin.Http, func() (*web.Mux, error) { return s.AdminHttp(ctx, c, g) })
+	return s.http(ctx, "admin.http", c.Admin.Http, func() (*web.Mux, error) {
+		h, err := s.AdminHttp(ctx, c, g)
+		if err != nil || control == nil || !c.Admin.Http.AllowWeb {
+			return h, err
+		}
+		// Reuse the control server's session, wall, policy and audit chain.
+		// Only the console's RPCs are mounted, never the control HTTP mux
+		// (which can also serve diagnostics) or a second sign-in endpoint.
+		rpc, err := web.Transcode(control, web.WithMaxRecvMsgSize(c.Control.MaxRecvMsgSize))
+		if err != nil {
+			return nil, err
+		}
+		// Deployment keys belong on the control listener. The browser
+		// mounts below accept only the operator session credential.
+		stripped := http.StripPrefix("/control", rpc)
+		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Cookie") == "" || len(r.Header.Values("Authorization")) != 0 {
+				http.Error(w, "operator session required", http.StatusUnauthorized)
+				return
+			}
+			stripped.ServeHTTP(w, r)
+		})
+		for _, service := range []string{
+			"Holder", "Credential", "ApiKey", "Identity", "Email", "Phone", "Role", "Binding",
+			"Group", "GroupMembership", "Site", "Audit", "Sync",
+		} {
+			h.Handle("POST /control/roster."+service+"Service/", handler)
+		}
+		return h, nil
+	})
 }
 
 // AdminHttp is what `admin.http` serves: the admin port's `g` to a browser,
@@ -2793,7 +2847,7 @@ func (s *Server) AdminHttp(ctx context.Context, c Config, g *grpc.Server) (*web.
 	if err := mountBanners(h, banners(ctx, s.adminUnary, s.adminServed.Holder()), "admin.console.dir", c.Admin.Console.Dir); err != nil {
 		return nil, err
 	}
-	ConsoleMount(c.Admin.Console)(h)
+	consoleMount(c.Admin.Console, "operator")(h)
 
 	return h, nil
 }

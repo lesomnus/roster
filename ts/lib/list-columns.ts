@@ -12,6 +12,15 @@ export const column = {
 	joined: { field: 'Joined', width: 160 },
 }
 
+export const operatorColumns = {
+	name: { ...column.name, width: 176 },
+	email: { ...column.email, width: 156 },
+	created: { ...column.created, width: 136 },
+	status: { field: 'Status', width: 96 },
+	auth: { field: 'Credentials', width: 136 },
+	roles: { field: 'Direct roles', width: 144 },
+}
+
 export const auditColumns = [
 	{ field: 'Created', width: 196 },
 	{ field: 'Actor', width: 168 },

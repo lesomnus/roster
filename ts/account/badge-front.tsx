@@ -1,3 +1,4 @@
+import { ProfileImage } from '#lib/profile-image.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { clone, create } from '@bufbuild/protobuf'
 import { useCall } from '@lesomnus/payday/react'
@@ -26,7 +27,6 @@ export function BadgeFront({ identity, holder, mayUpdate, mayPortray, provisione
 	const [editing, setEditing] = useState(false)
 	const [draft, setDraft] = useState('')
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
-	const [failedPortrait, setFailedPortrait] = useState<string | null>(null)
 	const pending = update.state === 'pending' || portray.state === 'pending'
 	const editable = mayUpdate && holder !== undefined
 	const photoEditable = mayPortray && holder !== undefined
@@ -81,9 +81,7 @@ export function BadgeFront({ identity, holder, mayUpdate, mayPortray, provisione
 		<Form columns={1} className="badge-print" onSubmit={e => { e.preventDefault(); if (!composing.current) save() }}>
 			<div className="badge-portrait">
 				<button type="button" className="badge-photo" aria-label="Change employee ID photo" disabled={!photoEditable || pending || editing} onClick={() => file.current?.click()}>
-					{identity.portrait === undefined || failedPortrait === identity.portrait
-						? <span className="badge-initials">{identity.name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0] ?? '').join('').toLocaleUpperCase()}</span>
-						: <img src={identity.portrait} alt={`${identity.name}'s portrait`} onError={() => setFailedPortrait(identity.portrait ?? null)} />}
+					<ProfileImage id={identity.id} src={identity.portrait} />
 					{photoEditable && <span className="badge-photo-caption">Change photo</span>}
 				</button>
 				{photoEditable && identity.portrait !== undefined && <button type="button" className="badge-photo-remove" aria-label="Remove employee ID photo" disabled={pending || editing} onClick={() => keep(new Uint8Array())}>Remove</button>}

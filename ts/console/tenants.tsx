@@ -1,8 +1,8 @@
 import { column } from '#lib/list-columns.js'
 import { ListTime } from '#lib/list-time.js'
 import { PageSkeleton } from './page-skeleton.js'
-import { Button, SectionGroup } from '@lesomnus/nox'
-import { Form, Input } from '#lib/presentation.js'
+import { Button, Card, CardActions, Dialog, ScrollArea, SectionGroup } from '@lesomnus/nox'
+import { ErrorPopover, Form, Input } from '#lib/presentation.js'
 /**
  * The tenants screen -- the ones this deployment serves, and one of them
  * selected.
@@ -57,9 +57,8 @@ import { Form, Input } from '#lib/presentation.js'
  * @module
  */
 
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { Transport } from '@connectrpc/connect'
-import { ScrollArea } from '@lesomnus/nox'
 
 import { Provider, useCall, useQuery } from '@lesomnus/payday/react'
 import type { App } from '@lesomnus/payday/react'
@@ -71,6 +70,8 @@ import type { Writes } from '#lib/client.js'
 // payday's panel, where this build has one; see `devtools.tsx`.
 import { Devtools } from '#lib/devtools.js'
 import { entities } from '#gen/entities.js'
+import { HostClaims } from '#lib/tenant/hosts.js'
+import { tenantConsole } from './runtime.js'
 import { AccessDirectory } from './records.js'
 import { TrailDirectory } from './trail.js'
 import { GroupDetails } from './groups.js'
@@ -82,7 +83,6 @@ import { AppsDirectory, GroupsDirectory, RoleDetailPage, RolesDirectory, TenantD
 // well as the screen named for it, and the message is the one of the two that is
 // this file's own business.
 import { Tenant as TenantScreen } from '#lib/tenant/tenant.js'
-import { Sheet } from '#lib/ui.js'
 import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
 import { bytesOf, uuid } from '#lib/tenant/parts.js'
@@ -165,7 +165,7 @@ export function Chosen(props: {
 }
 
 /** Screens is [Chosen] once it is under the store, so it may read. */
-function Screens(props: {
+type ScreenProps = {
 	writes: Writes
 	may: (method: string) => boolean
 	alias: string
@@ -173,7 +173,9 @@ function Screens(props: {
 	who: string | null
 	listControls: HolderListControls
 	detailTitleTarget: HTMLElement | null
-}): React.ReactNode {
+}
+
+function Screens(props: ScreenProps): React.ReactNode {
 	// By alias, which is what the address carries and what `TenantRef` takes -- a
 	// tenant is not inside anything, so its reference is the alias itself and not
 	// a slug. Through the admin listener like every other read here, so there is
@@ -186,50 +188,53 @@ function Screens(props: {
 		titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />
 	if (v.state === 'error') return <Failed at={v.error} />
 
-	// A row rather than an identifier, because that is what `ts/lib/tenant/`
-	// takes: it filters by the tenant it was handed, which on this listener is the
-	// whole of the narrowing.
-	const tenant = v.data
+	return v.data && <TenantPages {...props} tenant={v.data} />
+}
 
+// Both entry points supply the scope. The tenant console already knows
+// its identifier from Me.Get even when Tenant.Get is unavailable.
+export function TenantPages(props: ScreenProps & { tenant: { id: Uint8Array } }): React.ReactNode {
+	const { tenant } = props
 	return (
 		<>
-			{props.at === 'tenant' && tenant !== undefined && <ScrollArea key={props.alias} className="tenant-detail-scroll"
+			{props.at === 'tenant' && <ScrollArea key={props.alias} className="tenant-detail-scroll"
 				contentClassName="tenant-detail-content" scrollbarLabel="Scroll tenant settings" scrollbarOffset={3}>
 				<SectionGroup className="tenant-detail-columns" columns="2fr 3fr" collapseAt={1030}>
-					<TenantScreen tenant={tenant} may={props.may} overview />
+					{props.may('/roster.TenantService/Get') && <TenantScreen tenant={tenant} may={props.may} overview />}
 					<TenantDomains tenant={tenant.id} may={props.may} />
 				</SectionGroup>
+				{tenantConsole && props.may('/roster.HostProofService/List') && <HostClaims tenant={tenant.id} may={props.may} />}
 			</ScrollArea>}
-			{props.at === 'holders' && tenant !== undefined && (props.who === null
+			{props.at === 'holders' && (props.who === null
 				? <HolderList key={props.alias} tenant={tenant.id} alias={props.alias} writes={props.writes}
 					may={props.may} {...props.listControls} />
 				: <HolderDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} alias={props.alias} writes={props.writes}
 					may={props.may} who={props.who} listFilter={props.listControls.filter} />)}
-			{props.at === 'apps' && tenant !== undefined && <AppsDirectory key={props.alias} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}
-			{props.at === 'sites' && tenant !== undefined && (props.who === null
+			{props.at === 'apps' && <AppsDirectory key={props.alias} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}
+			{props.at === 'sites' && (props.who === null
 				? <SiteList key={props.alias} tenant={tenant.id} alias={props.alias} may={props.may} {...props.listControls} />
 				: <SiteDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} alias={props.alias} site={props.who} may={props.may} titleTarget={props.detailTitleTarget} />)}
-			{props.at === 'teams' && tenant !== undefined && (props.who === null
+			{props.at === 'teams' && (props.who === null
 				? <SiteFilteredList key={props.alias} tenant={tenant.id} may={props.may}>
 					{siteFilter => <TeamList siteFilter={siteFilter} tenant={tenant.id} alias={props.alias} may={props.may} {...props.listControls} />}
 				</SiteFilteredList>
 				: <TeamDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who} may={props.may}
 					titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />)}
-			{props.at === 'groups' && tenant !== undefined && (props.who === null
+			{props.at === 'groups' && (props.who === null
 				? <SiteFilteredList key={props.alias} tenant={tenant.id} may={props.may}>
 					{siteFilter => <GroupsDirectory siteFilter={siteFilter} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}
 				</SiteFilteredList>
 				: <GroupDetails key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who} may={props.may}
 					titleTarget={props.detailTitleTarget} actionTarget={props.listControls.actionTarget} />)}
-			{props.at === 'roles' && tenant !== undefined && (props.who === null
+			{props.at === 'roles' && (props.who === null
 				? <SiteFilteredList key={props.alias} tenant={tenant.id} may={props.may}>
 					{siteFilter => <RolesDirectory siteFilter={siteFilter} tenant={tenant.id} tenantAlias={props.alias} may={props.may} {...props.listControls} />}
 				</SiteFilteredList>
 				: <RoleDetailPage key={`${props.alias}/${props.who}`} tenant={tenant.id} tenantAlias={props.alias} id={props.who}
 					may={props.may} titleTarget={props.detailTitleTarget} />)}
-			{props.at === 'access' && tenant !== undefined && props.may('/roster.AccessService/List') &&
+			{props.at === 'access' && props.may('/roster.AccessService/List') &&
 				<AccessDirectory tenantAlias={props.alias} may={props.may} key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
-			{props.at === 'trail' && tenant !== undefined && <TrailDirectory tenantAlias={props.alias} may={props.may} key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
+			{props.at === 'trail' && <TrailDirectory tenantAlias={props.alias} may={props.may} key={props.alias} tenant={tenant.id} filter={props.listControls.filter} />}
 		</>
 	)
 }
@@ -286,16 +291,9 @@ function Table(props: {
 				onMore={list.onMore}
 			/>
 
-			<Sheet at={props.adding} onClose={props.onCloseAdd} title="stand a customer up">
-				<NewTenant
-					writes={props.writes}
-					may={props.may}
-					onMade={(v) => {
-						setMade((was) => [...was, v])
-						props.onCloseAdd()
-					}}
-				/>
-			</Sheet>
+			<NewTenant open={props.adding} close={props.onCloseAdd}
+				writes={props.writes} may={props.may}
+				onMade={tenant => setMade(was => [...was, tenant])} />
 		</>
 	)
 }
@@ -407,89 +405,58 @@ async function stand(
 	}
 }
 
-/**
- * NewCustomer is the screen `roster init` used to be.
- *
- * `init` seeded a tenant, somebody in it and the `everything` role, so every
- * deployment started life with a customer nobody had asked for -- named after
- * an example company, in a production database. It seeds the control plane now
- * and this is where a customer comes from, which makes an operator's first act
- * the same act as their hundredth.
- *
- * # What it deliberately does not do
- *
- * Give the person a way in. A password and a key are both one panel down, on
- * the person themselves, because that is where they belong whether somebody was
- * created a minute ago or a year ago -- and because a form that minted a secret
- * as a side effect of creating a row would put one on the screen before the
- * operator had anybody to read it to.
- */
 function NewTenant(props: {
+	open: boolean
+	close: () => void
 	writes: Writes
 	may: (method: string) => boolean
 	onMade: (v: Tenant) => void
 }): React.ReactNode {
+	const formId = useId()
+	const aliasInput = useRef<HTMLInputElement>(null)
+	const confirm = useRef<HTMLButtonElement>(null)
 	const [busy, setBusy] = useState(false)
-	const [said, say] = useState<{ kind: 'done' | 'bad'; text: string } | null>(null)
-
-	const allowed = needs.every((m) => props.may(m))
+	const [error, setError] = useState<string | null>(null)
+	const missing = needs.filter(method => !props.may(method))
+	const disabled = busy || missing.length > 0
 
 	return (
-		<div className="new-tenant">
-			<Form
-				onSubmit={(e) => {
-					e.preventDefault()
-
-					const form = e.currentTarget
-					const f = new FormData(form)
-					const alias = String(f.get('alias') ?? '').trim()
-					const who = String(f.get('who') ?? '').trim()
-					if (alias === '' || who === '') return
-
-					setBusy(true)
-					say(null)
-					void stand(
-						props.writes,
-						alias,
-						String(f.get('name') ?? '').trim(),
-						who,
-						String(f.get('id') ?? '').trim(),
-					)
-						.then((v) => {
-							form.reset()
-							props.onMade(v.tenant)
-							say({ kind: 'done', text: v.said })
-						})
-						.catch((e: unknown) =>
-							say({ kind: 'bad', text: e instanceof Error ? e.message : 'no' }),
-						)
-						.finally(() => setBusy(false))
-				}}
-			>
-				<Input autoFocus name="alias" label="tenant" required />
-				<Input name="name" />
-				<Input name="who" label="their first person" defaultValue="admin" required />
-				{/* Almost always empty. It is here because an app that already
-				    knows this organisation has to agree with roster about which
-				    tenant it is from the start, and disagreeing fails silently
-				    -- see `stand`. */}
-				<Input name="id" label="identifier (only if an app has one)" />
-				<Button type="submit" disabled={busy || !allowed}>
-					new customer
-				</Button>
-			</Form>
-
-			{/* A permission this operator does not hold, said rather than
-			    hidden: a screen that dropped the form would leave them
-			    wondering whether the feature exists. */}
-			{!allowed && (
-				<p className="none">
-					this needs {needs.filter((m) => !props.may(m)).join(', ')}
-				</p>
-			)}
-			{said?.kind === 'done' && <p className="note">{said.text}</p>}
-			{said?.kind === 'bad' && <p className="bad">{said.text}</p>}
-		</div>
+		<Dialog open={props.open} onClose={props.close} onClosed={() => setError(null)} dismissible={!busy}
+			initialFocus={aliasInput} frame={false} className="add-dialog" aria-label="Add tenant">
+			<Card title="Add tenant" close={props.close} closeLabel="Close" closeDisabled={busy} footer={
+				<CardActions>
+					<Button ref={confirm} type="submit" form={formId} disabled={disabled} loading={busy}>Confirm</Button>
+				</CardActions>
+			}>
+				<ScrollArea scrollbarLabel="Scroll tenant form">
+					<Form id={formId} className="new-tenant" onSubmit={async event => {
+						event.preventDefault()
+						if (disabled) return
+						const fields = new FormData(event.currentTarget)
+						const value = (name: string) => String(fields.get(name) ?? '').trim()
+						if (!value('alias') || !value('who')) return
+						setBusy(true)
+						setError(null)
+						try {
+							const { tenant } = await stand(props.writes, value('alias'), value('name'), value('who'), value('id'))
+							props.onMade(tenant)
+							props.close()
+						} catch (e) {
+							setError(e instanceof Error ? e.message : 'Could not add tenant.')
+						} finally {
+							setBusy(false)
+						}
+					}}>
+						<Input ref={aliasInput} name="alias" label="Alias" required />
+						<Input name="name" label="Name" />
+						<Input name="who" label="Administrator alias" defaultValue="admin" required />
+						<Input name="id" label="Tenant ID" />
+						{missing.length > 0 && <p className="none">Requires {missing.join(', ')}</p>}
+					</Form>
+				</ScrollArea>
+				<ErrorPopover anchor={confirm.current} message={error} onDismiss={() => setError(null)} />
+			</Card>
+		</Dialog>
 	)
 }
 

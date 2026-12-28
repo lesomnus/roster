@@ -17,7 +17,7 @@ import { TrailAliases, TrailLink, trailParents } from './trail-link.js'
 
 const names = pdid.domains()
 
-type TrailProps = { tenant: Uint8Array; tenantAlias: string; may: May; filter: string }
+type TrailProps = { tenant: Uint8Array; tenantAlias: string | null; may: May; filter: string }
 type FilterField = 'Actor' | 'Object'
 const historyKey = (tenant: Uint8Array, field: FilterField) => `roster.trail.${uuid(tenant)}.${field}`
 type TrailIds = Record<FilterField, string>

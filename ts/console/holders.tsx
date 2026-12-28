@@ -1,5 +1,6 @@
+import { tenantConsole } from './runtime.js'
 import { AddIcon } from '@lesomnus/nox/icons/semantic'
-import { column } from '#lib/list-columns.js'
+import { column, operatorColumns } from '#lib/list-columns.js'
 import { HolderAvatar } from '#lib/holder-avatar.js'
 import { ListTime } from '#lib/list-time.js'
 import { ActionMenu, Button, Card, CardActions, Dialog, ScrollArea, Skeleton } from '@lesomnus/nox'
@@ -15,8 +16,11 @@ import { AliasNameLink, AliasTable, useTableSelection } from '#lib/alias-table.j
 import type { Writes } from '#lib/client.js'
 import { Failed } from '#lib/console.js'
 import { ListPage, useListPages } from '#lib/list-pages.js'
-import { HolderRecords } from './records.js'
-import { HolderDetailSkeleton, NewHolder, Person, useChangeHolderStanding } from '#lib/tenant/holders.js'
+import { HolderRecords, Sessions } from './records.js'
+import type { Role } from '#gen/app/role_pb.js'
+import { BindingService } from '#gen/app/role_svc_pb.js'
+import { useAccessEdges, useAccessList } from '#lib/tenant/holder-access.js'
+import { credentialLabels, HolderDetailSkeleton, NewHolder, Person, useChangeHolderStanding } from '#lib/tenant/holders.js'
 import { by, ref, uuid } from '#lib/tenant/parts.js'
 import { adminPath, adminRowLink, goAdmin, type AdminDestination } from './routes.js'
 
@@ -27,7 +31,7 @@ export interface HolderListControls {
 
 type TenantScope = {
 	tenant: Uint8Array
-	alias: string
+	alias: string | null
 	writes: Writes
 	may: (method: string) => boolean
 }
@@ -93,11 +97,37 @@ function EmailAddress({ result }: { result: HolderEmail | undefined }): React.Re
 	)
 }
 
+function OperatorCredentials({ holder }: { holder: Holder }) {
+	const { data, state } = useQuery(HolderService.method.signsIn, { ref: ref(holder.id) })
+	if (!data) return state === 'error' ? 'Unavailable' : <Skeleton width="60%" />
+	const methods = new Set(data.credentials.map(c => credentialLabels[c.kind] ?? c.kind))
+	for (const identity of data.identities) methods.add(identity.provider)
+	if (data.keys.some(key => !key.dateRevoked && (!key.dateExpired || Number(key.dateExpired.seconds) * 1000 > Date.now()))) methods.add('API key')
+	const text = [...methods].join(', ')
+	return <span className="holder-email-value" title={text}>{text || '—'}</span>
+}
+
+function OperatorGrants({ holder }: { holder: Holder }) {
+	const grants = useAccessList(BindingService.method.list, {
+		filters: [{ holder: ref(holder.id) }], select: { role: { name: true, alias: true } },
+	}, true)
+	const role = useAccessEdges<Role>('roster.Role', grants.items.map(binding => binding.role))
+	const names = new Set(grants.items.map(binding => {
+		const value = role(binding.role) ?? binding.role
+		return value?.name || value?.alias || (value && uuid(value.id))
+	}))
+	const text = [...names].join(', ')
+	return <>{grants.subscriptions}{grants.unavailable ? 'Unavailable' : grants.pending ? <Skeleton width="60%" />
+		: <span className="holder-email-value" title={text}>{text || '—'}</span>}</>
+}
+
 function HolderListActions(props: Pick<TenantScope, 'may'> & {
+	operator: boolean
 	selected: readonly Holder[]
 	destination: (alias: string) => AdminDestination
 	onAdd: () => void
 }): React.ReactNode {
+	const addLabel = props.operator ? 'Add operator' : 'Add holder'
 	const change = useChangeHolderStanding()
 	const [menuOpen, setMenuOpen] = useState(false)
 	const single = props.selected.length === 1 ? props.selected[0] : undefined
@@ -124,7 +154,7 @@ function HolderListActions(props: Pick<TenantScope, 'may'> & {
 
 	return (
 		<>
-			<Button type="button" variant="toolbar" className="console-topbar-add" aria-label="Add holder" aria-haspopup="dialog" title="Add holder"
+			<Button type="button" variant="toolbar" className="console-topbar-add" aria-label={addLabel} aria-haspopup="dialog" title={addLabel}
 				disabled={!props.may('/roster.HolderService/Add')} onClick={props.onAdd}>
 				<AddIcon />
 			</Button>
@@ -135,7 +165,7 @@ function HolderListActions(props: Pick<TenantScope, 'may'> & {
 					setMenuOpen(false)
 				}
 			}}>
-				<ActionMenu label="Holder actions" triggerClassName="console-topbar-more" awaitAction
+				<ActionMenu label={props.operator ? 'Operator actions' : 'Holder actions'} triggerClassName="console-topbar-more" awaitAction
 					open={menuOpen} onOpenChange={setMenuOpen} items={[
 						{
 							label: 'Open details',
@@ -218,34 +248,45 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 	}
 	const items = matches.map(([, row]) => row)
 	const selected = items.filter((holder) => selection.selected.has(uuid(holder.id)))
-	const destination = (alias: string) => adminPath('holders', props.alias, alias)
+	const operator = props.alias === null
+	const fields = operator ? operatorColumns : column
+	const addLabel = operator ? 'Add operator' : 'Add holder'
+	const destination = (alias: string) => adminPath(operator ? 'operators' : 'holders', props.alias, alias)
 
 	return (
 		<>
 			{props.actionTarget !== null && createPortal(
-				<HolderListActions selected={selected} destination={destination} may={props.may} onAdd={() => { setDialogRows(items); setAdding(true) }} />,
+				<HolderListActions operator={operator} selected={selected} destination={destination} may={props.may} onAdd={() => { setDialogRows(items); setAdding(true) }} />,
 				props.actionTarget,
 			)}
 			{list.cursors.map((after) => <ListPage key={after} after={after}
 				method={HolderService.method.list} input={input(after)} onRead={list.received} />)}
 			{emailBatches.map(({ key, holders }) => <HolderEmails key={key} batch={key} holders={holders} onRead={receivedEmails} />)}
 			<AliasTable
-				label="holders"
-				tableLabel="Holder list"
+				noxScroll={operator}
+				label={operator ? 'operators' : 'holders'}
+				tableLabel={operator ? 'Operator list' : 'Holder list'}
 				prepend={inserted && uuid(inserted.id)}
 				items={dialogRows ?? items}
 				selection={selection}
 				columns={[
 					{
-						...column.name,
+						...fields.name,
 						grow: !mayReadEmail,
 						cell: (holder, link) => <AliasNameLink {...link} icon={<HolderAvatar holder={holder} may={props.may} />} name={holder.name} alias={holder.alias} />,
 					},
 					...(mayReadEmail ? [{
-						...column.email,
+						...fields.email,
 						cell: (holder: Holder) => <EmailAddress result={emails.get(uuid(holder.id))} />,
 					}] : []),
-					{ ...column.created, cell: (holder) => <ListTime value={holder.dateCreated} /> },
+					...(operator ? [{ ...operatorColumns.status, cell: (holder: Holder) => holder.dateDisabled ? 'Suspended' : 'Enabled' }] : []),
+					...(operator && props.may('/roster.HolderService/SignsIn') ? [{
+						...operatorColumns.auth, cell: (holder: Holder) => <OperatorCredentials holder={holder} />,
+					}] : []),
+					...(operator && props.may('/roster.BindingService/List') ? [{
+						...operatorColumns.roles, cell: (holder: Holder) => <OperatorGrants holder={holder} />,
+					}] : []),
+					{ ...fields.created, cell: (holder) => <ListTime value={holder.dateCreated} /> },
 				]}
 				link={(holder) => adminRowLink(destination(holder.alias))}
 				empty={rows.size === 0 ? 'nobody in it' : 'none of these match'}
@@ -259,13 +300,13 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 				pendingInsertion.current = undefined
 				setDialogRows(undefined)
 				if (holder) insert(holder)
-			}} initialFocus={nameInput} frame={false} className="add-dialog" aria-label="Add holder">
+			}} initialFocus={nameInput} frame={false} className="add-dialog" aria-label={addLabel}>
 				<NewHolder
 					tenant={props.tenant}
 					may={props.may}
 					nameRef={nameInput}
 					layout={(form, submit) => (
-						<Card title="Add holder" close={closeAdd} closeLabel="Close" footer={
+						<Card title={addLabel} close={closeAdd} closeLabel="Close" footer={
 							<CardActions><Button type="submit" {...submit}>Confirm</Button></CardActions>
 						}>
 							<ScrollArea scrollbarLabel="Scroll holder form">
@@ -292,7 +333,7 @@ export function HolderDetails(props: TenantScope & { who: string; listFilter: st
 		size: 1,
 	})
 	const { store } = useApp()
-	const holders = adminPath('holders', props.alias)
+	const holders = adminPath(props.alias === null ? 'operators' : 'holders', props.alias)
 	const holder = result.data?.items[0]
 	const loading = result.state !== 'error' && (holder === undefined ? result.state === 'pending' : !detailsReady)
 
@@ -303,9 +344,14 @@ export function HolderDetails(props: TenantScope & { who: string; listFilter: st
 			{result.state === 'error' && <Failed at={result.error} />}
 			{result.state === 'ok' && holder === undefined && <p className="none">Holder not found</p>}
 			{result.state !== 'error' && holder !== undefined && (
-				<Person holder={holder} writes={props.writes} may={props.may} detailTenant={props.tenant} allowPasswordErase
-					teamResourceLink={(screen, key) => adminRowLink(adminPath(screen, props.alias, key))}
-					records={badge => <HolderRecords tenant={props.tenant} holder={holder.id} alias={props.alias} may={props.may} badge={badge} />}
+				<Person holder={holder} writes={props.writes} may={props.may} detailTenant={props.tenant} allowPasswordErase={!tenantConsole}
+					{...(props.alias === null ? {
+						operator: true,
+						records: () => props.may('/roster.HolderService/Sessions') && <Sessions holder={holder.id} may={props.may} />,
+					} : {
+						teamResourceLink: (screen, key) => adminRowLink(adminPath(screen, props.alias, key)),
+						records: badge => <HolderRecords tenant={props.tenant} holder={holder.id} alias={props.alias!} may={props.may} badge={badge} />,
+					})}
 					onDetailsReady={setDetailsReady} onErased={() => {
 					store.apply('roster.Holder', [{ id: holder.id }])
 					goAdmin(holders, { replace: true, search: props.listFilter })

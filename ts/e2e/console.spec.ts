@@ -30,12 +30,15 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	const addTenant = topbar.getByRole('button', { name: 'Add tenant', exact: true })
 	await expect(page.locator('nav').getByRole('button', { name: 'Add tenant', exact: true })).toHaveCount(0)
 	await addTenant.click()
-	const form = page.locator('.sheet .new-tenant form')
+	const modal = page.getByRole('dialog', { name: 'Add tenant' })
+	await expect(modal.locator('.floating-card')).toBeVisible()
+	const form = modal.locator('form')
+	await expect(form.locator('input[name=alias]')).toBeFocused()
 	await form.locator('input[name=alias]').fill('fabrikam')
 	await form.locator('input[name=name]').fill('Fabrikam')
 	await form.locator('input[name=who]').fill('admin')
-	await form.locator('button[type=submit]').click()
-	await expect(page.locator('.sheet')).toHaveCount(0)
+	await modal.getByRole('button', { name: 'Confirm' }).click()
+	await expect(modal).toHaveCount(0)
 	await expect(page.getByRole('link', { name: 'Fabrikam fabrikam', exact: true }).locator('small')).toHaveText('fabrikam')
 
 	const search = page.getByRole('searchbox', { name: 'Search tenants' })
@@ -507,16 +510,13 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await expect(addKey.locator('svg')).toBeVisible()
 	const profileSection = contact.locator('section.profile')
 	await expect(profileSection.getByRole('heading', { name: 'profile', exact: true })).toHaveCount(0)
-	const photo = profileSection.getByRole('button', { name: 'Change profile photo' })
+	const photo = profileSection.getByRole('button', { name: 'Manage profile images' })
 	await expect(photo).toHaveCSS('border-radius', '50%')
 	await expect(photo).toHaveCSS('width', '48px')
 	await expect(photo).toHaveCSS('height', '48px')
 	await expect(photo).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 	await expect(photo.locator('img')).toHaveCount(0)
 	await expect(profileSection).toHaveCSS('border-top-right-radius', '2px')
-	// Where a person sees it, as they do when they pick a picture: the
-	// refusal is drawn against the photo, and one whose photo has been
-	// scrolled away is taken away with it (nox's AnchoredMenu).
 	await photo.scrollIntoViewIfNeeded()
 	const photoBox = (await photo.boundingBox())!
 	const identityBox = (await identity.boundingBox())!
@@ -529,19 +529,22 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	expect(inputBox.y).toBeCloseTo(employeeNoBox.y)
 	expect(departmentBox.y).toBeCloseTo(titleBox.y)
 	expect(inputBox.x - profileBox.x).toBeCloseTo(profileBox.x + profileBox.width - employeeNoBox.x - employeeNoBox.width)
+	await photo.click()
+	const images = page.getByRole('dialog', { name: 'Profile images' })
+	const editor = page.getByRole('dialog', { name: 'Edit profile photo' })
 	for (const [name, buffer, message] of [
 		[`${'oversized-portrait-'.repeat(6)}.png`, Buffer.alloc(2 * 1024 * 1024 + 1), 'larger than 2 MiB'],
 		['invalid.png', Buffer.from('not an image'), 'not an image'],
 	] as const) {
 		const chooser = page.waitForEvent('filechooser')
-		await photo.click()
+		await images.getByRole('button', { name: 'Upload profile photo' }).click()
 		await (await chooser).setFiles({ name, mimeType: 'image/png', buffer })
 		const alert = page.getByRole('alert').filter({ hasText: message })
 		await expect(alert).toBeVisible()
 		expect(await profileSection.boundingBox()).toEqual(profileBox)
 		expect(await identity.boundingBox()).toEqual(identityBox)
 		expect(await displayName.boundingBox()).toEqual(inputBox)
-		await page.keyboard.press('Escape')
+		await editor.getByRole('button', { name: 'Cancel' }).click()
 		await expect(alert).toHaveCount(0)
 	}
 	// And one that is a picture: kept in roster's file store, and drawn from
@@ -550,8 +553,9 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	{
 		const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')
 		const chooser = page.waitForEvent('filechooser')
-		await photo.click()
+		await images.getByRole('button', { name: 'Upload profile photo' }).click()
 		await (await chooser).setFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: pixel })
+		await editor.getByRole('button', { name: 'Save' }).click()
 		const img = photo.locator('img')
 		await expect(img).toHaveAttribute('src', /\/portraits\/[0-9a-f-]{36}\/small\?v=sha256%3A[0-9a-f]{64}$/)
 		await expect.poll(() => drawn(img)).toBeGreaterThan(0)
@@ -560,9 +564,11 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 		expect(res.headers()['content-type']).toBe('image/webp')
 		expect(res.headers()['cache-control']).toBe('private, max-age=31536000, immutable')
 		expect(res.headers()['x-content-type-options']).toBe('nosniff')
-		await profileSection.getByRole('button', { name: 'Remove profile photo' }).click()
+		await images.getByRole('button', { name: 'Erase profile photo' }).click()
 		await expect(img).toHaveCount(0)
 	}
+	await images.getByRole('button', { name: 'Close' }).click()
+	await expect(photo).toBeFocused()
 	const changes = profileSection.getByRole('group', { name: 'Profile changes' })
 	const cancel = changes.getByRole('button', { name: 'Cancel' })
 	const save = changes.getByRole('button', { name: 'Save' })

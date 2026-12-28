@@ -114,31 +114,31 @@ across every entity.
 ```sh
 cd ts && npm install
 npm run dev              # the admin console, against a running roster
-npm run dev:sandbox      # the admin console with the whole server compiled into the page
+npm run dev:sandbox      # sign in directly with one of four sandbox accounts
 npm run dev:user         # the user console, against a running roster
-npm run dev:user:sandbox # the user console with the same server compiled into the page
+npm run dev:user:sandbox # the same sandbox with the Contoso sign-in form
 npm run dev:account:sandbox # the account UI with sample APIs in browser memory
 npm run dev:login        # the sign-in pages, with a made-up server behind them
 ```
 
-`ts/` builds four pages over one `ts/lib/` and one `ts/gen/`: the **admin
-console** (`ts/console/`), the **user console** (`ts/user/`), the **account
-page** (`ts/account/`) and the **Login App's** (`ts/login/`). The two consoles
-draw one tenant's rows with the same components -- `ts/lib/tenant/`, because
-what differs between them is who is calling and which listener answers, and
-neither of those is something a table of holders knows about. Two pages draw a
-sign-in, so it is one component --
-`ts/lib/signin.tsx`, the password form, the second factor and the operator's
-provider buttons. What is shared is what `frontdoor/web/frontdoor.js` says is
-worth sharing; the markup around it is each page's own.
+The three apps are Console (`ts/console/`), Account (`ts/account/`) and
+Login (`ts/login/`). They share `ts/lib/` and the generated client in `ts/gen/`.
 
-The shell around those screens is one too (`ts/lib/console.tsx`), and its sidebar
-has a **head**: the tenant, drawn large, naming every screen under it and opening
-the tenant's own. That is a `Tab` like the rest -- it has an address, it can be
-refused, and only its drawing differs -- so `Tab.lead` is the whole of what says
-so. Above the head the two pages differ and are meant to: the admin console has
-the picker that chose the tenant, and the user console has nothing, because it is
-reached at the tenant's own host and the tenant is the whole of what it is.
+The Console has one entry point, `ts/console/main.tsx`, and one production
+bundle, `ts/dist/console`. The serving listener chooses the mode at runtime
+through `/console-config.json`. In development, Vite serves the same endpoint.
+Run `npm run dev:sandbox` and click an account below the sign-in form.
+The operator accounts are `admin` (full access) and `viewer` (read-only
+directory access). The Contoso and Northwind buttons each sign in as that
+tenant’s own `admin`. Sign out to switch accounts. Changes survive the switch
+because the same WASM worker stays alive. Reloading resets the sandbox.
+
+The regular form signs in operators by default. The optional
+`dev:tenant:sandbox` command uses the Contoso form instead.
+
+Both deployments use the same navigation, resource pages and router.
+Operators can pick a tenant. Tenant members connect to their own host,
+where the server determines their tenant and the sign-in methods available.
 
 What is worth reading is what is **not** in them: nothing declares which query a
 write invalidates, nothing pushes a new row into a list, and nothing joins up the
@@ -173,11 +173,11 @@ client in one line.
 same directory; anything crossing one says `#lib/...` or `#gen/...`. Those are
 Node subpath imports, declared in `ts/package.json` and nowhere else -- `tsc`,
 `vite build` and the dev server each read that one field, so there is no alias in
-any of the four vite configs to be kept in step with it. And `#` cannot be the
+any of the three Vite configs to be kept in step with it. And `#` cannot be the
 start of an npm package name, so nobody has to work out whether a path is a
 dependency.
 `ts/imports.mjs` refuses a `../`, and `npm run check` runs it before either
-`tsc`. It reads the four pages, `ts/lib/` and `ts/e2e/`; the shape of `ts/gen/`
+`tsc`. It reads the three apps, `ts/lib/` and `ts/e2e/`; the shape of `ts/gen/`
 is the generator's to decide.
 
 React is a **peer** dependency of payday and an optional one. `payday/store` and
@@ -352,7 +352,7 @@ build with `VITE_ACCOUNT_SANDBOX=1` imports it; ordinary `dev:account` still
 uses the real account backend.
 
 `npm run test:account:sandbox` drives this preview with Playwright and no backend.
-`./scripts/e2e.sh` includes it alongside the four pages against their own servers.
+`./scripts/e2e.sh` includes it alongside the three apps against their own servers.
 
 `npm run dev:sandbox` compiles the server into the page -- `GOOS=js GOARCH=wasm`,
 SQLite in a Worker, a message port instead of HTTP/2. A reload is a fresh
@@ -516,12 +516,10 @@ and again at run time.
 
 ### Shared Nox presentation
 
-All four pages — Admin Console (`ts/console`), User Console (`ts/user`), Account
-(`ts/account`) and Login App (`ts/login`) — use the pinned Nox package documented
-in `ts/vendor/README.md`. `ts/lib/presentation.tsx` provides the theme, labelled
-native controls and sign-in adapters. Each app retains its own transport and
-authorisation flow. Admin and User Console share the navigation and workspace
-in `ts/lib/console.tsx`, and their tenant screens remain shared in `ts/lib/tenant`.
+Console, Account and Login use the pinned Nox package documented in
+`ts/vendor/README.md`. `ts/lib/presentation.tsx` provides the theme, labelled
+native controls and sign-in adapters. The Console uses `ts/lib/console.tsx`
+for navigation and `ts/lib/tenant/` for shared tenant components.
 
 `ts/lib/style.css` arranges the consoles and Login App using Nox theme tokens;
 Account keeps its badge and page layout in `ts/account/style.css`. Tables keep

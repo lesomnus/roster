@@ -13,7 +13,7 @@ npm run check --prefix ts
 ```
 
 The **Update Nox** workflow checks upstream daily after it reaches Roster `main`.
-It builds the four UIs and stages changes on `deps/nox-main`. Set the repository
+It builds the three UIs and stages changes on `deps/nox-main`. Set the repository
 secret `NOX_UPDATE_TOKEN` to a Roster-scoped token with write access to Contents
 and Pull requests to have the workflow open or refresh the PR with regular CI.
 The workflow summary links to the staged update when the secret is absent.

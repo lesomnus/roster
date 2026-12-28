@@ -43,13 +43,23 @@ const signedInNeedsSandbox: Plugin = {
 	},
 }
 
-// The admin console: one of the two UIs this package builds, each from its own root
-// over the same `lib/` and `gen/`. `vite.account.ts` is the other.
-//
-// What it takes to serve the sandbox, which is two things and neither is
-// payday's to fix. Both fail confusingly, which is why they are written out
-// rather than left to a README.
-export default defineConfig({
+// Emulate the Go listener for dev and preview. The build contains no mode.
+const configEndpoint: Plugin = {
+	name: 'roster:console-config',
+	configureServer: serveMode,
+	configurePreviewServer: serveMode,
+}
+
+function serveMode(server: import('vite').ViteDevServer | import('vite').PreviewServer) {
+	const mode = server.config.mode === 'tenant' ? 'tenant' : 'operator'
+	server.middlewares.use('/console-config.json', (_req, res) => {
+		res.setHeader('Content-Type', 'application/json')
+		res.setHeader('Cache-Control', 'no-store')
+		res.end(JSON.stringify({ mode }))
+	})
+}
+
+export default defineConfig(({ mode }) => ({
 	root: here('console'),
 	// Its own dependency-optimizer cache, and not the default.
 	//
@@ -66,11 +76,11 @@ export default defineConfig({
 	// for the same reason: `scripts/e2e.sh` runs this configuration twice at
 	// once, on the form and signed in, and two servers optimizing into one
 	// directory is the race above.
-	cacheDir: here(`node_modules/.vite-console${process.env['VITE_SANDBOX_SIGNED_IN'] === undefined ? '' : '-signed-in'}`),
+	cacheDir: here(`node_modules/.vite-console-${mode}${process.env['VITE_SANDBOX_SIGNED_IN'] === undefined ? '' : '-signed-in'}`),
 	base: '/',
 	publicDir: here('public'),
 	build: { outDir: here('dist/console'), emptyOutDir: true },
-	plugins: [react(), signedInNeedsSandbox],
+	plugins: [react(), signedInNeedsSandbox, configEndpoint],
 
 	// The worker `@lesomnus/grpc-dgram` starts is
 	// `new URL("./wasm/worker.mjs", import.meta.url)`, and dependency
@@ -96,4 +106,4 @@ export default defineConfig({
 			'Cross-Origin-Embedder-Policy': 'require-corp',
 		},
 	},
-})
+}))

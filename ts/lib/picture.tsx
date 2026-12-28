@@ -1,3 +1,4 @@
+import { ProfileImage } from '#lib/profile-image.js'
 /**
  * Somebody's picture as a page draws it, and the two things a person may do
  * about it: keep another image, or take it away.
@@ -104,7 +105,7 @@ export function sizeOf(px: number): 'small' | 'large' {
 }
 
 /** digestOf is the file an asset refers to, if any. */
-function digestOf(a: Asset | undefined): string | undefined {
+export function digestOf(a: Asset | undefined): string | undefined {
 	return a?.body.case === 'ref' && a.body.value.digest !== '' ? a.body.value.digest : undefined
 }
 
@@ -200,7 +201,6 @@ export function Picture(props: {
 	holder: Holder
 	may: (method: string) => boolean
 	px?: number
-	circle?: boolean
 	Button?: React.ComponentType<React.ButtonHTMLAttributes<HTMLButtonElement>>
 }): React.ReactNode {
 	const Button = props.Button ?? 'button'
@@ -224,11 +224,11 @@ export function Picture(props: {
 	}
 
 	const choose = () => file.current?.click()
-	const image = src === undefined ? null : <img src={src} alt="" width={px} height={px} />
+	const image = <ProfileImage id={h.id} src={src} size={px} />
 	const upload = (
 		<input
 			ref={file}
-			hidden={props.Button !== undefined || props.circle}
+			hidden={props.Button !== undefined}
 			type="file"
 			accept={PICTURE_TYPES}
 			disabled={portray.state === 'pending'}
@@ -245,33 +245,9 @@ export function Picture(props: {
 	)
 	const error = <ErrorPopover anchor={anchor} message={bad} onDismiss={() => setBad(null)} />
 
-	if (props.circle) {
-		const size = { width: px, height: px }
-		return (
-			<div className="profile-picture" data-app={isAppHolder(h) || undefined} ref={setAnchor}>
-				{may ? (
-					<Button className="profile-picture-circle" style={size} type="button"
-						aria-label="Change profile photo" disabled={portray.state === 'pending'} onClick={choose}>
-						{image}
-					</Button>
-				) : <span className="profile-picture-circle" style={size}>{image}</span>}
-				{may && upload}
-				{may && has && (
-					<Button className="profile-picture-remove" type="button" aria-label="Remove profile photo"
-						disabled={portray.state === 'pending'} onClick={() => keep(new Uint8Array())}>
-						<svg width="9" height="9" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-							<path d="m3 3 6 6m0-6L3 9" />
-						</svg>
-					</Button>
-				)}
-				{error}
-			</div>
-		)
-	}
-
 	return (
 		<div className="picture" ref={setAnchor}>
-			{image ?? <span className="none">no picture</span>}
+			{image}
 			{may && (
 				<span className="actions">
 					{/* As in [Banner]: a page's own button beside its input, not in a label. */}

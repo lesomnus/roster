@@ -4,6 +4,7 @@ import { WovenRibbon } from '#lib/badge-ribbon.js'
 import { badgeArrival, BADGE_ARRIVAL_SECONDS } from '#lib/badge-arrival.js'
 
 export interface BadgeIdentity {
+	id: Uint8Array
 	name: string
 	alias: string
 	brand: string

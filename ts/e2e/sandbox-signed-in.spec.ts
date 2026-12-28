@@ -39,7 +39,7 @@ for (const at of consoles) {
 		if (at.name === 'user console') await expect(page.locator('nav button.head')).toHaveText('contoso')
 		expect(await formSeen(page)).toBe(false)
 
-		if (at.name === 'admin console') {
+		{
 			await page.getByRole('navigation').getByRole('button', { name: /^Profile/ }).click()
 			const summary = page.locator('.console-profile-summary')
 			await expect(summary).toContainText('@admin')
@@ -51,8 +51,6 @@ for (const at of consoles) {
 				if (theme !== 'System') await expect(page.locator('html')).toHaveAttribute('data-ui-theme', theme.toLowerCase())
 			}
 			await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click()
-		} else {
-			await page.getByRole('button', { name: 'sign out', exact: true }).click()
 		}
 		await expect(form).toBeVisible()
 		await expect(who).toHaveCount(0)

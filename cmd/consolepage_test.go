@@ -52,6 +52,11 @@ func TestTheConsoleIsServedByRosterItself(t *testing.T) {
 	x.Contains(body, "<title>roster</title>")
 	x.Equal("no-cache", kept, "the document is what names the bundle, and must be asked about")
 
+	code, body, kept = get("/console-config.json")
+	x.Equal(http.StatusOK, code)
+	x.JSONEq(`{"mode":"tenant"}`, body)
+	x.Equal("no-store", kept)
+
 	code, body, kept = get("/assets/index.js")
 	x.Equal(http.StatusOK, code)
 	x.Contains(body, "console.log")
