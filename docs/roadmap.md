@@ -1268,6 +1268,7 @@ is not a request* -- which survives because the generated check sits in the
 | #817 | roster beside an app on the same payday | **done** — the server and client were generated with payday v0.2.1. The weekly compatibility check builds against payday main in a temporary module. Both applications need matching generated servers to start together. |
 | #836 | a shared cluster | **done** — the [opt-in overlay](../examples/shared-cluster/README.md) restricts admin access and sets login TLS and request limits. CI checks the rendered policies and effective settings. |
 | #843 | [browser sign-in at the door](relying-party.md#browser-sign-in-at-the-door) | **done** — opt in by site. Encrypted cookies are the default for a built-in site. PostgreSQL sessions support immediate revocation across replicas. Other sites keep their sign-in proxy. |
+| #837 | [repository security alerts](../SECURITY.md) | **done** — maintainers check the dependency graph, alert access and both CodeQL analyses. Renovate owns update PRs. The guide covers private triage and credential rotation. |
 
 ## Open, for whoever picks this up next
 

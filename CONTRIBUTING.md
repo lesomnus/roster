@@ -32,5 +32,4 @@ explanation rather than a patch, and explanations are welcome.
 
 ## Security
 
-Report privately rather than in an issue: use GitHub's security advisory form on
-this repository, or email the address on the commits.
+Follow the [private reporting instructions](SECURITY.md#report-a-problem-privately).

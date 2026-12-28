@@ -109,6 +109,7 @@ own server.
 | [glossary.md](glossary.md) | the words -- the wall, the gate, a grant, a layer, a plane -- and the four that name two things |
 | [baseline.md](baseline.md) | the promises a normal user relies on, each pinned to the tests that hold it |
 | [development.md](development.md) | working on roster: generation, upgrading payday, the pages, the sandbox, releasing the package in `npm/` |
+| [Security](../SECURITY.md) | private reporting, alert review, coverage checks and credential rotation |
 | [roadmap.md](roadmap.md) | how it was built, in order, and what each thing cost to get wrong first |
 
 ## Where a *why* lives
