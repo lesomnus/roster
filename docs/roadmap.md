@@ -1265,6 +1265,7 @@ is not a request* -- which survives because the generated check sits in the
 | #854 | returning to a filtered directory | **done** — Back to teams, groups or roles restores the text search and the site scope together, including Tenant-wide. `ts/e2e/console.spec.ts` |
 | #855 | members from Your teams | **done** — somebody who can list members can open a team by identifier, even without a site. Its appointed manager can add and remove people there. `ts/e2e/user.spec.ts` |
 | #856 | all matching holder identifiers | **done** — `roster holder ids` follows each page in order and reports an incomplete export if a later one fails. `TestHolderIDsFollowsEveryPage` · `TestHolderIDsReportsAnIncompleteExport` |
+| #817 | roster beside an app on the same payday | **done** — the server and client were generated with payday v0.2.1. The weekly compatibility check builds against payday main in a temporary module. Both applications need matching generated servers to start together. |
 
 ## Open, for whoever picks this up next
 
