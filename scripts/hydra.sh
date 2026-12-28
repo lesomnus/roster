@@ -274,9 +274,11 @@ docker compose exec -T -e "OPERATOR=${ROSTER_ROOT_USER:-admin}" roster sh -ec '
 	done'
 docker compose up -d --no-deps account door page gate >/dev/null
 # The two replicas depend on the issuer's network namespace.
-docker compose up -d door-issuer door-login door-first door-second >/dev/null
+docker compose up -d door-issuer door-login door-first door-second door-services >/dev/null
+# The walk changes a role between requests. The customer fixture runs the
+# local CLI against this test database without an operator token on the wire.
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/door.sh \
-	-e "EXPECT_SUB=${sub}" -e DOOR_OIDC=1 login "$@"
+	-e "EXPECT_SUB=${sub}" -e DOOR_OIDC=1 customer "$@"
 
 # And the other one, which fails differently: an app that holds the token and
 # builds its own URLs. What `flow.sh` cannot check is exactly those, because it

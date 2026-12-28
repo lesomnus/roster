@@ -23,7 +23,7 @@
 //	a request that says no host or no method,
 //	or a host no scope can name                  500
 //
-// # It is `bearer`, and four things beside
+// # The door and the bearer check
 //
 // Whose a key is, its scope and its end are [bearer.Callers.Key]'s, asked of
 // roster as the door and kept [bearer.Ttl], a refusal as much as an answer, so
@@ -32,14 +32,16 @@
 // is told, and the passing on. It imports nothing else, of roster's or of
 // anybody's.
 //
-// # What the person may do is not asked
+// # Service permissions
 //
-// [bearer.Caller.May] is asked of nothing. The door serves no method and
-// declares no permission, and the app behind reads none out of the key: it
-// learns whose the key is, and keeps what that person may do itself, as it does
-// for a browser. A method held to here would say nothing anybody reads, so a
-// key for the door allows nothing, the refusal asks for such a key, and
-// everybody of the tenant may have one, as everybody may sign in.
+// By default the app decides what the person may do. Listing Services
+// asks the door to check one entry permission at each service as well.
+// No matching service means no access. A key's host and method scope
+// still applies. A holder needs the same service permission whether using
+// a key, a session at a [Site], or a shared sign-in proxy.
+//
+// A key proposed in a refusal names no methods. Such a key identifies
+// the person. Their current role bindings determine entry at the door.
 //
 // # A host and a method are never fallen back for
 //
@@ -56,7 +58,8 @@
 // brackets nor a name with an underscore; and a scope has a length, which a
 // host too long for it and `read-only` beside does not fit. A site at one of
 // those is the deployment's mistake and not the caller's, so every request there is answered
-// `500`, a browser's too, and nobody is asked anything. Answered the steps, a
+// `500` by default. A restricted door rejects an unmapped or ambiguous
+// target with `403` before asking about a credential. Answered the steps, a
 // caller would have a person approve a key that is then refused.
 //
 // # Where a key is good is not said
@@ -71,6 +74,8 @@
 //
 //   - `X-Forwarded-Host` and `X-Forwarded-Method` are the proxy's own words
 //     about the request, and what a client wrote in them is dropped.
+//     A restricted door also needs the original `X-Forwarded-Uri` and
+//     `X-Forwarded-Proto` from that proxy alone.
 //   - **every identity header, and `Authorization`, is replaced with the door's
 //     answer**, and removed where the answer has none. So a header a client
 //     wrote is not read as the door's, and a key goes no further than the door:
@@ -91,8 +96,8 @@
 // # What it is not
 //
 // A [Site] or a separate sign-in proxy owns the browser session. A key's
-// scope is checked against the host and method. An app that wants rules by
-// path applies them itself. The door's refusal tells a script how to begin
+// scope is checked against the host and method. Each app still decides
+// what an admitted user can do. The refusal tells a script how to begin
 // a terminal sign-in. Beginning one on the script's behalf would let whoever
 // scans a site fill the account front door's bounded number of pending sign-ins.
 package door
@@ -148,6 +153,10 @@ type Config struct {
 	// refuses it as any other request without a key.
 	Browser Browser
 
+	// Services restricts entry to the configured hosts and paths. Omit
+	// the list to keep authentication alone. An empty list is refused.
+	Services []Service
+
 	// Http is what asks [Browser.Auth]. Nil is a client of this package's own.
 	// Whichever it is, it follows no redirect, which is the browser's to
 	// follow, and keeps no cookie, which would be one person's sent with
@@ -191,6 +200,7 @@ type Door struct {
 	life    time.Duration
 	headers map[string]Says
 	browser Browser
+	routes  routes
 	http    *http.Client
 	now     func() time.Time
 	log     *slog.Logger
@@ -212,6 +222,10 @@ func New(c Config) (*Door, error) {
 	if c.Life != 0 && c.Life < time.Minute {
 		return nil, errors.New("door: Life: how long a proposed key lasts, a minute at least")
 	}
+	services, err := newRoutes(c.Services)
+	if err != nil {
+		return nil, err
+	}
 	for name, says := range c.Headers {
 		if !token(name) {
 			return nil, fmt.Errorf("door: Headers: %q is not a header's name", name)
@@ -220,7 +234,7 @@ func New(c Config) (*Door, error) {
 		case "Authorization":
 			return nil, errors.New("door: Headers: Authorization is a credential's, and says nothing of the person")
 		case "Cookie", "Set-Cookie":
-			if len(c.Browser.Sites) > 0 {
+			if len(c.Browser.Sites) > 0 || services != nil {
 				return nil, fmt.Errorf("door: Headers: %s is reserved for browser sessions", name)
 			}
 		}
@@ -249,6 +263,7 @@ func New(c Config) (*Door, error) {
 		life:    c.Life,
 		headers: maps.Clone(c.Headers),
 		browser: c.Browser,
+		routes:  services,
 		http:    &http.Client{},
 		now:     c.Now,
 		log:     c.Log,
@@ -292,7 +307,8 @@ func token(v string) bool {
 type asked struct {
 	host    string // as a scope names one
 	method  string
-	address string // whole, as it was asked for
+	address string  // whole, as it was asked for
+	service Service // the matched rule at a restricted door
 }
 
 // The two mistakes of whoever set the door up, as whoever meets one is told.
@@ -378,6 +394,21 @@ func ofRosters(v string) bool {
 // asked with are the proxy's own and are not read.
 func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a, err := about(r.Header)
+	if d.routes != nil {
+		out := &decision{ResponseWriter: w}
+		w = out
+		defer func() {
+			d.log.InfoContext(r.Context(), "door: service access", "service", a.service.ID, "status", out.status)
+		}()
+		var ok bool
+		if err == nil {
+			a.service, ok = d.routes.match(a, r.Header)
+		}
+		if !ok {
+			say(w, http.StatusForbidden, "no service at this address")
+			return
+		}
+	}
 	if err != nil {
 		d.log.WarnContext(r.Context(), "the door cannot answer about a request", slog.Any("error", err), slog.Any("host", r.Header.Values("X-Forwarded-Host")))
 		say(w, http.StatusInternalServerError, err.Error())
@@ -387,11 +418,11 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key, rosters := credential(r.Header)
 	site := d.browser.Sites[a.host]
 	switch {
-	case site != nil && (ambiguous(r.Header) || rosters && key == ""):
+	case (site != nil || d.routes != nil) && (ambiguous(r.Header) || rosters && key == ""):
 		// A malformed or ambiguous credential must never turn into a cookie login.
 		d.refuse(w, http.StatusUnauthorized, a, "expected a single Authorization header with a person's Bearer key")
 	case key != "":
-		d.key(w, r, a, key, site)
+		d.key(w, r, a, key)
 	case site != nil && browses(r.Header):
 		holder, ok := site.Authenticate(w, r)
 		if !ok {
@@ -401,10 +432,7 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			later(w, "the site returned no holder")
 			return
 		}
-		if own := r.Header.Get("Authorization"); own != "" {
-			w.Header().Set("Authorization", own)
-		}
-		d.allow(w, r, site, holder)
+		d.allow(w, r, a, identity{holder: holder, browser: true})
 	case site == nil && d.browser.Auth != "" && browses(r.Header):
 		d.pass(w, r, a, rosters)
 	default:
@@ -413,14 +441,14 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // key answers a request that carries a person's key.
-func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string, site Site) {
+func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string) {
 	who, err := d.keys.Key(r.Context(), key)
 	if errors.Is(err, bearer.ErrRefused) {
 		d.refuse(w, http.StatusUnauthorized, a, "the key is refused: it was never one, has ended, or is for something else")
 		return
 	}
 	if err != nil {
-		if errors.Is(err, bearer.ErrUnreachable) {
+		if d.routes == nil && errors.Is(err, bearer.ErrUnreachable) {
 			d.log.WarnContext(r.Context(), "roster could not be asked about a key", slog.Any("error", err))
 		}
 		later(w, "roster cannot be asked just now")
@@ -439,20 +467,66 @@ func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string, 
 		d.refuse(w, http.StatusForbidden, a, "this key is not for "+a.host)
 	case scope.ReadOnly() && !slices.Contains([]string{http.MethodGet, http.MethodHead, http.MethodOptions}, a.method):
 		d.refuse(w, http.StatusForbidden, a, "this key only reads, and this was a "+a.method)
+	case d.routes != nil && !who.AllowsServiceKey(a.service.App, a.service.Permission):
+		say(w, http.StatusForbidden, "the key does not cover this service")
 	default:
-		d.allow(w, r, site, who.Holder)
+		d.allow(w, r, a, identity{holder: who.Holder})
 	}
 }
 
-// allow gives the app the same identity by key and by browser session.
-func (d *Door) allow(w http.ResponseWriter, r *http.Request, site Site, holder string) {
-	if site != nil {
+// decision records only the outcome. Requests can carry credentials in
+// their cookies, headers, path and query.
+type decision struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *decision) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+type identity struct {
+	holder  string
+	browser bool
+	refresh []string
+}
+
+// allow is the last check for every authentication method at a restricted
+// door. Wait for the current grant before returning any successful headers.
+func (d *Door) allow(w http.ResponseWriter, r *http.Request, a asked, who identity) {
+	if d.routes != nil {
+		if !bearer.ValidID(who.holder) {
+			later(w, "the sign-in service did not identify a holder")
+			return
+		}
+		ok, err := d.keys.Allows(r.Context(), who.holder, a.service.App, a.service.Permission)
+		if err != nil && !errors.Is(err, bearer.ErrRefused) {
+			later(w, "the service permission cannot be checked just now")
+			return
+		}
+		if !ok || err != nil {
+			say(w, http.StatusForbidden, "the holder does not have access to this service")
+			return
+		}
+	}
+	if who.browser {
+		if own := r.Header.Get("Authorization"); own != "" {
+			w.Header().Set("Authorization", own)
+		}
+		for _, c := range who.refresh {
+			w.Header().Add("Set-Cookie", c)
+		}
+	}
+	if site := d.browser.Sites[a.host]; site != nil {
 		for _, line := range site.AppCookies(r.Header) {
 			w.Header().Add("Cookie", line)
 		}
 	}
 	for name := range d.headers {
-		w.Header().Set(name, holder)
+		w.Header().Set(name, who.holder)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)

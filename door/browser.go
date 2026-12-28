@@ -59,23 +59,45 @@ func ambiguous(h http.Header) bool {
 	return false
 }
 
-// pass asks [Browser.Auth] about a request the door has no key of, and answers
-// what it answered. A credential of roster's is not sent with it, and any other
-// is the app's own and is answered back beside a yes, since the proxy replaces
-// what the client sent with what is answered here.
+// pass asks [Browser.Auth] about a browser request. In restricted mode a
+// successful answer supplies only the identity for the service check and
+// cookie refreshes. Otherwise the original proxy response is passed on.
 func (d *Door) pass(w http.ResponseWriter, r *http.Request, a asked, rosters bool) {
 	ctx, cancel := context.WithTimeout(r.Context(), wait)
 	defer cancel()
 
 	res, body, err := d.ask(ctx, r, rosters)
 	if err != nil {
-		if r.Context().Err() == nil {
+		if d.routes == nil && r.Context().Err() == nil {
 			d.log.WarnContext(r.Context(), "the forward-auth a browser is passed on to did not answer", slog.Any("error", err))
 		}
 		later(w, "the sign-in proxy cannot be asked just now")
 		return
 	}
 
+	if d.routes != nil {
+		switch {
+		case good(res):
+			// Only the trusted proxy's response can supply the subject.
+			// Its ID is checked at the same boundary as a site's own.
+			sub := endToEnd(res.Header).Values("X-Auth-Request-User")
+			if len(sub) != 1 {
+				later(w, "the sign-in proxy did not identify one holder")
+				return
+			}
+			d.allow(w, r, a, identity{holder: sub[0], browser: true, refresh: res.Header.Values("Set-Cookie")})
+			return
+		case res.StatusCode == http.StatusForbidden:
+			say(w, http.StatusForbidden, "access denied by the sign-in proxy")
+			return
+		case res.StatusCode != http.StatusUnauthorized:
+			later(w, "the sign-in proxy cannot confirm this session")
+			return
+		case d.browser.SignIn == "" || !navigates(r.Header):
+			say(w, http.StatusUnauthorized, "sign in to this site")
+			return
+		}
+	}
 	if res.StatusCode == http.StatusUnauthorized && d.browser.SignIn != "" {
 		for _, v := range res.Header.Values("Set-Cookie") {
 			w.Header().Add("Set-Cookie", v)
@@ -94,15 +116,35 @@ func (d *Door) pass(w http.ResponseWriter, r *http.Request, a asked, rosters boo
 	_, _ = w.Write(body)
 }
 
+// navigates keeps a fetch or a write with an expired session out of the
+// login flow. Older browsers may identify a page only by its Accept header.
+func navigates(h http.Header) bool {
+	mode := h.Get("Sec-Fetch-Mode")
+	return h.Get("X-Forwarded-Method") == http.MethodGet && (mode == "navigate" ||
+		mode == "" && strings.Contains(strings.ToLower(h.Get("Accept")), "text/html"))
+}
+
 // ask is the asking, with as much of the body as is passed on: none of a yes's.
 func (d *Door) ask(ctx context.Context, r *http.Request, rosters bool) (*http.Response, []byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.browser.Auth, nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	req.Header = endToEnd(r.Header)
-	if rosters {
-		req.Header.Del("Authorization")
+	if d.routes != nil {
+		// This is a session check. Never give the proxy client-supplied
+		// identity headers to echo or the upstream app's credentials.
+		req.Header = make(http.Header)
+		for _, name := range []string{"Cookie", "Accept", "User-Agent", "Sec-Fetch-Mode",
+			"X-Forwarded-Host", "X-Forwarded-Method", "X-Forwarded-Uri", "X-Forwarded-Proto", "X-Forwarded-For"} {
+			for _, v := range r.Header.Values(name) {
+				req.Header.Add(name, v)
+			}
+		}
+	} else {
+		req.Header = endToEnd(r.Header)
+		if rosters {
+			req.Header.Del("Authorization")
+		}
 	}
 	if _, ok := req.Header["User-Agent"]; !ok {
 		req.Header.Set("User-Agent", "") // else Go's own is sent as the caller's
@@ -113,7 +155,7 @@ func (d *Door) ask(ctx context.Context, r *http.Request, rosters bool) (*http.Re
 		return nil, nil, err
 	}
 	defer res.Body.Close()
-	if good(res) {
+	if d.routes != nil || good(res) {
 		return res, nil, nil
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxBody))

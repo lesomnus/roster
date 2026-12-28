@@ -554,6 +554,10 @@ type DoorConfig struct {
 	// both `id`.
 	Headers map[string]string `yaml:"headers"`
 
+	// Services restricts entry by host and path for both keys and browsers.
+	// Omit it to keep the app responsible for all access decisions.
+	Services []door.Service `yaml:"services"`
+
 	// Browser is how a request without a key can sign in.
 	Browser DoorBrowser `yaml:"browser"`
 }
@@ -663,13 +667,14 @@ func (c DoorConfig) build(log *slog.Logger, open func(*bearer.Callers) (map[stri
 	}
 
 	args := door.Config{
-		Keys:    keys,
-		App:     c.App,
-		Account: c.Account,
-		Life:    c.Life,
-		Headers: headers,
-		Browser: door.Browser{Auth: b.Auth, SignIn: b.SignIn},
-		Log:     log,
+		Keys:     keys,
+		App:      c.App,
+		Account:  c.Account,
+		Life:     c.Life,
+		Headers:  headers,
+		Services: c.Services,
+		Browser:  door.Browser{Auth: b.Auth, SignIn: b.SignIn},
+		Log:      log,
 	}
 	d, err := door.New(args)
 	if err != nil {
@@ -713,6 +718,7 @@ var doorKeys = map[string]string{
 	"Account":       "door.account (--account)",
 	"Life":          "door.life",
 	"Headers":       "door.headers",
+	"Services":      "door.services",
 	"Browser.Auth":  "door.browser.auth",
 	"Browser.Sites": "door.browser.sites",
 }

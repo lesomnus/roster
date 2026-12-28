@@ -1371,12 +1371,13 @@ stream never connects, and the SCIM endpoint answers every call `503`; the
 message is *first record does not look like a TLS handshake*, which reads like
 a certificate problem and is a missing line.
 
-**Open `door.addr` to the reverse proxy alone.** The door trusts
-`X-Forwarded-Host` and `X-Forwarded-Method`. Anyone who can reach the
-listener directly can write both. Probe the socket for liveness. The door
-asks roster over `server.http`, using the scheme in `door.connect`. A missing
-key file stops `roster serve` and `roster door serve` at startup. The command
-that makes the key still runs. See [relying-party.md](relying-party.md)
+**Open `door.addr` to the reverse proxy alone.** The door trusts the proxy
+to set `X-Forwarded-Host`, `X-Forwarded-Method`, `X-Forwarded-Proto` and
+`X-Forwarded-Uri`. Anyone who reaches the listener directly can write them.
+Probe the socket for liveness. The door asks roster over `server.http`,
+using the scheme in `door.connect`. A missing key file stops `roster serve`
+and `roster door serve` at startup. The command that makes the key still
+runs. See [relying-party.md](relying-party.md)
 for installation, key scopes and the reverse proxy settings.
 
 With `door.browser` omitted the door accepts keys only.
@@ -1387,6 +1388,11 @@ a separate `door.browser.addr`. Each site defaults to encrypted cookies and
 can opt into PostgreSQL for immediate session revocation. See the
 [two-site example](relying-party.md#browser-sign-in-at-the-door) for cookie
 filtering at the proxy, key rotation and rollback.
+
+Set [`door.services`](relying-party.md#who-may-enter-each-service) to require a
+current permission for each service behind this door. The policy applies to
+both browser modes and to keys. With it enabled, roster must be reachable
+on every request and every protected host and path must match a service.
 
 **A flag of their own commands is the setting it says.** `roster account serve`,
 `roster ldap serve`, `roster login serve`, `roster scim serve` and `roster
