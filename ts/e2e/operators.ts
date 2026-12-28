@@ -1,5 +1,16 @@
 import { expect, type Page } from '@playwright/test'
 
+// Earlier console tests create more than two pages of people in Contoso.
+// Follow the real list cursor before checking the original seed accounts.
+export async function loadSeedHolders(page: Page) {
+	const viewport = page.getByRole('region', { name: 'holders list', exact: true })
+	const admin = viewport.getByRole('link', { name: /\badmin$/ }).first()
+	await expect(async () => {
+		await viewport.evaluate(el => { el.scrollTop = el.scrollHeight })
+		expect(await admin.isVisible()).toBe(true)
+	}).toPass({ timeout: 15_000 })
+}
+
 export async function operators(page: Page, base: string, user: string, password: string) {
 	await page.goto(base)
 	await page.locator('input[name=alias]').fill(user)
@@ -51,6 +62,6 @@ export async function operators(page: Page, base: string, user: string, password
 	await page.getByRole('link', { name: /\bcontoso$/ }).click()
 	await nav('holders').click()
 	const holders = page.getByRole('table', { name: 'Holder list' })
-	await expect(holders.getByRole('link', { name: /\badmin$/ }).first()).toBeVisible()
+	await loadSeedHolders(page)
 	await expect(holders).not.toContainText('console-reviewer')
 }

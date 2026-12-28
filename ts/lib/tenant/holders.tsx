@@ -487,7 +487,6 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 	const [erasing, setErasing] = useState(false)
 	const [failure, setFailure] = useState<ActionFailure | null>(null)
 	const [eraseFailure, setEraseFailure] = useState<ActionFailure | null>(null)
-	const erased = useRef(false)
 	const cancelErase = useRef<HTMLButtonElement>(null)
 	const eraseDescription = useId()
 	const canAdd = may('/roster.CredentialService/Enrol')
@@ -521,13 +520,7 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 			<AddTotp holder={holder} allowed={canAdd} writes={writes} open={adding} close={() => setAdding(false)} onChanged={onCredentialsChanged} />
 			<Dialog open={confirmErase} onClose={closeErase} frame={false} dismissible={!erasing}
 				aria-label="Erase holder" aria-describedby={eraseDescription} initialFocus={cancelErase}
-				onClosed={() => {
-					setEraseFailure(null)
-					if (erased.current) {
-						erased.current = false
-						onErased?.()
-					}
-				}}>
+				onClosed={() => setEraseFailure(null)}>
 				<Card title="Erase holder" close={closeErase} closeLabel="Close" closeDisabled={erasing} footer={
 					<CardActions>
 						<Button ref={cancelErase} type="button" disabled={erasing} onClick={closeErase}>Cancel</Button>
@@ -537,8 +530,9 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 							setErasing(true)
 							void writes.holder.erase(ref(holder.id))
 								.then(() => {
-									erased.current = true
+									// Invalidation can unmount this dialog before onClosed runs.
 									closeErase()
+									onErased?.()
 								})
 								.catch((error: unknown) => setEraseFailure(actionFailure(anchor, error)))
 								.finally(() => setErasing(false))

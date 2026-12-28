@@ -38,7 +38,8 @@ test('an operator signs in and stands a customer up', async ({ page }) => {
 	await form.locator('input[name=name]').fill('Fabrikam')
 	await form.locator('input[name=who]').fill('admin')
 	await modal.getByRole('button', { name: 'Confirm' }).click()
-	await expect(modal).toHaveCount(0)
+	// The exiting dialog is hidden from the accessibility tree while the page is still inert.
+	await expect(page.locator('dialog, [role="dialog"]')).toHaveCount(0)
 	await expect(page.getByRole('link', { name: 'Fabrikam fabrikam', exact: true }).locator('small')).toHaveText('fabrikam')
 
 	const search = page.getByRole('searchbox', { name: 'Search tenants' })
@@ -514,7 +515,8 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await expect(photo).toHaveCSS('border-radius', '50%')
 	await expect(photo).toHaveCSS('width', '48px')
 	await expect(photo).toHaveCSS('height', '48px')
-	await expect(photo).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	await expect(photo).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+	await expect(photo.locator('svg.identicon path')).toBeVisible()
 	await expect(photo.locator('img')).toHaveCount(0)
 	await expect(profileSection).toHaveCSS('border-top-right-radius', '2px')
 	await photo.scrollIntoViewIfNeeded()

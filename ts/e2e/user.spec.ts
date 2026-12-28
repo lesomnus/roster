@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { kept, mirrors, movedOn } from './mirror.js'
+import { loadSeedHolders } from './operators.js'
 import { totp } from './totp.js'
 
 // The user console, as somebody in a tenant uses it: sign in at the name their
@@ -47,6 +48,7 @@ test('a tenant administrator signs in and sees their own tenant', async ({ page 
 	// `grace` and `account` here, and fabrikam's people do not appear because
 	// they do not exist to this caller.
 	const list = page.getByRole('table', { name: 'Holder list' })
+	await loadSeedHolders(page)
 	await expect(list.getByRole('link', { name: /erin$/ })).toBeVisible()
 	await expect(list.getByRole('link', { name: /account$/ })).toBeVisible()
 	await expect(page.locator('nav').getByRole('button', { name: /^(tenants|operators|operator roles|operator trail)$/ })).toHaveCount(0)
@@ -103,61 +105,50 @@ test('a tenant administrator signs in and sees their own tenant', async ({ page 
 	await expect(page.getByRole('button', { name: /^proved\.example\.com/ })).toHaveCount(0)
 })
 
-// Somebody erased is let go of by the list with no reload: a list query is not
-// asked again by a write this page made, so the page itself remembers whom it
-// erased, whether the row was read or was added on the same visit.
 test('the user console stops listing somebody once it erased them', async ({ page }) => {
 	await page.goto(base)
-	await page.locator('input[name=alias]').fill(who)
-	await page.locator('input[name=password]').fill(password)
-	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
-	await expect(page.locator('nav .who')).toHaveText(who)
-
-	// A person's row says `hide` while their panel is open under the list.
-	const row = (alias: string, act = 'signs in with') => page.locator('tr', { hasText: alias })
-		.filter({ has: page.getByRole('button', { name: act, exact: true }) })
-	const listed = (alias: string) => page.getByRole('cell', { name: alias, exact: true })
-	const find = page.getByRole('searchbox', { name: 'filter holders' })
+	await signIn(page, who, password)
+	const list = page.getByRole('table', { name: 'Holder list' })
+	const listed = (alias: string) => list.getByRole('link', { name: new RegExp(alias + '$') })
+	const find = page.getByLabel('Search holders', { exact: true })
 	const dialog = page.getByRole('dialog', { name: 'Erase holder', exact: true })
 	const ask = async (alias: string) => {
-		await row(alias).getByRole('button', { name: 'signs in with' }).click()
+		await listed(alias).click()
 		await page.getByRole('button', { name: 'Erase holder', exact: true }).click()
 		await expect(dialog).toContainText(alias)
 	}
 	const erase = async () => {
 		await dialog.getByRole('button', { name: 'Erase', exact: true }).click()
 		await expect(dialog).toHaveCount(0)
-		await expect(page).toHaveURL(/\/holders$/)
+		await expect(page).toHaveURL(/\/holder(?:\?|$)/)
+		await expect(list).toBeVisible()
 	}
-	await expect(row(who)).toBeVisible()
-
-	// Added and erased in one visit.
-	await page.locator('button.add', { hasText: 'add somebody' }).click()
-	const form = page.locator('.sheet .new-holder form')
+	await loadSeedHolders(page)
+	await expect(listed(who)).toBeVisible()
+	await page.getByRole('button', { name: 'Add holder' }).click()
+	const form = page.getByRole('dialog', { name: 'Add holder' })
 	await form.locator('input[name=alias]').fill('passing')
-	await form.locator('button[type=submit]').click()
-	await expect(page.locator('.sheet')).toHaveCount(0)
+	await form.getByRole('button', { name: 'Confirm' }).click()
+	await expect(form).toHaveCount(0)
 	await ask('passing')
-
-	// Asked about and not done, they stay.
 	await dialog.getByRole('button', { name: 'Cancel' }).click()
 	await expect(dialog).toHaveCount(0)
-	await expect(row('passing', 'hide')).toBeVisible()
-
+	await expect(page.locator('.holder-profile-identity small')).toHaveText('passing')
 	await page.getByRole('button', { name: 'Erase holder', exact: true }).click()
 	await erase()
+	await loadSeedHolders(page)
 	await expect(listed(who)).toBeVisible()
 	await expect(listed('passing')).toHaveCount(0)
 
-	// Somebody the list read, found by typing: clearing what was typed does not
-	// bring them back. ivan is the seed's, so the first page of the list has him,
-	// and the account spec, which runs before this one, is done with him.
+	// Returning from details keeps the search. Clearing it must not bring back an erased row.
 	await find.fill('ivan')
 	await expect(listed(who)).toHaveCount(0)
 	await ask('ivan')
 	await erase()
+	await expect(find).toHaveValue('ivan')
 	await expect(listed('ivan')).toHaveCount(0)
 	await find.fill('')
+	await loadSeedHolders(page)
 	await expect(listed(who)).toBeVisible()
 	await expect(listed('ivan')).toHaveCount(0)
 })
@@ -504,6 +495,27 @@ test('where the tenant asks for a second factor, somebody with none sets one up 
 	expect(away).toEqual([])
 })
 
+test('a member without directory grants stays in their own tenant', async ({ page }) => {
+	const restricted: string[] = []
+	page.on('request', request => {
+		const path = new URL(request.url()).pathname
+		if (path.startsWith('/control/') || /\/roster\.(Tenant|Holder)Service\/(Get|List)$/.test(path)) restricted.push(path)
+	})
+	await page.goto(base)
+	await signIn(page, 'grace', grace)
+	const personal = page.getByRole('heading', { name: 'you', exact: true })
+	await expect(personal).toBeVisible()
+	await expect(page.getByRole('navigation').getByRole('button', { name: 'holders', exact: true })).toBeDisabled()
+	await page.goto(new URL('/holder/admin', base).href)
+	await expect(page.getByText('Access denied', { exact: true })).toBeVisible()
+	for (const path of ['/operator/admin', '/tenant/@fabrikam/holder']) {
+		await page.goto(new URL(path, base).href)
+		await expect(personal).toBeVisible()
+		await expect(page).toHaveURL(base)
+	}
+	expect(restricted).toEqual([])
+})
+
 // Me.methods includes the appointment's two writes whichever row is open.
 // Grace manages only the team with no site. Its namesake is read-only for her.
 test('a manager opens a tenant-wide team from Your teams and changes only its members', async ({ page }) => {
@@ -568,25 +580,4 @@ test('a manager opens a tenant-wide team from Your teams and changes only its me
 	await open.click()
 	await expect(members.getByText('wide-member-20', { exact: true })).toBeVisible()
 	await expect(candidate).toHaveCount(0)
-})
-
-test('a member without directory grants stays in their own tenant', async ({ page }) => {
-	const restricted: string[] = []
-	page.on('request', request => {
-		const path = new URL(request.url()).pathname
-		if (path.startsWith('/control/') || /\/roster\.(Tenant|Holder)Service\/(Get|List)$/.test(path)) restricted.push(path)
-	})
-	await page.goto(base)
-	await signIn(page, 'grace', grace)
-	const personal = page.getByRole('heading', { name: 'you', exact: true })
-	await expect(personal).toBeVisible()
-	await expect(page.getByRole('navigation').getByRole('button', { name: 'holders', exact: true })).toBeDisabled()
-	await page.goto(new URL('/holder/admin', base).href)
-	await expect(page.getByText('Access denied', { exact: true })).toBeVisible()
-	for (const path of ['/operator/admin', '/tenant/@fabrikam/holder']) {
-		await page.goto(new URL(path, base).href)
-		await expect(personal).toBeVisible()
-		await expect(page).toHaveURL(base)
-	}
-	expect(restricted).toEqual([])
 })
