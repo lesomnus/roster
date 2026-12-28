@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"embed"
 	"fmt"
 	"time"
 
@@ -21,6 +22,34 @@ import (
 	"github.com/lesomnus/roster/server/session"
 	"github.com/lesomnus/roster/server/vouch"
 )
+
+//go:embed banners/*.svg
+var sampleBanners embed.FS
+
+func seedBanner(ctx context.Context, s *cmd.Server, holder *app.Holder, ref *app.HolderRef) error {
+	var name string
+	switch holder.GetAlias() {
+	case "erin", "noah", "loft":
+		name = "dawn"
+	case "mira", "owen", "relay":
+		name = "dusk"
+	case "nora", "jules", "atlas":
+		name = "tide"
+	default:
+		return nil
+	}
+	image, err := sampleBanners.ReadFile("banners/" + name + ".svg")
+	if err != nil {
+		return err
+	}
+	_, err = s.Ungated.Holder().ChangeBanner(ctx, app.HolderChangeBannerRequest_builder{
+		Ref: ref, DateUpdated: holder.GetDateUpdated(), Image: image,
+	}.Build())
+	if err != nil {
+		return fmt.Errorf("seed banner for %s: %w", holder.GetAlias(), err)
+	}
+	return nil
+}
 
 func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 	now := time.Now().UTC()
@@ -130,6 +159,9 @@ func seedExamples(ctx context.Context, s *cmd.Server, v cmd.Seeded) error {
 			return fmt.Errorf("seed example holder %q: %w", row.Alias, err)
 		}
 		holders[row.Alias] = app.HolderRef_builder{Id: holder.GetId()}.Build()
+		if err := seedBanner(ctx, s, holder, holders[row.Alias]); err != nil {
+			return err
+		}
 	}
 
 	for _, row := range []app.EmailAddRequest_builder{
@@ -490,6 +522,9 @@ func seedExampleApps(ctx context.Context, s *cmd.Server, at *app.TenantRef, admi
 			return fmt.Errorf("seed %s app holder: %w", example.name, err)
 		}
 		appRef := app.HolderRef_builder{Id: holder.GetId()}.Build()
+		if err := seedBanner(ctx, s, holder, appRef); err != nil {
+			return err
+		}
 		admins := []*app.HolderRef{appRef}
 		if example.operatorAdmin {
 			admins = append(admins, admin)

@@ -22,9 +22,16 @@ test('the sandbox signs a roster user in to the tenant the page is at', async ({
 	await page.goto(base)
 	await page.locator('input[name=alias]').fill('admin')
 	await page.locator('input[name=password]').fill('admin')
-	// The instance compiles and seeds on first paint; the form is up before it
-	// is, and a click before the entry point is published is queued rather than
-	// lost. Give the compile the time it takes.
+	// The user console dials a named port. It must follow the same offline
+	// switch as the default control plane, and recover without restarting.
+	const toggle = page.getByRole('button', { name: 'Sandbox', exact: true })
+	await toggle.click()
+	const offline = page.getByRole('switch', { name: 'Simulate offline' })
+	await offline.check()
+	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
+	await expect(page.locator('form .bad')).toHaveText('no')
+	await offline.uncheck()
+	await toggle.click()
 	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
 	await expect(page.locator('nav .who')).toHaveText('admin', { timeout: 90_000 })
 
@@ -32,12 +39,16 @@ test('the sandbox signs a roster user in to the tenant the page is at', async ({
 	// page arrived at -- not from anything the page sent.
 	await expect(page.locator('nav button.head')).toHaveText('contoso', { timeout: 90_000 })
 
-	// The administrator `Tenant.Add` wrote, who is the person just signed in.
-	await expect(page.getByRole('cell', { name: 'admin', exact: true })).toBeVisible()
-
-	// And the row that made the sign-in resolvable at all, drawn as a row.
-	await page.locator('nav button', { hasText: 'hosts' }).click()
-	await expect(page.getByRole('cell', { name: 'contoso.roster.example', exact: true })).toBeVisible()
+	const nav = page.getByRole('navigation')
+	await expect(nav.getByRole('button', { name: /^(operators|operator roles|operator trail|tenants)$/ })).toHaveCount(0)
+	await page.getByRole('link', { name: /admin$/ }).first().click()
+	await expect(page).toHaveURL(/\/holder\/admin$/)
+	await expect(page.locator('.holder-profile-identity small')).toHaveText('admin')
+	await expect(page.getByRole('table', { name: 'Sessions' })).toHaveCount(0)
+	await page.getByRole('button', { name: 'Back to holders' }).click()
+	await expect(page).toHaveURL(/\/holder$/)
+	await nav.locator('button.head').click()
+	await expect(page.getByRole('button', { name: /^contoso\.roster\.example/ })).toBeVisible()
 
 	await page.reload()
 	await page.locator('input[name=alias]').fill('erin')
@@ -57,10 +68,12 @@ test('a client secret typed at the user console is kept, and the page holds it n
 	await page.locator('input[name=password]').fill('admin')
 	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
 	await expect(page.locator('nav .who')).toHaveText('admin', { timeout: 90_000 })
-	await page.locator('nav button', { hasText: 'connections' }).click()
+	await page.locator('nav button.head').click()
 
-	await page.getByRole('button', { name: 'add provider', exact: true }).click()
-	const add = page.locator('.sheet form.connection')
+	await page.getByRole('button', { name: 'Add provider', exact: true }).click()
+	const add = page.getByRole('dialog', { name: 'Add provider' })
+	await add.getByRole('button', { name: 'Custom' }).click()
+	await expect(add.locator('input[name=secret_ref]')).toHaveCount(0)
 	await add.locator('input[name=name]').fill('okta')
 	await add.locator('input[name=issuer]').fill('https://okta.example.test')
 	await add.locator('input[name=client_id]').fill('roster-at-okta')
@@ -68,11 +81,11 @@ test('a client secret typed at the user console is kept, and the page holds it n
 	await expect(typed).toHaveAttribute('type', 'password')
 	await expect(typed).toHaveAttribute('autocomplete', 'new-password')
 	await typed.fill(secret)
-	await add.locator('button[type=submit]').click()
-	await expect(page.locator('.sheet')).toHaveCount(0)
+	await add.getByRole('button', { name: 'Confirm' }).click()
+	await expect(add).toHaveCount(0)
 
-	const row = page.getByRole('row', { name: /okta/ })
-	await expect(row.getByRole('cell', { name: 'kept', exact: true })).toBeVisible()
+	const row = page.getByRole('button', { name: 'okta', exact: true })
+	await expect(row).toBeVisible()
 	expect(await page.content()).not.toContain(secret)
 	// The fields' values and the page's storage, read in the page: neither is
 	// in what `content()` answers.
@@ -82,18 +95,20 @@ test('a client secret typed at the user console is kept, and the page holds it n
 
 	// Edited, the field is empty and says one is kept; a new issuer without it
 	// is refused, where the page's refusals are.
-	await row.getByRole('button', { name: 'edit', exact: true }).click()
-	const edit = page.locator('tr.editing form')
+	await row.click()
+	const edit = page.getByRole('dialog', { name: 'Edit okta' })
 	await expect(edit.locator('input[name=secret]')).toHaveValue('')
 	await expect(edit.locator('input[name=secret]')).toHaveAttribute('placeholder', /one is kept/)
 	await expect(edit.getByText('To change the issuer, type its client secret again')).toBeVisible()
-	await page.locator('tr.editing').screenshot({ path: testInfo.outputPath('user-console-editing-a-kept-secret.png') })
+	await edit.screenshot({ path: testInfo.outputPath('user-console-editing-a-kept-secret.png') })
 	await edit.locator('input[name=issuer]').fill('https://elsewhere.example.test')
-	await edit.getByRole('button', { name: 'save', exact: true }).click()
-	await expect(page.locator('p.bad')).toContainText('issuer')
-	await edit.getByRole('button', { name: 'cancel', exact: true }).click()
-
-	await row.getByRole('button', { name: 'more for okta' }).click()
-	await page.getByRole('menuitem', { name: 'take the secret away' }).click()
-	await expect(row.getByRole('cell', { name: 'kept', exact: true })).toHaveCount(0)
+	await edit.getByRole('button', { name: 'Save', exact: true }).click()
+	await expect(page.getByRole('alert')).toContainText(/issuer/i)
+	await edit.getByRole('button', { name: 'Cancel', exact: true }).click()
+	await row.click()
+	await edit.getByRole('button', { name: 'Take the secret away' }).click()
+	await page.getByRole('button', { name: 'Take away', exact: true }).click()
+	await expect(page.getByRole('dialog')).toHaveCount(0)
+	await row.click()
+	await expect(edit.locator('input[name=secret]')).not.toHaveAttribute('placeholder', /one is kept/)
 })

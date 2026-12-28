@@ -408,6 +408,14 @@ and cannot grant themselves either, since granting is refused for anything the
 granter does not already hold. It is still an ordinary row -- unbind it and it is
 gone.
 
+Use **Operators** (`/operator`) in the admin console to manage the deployment's
+holders, including accounts used only with API keys. Adding a holder creates
+an account without credentials or grants. For a new console user, set a password
+on their detail page, then open **Operator roles** (`/role`) and bind the holder
+to a role with the required methods. **Operator trail** (`/trail`) shows the
+control plane's audit records. These pages are available before selecting a
+customer. Their RPCs use the operator session on `admin.http` under `/control/`.
+
 The password is shown once and stored as an argon2id hash. There is no
 `--password` flag on purpose -- an argument is in the shell history and the
 process list, which is the same rule `roster key add` is on -- and
@@ -478,7 +486,7 @@ reachable by design.
 ```yaml
 server:
   console:
-    dir: /usr/share/roster/user     # empty serves no page
+    dir: /usr/share/roster/console     # empty serves no page
 ```
 
 The page behind that door: a **roster user** signs in and sees their own tenant
@@ -497,7 +505,7 @@ to configure it.
 door.** The page has no form for them and cannot run the round trip itself
 ([login.md](login.md) § *The user console, through the front door*). What it
 can do is send them: the tenant writes the origin of its account app down as
-`TenantConfig.front_door` -- on this page, under *what it says about itself* --
+`TenantConfig.front_door` -- in **Directory** under tenant settings --
 and the sign-in page draws a button per `Connection` pointing there. The front
 door signs them in as it always has and hands the browser back with a link
 roster minted for this name, which the page spends for the same session a
@@ -509,11 +517,25 @@ serving a page whose form is answered `Unimplemented` by a method that is not on
 the wire. That combination looks like a working deployment from the outside,
 which is the only kind of mistake worth refusing at startup.
 
-**It is not the admin console with a filter.** The caller is the tenant's own
-holder and the wall narrows every read to their tenant; the admin console's
-caller is a roster operator on a port that waives two rules (below). Both pages
-draw the same screens, from `ts/lib/tenant/`, and what differs is who is
-calling.
+### One Console build for both listeners
+
+Build `ts/dist/console` once and serve that directory on both listeners.
+Set `server.console.dir` and `admin.console.dir` to the installed directory
+on their respective deployments. The container image installs it at
+`/usr/share/roster/console`. Update deployments that used the former
+`/usr/share/roster/user` path when upgrading.
+
+On startup the Console reads `GET /console-config.json` on the same origin.
+The server sends `{"mode":"tenant"}` on `server.http` and
+`{"mode":"operator"}` on `admin.http`. Forward this request to the serving
+listener and preserve its `Cache-Control: no-store` header. The UI requires
+this response before signing in. Deploy the updated server with the bundle.
+
+A tenant member opens `/holder` on their own host. The page uses the tenant ID
+from `Me.Get` and the server scopes requests to that tenant. An operator
+chooses a tenant and opens `/tenant/@contoso/holder` on the admin host.
+Only the admin listener serves operator management under `/control/`.
+Each listener authenticates its own users and enforces its own permissions.
 
 ## A tenant registers its own hostname
 

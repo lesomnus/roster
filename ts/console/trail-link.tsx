@@ -121,7 +121,7 @@ function ResourceIcon({ kind }: { kind: string }) {
 }
 
 export function TrailLink({ tenant, tenantAlias, may, id, owner, field, parent, recordedDomain }: Scope & {
-	tenantAlias: string; id: Uint8Array; owner: Uint8Array; field: 'actor' | 'object'; parent?: Uint8Array | undefined; recordedDomain?: number
+	tenantAlias: string | null; id: Uint8Array; owner: Uint8Array; field: 'actor' | 'object'; parent?: Uint8Array | undefined; recordedDomain?: number
 }) {
 	const search = useTrailSearch()
 	const value = uuid(id)
@@ -136,6 +136,11 @@ export function TrailLink({ tenant, tenantAlias, may, id, owner, field, parent, 
 	const local = !owner.length || uuid(owner) === uuid(tenant)
 	const alias = local && (holder?.alias || site?.alias)
 	function destination() {
+		if (tenantAlias === null) {
+			if (domain === HolderDomain && alias && may('/roster.HolderService/List')) return adminPath('operators', null, alias)
+			if (domain === RoleDomain && may('/roster.RoleService/List')) return adminPath('operatorRoles', null, destinationId)
+			return
+		}
 		if (tenantSections[kind] && may('/roster.TenantService/Get')) return adminPath('tenant', tenantAlias)
 		if (kind === 'nomination' && may('/roster.NominationService/List')) return adminPath('apps', tenantAlias)
 		switch (domain) {
@@ -150,7 +155,7 @@ export function TrailLink({ tenant, tenantAlias, may, id, owner, field, parent, 
 	const target = local && destination()
 	const label = system ? 'System' : parent ? kind : alias || kind
 	if (!target && !may('/roster.AuditService/List')) return <span title={value}>{label} {system ? '' : value.slice(0, 8)}</span>
-	const link = target ? adminRowLink(target, {}, tenantSections[kind]) : adminRowLink(adminPath('trail', tenantAlias), { ...search, [field]: value })
+	const link = target ? adminRowLink(target, {}, tenantSections[kind]) : adminRowLink(adminPath(tenantAlias === null ? 'operatorTrail' : 'trail', tenantAlias), { ...search, [field]: value })
 	return <LinkButton {...link} variant="table" icon={resource === HolderDomain && target && holder
 		? <HolderAvatar holder={holder} may={may} /> : <ResourceIcon kind={kind} />} className="alias-name-link"
 		title={target ? `${kind} · ${value}` : `Filter by ${field} · ${value}`}

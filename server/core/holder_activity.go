@@ -12,12 +12,16 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 )
 
-// The service gate checks the specific read. Restrict the cross-app views to
-// the operator stack as well. A grant in a product app cannot opt it in.
-func (s coreHolder) activityHolder(ctx context.Context, ref *app.HolderRef) (*app.HolderRef, error) {
-	if !s.operators {
+// Only the admin and control stacks have a session store wired for
+// holder management. A grant in a product app cannot opt it in.
+func (s coreHolder) sessionHolder(ctx context.Context, ref *app.HolderRef) (*app.HolderRef, error) {
+	if s.endSession == nil {
 		return nil, status.Error(codes.PermissionDenied, "holder activity requires the operator console")
 	}
+	return s.activityHolder(ctx, ref)
+}
+
+func (s coreHolder) activityHolder(ctx context.Context, ref *app.HolderRef) (*app.HolderRef, error) {
 	if ref == nil {
 		return nil, status.Error(codes.InvalidArgument, "a holder is required")
 	}
@@ -41,7 +45,7 @@ func (s coreHolder) activityHolder(ctx context.Context, ref *app.HolderRef) (*ap
 }
 
 func (s coreHolder) Sessions(ctx context.Context, req *app.HolderSessionsRequest) (*app.HolderSessionsResponse, error) {
-	who, err := s.activityHolder(ctx, req.GetRef())
+	who, err := s.sessionHolder(ctx, req.GetRef())
 	if err != nil {
 		return nil, err
 	}
@@ -61,6 +65,9 @@ func (s coreHolder) Sessions(ctx context.Context, req *app.HolderSessionsRequest
 }
 
 func (s coreHolder) Consents(ctx context.Context, req *app.HolderConsentsRequest) (*app.HolderConsentsResponse, error) {
+	if !s.operators {
+		return nil, status.Error(codes.PermissionDenied, "holder activity requires the operator console")
+	}
 	who, err := s.activityHolder(ctx, req.GetRef())
 	if err != nil {
 		return nil, err
@@ -75,18 +82,15 @@ func (s coreHolder) Consents(ctx context.Context, req *app.HolderConsentsRequest
 	return app.HolderConsentsResponse_builder{Items: page.GetItems(), Next: page.GetNext()}.Build(), nil
 }
 
-// WithSessionEnd binds the operator stack to the data plane's session store.
+// WithSessionEnd enables holder session management for this plane's store.
 func WithSessionEnd(end func(context.Context, pdid.Id, pdid.Id) error) Option {
 	return func(s *Core) { s.endSession = end }
 }
 
 func (s coreHolder) EndSession(ctx context.Context, req *app.HolderEndSessionRequest) (*app.HolderEndSessionResponse, error) {
-	who, err := s.activityHolder(ctx, req.GetRef())
+	who, err := s.sessionHolder(ctx, req.GetRef())
 	if err != nil {
 		return nil, err
-	}
-	if s.endSession == nil {
-		return nil, status.Error(codes.FailedPrecondition, "no session store")
 	}
 	holder, err := pdid.From(who.GetId())
 	if err != nil {

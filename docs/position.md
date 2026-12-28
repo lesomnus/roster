@@ -181,11 +181,9 @@ anything. And the caller list is unchanged by any of it — the Login App, the
 account app, and roster's own two pages — which is the sign it is the right
 shape.
 
-A browser does reach roster, and on both planes: the **admin console**
-(`ts/console/`) is an operator's, and the **user console** (`ts/user/`) is a
-roster user's, each on roster's own cookie. Neither is in the per-request path
-of anything — they are somebody administering rows, which is what every line
-above is about not being. What no customer's browser does is ask roster on the
+The Console (`ts/console/`) runs on both planes. Operators open the admin
+listener and tenant members open their tenant's host. Each listener issues
+its own session cookie. What no customer's browser does is ask roster on the
 way to a product's page.
 
 roster ships those callers, and none of them moves the line. The account app

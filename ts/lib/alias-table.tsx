@@ -52,6 +52,7 @@ export function useTableSelection() {
 export function AliasTable<Row extends AliasRow>(props: {
 	label: string
 	tableLabel: string
+	noxScroll?: boolean
 	header?: React.ReactNode
 	inserted?: string | undefined
 	prepend?: string | undefined
@@ -120,7 +121,7 @@ export function AliasTable<Row extends AliasRow>(props: {
 	}
 
 	return (
-		<TableSection label={props.label} header={props.header} onMore={props.onMore} viewportRef={viewport}>
+		<TableSection noxScroll={props.noxScroll ?? false} label={props.label} header={props.header} onMore={props.onMore} viewportRef={viewport}>
 			<Table {...(selection !== undefined && range.getContainerProps())} aria-label={props.tableLabel} aria-busy={props.pending} style={fixedStyle}>
 				<TableHeader>
 					<TableRow>

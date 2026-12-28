@@ -4,6 +4,10 @@ import { createContext, useContext, type ReactNode } from 'react'
 
 import type { RowLink } from '#lib/alias-table.js'
 
+// The tenant deployment has no tenant selector. It uses the same resource paths
+// at the root and never reads a tenant identifier from the URL.
+import { tenantConsole, selectSandboxTenant } from './runtime.js'
+
 const paths = {
 	holders: 'holder/{-$item}',
 	apps: 'app',
@@ -16,7 +20,12 @@ const paths = {
 } as const
 
 export type TenantScreen = 'tenant' | keyof typeof paths
-export type Screen = TenantScreen | 'tenants'
+const controlPaths = { operators: 'operator/{-$item}', operatorRoles: 'role/{-$item}', operatorTrail: 'trail' } as const
+export type ControlScreen = keyof typeof controlPaths
+export type Screen = TenantScreen | 'tenants' | 'you' | ControlScreen
+export function isControl(screen: Screen): screen is ControlScreen {
+	return screen in controlPaths
+}
 
 type ConsoleSearch = { q?: string | undefined; actor?: string | undefined; object?: string | undefined; site?: string | undefined }
 
@@ -40,6 +49,21 @@ const root = createRootRoute({
 		const url = new URL(location.publicHref, window.location.origin)
 		if (!url.pathname.startsWith(`${base}/`)) return
 		const path = url.pathname.slice(base.length)
+		if (tenantConsole) {
+			const [resource, ...suffix] = path.slice(1).split('/')
+			const section = /^(hosts?|connections?|mail-?domains?)$/i.exec(resource ?? '')
+			if (section) {
+				const name = section[0].toLowerCase()
+				const anchor = name.startsWith('host') ? 'hosts' : name.startsWith('connection') ? 'connections' : 'mail-domains'
+				throw redirect({ href: base + '/tenant#' + anchor, replace: true })
+			}
+			if (resource && Object.hasOwn(paths, resource)) {
+				const singular = paths[resource as keyof typeof paths].split('/')[0]!
+				if (resource !== singular) throw redirect({ href: base + '/' + [singular, ...suffix].join('/') + url.search + url.hash, replace: true })
+			}
+			if (/^\/(?:operator|tenants)(?:\/|$)|^\/tenant\//.test(path)) throw redirect({ href: base + '/', replace: true })
+			return
+		}
 		const previousSettingsList = /^\/tenants?\/((?:@|%40)[^/]+)\/(hosts?|connections?|mail-?domains?)\/?$/i.exec(path)
 		if (previousSettingsList !== null) {
 			const alias = previousSettingsList[1]!.replace(/^%40/i, '@')
@@ -61,11 +85,26 @@ function tenantRoute<S extends keyof typeof paths>(screen: S) {
 	return createRoute({ getParentRoute: () => tenant, path: paths[screen], staticData: { screen } })
 }
 
-const routeTree = root.addChildren([home, tenants.addChildren([tenant.addChildren([
-	tenantRoute('holders'),
-	tenantRoute('apps'), tenantRoute('sites'), tenantRoute('teams'),
-	tenantRoute('groups'), tenantRoute('roles'), tenantRoute('trail'), tenantRoute('access'),
-])])])
+function controlRoute<S extends ControlScreen>(screen: S) {
+	return createRoute({ getParentRoute: () => root, path: controlPaths[screen], staticData: { screen } })
+}
+
+function localRoute<S extends keyof typeof paths>(screen: S) {
+	return createRoute({ getParentRoute: () => root, path: paths[screen], staticData: { screen } })
+}
+
+const resourceScreens = Object.keys(paths) as (keyof typeof paths)[]
+const localScreens = [
+	createRoute({ getParentRoute: () => root, path: 'you', staticData: { screen: 'you' } }),
+	...resourceScreens.map(localRoute),
+	createRoute({ getParentRoute: () => root, path: 'tenant', staticData: { screen: 'tenant' } }),
+] as const
+const operatorScreens = [
+	controlRoute('operators'), controlRoute('operatorRoles'), controlRoute('operatorTrail'),
+	tenants.addChildren([tenant.addChildren(resourceScreens.map(tenantRoute))]),
+] as const
+
+type ConsoleRouteEntry = typeof home | typeof localScreens[number] | typeof operatorScreens[number]
 
 function canonicalPath(pathname: string): string {
 	if (pathname === '/you' || pathname === '/you/') return '/tenant'
@@ -80,13 +119,13 @@ function canonicalPath(pathname: string): string {
 
 function detailTransition(from: ParsedLocation | undefined, to: ParsedLocation): string[] | false {
 	if (from === undefined) return false
-	const normalize = (path: string) => path.replace(/\/$/, '') || '/tenant'
+	const normalize = (path: string) => path.replace(/\/$/, '') || (tenantConsole ? '/holder' : '/tenant')
 	const before = normalize(from.pathname)
 	const after = normalize(to.pathname)
-	const detail = /^(\/tenant)\/@[^/]+$|^(\/tenant\/@[^/]+\/(?:holder|site|team|group|role))\/[^/]+$/
+	const detail = tenantConsole ? /^(\/(?:holder|site|team|group|role))\/[^/]+$/ : /^(\/(?:operator|role))\/[^/]+$|^(\/tenant)\/@[^/]+$|^(\/tenant\/@[^/]+\/(?:holder|site|team|group|role))\/[^/]+$/
 	const parent = (path: string) => {
 		const match = detail.exec(path)
-		return match?.[1] ?? match?.[2]
+		return match?.[1] ?? match?.[2] ?? match?.[3]
 	}
 	if (parent(after) === before) return pageTransitionTypes('forward')
 	if (parent(before) === after) return pageTransitionTypes('back')
@@ -113,15 +152,30 @@ function stringifySearch(search: Record<string, unknown>): string {
 	return query === '' ? '' : `?${query}`
 }
 
-const router = createRouter({
-	routeTree,
-	basepath: import.meta.env.BASE_URL,
-	parseSearch,
-	stringifySearch,
-	defaultViewTransition: supportsPageTransition()
-		? { types: ({ fromLocation, toLocation }) => detailTransition(fromLocation, toLocation) }
-		: false,
-})
+function consoleRouter(history?: import('@tanstack/react-router').RouterHistory) {
+	const routes: ConsoleRouteEntry[] = [home, ...(tenantConsole ? localScreens : operatorScreens)]
+	return createRouter({
+		routeTree: root.addChildren(routes),
+		...(history && { history }),
+		basepath: import.meta.env.BASE_URL,
+		parseSearch,
+		stringifySearch,
+		defaultViewTransition: supportsPageTransition()
+			? { types: ({ fromLocation, toLocation }) => detailTransition(fromLocation, toLocation) }
+			: false,
+	})
+}
+
+let router = consoleRouter()
+
+// Called only from the signed-out sandbox. Drop the previous route matches
+// while keeping one browser history and its listeners for this tab.
+export function switchSandboxConsole(tenant: boolean) {
+	if (import.meta.env.VITE_SANDBOX === undefined) return
+	selectSandboxTenant(tenant)
+	router.history.replace(import.meta.env.BASE_URL)
+	router = consoleRouter(router.history)
+}
 
 declare module '@tanstack/react-router' {
 	interface Register { router: typeof router }
@@ -163,6 +217,14 @@ export function setTrailSearch(field: 'actor' | 'object', value: string): void {
 }
 
 export function adminPath(screen: Screen, alias?: string | null, item?: string) {
+	if (screen === 'you') return linkOptions({ to: '/you' })
+	if (tenantConsole) {
+		if (screen === 'tenants' || isControl(screen)) return linkOptions({ to: '/' })
+		if (screen === 'tenant') return linkOptions({ to: '/tenant' })
+		return linkOptions({ to: `/${paths[screen]}` as const, params: { item } })
+	}
+	if (screen === 'operatorTrail') return linkOptions({ to: '/trail' })
+	if (isControl(screen)) return linkOptions({ to: `/${controlPaths[screen]}` as const, params: { item } })
 	if (screen === 'tenants' || !alias) return linkOptions({ to: '/tenant' })
 	if (screen === 'tenant') return linkOptions({ to: '/tenant/@{$tenant}', params: { tenant: alias } })
 	return linkOptions({ to: `/tenant/@{$tenant}/${paths[screen]}` as const, params: { tenant: alias, item } })

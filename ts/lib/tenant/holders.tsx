@@ -66,6 +66,7 @@ import { PhoneService } from '#gen/app/phone_svc_pb.js'
 import { IdentityService } from '#gen/app/identity_svc_pb.js'
 import type { Writes } from '#lib/client.js'
 import { CardGrid, GridCard } from '#lib/card-grid.js'
+import { HolderImages } from './holder-images.js'
 import { Banner, Picture } from '#lib/picture.js'
 import { reprofiled } from '#lib/profile.js'
 import { Accounts, Elsewhere, elsewhere, Links, TimeZone, written } from '#lib/profile-fields.js'
@@ -486,7 +487,6 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 	const [erasing, setErasing] = useState(false)
 	const [failure, setFailure] = useState<ActionFailure | null>(null)
 	const [eraseFailure, setEraseFailure] = useState<ActionFailure | null>(null)
-	const erased = useRef(false)
 	const cancelErase = useRef<HTMLButtonElement>(null)
 	const eraseDescription = useId()
 	const canAdd = may('/roster.CredentialService/Enrol')
@@ -520,13 +520,7 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 			<AddTotp holder={holder} allowed={canAdd} writes={writes} open={adding} close={() => setAdding(false)} onChanged={onCredentialsChanged} />
 			<Dialog open={confirmErase} onClose={closeErase} frame={false} dismissible={!erasing}
 				aria-label="Erase holder" aria-describedby={eraseDescription} initialFocus={cancelErase}
-				onClosed={() => {
-					setEraseFailure(null)
-					if (erased.current) {
-						erased.current = false
-						onErased?.()
-					}
-				}}>
+				onClosed={() => setEraseFailure(null)}>
 				<Card title="Erase holder" close={closeErase} closeLabel="Close" closeDisabled={erasing} footer={
 					<CardActions>
 						<Button ref={cancelErase} type="button" disabled={erasing} onClick={closeErase}>Cancel</Button>
@@ -536,8 +530,9 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 							setErasing(true)
 							void writes.holder.erase(ref(holder.id))
 								.then(() => {
-									erased.current = true
+									// Invalidation can unmount this dialog before onClosed runs.
 									closeErase()
+									onErased?.()
 								})
 								.catch((error: unknown) => setEraseFailure(actionFailure(anchor, error)))
 								.finally(() => setErasing(false))
@@ -676,6 +671,7 @@ export function Person(props: {
 	holder: Holder | undefined
 	writes: Writes
 	may: (method: string) => boolean
+	operator?: boolean
 	detailTenant?: Uint8Array
 	teamResourceLink?: TeamResourceLink
 	records?: (badge: SignInBadge | undefined) => React.ReactNode
@@ -730,11 +726,12 @@ export function Person(props: {
 						{controls}
 						{signInMethods}
 						{keys}
-						<HolderTeams key={uuid(id)} holder={id} tenant={props.detailTenant} may={props.may} link={props.teamResourceLink} />
+						{props.operator ? props.records?.(vs.data?.badge) :
+							<HolderTeams key={uuid(id)} holder={id} tenant={props.detailTenant} may={props.may} link={props.teamResourceLink} />}
 					</SectionColumn>
 				</SectionGroup>
 				<HolderAccess key={uuid(id)} holder={id} may={props.may} />
-				{props.records?.(vs.data?.badge)}
+				{!props.operator && props.records?.(vs.data?.badge)}
 			</article>
 		)
 	}
@@ -1187,7 +1184,7 @@ type SignInMethod = {
 	summary: string
 } & ({ credential: SignInCredential | undefined; identity?: never } | { identity: SignInIdentity; credential?: never })
 
-const credentialLabels: Readonly<Record<string, string>> = {
+export const credentialLabels: Readonly<Record<string, string>> = {
 	password: 'Password',
 	totp: 'TOTP',
 	webauthn: 'Security key',
@@ -1730,19 +1727,17 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 
 	const profile = (
 		<Section className="profile">
-			{/* An app's is its name as it is drawn, so all of it (`docs/apps.md`). */}
-			<Banner Button={Button} holder={props.holder} may={props.may} whole={props.holder.labels['roster.app'] !== undefined} />
 			{props.summary ? (
-				<header className="holder-profile-header">
-					<Picture Button={Button} holder={props.holder} may={props.may} px={48} circle />
+				<HolderImages key={uuid(props.holder.id)} holder={props.holder} may={props.may}>
 					<div className="holder-profile-identity">
 						<h4>{saved.displayName || props.holder.name || '—'}</h4>
 						<small>{props.holder.alias}</small>
 					</div>
 					<HolderJoinDate date={props.holder.dateCreated} />
-				</header>
+				</HolderImages>
 			) : (
 				<>
+					<Banner Button={Button} holder={props.holder} may={props.may} whole={props.holder.labels['roster.app'] !== undefined} />
 					<h5>profile</h5>
 					<Picture Button={Button} holder={props.holder} may={props.may} px={32} />
 				</>

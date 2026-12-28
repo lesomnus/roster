@@ -1,4 +1,5 @@
-import { Button } from '@lesomnus/nox'
+import { tenantConsole } from './runtime.js'
+import { Button, ButtonAnchor, Section } from '@lesomnus/nox'
 import { Field, Form } from '#lib/presentation.js'
 /**
  * Where the page starts.
@@ -11,9 +12,9 @@ import { Field, Form } from '#lib/presentation.js'
  * @module
  */
 
-import { createClient, type Client, type Transport } from '@connectrpc/connect'
+import { Code, ConnectError, createClient, type Client, type Transport } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
-import { StrictMode, useState } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { Provider } from '@lesomnus/payday/react'
@@ -29,50 +30,20 @@ import { PicturesFrom, type Pictures } from '#lib/picture.js'
 import { letGo, nobody, open, stillHere } from '#lib/store.js'
 import { CodesKept, kept, left, onward, Second, type Left } from '#lib/second.js'
 import { Page } from './page.js'
-import { AdminRouting, resetAdminRoute } from './routes.js'
-import type { Progress, Sandbox } from '#lib/sandbox.js'
+import { AdminRouting, resetAdminRoute, switchSandboxConsole } from './routes.js'
+import type { Sandbox } from '#lib/sandbox.js'
 // payday's panel, where this build has one; see `devtools.tsx`.
 import { Devtools } from '#lib/devtools.js'
-import { entities } from '#gen/entities.js'
 import { AppUI } from '#lib/presentation.js'
 import '@lesomnus/nox/styles.css'
 import '#lib/style.css'
 
-/**
- * Where the app answers.
- *
- * `npm run dev` is a different origin from the server, so the server has to say
- * this page may call it — `origins:` under `admin.http`. A build served by
- * the app itself is same-origin and needs none of that.
- *
- * The **admin** listener, which is what this console calls: the customers with
- * no wall, and where an operator signs in. Not `server.http`, which fronts
- * the walled data plane where an operator's session names nobody; and not
- * `control.http`, which serves the RPCs a shell makes and no page at all.
- *
- * **One origin for the whole page**, which #27 forced: the session is a
- * `__Host-` cookie, host-only, so a page and every listener it calls have to be
- * one host. The page is served by `admin.http` and calls it, and there is
- * nothing to configure.
- */
-// Served by roster itself, the RPCs are on this page's own origin; under `npm
-// run dev` they are wherever `VITE_ADDR` says, or the admin listener's usual
-// port.
-//
-// `import.meta.env.DEV` and not the path. It used to ask whether the path began
-// with `/console/`, which answered the question by accident: the admin console is at
-// `/` now and there is nothing in an address to read. What was ever being asked
-// is whether this was built for a deployment, and that is a constant the
-// bundler substitutes rather than a guess about a URL.
-const ADDR: string =
-	import.meta.env['VITE_ADDR'] ?? (import.meta.env.DEV ? 'http://localhost:8081' : location.origin)
-
-/**
- * Where pictures are read from (`#lib/picture.js`): the route on the listener
- * the RPCs are on, which the browser sends the session's cookie to; and in the
- * sandbox, which has no listener, the call.
- */
-const pictures: Pictures = import.meta.env['VITE_SANDBOX'] === undefined ? { route: ADDR } : { call: true }
+// A deployed console always calls the listener that served it.
+const ADDR = import.meta.env.DEV
+	? import.meta.env['VITE_ADDR'] ?? (tenantConsole ? 'http://localhost:8080' : 'http://localhost:8081')
+	: location.origin
+const callerName = () => tenantConsole ? 'user' : 'console'
+const pictures: Pictures = import.meta.env.VITE_SANDBOX === undefined ? { route: ADDR } : { call: true }
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 
@@ -92,10 +63,8 @@ const root = createRoot(document.getElementById('root') as HTMLElement)
  * nothing above notices.
  */
 async function connect(): Promise<Transport> {
-	// Written with a dot so a build without the flag leaves the sandbox out, its
-	// worker and SQLite with it.
 	if (import.meta.env.VITE_SANDBOX === undefined) {
-		calls = caller('console', held)
+		calls = caller(callerName(), held)
 
 		return createConnectTransport({
 			baseUrl: ADDR,
@@ -107,8 +76,9 @@ async function connect(): Promise<Transport> {
 		})
 	}
 
-	const { start } = await import('#lib/sandbox.js')
-	sandbox = await start(booting)
+	const { start } = await import('#lib/sandbox-page.js')
+	sandbox = await start()
+	const transport = tenantConsole ? sandbox.dial('drpcUser') : sandbox.transport
 
 	// Signed in as the operator the sandbox seeds, where the flag asks for it:
 	// the call the form makes, once, before the form would be drawn. Written
@@ -116,13 +86,13 @@ async function connect(): Promise<Transport> {
 	// sandbox-seeded.ts`).
 	if (import.meta.env.VITE_SANDBOX_SIGNED_IN !== undefined) {
 		const { signInAsSeeded } = await import('#lib/sandbox-seeded.js')
-		await signInAsSeeded(sandbox.transport).catch((e: unknown) => {
+		await signInAsSeeded(transport).catch((e: unknown) => {
 			console.error('sign-in refused:', e)
 			refusedAtOpen = { e }
 		})
 	}
 
-	return sandbox.transport
+	return transport
 }
 
 /**
@@ -132,54 +102,6 @@ async function connect(): Promise<Transport> {
  * the form as it is.
  */
 let refusedAtOpen: { e: unknown } | null = null
-
-/**
- * booting draws where the sandbox has got to, because a hundred megabytes
- * take a while and a blank page for that while reads as a broken one. Drawn
- * straight into the root, since there is no app to provide yet.
- */
-function booting(p: Progress): void {
-	root.render(
-		<StrictMode><AppUI>
-			<Booting at={p} />
-		</AppUI></StrictMode>,
-	)
-}
-
-function Booting(props: { at: Progress }): React.ReactNode {
-	const { stage, at } = props.at
-	const mb = (n: number): string => (n / 1_000_000).toFixed(0)
-
-	// Where the bytes are coming from, said out loud. Reading seventy megabytes
-	// off a disk fills a bar exactly as downloading it does, and somebody
-	// watching that a second time concludes the caching is broken.
-	const from = at?.from === 'cache' ? 'the server, from the last visit' : 'downloading the server'
-	const some = at === undefined ? '' : at.total > 0 ? `, ${mb(at.loaded)} of ${mb(at.total)} MB` : `, ${mb(at.loaded)} MB`
-	const rate = at !== undefined && at.rate > 0 ? ` at ${mb(at.rate)} MB/s` : ''
-	const line = {
-		fetching: from + some + rate,
-		starting: 'compiling, and starting the server in the page',
-		ready: 'ready',
-	}[stage]
-
-	return (
-		<main className="booting" aria-live="polite">
-			<h1>roster</h1>
-			<p>{line}</p>
-			{stage === 'fetching' && at !== undefined && at.total > 0 ? <progress max={at.total} value={at.loaded} /> : <progress />}
-			<p className="note">
-				the sandbox: the whole server, compiled into this page. Nothing here leaves the browser, and a reload
-				starts it over.
-			</p>
-			{at?.keeping === false && (
-				<p className="note">
-					this module is not being kept for the next visit, so every reload fetches it again. The Cache API
-					needs a secure context — open this page at <code>localhost</code> rather than by address.
-				</p>
-			)}
-		</main>
-	)
-}
 
 // The sandbox, once started, for `tenants()` to dial its second server on.
 let sandbox: Sandbox | null = null
@@ -205,7 +127,7 @@ async function which(transport: Transport): Promise<string | null> {
 		return createClient(MeService, transport)
 			.get({})
 			.then(
-				() => identityOf('console'),
+				() => identityOf(callerName()),
 				() => null,
 			)
 	}
@@ -233,14 +155,39 @@ async function held(): Promise<string | null> {
  */
 let auth: Client<typeof AuthService>
 
+/** What this name lets somebody in with, as `AuthService.Offers` answers it. */
+interface Offers {
+	password: boolean
+	providers: { name: string; issuer: string }[]
+	frontDoor: string
+}
+
+/**
+ * refusal is what the form says for a refused sign-in: where the people at a
+ * typed address sign in, where the tenant says its domains' people sign in
+ * through their domain's connection only -- roster's sentence, said instead of
+ * "no", since no password was checked (`server/console`, `SignIn`) -- and
+ * otherwise "no". Nothing about anybody: it is the same for every address of
+ * the domain.
+ */
+function refusal(e: unknown): { bad: boolean; routed: string | null } {
+	const c = ConnectError.from(e)
+	if (tenantConsole && c.code === Code.FailedPrecondition) return { bad: false, routed: c.rawMessage.replace(/^(alias|address): /, '') }
+
+	return { bad: true, routed: null }
+}
+
 function SignIn(props: { onDone: () => void; said?: string | undefined; refused?: { e: unknown } | undefined }): React.ReactNode {
 	// A refusal the page met before the form was drawn is said as one typed
-	// here is: "no", with the reason already where `refused` below puts it.
-	const [bad, setBad] = useState(props.refused !== undefined)
+	// here is, with the reason already where `refused` below puts it.
+	const first = props.refused === undefined ? { bad: false, routed: null } : refusal(props.refused.e)
+	const [pending, setPending] = useState(false)
+	const [bad, setBad] = useState(first.bad)
+	const [routed, setRouted] = useState<string | null>(first.routed)
 
 	// What a right password left to prove, for somebody who has more than one:
-	// the second form is drawn from it, and a wrong answer there is this form
-	// again (`#lib/second.tsx`).
+	// the second form is drawn from it, and a wrong answer there is the first
+	// form again (`#lib/second.tsx`).
 	const [more, setMore] = useState<Left | null>(null)
 
 	const refused = (e: unknown): void => {
@@ -248,7 +195,10 @@ function SignIn(props: { onDone: () => void; said?: string | undefined; refused?
 		// where somebody developing this looks.
 		console.error('sign-in refused:', e)
 		setMore(null)
-		setBad(true)
+		setPending(false)
+		const r = refusal(e)
+		setBad(r.bad)
+		setRouted(r.routed)
 	}
 	// The recovery codes the set-up handed, shown once its first code was
 	// right and the cookie set, before the page goes on (`CodesKept`).
@@ -264,9 +214,59 @@ function SignIn(props: { onDone: () => void; said?: string | undefined; refused?
 		}
 
 		setBad(false)
+		setRouted(null)
 		// Where nothing is offered and an app may be set up, it is set up from
 		// here, from the answer (`onward`).
-		void onward(m, (req) => auth.enrol(req)).then(setMore)
+		void onward(m, (req) => auth.enrol(req)).then(next => {
+			setMore(next)
+			setPending(false)
+		}).catch(refused)
+	}
+
+	// What this name lets somebody in with, asked before the form is drawn.
+	//
+	// `undefined` while it is in flight: the form is **not** drawn optimistically
+	// and then taken away, because the flicker would be on the page of exactly the
+	// tenant it is wrong for. One round trip on a page that is about to make
+	// another is a price worth the absence of that.
+	const [offers, setOffers] = useState<Offers | undefined>(tenantConsole ? undefined : { password: true, providers: [], frontDoor: '' })
+
+	useEffect(() => {
+		if (!tenantConsole) return
+		void auth
+			.offers({})
+			.then((v) =>
+				setOffers({
+					password: v.password,
+					providers: v.providers.map((p) => ({ name: p.name, issuer: p.issuer })),
+					frontDoor: v.frontDoor,
+				}),
+			)
+			// A tenant that cannot be read is not a tenant with no passwords.
+			// Drawing the form is the answer that lets somebody get in if the
+			// read was the only thing wrong.
+			.catch((e: unknown) => {
+				console.error('offers refused:', e)
+				setOffers({ password: true, providers: [], frontDoor: '' })
+			})
+	}, [])
+
+	if (offers === undefined) return <main className="loading">…</main>
+
+	async function login(alias: string, host?: string) {
+		if (import.meta.env.VITE_SANDBOX === undefined || !sandbox || pending) return
+		setPending(true)
+		try {
+			const { signInAsSeeded } = await import('#lib/sandbox-seeded.js')
+			const transport = host ? sandbox.dial('drpcUser') : sandbox.transport
+			const response = await signInAsSeeded(transport, alias, host)
+			if (left(response) !== null) throw new Error('Additional verification required')
+			if (Boolean(host) === tenantConsole) return props.onDone()
+			switchSandboxConsole(!!host)
+			await run(transport)
+		} catch (error) {
+			refused(error)
+		}
 	}
 
 	if (codes !== null) {
@@ -293,43 +293,111 @@ function SignIn(props: { onDone: () => void; said?: string | undefined; refused?
 		)
 	}
 
-	return (
-		<Form
-			className="sign-in"
-			onSubmit={(e) => {
-				e.preventDefault()
+	// A button per provider, where there is somewhere to send a browser: the
+	// tenant's own front door, told which provider and where to come back to.
+	// `location.origin` and never a configured address, for `ADDR`'s reason --
+	// the name in the bar is who this page is for -- and the front door checks
+	// that the name is the tenant's before the round trip (`account.nextOf`).
+	// What comes back is a link, spent in `run` below for the same session a
+	// password ends in.
+	const doors = offers.frontDoor === '' ? [] : offers.providers
+	const through = (name: string): string =>
+		`${offers.frontDoor}/login?connection=${encodeURIComponent(name)}&next=${encodeURIComponent(location.origin)}`
 
-				const f = new FormData(e.currentTarget)
-				void auth
-					.signIn({
-						alias: String(f.get('alias') ?? ''),
-						secret: new TextEncoder().encode(String(f.get('password') ?? '')),
-					})
-					.then(answered)
-					.catch(refused)
-			}}
-		>
+	return <>
+		<main className="sign-in">
 			<h1>roster</h1>
+
 			{props.said !== undefined && (
 				<p className="bad" role="alert">
 					{props.said}
 				</p>
 			)}
-			<Field label="operator" name="alias" defaultValue="admin" autoFocus />
-			<Field label="password" name="password" type="password" />
-			<Button type="submit">sign in</Button>
 
-			{/* One answer however it was wrong. Which of "no such person",
-			    "wrong password" and "locked" it was is an oracle, and the
-			    lockout in `server/vouch` is what makes guessing expensive. */}
-			{bad && <p className="bad">no</p>}
+			{/*
+				Not a form nobody can use. `Vouch.Verify` refuses a password here
+				whatever is typed, and refuses it **the same way a wrong one is
+				refused** -- so a form drawn for a tenant with the password off is
+				one whose every answer is "no" with nothing to say why
+				(`server/vouch/vouch.go`).
+			*/}
+			{offers.password && (
+				<Form
+					onSubmit={(e) => {
+						e.preventDefault()
+						if (pending) return
+						setPending(true)
 
-			<p>
-				Run <code>roster init</code> first; it prints the operator and their
-				password, once.
-			</p>
-		</Form>
-	)
+						const f = new FormData(e.currentTarget)
+						// An address where what was typed has an `@`, which no
+						// alias does, and an alias where it has none: a person
+						// signs in by a proved address of theirs
+						// (`docs/usage/ways-in.md`), here as at a front door.
+						const who = String(f.get('alias') ?? '').trim()
+						void auth
+							.signIn({
+								...(tenantConsole && who.includes('@') ? { address: who } : { alias: who }),
+								secret: new TextEncoder().encode(String(f.get('password') ?? '')),
+							})
+							.then(answered)
+							.catch(refused)
+					}}
+				>
+					<Field label={tenantConsole ? 'who' : 'operator'} name="alias" {...(tenantConsole ? {} : { defaultValue: 'admin' })} autoFocus />
+					<Field label="password" name="password" type="password" />
+					<Button type="submit" disabled={pending}>sign in</Button>
+
+					{/* One answer however it was wrong. Which of "no such person",
+					    "wrong password" and "locked" it was is an oracle, and the
+					    lockout in `server/vouch` is what makes guessing expensive. */}
+					{bad && <p className="bad">no</p>}
+					{routed !== null && (
+						<p className="bad" role="alert">
+							{routed}
+						</p>
+					)}
+				</Form>
+			)}
+
+			{/* After the form and under a rule, as `#lib/signin.tsx` draws them
+			    and for its reason: somebody with a password types it without
+			    reading the page. The rule only when there is something on both
+			    sides of it. */}
+			{offers.password && doors.length > 0 && <p className="or">or</p>}
+
+			{doors.length > 0 && (
+				<Section className="providers">
+					{doors.map((p) => (
+						<ButtonAnchor key={p.name} className="button" href={through(p.name)}>
+							<span className="mark" aria-hidden="true" />
+							<span className="with">sign in with</span>
+							<span className="who">{p.name}</span>
+						</ButtonAnchor>
+					))}
+				</Section>
+			)}
+
+			{!offers.password && doors.length === 0 && (
+				<p className="note">
+					This organisation signs in through a directory, so there is no password
+					to type here — and it has not said where its sign-in page is, so this
+					page cannot send you to one. Until it does, the account page is where
+					somebody arrives through their provider.
+				</p>
+			)}
+
+			{tenantConsole ? <p>The organisation is the name this page is at, so there is nothing to pick.</p>
+				: <p>Run <code>roster init</code> first. It prints the operator and their password once.</p>}
+		</main>
+		{import.meta.env.VITE_SANDBOX !== undefined && sandbox && (
+			<div className="sandbox-logins" role="group" aria-label="Sandbox accounts">
+				<Button aria-label="Operator · Admin" disabled={pending} onClick={() => void login('admin')}><span>Operator<small>Admin</small></span></Button>
+				<Button aria-label="Operator · Viewer" disabled={pending} onClick={() => void login('viewer')}><span>Operator<small>Viewer</small></span></Button>
+				<Button aria-label="Contoso · Owner" disabled={pending} onClick={() => void login('admin', 'contoso.roster.example')}><span>Contoso<small>Owner</small></span></Button>
+				<Button aria-label="Northwind · Owner" disabled={pending} onClick={() => void login('admin', 'northwind.roster.example')}><span>Northwind<small>Owner</small></span></Button>
+			</div>
+		)}
+	</>
 }
 
 /**
@@ -347,9 +415,9 @@ function SignIn(props: { onDone: () => void; said?: string | undefined; refused?
  * row: a reset answers with a secret that is never written down, so there is
  * nothing for the store to hold and nothing for it to redraw.
  */
-async function tenants(transport: Transport, identity: string): Promise<{ app: App; writes: Writes } | null> {
+async function tenants(transport: Transport, identity: string): Promise<CustomerStore | null> {
 	const at =
-		import.meta.env['VITE_SANDBOX'] !== undefined ? (sandbox?.dial('drpcAdmin') ?? null) : transport
+		import.meta.env.VITE_SANDBOX !== undefined ? (sandbox?.dial('drpcAdmin') ?? null) : transport
 	if (at === null) return null
 
 	// A store of its own beside the page's, for the same caller: its rows are
@@ -361,71 +429,41 @@ async function tenants(transport: Transport, identity: string): Promise<{ app: A
 	return { app: await open(at, { name: 'roster-admin', identity: whose }, calls !== null), writes: writes(at) }
 }
 
-/**
- * Shell is what is on the screen either way -- the sign-in form or the page --
- * and, in a development build, payday's window over this store beneath both.
- * Beneath both on purpose: the window is for looking at what the page is
- * doing, and a page that is refusing a sign-in is doing something worth
- * looking at. The tenants screen mounts its own over its own store, so
- * this one steps aside there.
- */
-function Shell(props: {
-	signedIn: boolean
-	onSignIn: () => void
-	onSignOut: () => void
-	tenants: App | null
-	writes: Writes | null
-	panel: { control?: PanelTransports; admin?: PanelTransports }
-	said?: string | undefined
-	refused?: { e: unknown } | undefined
-}): React.ReactNode {
-	return (
-		<>
-			{props.signedIn ? (
-				<Page
-					onSignOut={props.onSignOut}
-					tenants={props.tenants}
-					writes={props.writes}
-					{...props.panel.admin}
-				/>
-			) : (
-				<SignIn onDone={props.onSignIn} said={props.said} refused={props.refused} />
-			)}
-			{!props.signedIn && <Devtools {...props.panel.control} />}
-		</>
-	)
-}
+type CustomerStore = { app: App; writes: Writes }
 
-/**
- * panelTransports is what the panel has of each plane beside the page's own
- * transport: the stack with no wall, and the `dev` door, which takes the
- * panel's edits as whoever is signed in. Only the sandbox has either: the
- * server is inside the page there, so "past the wall" is the page looking at
- * its own memory (`wasm/main.go`). Against a served deployment there is no
- * such transport to dial, the panel is never handed one, and the switch is
- * not offered -- which is the guard, and the whole of it.
- */
-function panelTransports(): { control?: PanelTransports; admin?: PanelTransports } {
-	if (import.meta.env['VITE_SANDBOX'] === undefined || sandbox === null) return {}
-
-	return {
-		control: { ungated: sandbox.dial('drpcUngated'), dev: sandbox.dev },
-		admin: { ungated: sandbox.dial('drpcAdminUngated'), dev: sandbox.dial('drpcAdmin', 'dev') },
-	}
-}
-
-interface PanelTransports {
-	ungated: Transport
-	dev: Transport
-}
+const initialTenantConsole = tenantConsole
 
 async function run(transport: Transport): Promise<void> {
-	const panel = panelTransports()
+	auth = createClient(AuthService, transport)
+	// Only the tenant listener accepts a link from the account front door.
+	if (tenantConsole && location.pathname === '/callback') {
+		const link = new URLSearchParams(location.search).get('link')
+		history.replaceState(null, '', '/')
+		if (link) await auth.signIn({ link }).catch((e: unknown) => console.error('the link was refused:', e))
+	}
+
+	const control = tenantConsole || sandbox || !calls ? transport : createConnectTransport({
+		baseUrl: ADDR + '/control',
+		fetch: (input, init) => fetch(input, { ...init, credentials: 'include' }),
+		jsonOptions: { registry: events },
+		interceptors: [calls.interceptor],
+	})
+	// Me is served next to Auth on both listeners. Only the operator
+	// workspace also has a separate customer store.
+	const primary: Transport = control === transport ? transport : {
+		unary: (method, ...args) => (method.parent === MeService ? transport : control).unary(method, ...args),
+		stream: (method, ...args) => (method.parent === MeService ? transport : control).stream(method, ...args),
+	}
+	const primaryWrites = writes(control)
+	const ungated = sandbox?.dial(tenantConsole ? 'drpcUserUngated' : 'drpcUngated')
+	const dev = tenantConsole ? sandbox?.dial('drpcUser', 'dev') : sandbox?.dev
+	const customerTools = tenantConsole ? undefined : sandbox?.dial('drpcAdminUngated')
+	const customerDev = tenantConsole ? undefined : sandbox?.dial('drpcAdmin', 'dev')
 
 	const draw = (
 		app: App,
 		signedIn: boolean,
-		theirs: { app: App; writes: Writes } | null,
+		theirs: CustomerStore | null,
 		out: () => void,
 		said?: string,
 		refused?: { e: unknown },
@@ -433,16 +471,13 @@ async function run(transport: Transport): Promise<void> {
 		root.render(
 			<StrictMode><AppUI><PicturesFrom.Provider value={pictures}>
 				<Provider app={app}>
-					<AdminRouting><Shell
-						signedIn={signedIn}
-						onSignIn={() => void boot()}
-						onSignOut={out}
-						tenants={theirs?.app ?? null}
-						writes={theirs?.writes ?? null}
-						panel={panel}
-						said={said}
-						refused={refused}
-					/></AdminRouting>
+					<AdminRouting key={callerName()}>
+						{!signedIn ? <SignIn onDone={() => void boot()} said={said} refused={refused} />
+							: tenantConsole ? <Page mode="tenant" onSignOut={out} writes={primaryWrites} />
+							: <Page mode="operator" onSignOut={out} controlWrites={primaryWrites} controlUngated={ungated} controlDev={dev}
+								tenants={theirs?.app ?? null} writes={theirs?.writes ?? null} ungated={customerTools} dev={customerDev} />}
+						{(!signedIn || tenantConsole) && <Devtools ungated={ungated} dev={dev} />}
+					</AdminRouting>
 				</Provider>
 			</PicturesFrom.Provider></AppUI></StrictMode>,
 		)
@@ -475,6 +510,10 @@ async function run(transport: Transport): Promise<void> {
 		}
 		if (identity === null) {
 			calls?.drop()
+			if (import.meta.env.VITE_SANDBOX !== undefined && sandbox && tenantConsole !== initialTenantConsole) {
+				switchSandboxConsole(initialTenantConsole)
+				return run(initialTenantConsole ? sandbox.dial('drpcUser') : sandbox.transport)
+			}
 			// The window a development build draws beneath the form has a
 			// store to look at, and it is nobody's.
 			// And what the sign-in made as the page opened was refused with,
@@ -484,11 +523,11 @@ async function run(transport: Transport): Promise<void> {
 			return draw(nobody(transport), false, null, () => {}, said, refused)
 		}
 
-		const app = await open(transport, { name: 'roster', identity }, calls !== null)
+		const app = await open(primary, { name: 'roster', identity }, calls !== null)
 		// Opened beside it rather than inside the screen, so that a page which
 		// never opens the tenants tab still pays for it once and a page that
 		// does draws immediately. It is a store, not a call.
-		const theirs = await tenants(transport, identity)
+		const theirs = tenantConsole ? null : await tenants(transport, identity)
 
 		/**
 		 * Letting go of both stores: forgetting them first when their caller
@@ -529,10 +568,7 @@ async function run(transport: Transport): Promise<void> {
 	// Who is signed in is the server's to say, and the cookie is the browser's
 	// to send -- so a reload keeps the place the address bar names rather than
 	// asking an operator who is still signed in to sign in again.
-	void boot()
+	await boot()
 }
 
-void connect().then((transport) => {
-	auth = createClient(AuthService, transport)
-	void run(transport)
-})
+void connect().then(transport => run(transport))

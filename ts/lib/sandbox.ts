@@ -51,7 +51,7 @@
  *     `Cross-Origin-Embedder-Policy: require-corp`.** SQLite in a Worker
  *     cancels work with a `SharedArrayBuffer`, which does not exist without
  *     cross-origin isolation. The symptom is "it works on the other dev
- *     server". `ts/vite.console.ts` and `ts/vite.user.ts` set both.
+ *     server". `ts/vite.console.ts` sets both.
  *   - **`wasm_exec.js` is the toolchain's.** It is the JS half of the Go
  *     runtime and is version-coupled to the compiler that built the module, so
  *     a vendored copy pins the wrong one:
@@ -63,114 +63,65 @@
 
 import { Code, ConnectError, type Transport } from '@connectrpc/connect'
 import { createDrpcTransport } from '@lesomnus/grpc-dgram/transport/connect'
-import type { WasmSock } from '@lesomnus/grpc-dgram/wasm'
-import { start as opened, type Load } from '@lesomnus/payday/sandbox'
+import type { Sandbox as Runtime } from '@lesomnus/payday/sandbox'
 
-import { server } from './sandbox-server.js'
-
-export type { Load }
-
-/** Sandbox is a transport, and the instance answering it. */
+/** Default and named transports share one per-tab server. */
 export interface Sandbox {
 	readonly transport: Transport
-
-	/**
-	 * dev is the same server by its `dev` door, where what a deployment closes
-	 * to everybody is open, `Patch` and `Apply` with it: for the devtools
-	 * panel's edits, and for nothing a screen does, since no deployment has it.
-	 */
 	readonly dev: Transport
-
-	/**
-	 * dial is a transport to one of the servers the instance publishes, by the
-	 * name it was published under -- `drpcAdmin` for the admin listener, which
-	 * the tenants screen reaches, and `drpcUser` for the walled data plane,
-	 * which is the whole of what the user console talks to. One instance, one
-	 * pair of databases; see `wasm/main.go`, which lists the names.
-	 *
-	 * `door` is `dev` for that server's [Sandbox.dev], which `drpcAdmin` and
-	 * `drpcUser` have.
-	 */
 	dial(entryPoint: string, door?: 'dev'): Transport
-
-	/** The wasm instance, for a page that wants to take it down. */
-	readonly sock: WasmSock
-
-	/** close stops the server. A reload does the same thing more thoroughly. */
-	close(): void
 }
 
-/**
- * Progress is where starting the sandbox has got to, for a page to draw.
- *
- * `fetching` carries payday's own [Load], which is more than a fraction: where
- * the bytes are coming from, how fast, and whether they are being kept for the
- * next visit. `starting` is the tail payday cannot report -- the compile and
- * the instance coming up are one awaited call from out here -- and it begins
- * where the bar fills, which is what a full bar actually means.
- */
-export interface Progress {
-	stage: 'fetching' | 'starting' | 'ready'
-	at?: Load
-}
-
-/**
- * start compiles the app into the page and answers with a transport for it.
- *
- * The build is `public/app.wasm`, which `npm run wasm` writes:
- *
- *     GOOS=js GOARCH=wasm go build -tags grpcnotrace -o ts/public/app.wasm ./wasm
- *
- * Which server it is, and where its files are served from, is
- * `sandbox-server.ts`'s to say.
- */
-export async function start(onProgress: (p: Progress) => void = () => {}): Promise<Sandbox> {
-	const box = await opened({
-		server,
-
-		// Named rather than defaulted, so the entry is this app's and reads as
-		// this app's to somebody looking at storage.
-		cache: 'roster-sandbox',
-
-		onProgress: (at) => onProgress({ stage: at.total > 0 && at.loaded >= at.total ? 'starting' : 'fetching', at }),
-	})
-	onProgress({ stage: 'ready' })
-
-	// The instance is always this tab's: payday leaves it out only for a tab
-	// using another tab's server (`mode: 'shared'`), and this sandbox is a
-	// server per tab, the mode it is given when none is said.
+// Roster's named ports bypass Payday's default transport. The overlay must
+// disconnect these calls too, including streams already in progress.
+export function connect(box: Runtime) {
 	const sock = box.sock
-	if (sock === undefined) {
-		box.close()
-		throw new Error('sandbox: started with no instance of its own, which only a shared sandbox is')
-	}
-
-	const closed = new AbortController()
-	return {
-		transport: withLatency(box.transport, closed.signal),
-		dev: withLatency(box.dev, closed.signal),
-		dial: (entryPoint, door) =>
-			withLatency(createDrpcTransport(sock.dial({ entryPoint, ...(door === undefined ? {} : { door }) })), closed.signal),
-		sock,
-		close: () => {
-			closed.abort(new ConnectError('sandbox is closed', Code.Unavailable))
-			box.close()
+	if (!sock) throw new Error('Roster requires a sandbox per tab.')
+	let network = new AbortController()
+	const runtime: Runtime = {
+		...box,
+		get state() { return box.state },
+		get reachable() { return box.reachable },
+		set reachable(value) {
+			if (box.reachable === value) return
+			box.reachable = value
+			if (value) network = new AbortController()
+			else network.abort(new ConnectError('Sandbox offline', Code.Unavailable))
 		},
 	}
+	const signal = () => network.signal
+	// Reuse the same named worker ports when switching back after sign-out.
+	const ports = new Map<string, Transport>()
+	const sandbox: Sandbox = {
+		transport: withLatency(box.transport, signal),
+		dev: withLatency(box.dev, signal),
+		dial(entryPoint, door) {
+			const key = entryPoint + ':' + (door ?? '')
+			let port = ports.get(key)
+			if (!port) {
+				port = withLatency(createDrpcTransport(sock.dial({ entryPoint, ...(door ? { door } : {}) })), signal)
+				ports.set(key, port)
+			}
+			return port
+		},
+	}
+	return { runtime, sandbox }
 }
 
-function withLatency(inner: Transport, closed: AbortSignal): Transport {
-	const wait = (signal: AbortSignal | undefined, timeout: number | undefined) =>
-		waitForLatency(signal === undefined ? closed : AbortSignal.any([signal, closed]), timeout)
-
+function withLatency(inner: Transport, network: () => AbortSignal): Transport {
+	function linked(signal?: AbortSignal) {
+		return signal ? AbortSignal.any([signal, network()]) : network()
+	}
 	return {
 		async unary(method, signal, timeout, headers, input, context) {
-			const remaining = await wait(signal, timeout)
-			return inner.unary(method, signal, remaining, headers, input, context)
+			const active = linked(signal)
+			const remaining = await waitForLatency(active, timeout)
+			return inner.unary(method, active, remaining, headers, input, context)
 		},
 		async stream(method, signal, timeout, headers, input, context) {
-			const remaining = await wait(signal, timeout)
-			return inner.stream(method, signal, remaining, headers, input, context)
+			const active = linked(signal)
+			const remaining = await waitForLatency(active, timeout)
+			return inner.stream(method, active, remaining, headers, input, context)
 		},
 	}
 }

@@ -1,5 +1,5 @@
 import { AddIcon } from '@lesomnus/nox/icons/semantic'
-import { accessColumns, auditColumns, column } from '#lib/list-columns.js'
+import { accessColumns, auditColumns, column, operatorColumns } from '#lib/list-columns.js'
 import { ActionMenu, Button, Checkbox, ScrollArea, Section, SectionColumn, SectionGroup, SectionHeading, Skeleton, Table, TableBody, TableHead, TableHeader, TableRow, TableScrollArea, TableSection } from '@lesomnus/nox'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
@@ -10,13 +10,13 @@ import { siteDetailColumns, SiteDirectorySection, type SiteDirectoryKind } from 
 import { TenantSettingsSkeleton } from '#lib/tenant/tenant.js'
 import type { May } from '#lib/tenant/parts.js'
 import { cardColumns } from './directory.js'
-import type { Screen } from './routes.js'
+import type { Screen, ControlScreen } from './routes.js'
 
 type ListColumn = { field: string; width: number; grow?: boolean }
 const members: ListColumn[] = [column.name, column.role, column.joined]
 const scoped = [column.name, column.site, column.description, column.created]
 const namesOnly: ListColumn[] = [{ ...column.name, grow: true }, column.created]
-const fields: Record<Exclude<Screen, 'tenant'>, ListColumn[]> = {
+const fields: Record<Exclude<Screen, 'tenant' | 'you' | ControlScreen>, ListColumn[]> = {
 	tenants: namesOnly,
 	holders: [column.name, column.email, column.created],
 	apps: [column.name, column.actsAs, column.created, column.source],
@@ -101,9 +101,11 @@ function TenantSkeleton({ may }: { may?: May | undefined }) {
 	</ScrollArea>
 }
 
-export function PageSkeleton({ at, detail = false, may, titleTarget, actionTarget }: {
+export function PageSkeleton({ at: screen, detail = false, may, titleTarget, actionTarget }: {
 	at: Screen; detail?: boolean; may?: May | undefined; titleTarget?: HTMLElement | null; actionTarget?: HTMLElement | null
 }): ReactNode {
+	if (screen === 'you') return null
+	const at = screen === 'operators' ? 'holders' : screen === 'operatorRoles' ? 'roles' : screen === 'operatorTrail' ? 'trail' : screen
 	if (at === 'tenant') return <TenantSkeleton may={may} />
 	if (at === 'holders' && detail) return <ScrollArea className="holder-detail-scroll" viewportClassName="holder-detail-viewport"
 		contentClassName="holder-detail-content" scrollbarOffset={3}><HolderDetailSkeleton holder={undefined} /></ScrollArea>
@@ -141,9 +143,15 @@ export function PageSkeleton({ at, detail = false, may, titleTarget, actionTarge
 		</ScrollArea>
 	} else {
 		const selectable = at !== 'trail' && at !== 'access'
-		const columns = detail ? members
-			: at === 'holders' && may && !may('/roster.EmailService/List') ? namesOnly : fields[at]
-		content = <ListSection label="Loading" noxScroll={at === 'trail' || at === 'access'}>
+		const columns: ListColumn[] = detail ? members
+			: screen === 'operators' ? [
+				...(!may || may('/roster.EmailService/List') ? [operatorColumns.name, operatorColumns.email] : [{ ...operatorColumns.name, grow: true }]),
+				operatorColumns.status,
+				...(!may || may('/roster.HolderService/SignsIn') ? [operatorColumns.auth] : []),
+				...(!may || may('/roster.BindingService/List') ? [operatorColumns.roles] : []),
+				operatorColumns.created,
+			] : at === 'holders' && may && !may('/roster.EmailService/List') ? namesOnly : fields[at]
+		content = <ListSection label="Loading" noxScroll={screen === 'operators' || at === 'trail' || at === 'access'}>
 			<LoadingTable selectable={selectable} columns={columns.map(col => col.field)}
 				widths={columns.map(col => col.grow ? undefined : col.width)}
 				minimumWidth={columns.reduce((sum, col) => sum + col.width, selectable ? 44 : 0)} />

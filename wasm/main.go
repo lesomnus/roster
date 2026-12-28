@@ -68,6 +68,7 @@ import (
 	"encoding/base64"
 	"log"
 	"log/slog"
+	"syscall/js"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -157,7 +158,13 @@ const (
 	UserUngatedEntryPoint  = "drpcUserUngated"
 )
 
+// Only public startup milestones go to the page, never server log contents.
+func startup(message string) {
+	js.Global().Call("postMessage", map[string]any{"paydayStartup": map[string]any{"message": message}})
+}
+
 func main() {
+	startup("Starting Roster")
 	// With a logger in it, or what the stack has to say -- a resolver that
 	// failed, and why -- goes nowhere, and the page shows a status code. This
 	// is the same telemetry a deployment gets from `otel:` left unsaid: the
@@ -250,6 +257,7 @@ func main() {
 	// test keeps it the same tables.
 	//
 	// Both planes take it, because they are the same entities in two databases.
+	startup("Creating the tenant and control databases")
 	if err := schema.Load(ctx, s.Db); err != nil {
 		log.Fatal(err)
 	}
@@ -273,6 +281,7 @@ func main() {
 		log.Fatal(err)
 	}
 
+	startup("Loading sample tenants and holders")
 	if err := seed(ctx, s); err != nil {
 		log.Fatal(err)
 	}
@@ -283,6 +292,7 @@ func main() {
 	shut := s.SandboxClosed()
 
 	// A server that is not gRPC's, taking the same services.
+	startup("Connecting the RPC services")
 	gw := jsport.NewGateway()
 
 	// The same interceptors the process serves with, because the stack behind
@@ -452,6 +462,15 @@ func main() {
 // The command generates one and prints it once, which is right where there is a
 // terminal to print to and useless where there is not.
 func seed(ctx context.Context, s *cmd.Server) error {
+	// Create the second customer first so Contoso remains the newest example.
+	northwind, err := cmd.Seed(ctx, &cmd.Server{Ungated: s.Ungated}, cmd.Seeding{Tenant: "northwind", Holder: operator})
+	if err != nil {
+		return err
+	}
+	if err := seedOwner(ctx, s, northwind, "northwind.roster.example"); err != nil {
+		return err
+	}
+
 	// The password is given rather than generated, because a page has no
 	// terminal to print a generated one on. The tenant arrives with the holder
 	// that administers it, the `everything` role and the binding between them:
@@ -461,6 +480,16 @@ func seed(ctx context.Context, s *cmd.Server) error {
 		return err
 	}
 
+	if err := seedOwner(ctx, s, v, hostAt); err != nil {
+		return err
+	}
+	if err := seedViewer(ctx, s.Control); err != nil {
+		return err
+	}
+	return seedExamples(ctx, s, v)
+}
+
+func seedOwner(ctx context.Context, s *cmd.Server, v cmd.Seeded, host string) error {
 	// The name the tenant answers at, which is what makes the user console's
 	// sign-in resolvable at all: `cmd.Hosted` reads the name off the request
 	// and finds the tenant whose `Host` row claims it. `sandbox.ArrivedAt`
@@ -470,7 +499,7 @@ func seed(ctx context.Context, s *cmd.Server) error {
 	// the verified state is shown on the first Hosts card.
 	if _, err := s.Ungated.Host().Add(ctx, app.HostAddRequest_builder{
 		Tenant:     app.TenantRef_builder{Id: v.Tenant.Bytes()}.Build(),
-		Name:       hostAt,
+		Name:       host,
 		DateProved: timestamppb.Now(),
 	}.Build()); err != nil {
 		return err
@@ -488,5 +517,41 @@ func seed(ctx context.Context, s *cmd.Server) error {
 		return err
 	}
 
-	return seedExamples(ctx, s, v)
+	return nil
+}
+
+// The viewer signs in through the same control plane as the administrator.
+func seedViewer(ctx context.Context, control *cmd.Server) error {
+	id, err := control.Ent.Tenant.Query().OnlyId(ctx)
+	if err != nil {
+		return err
+	}
+	at := control.Ungated
+	owner := app.TenantRef_builder{Id: id[:]}.Build()
+	h, err := at.Holder().Add(ctx, app.HolderAddRequest_builder{Tenant: owner, Alias: "viewer"}.Build())
+	if err != nil {
+		return err
+	}
+	holder := app.HolderRef_builder{Id: h.GetId()}.Build()
+	if _, err := at.Credential().Set(ctx, app.CredentialSetRequest_builder{Holder: holder, Secret: []byte(password)}.Build()); err != nil {
+		return err
+	}
+	role, err := at.Role().Add(ctx, app.RoleAddRequest_builder{
+		Tenant: owner, Alias: "viewer",
+		Methods: []string{
+			app.TenantService_List_FullMethodName, app.TenantService_Get_FullMethodName,
+			app.HolderService_List_FullMethodName, app.HolderService_Get_FullMethodName,
+			app.SiteService_List_FullMethodName, app.SiteService_Get_FullMethodName,
+			app.TeamService_List_FullMethodName, app.TeamService_Get_FullMethodName,
+			app.GroupService_List_FullMethodName, app.GroupService_Get_FullMethodName,
+			app.RoleService_List_FullMethodName, app.RoleService_Get_FullMethodName,
+		},
+	}.Build())
+	if err != nil {
+		return err
+	}
+	_, err = at.Binding().Add(ctx, app.BindingAddRequest_builder{
+		Role: app.RoleRef_builder{Id: role.GetId()}.Build(), Holder: holder,
+	}.Build())
+	return err
 }

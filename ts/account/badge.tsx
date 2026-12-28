@@ -12,15 +12,15 @@ type BadgeProps = { own: Uint8Array; alias: string; brand: string; mayRead: bool
 
 /** The live HTML face uses the editor's same query and write permissions. */
 export function EmployeeBadge(props: BadgeProps) {
-	return props.mayRead ? <ProfileBadge {...props} /> : <BadgeScene alias={props.alias} brand={props.brand} mayUpdate={false} mayPortray={false} mayPortrait={false} provisioned={props.provisioned} />
+	return props.mayRead ? <ProfileBadge {...props} /> : <BadgeScene own={props.own} alias={props.alias} brand={props.brand} mayUpdate={false} mayPortray={false} mayPortrait={false} provisioned={props.provisioned} />
 }
 
 function ProfileBadge(props: BadgeProps) {
 	const row = useQuery(HolderService.method.get, { ref: { key: { case: 'id', value: props.own } } })
-	return <BadgeScene alias={props.alias} brand={props.brand} holder={row.data} mayUpdate={props.mayUpdate} mayPortray={props.mayPortray} mayPortrait={props.mayPortrait} provisioned={props.provisioned} />
+	return <BadgeScene own={props.own} alias={props.alias} brand={props.brand} holder={row.data} mayUpdate={props.mayUpdate} mayPortray={props.mayPortray} mayPortrait={props.mayPortrait} provisioned={props.provisioned} />
 }
 
-function BadgeScene({ alias, brand, holder, mayUpdate, mayPortray, mayPortrait, provisioned }: { alias: string; brand: string; holder?: Holder | undefined; mayUpdate: boolean; mayPortray: boolean; mayPortrait: boolean; provisioned: string }) {
+function BadgeScene({ own, alias, brand, holder, mayUpdate, mayPortray, mayPortrait, provisioned }: { own: Uint8Array; alias: string; brand: string; holder?: Holder | undefined; mayUpdate: boolean; mayPortray: boolean; mayPortrait: boolean; provisioned: string }) {
 	// The badge draws its picture 160 CSS pixels square, so the 512.
 	const kept = usePortrait(holder, 160, (m) => m === PORTRAIT && mayPortrait)
 	const stage = useRef<HTMLElement>(null)
@@ -31,7 +31,7 @@ function BadgeScene({ alias, brand, holder, mayUpdate, mayPortray, mayPortrait, 
 	const [editing, setEditing] = useState(false)
 	const [focused, setFocused] = useState(false)
 	const identity: BadgeIdentity = {
-		alias, brand,
+		id: own, alias, brand,
 		name: holder?.profile?.displayName || holder?.name || alias,
 		department: holder?.profile?.department || '',
 		employeeNo: holder?.profile?.employeeNo || '',

@@ -154,7 +154,7 @@ under `rostertest/`, as `rostertest/relay/` (`TestAPackageThatReachesNoServerHas
 `docs/development.md`).
 
 ```sh
-./scripts/e2e.sh          # the four pages, in a browser
+./scripts/e2e.sh          # the three apps, in a browser
 ./scripts/hydra.sh        # one OAuth flow, through a real Hydra, to an id_token
 ./scripts/cluster.sh      # deploy/ in k3d, and the class a fresh process hides
 ./scripts/upgrade.sh BEFORE NOW  # one build's databases, a row in every table, brought up by another -- within an epoch
@@ -216,7 +216,7 @@ becomes an accidental API.
 
 **`.g` means a generator wrote it.** Everything else is yours — including
 `proto/app/*.proto`, `proto/ext/**` (overlays), `cmd/` and `cli/`, and `ts/console/`,
-`ts/user/`, `ts/account/`, `ts/login/`, `ts/lib/` (the pages and what they share).
+`ts/account/`, `ts/login/`, `ts/lib/` (the pages and what they share).
 
 To add a field to one of payday's entities, write an **overlay** in
 `proto/ext/payday/`. Editing `proto/roster/payday/` directly is undone by the next
@@ -498,7 +498,7 @@ install step, starts each dev server as a foreground command and shows what
 answers on its port in a frame, while an agent edits the files -- finds here
 all it takes to run roster's pages with no backend. Onlook is the one in hand.
 
-**The four pages** are four Vite dev servers over the one package in `ts/`: the
+**The three apps** are four Vite dev servers over the one package in `ts/`: the
 admin console (the operator who runs a deployment), the user console (a
 tenant's own administrator), the account app (a person and their own account)
 and the Login App's page (the sign-in screens an issuer sends a browser to).
@@ -521,7 +521,7 @@ listening on `PORT`:
 | Server | Directory | Command | Port |
 | --- | --- | --- | --- |
 | admin console | `ts/console` | `VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ../node_modules/.bin/vite --config ../vite.console.ts` | 5173 |
-| user console | `ts/user` | `VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ../node_modules/.bin/vite --config ../vite.user.ts` | 5176 |
+| user console | `ts/console` | `VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ../node_modules/.bin/vite --config ../vite.console.ts --mode tenant` | 5176 |
 | account app | `ts/account` | `VITE_ACCOUNT_SANDBOX=1 ../node_modules/.bin/vite --config ../vite.account.ts` | 5174 |
 | login page | `ts/login` | `../node_modules/.bin/vite --config ../vite.login.ts` | 5175 |
 
@@ -551,11 +551,11 @@ Vite's 5173, or the next one free. The login page's screens start at
   up, with `erin` and `frank` (second factor `123456`), each with the password
   `correct horse battery staple`.
 
-**What is whose.** A page's code is `ts/console/`, `ts/user/`, `ts/account/` and
+**What is whose.** A page's code is `ts/console/`, `ts/account/` and
 `ts/login/`, and `ts/lib/` is what they share. `ts/gen/` is generated from
 `proto/` and never edited. A designer's change touches neither `proto/` nor Go.
 Before a pull request: `cd ts && npm run check`, and `./scripts/e2e.sh`, which
-drives the four pages in a browser.
+drives the three apps in a browser.
 
 ## `auth.Plain` is not for production
 
@@ -595,7 +595,7 @@ a browser holds and `auth` reads credentials rather than making them.
   widens
 - `docs/README.md` — the map of all of it, by the question each page answers
 - `docs/development.md` — the mechanics above at length: generation, upgrading
-  payday, the four pages, the sandbox, and what the generator refuses
+  payday, the three apps, the sandbox, and what the generator refuses
 - `npm/README.md` — `@lesomnus/roster`, what the page of an app built on roster
   takes from npm: the picture of somebody with no photo, whose specification it
   is and which does not change, and the descriptors of what `relay` answers,

@@ -125,7 +125,7 @@ test('the HTML employee ID saves a name and photo against the deployment', async
 	await badge.locator('.badge-portrait').hover()
 	await badge.getByRole('button', { name: 'Remove employee ID photo', exact: true }).click()
 	await expect(badge.locator('.badge-photo img')).toHaveCount(0)
-	await expect(page.locator('.picture .none')).toHaveText('no picture')
+	await expect(page.locator('.picture .identicon')).toBeVisible()
 	await badge.getByRole('button', { name: 'Edit employee ID display name', exact: true }).click()
 	await badge.getByRole('textbox', { name: 'Employee ID display name', exact: true }).fill(original)
 	await badge.getByRole('textbox', { name: 'Employee ID display name', exact: true }).press('Enter')
@@ -148,7 +148,7 @@ test('a picture she picks is kept, and taken away again', async ({ page }) => {
 	await signIn(page)
 	await signedIn(page)
 	const picture = page.locator('.picture').first()
-	await expect(picture.locator('.none')).toHaveText('no picture')
+	await expect(picture.locator('.identicon')).toBeVisible()
 	// The button is named by its words, which one inside a label is not.
 	await expect(picture.getByRole('button', { name: 'another', exact: true })).toBeVisible()
 	await picture.scrollIntoViewIfNeeded()
@@ -167,7 +167,7 @@ test('a picture she picks is kept, and taken away again', async ({ page }) => {
 	await expect(photoError).toHaveCount(0)
 
 	await picture.locator('button', { hasText: 'take it away' }).click()
-	await expect(picture.locator('.none')).toHaveText('no picture')
+	await expect(picture.locator('.identicon')).toBeVisible()
 	await expect(picture.locator('img')).toHaveCount(0)
 	await signOut(page)
 })

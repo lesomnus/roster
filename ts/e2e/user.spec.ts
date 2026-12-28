@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { kept, mirrors, movedOn } from './mirror.js'
+import { loadSeedHolders } from './operators.js'
 import { totp } from './totp.js'
 
 // The user console, as somebody in a tenant uses it: sign in at the name their
@@ -20,6 +21,11 @@ const base = process.env['E2E_USER'] ?? 'http://localhost:18052/'
 // because the account spec walks her through changing her password and then
 // enrolling a second factor. The specs run in order on one worker, so signing
 // in as her here would be signing in with a password she no longer has.
+async function signOut(page: Page) {
+	await page.getByRole('navigation').getByRole('button', { name: /^Profile/ }).click()
+	await page.getByRole('menuitem', { name: 'Sign out' }).click()
+}
+
 const who = 'admin'
 const password = process.env['E2E_TENANT_ADMIN_PASSWORD'] ?? ''
 
@@ -41,54 +47,38 @@ test('a tenant administrator signs in and sees their own tenant', async ({ page 
 	// The people of contoso, and nobody else's: the seed makes `admin`, `erin`,
 	// `grace` and `account` here, and fabrikam's people do not appear because
 	// they do not exist to this caller.
-	await expect(page.getByRole('cell', { name: 'erin', exact: true })).toBeVisible()
-	await expect(page.getByRole('cell', { name: 'account', exact: true })).toBeVisible()
-
-	// One of them opened, which is the screen the admin console draws from the
-	// other side of the table -- the same component, a different caller.
-	await page.locator('tr', { hasText: who }).locator('button', { hasText: 'signs in with' }).click()
-	await expect(page).toHaveURL(new RegExp(`/holders/${who}$`))
-	await expect(page.locator('h4', { hasText: who })).toBeVisible()
-
-	// The place is in the address bar, so a reload keeps it.
+	const list = page.getByRole('table', { name: 'Holder list' })
+	await loadSeedHolders(page)
+	await expect(list.getByRole('link', { name: /erin$/ })).toBeVisible()
+	await expect(list.getByRole('link', { name: /account$/ })).toBeVisible()
+	await expect(page.locator('nav').getByRole('button', { name: /^(tenants|operators|operator roles|operator trail)$/ })).toHaveCount(0)
+	await list.getByRole('link', { name: /admin$/ }).first().click()
+	await expect(page).toHaveURL(/\/holder\/admin$/)
+	const alias = page.locator('.holder-profile-identity small')
+	await expect(alias).toHaveText(who)
+	await expect(page.getByRole('table', { name: 'Sessions' })).toHaveCount(0)
 	await page.reload()
-	await expect(page.locator('h4', { hasText: who })).toBeVisible()
-
-	// And somebody added, which is the thing a tenant administrator could not
-	// do without a roster operator before #34: this is their own tenant,
-	// through the wall, with their own binding.
-	await page.locator('nav button', { hasText: 'holders' }).click()
-	await page.locator('button.add', { hasText: 'add somebody' }).click()
-	const form = page.locator('.sheet .new-holder form')
+	await expect(alias).toHaveText(who)
+	await page.getByRole('button', { name: 'Back to holders' }).click()
+	await page.getByRole('button', { name: 'Add holder' }).click()
+	const form = page.getByRole('dialog', { name: 'Add holder' })
 	await form.locator('input[name=alias]').fill('newcomer')
-	await form.locator('button[type=submit]').click()
-	await expect(page.locator('.sheet')).toHaveCount(0)
-	await expect(page.getByRole('cell', { name: /newcomer/ })).toBeVisible()
+	await form.getByRole('button', { name: 'Confirm' }).click()
+	await expect(form).toHaveCount(0)
+	await expect(list.getByRole('link', { name: /newcomer$/ })).toBeVisible()
 
-	// Which apps act in their tenant, and as whom -- and ending one, which is
-	// theirs to do without a roster operator: the app's key is refused here from
-	// its next request (#73, #75). The rig installed `loft`.
 	await page.locator('nav button', { hasText: 'apps' }).click()
 	const app = page.locator('tr', { hasText: 'loft' })
-	await expect(app).toBeVisible()
-	await app.getByRole('button', { name: /more for loft/ }).click()
-	await page.getByRole('menuitem', { name: 'stop it acting here' }).click()
-	// The account app is nominated here too -- it provisions itself into every
-	// tenant with a name -- so the list is not empty afterwards; loft's row is
-	// what goes.
-	await expect(page.locator('tr', { hasText: 'loft' })).toHaveCount(0)
+	await app.getByRole('checkbox').click()
+	await page.getByRole('button', { name: 'App actions' }).click()
+	await page.getByRole('menuitem', { name: 'End nomination' }).click()
+	await page.getByRole('dialog').getByRole('button', { name: 'End nomination' }).click()
+	await expect(app).toHaveCount(0)
 
-	// How they arrive is theirs to say too, which is the `Host` row a tenant
-	// registers for its own front door.
-	await page.locator('nav button', { hasText: 'hosts' }).click()
-	// Anchored: the acts cell beside it is named for the row too, because the
-	// menu says which row it is the menu for.
-	await expect(page.getByRole('cell', { name: /^localhost/ })).toBeVisible()
-
-	// And which road wrote it. The rig's names come from `roster host add` in a
-	// shell, which is the roster operator's road and asks for no proof -- so the
-	// row says `written` rather than `proved` (#42).
-	await expect(page.getByText('written', { exact: true }).first()).toBeVisible()
+	await page.locator('nav button.head').click()
+	await page.getByRole('button', { name: /^localhost/ }).first().click()
+	await expect(page.getByRole('dialog')).toContainText('Written')
+	await page.keyboard.press('Escape')
 
 	// Claiming one of their own, which is the half a tenant could not do before
 	// #42: `Host.name` is unique across the deployment, so registering a name
@@ -112,64 +102,53 @@ test('a tenant administrator signs in and sees their own tenant', async ({ page 
 	await expect(claiming.locator('.bad')).toContainText('host.resolver')
 
 	// Nothing was written, which is the claim holding nothing.
-	await expect(page.getByRole('cell', { name: /^proved\.example\.com/ })).toHaveCount(0)
+	await expect(page.getByRole('button', { name: /^proved\.example\.com/ })).toHaveCount(0)
 })
 
-// Somebody erased is let go of by the list with no reload: a list query is not
-// asked again by a write this page made, so the page itself remembers whom it
-// erased, whether the row was read or was added on the same visit.
 test('the user console stops listing somebody once it erased them', async ({ page }) => {
 	await page.goto(base)
-	await page.locator('input[name=alias]').fill(who)
-	await page.locator('input[name=password]').fill(password)
-	await page.locator('button[type=submit]', { hasText: 'sign in' }).click()
-	await expect(page.locator('nav .who')).toHaveText(who)
-
-	// A person's row says `hide` while their panel is open under the list.
-	const row = (alias: string, act = 'signs in with') => page.locator('tr', { hasText: alias })
-		.filter({ has: page.getByRole('button', { name: act, exact: true }) })
-	const listed = (alias: string) => page.getByRole('cell', { name: alias, exact: true })
-	const find = page.getByRole('searchbox', { name: 'filter holders' })
+	await signIn(page, who, password)
+	const list = page.getByRole('table', { name: 'Holder list' })
+	const listed = (alias: string) => list.getByRole('link', { name: new RegExp(alias + '$') })
+	const find = page.getByLabel('Search holders', { exact: true })
 	const dialog = page.getByRole('dialog', { name: 'Erase holder', exact: true })
 	const ask = async (alias: string) => {
-		await row(alias).getByRole('button', { name: 'signs in with' }).click()
+		await listed(alias).click()
 		await page.getByRole('button', { name: 'Erase holder', exact: true }).click()
 		await expect(dialog).toContainText(alias)
 	}
 	const erase = async () => {
 		await dialog.getByRole('button', { name: 'Erase', exact: true }).click()
 		await expect(dialog).toHaveCount(0)
-		await expect(page).toHaveURL(/\/holders$/)
+		await expect(page).toHaveURL(/\/holder(?:\?|$)/)
+		await expect(list).toBeVisible()
 	}
-	await expect(row(who)).toBeVisible()
-
-	// Added and erased in one visit.
-	await page.locator('button.add', { hasText: 'add somebody' }).click()
-	const form = page.locator('.sheet .new-holder form')
+	await loadSeedHolders(page)
+	await expect(listed(who)).toBeVisible()
+	await page.getByRole('button', { name: 'Add holder' }).click()
+	const form = page.getByRole('dialog', { name: 'Add holder' })
 	await form.locator('input[name=alias]').fill('passing')
-	await form.locator('button[type=submit]').click()
-	await expect(page.locator('.sheet')).toHaveCount(0)
+	await form.getByRole('button', { name: 'Confirm' }).click()
+	await expect(form).toHaveCount(0)
 	await ask('passing')
-
-	// Asked about and not done, they stay.
 	await dialog.getByRole('button', { name: 'Cancel' }).click()
 	await expect(dialog).toHaveCount(0)
-	await expect(row('passing', 'hide')).toBeVisible()
-
+	await expect(page.locator('.holder-profile-identity small')).toHaveText('passing')
 	await page.getByRole('button', { name: 'Erase holder', exact: true }).click()
 	await erase()
+	await loadSeedHolders(page)
 	await expect(listed(who)).toBeVisible()
 	await expect(listed('passing')).toHaveCount(0)
 
-	// Somebody the list read, found by typing: clearing what was typed does not
-	// bring them back. ivan is the seed's, so the first page of the list has him,
-	// and the account spec, which runs before this one, is done with him.
+	// Returning from details keeps the search. Clearing it must not bring back an erased row.
 	await find.fill('ivan')
 	await expect(listed(who)).toHaveCount(0)
 	await ask('ivan')
 	await erase()
+	await expect(find).toHaveValue('ivan')
 	await expect(listed('ivan')).toHaveCount(0)
 	await find.fill('')
+	await loadSeedHolders(page)
 	await expect(listed(who)).toBeVisible()
 	await expect(listed('ivan')).toHaveCount(0)
 })
@@ -216,47 +195,42 @@ test('a tenant administrator changes what a role holds', async ({ page }) => {
 	await expect(page.locator('nav .who')).toHaveText(who)
 	await page.locator('nav button', { hasText: 'roles' }).click()
 
-	// A role to change, added the way the page adds one.
-	await page.locator('button.add', { hasText: 'add role' }).click()
-	const form = page.locator('.sheet form.role')
+	await page.getByRole('button', { name: 'Add role' }).click()
+	const form = page.getByRole('dialog', { name: 'Add role' })
 	await form.locator('input[name=alias]').fill('auditor')
-	await form.locator('input[name=methods]').fill('/roster.HolderService/Get')
+	await form.locator('textarea[name=methods]').fill('/roster.HolderService/Get')
 	await form.locator('button[type=submit]').click()
-	await expect(page.locator('.sheet')).toHaveCount(0)
-	const auditor = page.locator('tr', { hasText: 'auditor' })
-	await expect(auditor).toContainText('/roster.HolderService/Get')
-
-	// More, from its menu.
-	await auditor.getByRole('button', { name: 'more for auditor' }).click()
-	await page.getByRole('menuitem', { name: 'add methods' }).click()
-	const sheet = page.locator('.sheet')
-	await sheet.getByRole('textbox', { name: 'methods to add' }).fill('/roster.HolderService/List')
-	await sheet.locator('button[type=submit]').click()
-	await expect(sheet).toHaveCount(0)
-	await expect(auditor).toContainText('/roster.HolderService/List')
-
-	// And one taken out, beside it, leaving the other.
-	await auditor.getByRole('button', { name: 'take /roster.HolderService/Get out of auditor' }).click()
-	await expect(auditor).not.toContainText('/roster.HolderService/Get')
-	await expect(auditor).toContainText('/roster.HolderService/List')
-
-	// The role the tenant administers itself with, from everybody who holds
-	// it -- the administrator and erin, both through it: refused, and said.
+	await expect(form).toHaveCount(0)
+	await page.getByRole('link', { name: /auditor$/ }).click()
+	const methods = page.getByRole('table', { name: 'Role methods' })
+	await expect(methods).toContainText('/roster.HolderService/Get')
+	await page.getByRole('button', { name: 'Add methods' }).click()
+	const add = page.getByRole('dialog', { name: 'Add methods' })
+	await add.locator('textarea').fill('/roster.HolderService/List')
+	await add.getByRole('button', { name: 'Confirm' }).click()
+	await expect(methods).toContainText('/roster.HolderService/List')
+	const eraseMethod = async (name: string) => {
+		await methods.getByLabel('Select ' + name, { exact: true }).click()
+		await page.getByRole('button', { name: 'Method actions' }).click()
+		await page.getByRole('menuitem', { name: 'Erase' }).click()
+		await page.getByRole('dialog').getByRole('button', { name: 'Erase' }).click()
+	}
+	await eraseMethod('/roster.HolderService/Get')
+	await expect(methods).not.toContainText('/roster.HolderService/Get')
+	await expect(methods).toContainText('/roster.HolderService/List')
+	await page.getByRole('button', { name: 'Back to roles' }).click()
+	await page.getByRole('link', { name: /everything$/ }).first().click()
+	await eraseMethod('/roster.*/*')
+	await expect(page.getByRole('alert')).toContainText('nobody administering the tenant')
+	await expect(methods).toContainText('/roster.*/*')
+	await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+	await page.getByRole('button', { name: 'Back to roles' }).click()
 	const everything = page.locator('tr', { hasText: 'everything' })
-	await everything.getByRole('button', { name: 'who has it' }).click()
-	await expect(page.getByRole('heading', { name: 'everything — who has it' })).toBeVisible()
-	await expect(page.getByRole('cell', { name: 'admin', exact: true })).toBeVisible()
-	await expect(page.getByRole('cell', { name: 'erin', exact: true })).toBeVisible()
-	await everything.getByRole('button', { name: 'hide' }).click()
-	await everything.getByRole('button', { name: 'take /roster.*/* out of everything' }).click()
-	await expect(page.locator('p.bad')).toContainText('nobody administering the tenant')
-	await expect(everything).toContainText('/roster.*/*')
-
-	// Nor is the role erased from under them, which is the same refusal from
-	// another door (loft#341).
-	await everything.getByRole('button', { name: 'more for everything' }).click()
-	await page.getByRole('menuitem', { name: 'remove role' }).click()
-	await expect(page.locator('p.bad')).toContainText('erasing role everything leaves nobody administering the tenant')
+	await everything.getByRole('checkbox').click()
+	await page.getByRole('button', { name: 'Role actions' }).click()
+	await page.getByRole('menuitem', { name: 'Erase' }).click()
+	await page.getByRole('dialog').getByRole('button', { name: 'Erase', exact: true }).click()
+	await expect(page.getByRole('alert')).toContainText('erasing role everything leaves nobody administering the tenant')
 	await expect(everything).toBeVisible()
 })
 
@@ -277,14 +251,14 @@ test('a tenant names its front door, and the sign-in page sends people there', a
 
 	// The tenant itself is the head of the sidebar, and its settings are there.
 	await page.locator('nav button.head').click()
-	const form = page.locator('form.profile')
+	const form = page.getByRole('region', { name: 'Directory', exact: true })
 	await form.locator('input[name=front_door]').fill(account)
 	const update = page.waitForResponse((response) => response.url().endsWith('/roster.TenantService/Update'))
-	await form.locator('button[type=submit]').click()
+	await form.getByRole('button', { name: 'Save' }).click()
 	expect((await update).ok()).toBe(true)
 
 	// Signed out, the page asks again what this name lets somebody in with.
-	await page.getByRole('button', { name: 'sign out' }).click()
+	await signOut(page)
 	await expect(page.locator('input[name=password]')).toBeVisible()
 
 	// contoso has passwords **and** two directories, so both are drawn, under a
@@ -332,7 +306,7 @@ test('the next person to sign in finds nothing of the one before', async ({ page
 
 	// Forgotten, and not only let go of: nothing of theirs is left on the disk,
 	// before anybody else has signed in here and whether or not anybody does.
-	await page.getByRole('button', { name: 'sign out' }).click()
+	await signOut(page)
 	await expect(page.locator('input[name=password]')).toBeVisible()
 	await expect.poll(() => kept(page, theirs)).toBe(0)
 
@@ -364,7 +338,7 @@ test('a sign-out that leaves what was seen on this browser says so', async ({ pa
 	await expect.poll(() => kept(page, theirs)).toBeGreaterThan(0)
 
 	await movedOn(page, theirs)
-	await page.getByRole('button', { name: 'sign out' }).click()
+	await signOut(page)
 
 	await expect(page.getByRole('alert')).toContainText('this browser still holds what you saw here')
 	await expect(page.locator('input[name=password]')).toBeVisible()
@@ -379,7 +353,7 @@ test('a sign-out in one tab is a sign-out in every tab', async ({ context }) => 
 	await two.goto(base)
 	await expect(two.locator('nav .who')).toHaveText(who)
 
-	await one.getByRole('button', { name: 'sign out' }).click()
+	await signOut(one)
 	await expect(two.locator('input[name=password]')).toBeVisible()
 })
 
@@ -508,7 +482,7 @@ test('where the tenant asks for a second factor, somebody with none sets one up 
 	await page.getByRole('button', { name: 'I have kept them', exact: true }).click()
 	await expect(page.locator('nav .who')).toHaveText('kai')
 
-	await page.getByRole('button', { name: 'sign out' }).click()
+	await signOut(page)
 	await first()
 	await expect(page.locator('input[name=code]')).toBeVisible()
 	await expect(page.locator('svg[data-qr]')).toHaveCount(0)
@@ -519,6 +493,27 @@ test('where the tenant asks for a second factor, somebody with none sets one up 
 
 	// The seed went to no other origin.
 	expect(away).toEqual([])
+})
+
+test('a member without directory grants stays in their own tenant', async ({ page }) => {
+	const restricted: string[] = []
+	page.on('request', request => {
+		const path = new URL(request.url()).pathname
+		if (path.startsWith('/control/') || /\/roster\.(Tenant|Holder)Service\/(Get|List)$/.test(path)) restricted.push(path)
+	})
+	await page.goto(base)
+	await signIn(page, 'grace', grace)
+	const personal = page.getByRole('heading', { name: 'you', exact: true })
+	await expect(personal).toBeVisible()
+	await expect(page.getByRole('navigation').getByRole('button', { name: 'holders', exact: true })).toBeDisabled()
+	await page.goto(new URL('/holder/admin', base).href)
+	await expect(page.getByText('Access denied', { exact: true })).toBeVisible()
+	for (const path of ['/operator/admin', '/tenant/@fabrikam/holder']) {
+		await page.goto(new URL(path, base).href)
+		await expect(personal).toBeVisible()
+		await expect(page).toHaveURL(base)
+	}
+	expect(restricted).toEqual([])
 })
 
 // Me.methods includes the appointment's two writes whichever row is open.
@@ -551,9 +546,9 @@ test('a manager opens a tenant-wide team from Your teams and changes only its me
 	}
 	await post('HolderService/Add', { tenant, alias: 'wide-candidate' })
 
-	await page.getByRole('button', { name: 'sign out' }).click()
+	await signOut(page)
 	await signIn(page, 'grace', grace)
-	await page.locator('nav button', { hasText: 'you' }).click()
+	await page.goto(new URL('/you', base).href)
 	const overview = page.getByRole('table', { name: 'Your teams' })
 	const open = overview.getByRole('button', { name: 'Members of same-team (Tenant-wide)' })
 	await open.click()

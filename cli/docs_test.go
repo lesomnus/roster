@@ -588,8 +588,16 @@ func TestTheDesignToolsServersAreTheFiles(t *testing.T) {
 
 	// The port each configuration is served on by the npm scripts that start
 	// it, and Vite's own 5173 for one that gives none.
-	serve := regexp.MustCompile(`\bvite --config (vite\.\w+\.ts)((?: --[\w-]+(?: \d+)?)*)`)
+	serve := regexp.MustCompile(`\bvite --config (vite\.\w+\.ts)((?: --[\w-]+(?: [\w-]+)?)*)`)
 	given := regexp.MustCompile(`--port (\d+)`)
+	// One Vite configuration serves both consoles, each in its own mode.
+	mode := regexp.MustCompile(`--mode ([\w-]+)`)
+	server := func(file, args string) string {
+		if m := mode.FindString(args); m != "" {
+			return file + " " + m
+		}
+		return file
+	}
 	scripted := map[string][]string{}
 	for name, s := range pkg.Scripts {
 		for _, m := range serve.FindAllStringSubmatch(s, -1) {
@@ -597,7 +605,8 @@ func TestTheDesignToolsServersAreTheFiles(t *testing.T) {
 			if g := given.FindStringSubmatch(m[2]); g != nil {
 				p = g[1]
 			}
-			scripted[m[1]] = append(scripted[m[1]], name+": "+p)
+			key := server(m[1], m[2])
+			scripted[key] = append(scripted[key], name+": "+p)
 		}
 	}
 
@@ -624,7 +633,7 @@ func TestTheDesignToolsServersAreTheFiles(t *testing.T) {
 
 		name := filepath.Base(file)
 		rowed[name] = true
-		ports := scripted[name]
+		ports := scripted[server(name, command)]
 		x.NotEmpty(ports, "no npm script serves %s, so nothing says its port", name)
 		for _, p := range ports {
 			x.True(strings.HasSuffix(p, ": "+port), "CLAUDE.md gives %s the port %s, and the npm script %s", name, port, p)

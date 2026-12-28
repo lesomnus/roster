@@ -230,7 +230,7 @@ function useActivityAction<Row extends { id: Uint8Array }>(rows: readonly Row[],
 	return { selection, actions, dialogs }
 }
 
-function Sessions({ holder, may }: Source & { may: May }) {
+export function Sessions({ holder, may }: Source & { may: May }) {
 	const { queries } = useApp()
 	const end = useCall(HolderService.method.endSession)
 	const page = useDirectoryPages(HolderService.method.sessions, after => ({ ref: ref(holder), after }))

@@ -27,7 +27,7 @@ server:
 # product apps already reach, and whether a deployment wants one is the
 # deployment's to say -- `docs/operating.md` § "The user console" is the two
 # lines it takes, and the page is already in the image at
-# /usr/share/roster/user. `compose.yaml` turns it on, because that rig is a
+# /usr/share/roster/console. `compose.yaml` turns it on, because that rig is a
 # desk.
 
 # SQLite on a volume, which is what a deployment of this size wants and what

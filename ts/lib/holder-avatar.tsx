@@ -1,4 +1,4 @@
-import { Avatar } from '@lesomnus/nox'
+import { ProfileImage } from '#lib/profile-image.js'
 
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { isAppHolder, usePictureSource } from '#lib/picture.js'
@@ -12,6 +12,8 @@ export function HolderAvatar({ holder, may, label, size = 24 }: {
 	size?: number
 }) {
 	const src = usePictureSource(holder, size, may)
-	return <Avatar className="holder-link-avatar" size={size} data-app={isAppHolder(holder) || undefined} name={holder.name || holder.alias}
-		{...(src ? { src } : {})} {...(label ? { 'aria-label': label } : { 'aria-hidden': true })} />
+	return <span className="holder-link-avatar" style={{ width: size, height: size }} data-app={isAppHolder(holder) || undefined}
+		{...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
+		<ProfileImage id={holder.id} src={src} size={size} />
+	</span>
 }

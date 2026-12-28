@@ -1,5 +1,5 @@
 # roster, as an image: two binaries -- roster, and the example product beside
-# it -- and the four pages roster serves, and nothing else.
+# it -- and the three apps roster serves, and nothing else.
 #
 # One image and not six. `serve`, `account serve`, `ldap serve`, `login serve`,
 # `scim serve` and `door serve` are six commands of one binary -- a deployment runs the same
@@ -18,7 +18,7 @@
 # whose password is `admin` where nothing else is said. Both are copies out of
 # one stage, `dist`, and are nothing else -- see there for why.
 
-# The four pages, on the **builder's** architecture, because a page has none.
+# The three apps, on the **builder's** architecture, because a page has none.
 # Under `platforms` a naive stage would run node twice, the second time under
 # emulation, to produce the same bytes.
 FROM --platform=$BUILDPLATFORM node:26 AS page
@@ -30,7 +30,7 @@ COPY ts/vendor/ ./vendor/
 RUN npm ci --no-audit --no-fund
 
 COPY ts/ ./
-# The four vite builds. The sandbox module is not here --
+# The three Vite builds. The sandbox module is not here --
 # `ts/public/` is in `.dockerignore` -- and nothing in a served console asks for
 # it.
 # CI has a required ts job. Keep type-checking a standalone image build.
@@ -115,7 +115,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 #
 #   /amd64/roster  /amd64/example-product
 #   /arm64/...
-#   /pages/{console,user,account,login}
+#   /pages/{console,account,login}
 #
 # The two images below copy out of this stage and out of nothing else, which is
 # what lets CI build it **once**: `docker-bake.hcl`'s `dist` writes it to a
@@ -127,7 +127,6 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 FROM scratch AS dist
 COPY --from=build /out/ /
 COPY --from=page /src/ts/dist/console /pages/console
-COPY --from=page /src/ts/dist/user /pages/user
 COPY --from=page /src/ts/dist/account /pages/account
 COPY --from=page /src/ts/dist/login /pages/login
 
@@ -173,7 +172,7 @@ ARG TARGETARCH
 COPY --from=dist /${TARGETARCH}/roster /usr/local/bin/roster
 COPY --from=dist /${TARGETARCH}/example-product /usr/local/bin/example-product
 
-# Where the four pages land. A deployment points at each:
+# Both console listeners use /usr/share/roster/console.
 #
 #   admin.console.dir              the admin console, at `/` on that listener
 #   server.console.dir             the user console, at `/` on `server.http`

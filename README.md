@@ -195,7 +195,7 @@ go tool pd gen . && go tool pd gen --ts .    # after touching proto/
   one about fixing [payday](https://github.com/lesomnus/payday) rather than
   working around it here.
 - [docs/development.md](docs/development.md) -- the same ground at length:
-  generation, upgrading payday, the four pages, the sandbox, and what the
+  generation, upgrading payday, the three apps, the sandbox, and what the
   generator refuses.
 - [docs/baseline.md](docs/baseline.md) -- the promises a normal user relies on,
   each pinned to its tests.

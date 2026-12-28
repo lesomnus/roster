@@ -4,7 +4,7 @@ declare const document: { documentElement: { scrollWidth: number; clientWidth: n
 
 for (const app of [
 	{ name: 'admin', base: process.env['E2E_CONSOLE'], who: process.env['E2E_OPS_USER'] ?? 'admin', password: process.env['E2E_OPS_PASSWORD'] ?? '', add: 'Add tenant' },
-	{ name: 'tenant', base: process.env['E2E_USER'], who: 'admin', password: process.env['E2E_TENANT_ADMIN_PASSWORD'] ?? '', add: 'add somebody' },
+	{ name: 'tenant', base: process.env['E2E_USER'], who: 'admin', password: process.env['E2E_TENANT_ADMIN_PASSWORD'] ?? '', add: 'Add holder' },
 ]) {
 	test(`${app.name} workspace fits a phone, follows the system theme and restores drawer focus`, async ({ page }, info) => {
 		test.skip(app.base === undefined, 'the deployment is not running')
@@ -16,15 +16,11 @@ for (const app of [
 		await page.locator('input[name=password]').fill(app.password)
 		await page.getByRole('button', { name: 'sign in', exact: true }).click()
 		await expect(page.locator('nav .who')).toHaveText(app.who)
-		if (app.name === 'admin') {
-			const profile = page.getByRole('navigation').getByRole('button', { name: /^Profile/ })
-			await expect(profile).toBeInViewport()
-			await profile.click()
-			await expect(page.getByRole('menuitem', { name: 'Sign out', exact: true })).toBeInViewport()
-			await page.keyboard.press('Escape')
-		} else {
-			await expect(page.getByRole('button', { name: 'sign out', exact: true })).toBeInViewport()
-		}
+		const profile = page.getByRole('navigation').getByRole('button', { name: /^Profile/ })
+		await expect(profile).toBeInViewport()
+		await profile.click()
+		await expect(page.getByRole('menuitem', { name: 'Sign out', exact: true })).toBeInViewport()
+		await page.keyboard.press('Escape')
 		await expect(page.locator('html')).toHaveAttribute('data-ui-theme', 'light')
 		await page.screenshot({ animations: 'disabled', path: info.outputPath(`${app.name}-desktop.png`) })
 		await page.setViewportSize({ width: 390, height: 844 })

@@ -1684,7 +1684,7 @@ type SignInConfig struct {
 // arrangement could not work at all (#27). A page is served by the listener it
 // calls now, and there is nothing to tell it.
 type ConsoleConfig struct {
-	// Dir is `ts/dist/console` or `ts/dist/user`, or wherever the build was
+	// Dir is `ts/dist/console` on either listener, or wherever the build was
 	// put.
 	Dir string `yaml:"dir"`
 }

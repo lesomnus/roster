@@ -88,7 +88,7 @@ wasm_sandboxes() {
 	# an entry point per listener a deployment would open, so this costs a
 	# second dev server and no second build.
 	export E2E_USER_SANDBOX="http://localhost:18102/"
-	(cd ts && exec env VITE_SANDBOX=1 ./node_modules/.bin/vite --config vite.user.ts --port 18102 --strictPort >"${work}/usersandbox.log" 2>&1) &
+	(cd ts && exec env VITE_SANDBOX=1 ./node_modules/.bin/vite --config vite.console.ts --mode tenant --port 18102 --strictPort >"${work}/usersandbox.log" 2>&1) &
 	pids+=($!)
 	up "${E2E_USER_SANDBOX}"
 
@@ -101,7 +101,7 @@ wasm_sandboxes() {
 	pids+=($!)
 	up "${E2E_SANDBOX_SIGNED_IN}"
 	export E2E_USER_SANDBOX_SIGNED_IN="http://localhost:18105/"
-	(cd ts && exec env VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ./node_modules/.bin/vite --config vite.user.ts --port 18105 --strictPort >"${work}/usersandboxsignedin.log" 2>&1) &
+	(cd ts && exec env VITE_SANDBOX=1 VITE_SANDBOX_SIGNED_IN=1 ./node_modules/.bin/vite --config vite.console.ts --mode tenant --port 18105 --strictPort >"${work}/usersandboxsignedin.log" 2>&1) &
 	pids+=($!)
 	up "${E2E_USER_SANDBOX_SIGNED_IN}"
 }
@@ -214,7 +214,7 @@ server:
     addr: 127.0.0.1:18052
     allow_web: true
   console:
-    dir: ${__root}/ts/dist/user
+    dir: ${__root}/ts/dist/console
 sign_in:
   enabled: true
 # This rig cannot publish a TXT record, so it says so rather than spending a

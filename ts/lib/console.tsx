@@ -30,7 +30,7 @@
  * @module
  */
 
-import { ActionMenu, Avatar, Button, PageToolbar, PageTransition, Popover, Section, SectionLayout, Skeleton, SkeletonGroup } from '@lesomnus/nox'
+import { ActionMenu, Button, PageToolbar, PageTransition, Popover, Section, SectionLayout, Skeleton, SkeletonGroup } from '@lesomnus/nox'
 import { useState, type FocusEvent, type PointerEvent } from 'react'
 import { RosterMark, ThemeChoice } from './presentation.js'
 
@@ -58,10 +58,12 @@ export interface Tab<T extends string> {
 	 * can be refused, it takes the selection -- so it is a `Tab` and not a second
 	 * argument to [Console]. Only its drawing differs.
 	 *
+	 * 'footer' starts the group next to the profile button.
+	 *
 	 * One field rather than two booleans: a head is the start of a group, so
 	 * `{head: true, group: false}` would be a state with nothing to mean.
 	 */
-	lead?: 'group' | 'head'
+	lead?: 'group' | 'head' | 'footer'
 }
 
 const contentWidth = 1400
@@ -86,7 +88,7 @@ export function Console<T extends string>(props: {
 	onGo: (at: T) => void
 	who: string
 	onSignOut: () => void
-	profileMenu?: { name: string }
+	profileMenu?: { name: string; avatar: React.ReactNode }
 	topbar?: React.ReactNode
 	fillContent?: boolean
 	children?: React.ReactNode
@@ -107,7 +109,7 @@ export function Console<T extends string>(props: {
 						<NavIcon name={tab.at} />
 					</NavigationButton>
 				))}
-				{props.profileMenu ? <NavigationAvatar label={props.who} name={props.profileMenu.name} onSignOut={props.onSignOut} /> : <>
+				{props.profileMenu ? <NavigationAvatar label={props.who} name={props.profileMenu.name} image={props.profileMenu.avatar} onSignOut={props.onSignOut} /> : <>
 					<NavigationAvatar label={props.who} />
 					<NavigationButton label="sign out" onClick={props.onSignOut}><SignOutIcon size={20} /></NavigationButton>
 				</>}
@@ -169,11 +171,11 @@ function SignOutIcon({ size }: { size: number }) {
 		aria-hidden="true"><path d="M10 5H5v14h5m5-12 5 5-5 5M9 12h11" /></svg>
 }
 
-function NavigationAvatar({ label, name = '', onSignOut }: { label: string; name?: string; onSignOut?: () => void }): React.ReactNode {
+function NavigationAvatar({ label, image, name = '', onSignOut }: { label: string; image?: React.ReactNode; name?: string; onSignOut?: () => void }): React.ReactNode {
 	const hint = useNavigationHint<HTMLDivElement>(label)
 	const [open, setOpen] = useState(false)
 	const avatar = <span className="console-avatar">
-		<span aria-hidden="true">{label.slice(0, 1).toUpperCase()}</span>
+		{image}
 		<span className="who console-nav-text">{label}</span>
 	</span>
 	return <div {...hint.trigger} className="console-nav-footer-start">
@@ -181,7 +183,7 @@ function NavigationAvatar({ label, name = '', onSignOut }: { label: string; name
 			triggerClassName="console-nav-button" triggerContent={avatar}
 			header={<div className="console-profile-header">
 				{label && <div className="console-profile-summary">
-					<Avatar name={name || label} aria-hidden="true" />
+					<span className="console-avatar">{image}</span>
 					<div>
 						<strong title={name || `@${label}`}>{name || `@${label}`}</strong>
 						{name && <small title={`@${label}`}>@{label}</small>}
@@ -257,6 +259,9 @@ export function Failed(props: { at: unknown }): React.ReactNode {
 
 export function NavIcon({ name }: { name: string }): React.ReactNode {
 	const paths: Record<string, string> = {
+		operators: 'M9 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-2a7 7 0 0 1 11-5.7M18 11l4 2v3q0 3-4 5-4-2-4-5v-3z',
+		operatorRoles: 'M12 3 3 7v6c0 5 9 9 9 9s9-4 9-9V7zM12 9v7m-3.5-3.5h7',
+		operatorTrail: 'M3 12a9 9 0 1 1 2 6M3 6v6h6M12 7v5l4 2',
 		tenants: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
 		tenant: 'M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 8h1m6 0h1M8 12h1m6 0h1',
 		holders: 'M15 20v-2a5 5 0 0 0-10 0v2m15 0v-2a5 5 0 0 0-3-4M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8m7 0a4 4 0 0 1 0 8',

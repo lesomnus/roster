@@ -1,6 +1,7 @@
 package cmd_test
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -868,4 +869,41 @@ func TestTheDataPlanesHttpHasNoSignIn(t *testing.T) {
 	code, body := post("/roster.MeService/Get", `{}`)
 	x.Equal(http.StatusUnauthorized, code,
 		"the data plane answered somebody who never signed in: %s", body)
+}
+
+func TestOperatorSessions(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	s, out := inited(t)
+	password := passwordFrom(t, out)
+	g, err := s.Control.Grpc(ctx, cmd.Config{})
+	x.NoError(err)
+	conn := pdtest.Serve(t, g)
+	me := app.NewMeServiceClient(conn)
+	holders := app.NewHolderServiceClient(conn)
+	login := func() context.Context {
+		c := signIn(t, s, "admin", password)
+		x.NotNil(c)
+		return metadata.NewOutgoingContext(ctx, metadata.Pairs("cookie", c.Name+"="+c.Value))
+	}
+	first := login()
+	operator, err := me.Get(first, app.MeGetRequest_builder{}.Build())
+	x.NoError(err)
+	ref := app.HolderRef_builder{Id: operator.GetId()}.Build()
+	request := app.HolderSessionsRequest_builder{Ref: ref}.Build()
+	page, err := holders.Sessions(first, request)
+	x.NoError(err)
+	x.Len(page.GetItems(), 1)
+	id := page.GetItems()[0].GetId()
+	second := login()
+	_, err = holders.EndSession(second, app.HolderEndSessionRequest_builder{Ref: ref, SessionId: id}.Build())
+	x.NoError(err)
+	_, err = me.Get(first, app.MeGetRequest_builder{}.Build())
+	x.Equal(codes.Unauthenticated, status.Code(err))
+	page, err = holders.Sessions(second, request)
+	x.NoError(err)
+	x.Len(page.GetItems(), 1)
+	x.NotEqual(id, page.GetItems()[0].GetId())
+	_, err = holders.Consents(second, app.HolderConsentsRequest_builder{Ref: ref}.Build())
+	x.Equal(codes.PermissionDenied, status.Code(err))
 }
