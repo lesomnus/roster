@@ -86,13 +86,16 @@ function ConnectionWizard({ fields, submit, open, close, onClosed }: AddForm & {
 		show(provider === 'entra' ? 'directory' : 'form')
 	}
 
-	async function save(data: FormData) {
+	async function save(form: HTMLFormElement) {
 		if (busy.current) return
 		busy.current = true
 		setPending(true)
 		setError(null)
 		try {
-			await submit(data)
+			await submit(new FormData(form))
+			// The closing dialog stays mounted through the exit animation.
+			const secret = form.querySelector<HTMLInputElement>('input[name="secret"]')
+			if (secret) secret.value = ''
 			close()
 		} catch (failure) {
 			setError(said(failure))
@@ -152,7 +155,7 @@ function ConnectionWizard({ fields, submit, open, close, onClosed }: AddForm & {
 					<SlidingPage value="form" aria-label={config === undefined ? 'Custom provider' : `${config.label} provider`}>
 						<Form key={preset ?? 'custom'} id={`${id}-form`} className="directory-form" onSubmit={(event) => {
 							event.preventDefault()
-							void save(new FormData(event.currentTarget))
+							void save(event.currentTarget)
 						}}>{fields({
 							name: preset,
 							issuer: issuerOverride ?? issuer,

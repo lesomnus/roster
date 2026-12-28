@@ -78,11 +78,17 @@ function DirectoryDialog({ panel, open, close, onClosed, onSaved = close, onActi
 					onSubmit={async (event) => {
 						event.preventDefault()
 						if (busy.current) return
-						const data = new FormData(event.currentTarget)
+						const submitted = event.currentTarget
 						busy.current = true
 						setPending(true)
 						setError(null)
-						try { await panel.submit(data); onSaved() } catch (failure) { setError(said(failure)) } finally {
+						try {
+							await panel.submit(new FormData(submitted))
+							for (const input of submitted.querySelectorAll<HTMLInputElement>('input[type="password"]')) input.value = ''
+							onSaved()
+						} catch (failure) {
+							setError(said(failure))
+						} finally {
 							busy.current = false
 							setPending(false)
 						}
