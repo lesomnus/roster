@@ -70,6 +70,19 @@ go tool pd gen . && go tool pd gen --ts .
 By commit and not `@main`: the module proxy caches what `@main` resolves to, so a
 `go get` right after a push reports success and changes nothing.
 
+The weekly [Payday compatibility check](../.github/workflows/payday.yml)
+also runs on request. It resolves payday's main to a commit and builds the
+checked-in packages against it using a temporary module file. This catches
+interface changes that would stop an app importing `embedded` or `rostertest`
+from compiling (#817). It leaves release builds on the pin.
+
+Passing that check says the code compiles. To start two generated servers in
+one process, choose one payday version and regenerate **both** applications
+with it. A useful check in the importing app is to start its server alongside
+`rostertest.NewExternal` or `rostertest.NewEmbedded`. Roster's own tests run
+both in `TestAnAppIsInstalledFromItsDocumentOnBothRosters` and exercise
+`Store.Renew` in `TestTheIdleClockIsTheOneColumnThatMoves`.
+
 payday owns some of this app's schema -- `Tenant`, `Holder`, `Audit`, `Outbox`,
 and the four the record is kept with (`Access`, `Archived`, `Owed`, `RowSeal`) --
 so a field added to one of them there arrives in `internal/ent` here the next
