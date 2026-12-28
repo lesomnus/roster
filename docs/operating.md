@@ -925,7 +925,7 @@ door:                                     # what a reverse proxy's forward-auth 
   # account: https://account.example.com  # where a refusal sends for a key; account.base if left out
   # life: 2160h                           # how long the key it proposes lasts; ninety days if left out
   # headers: { X-Auth-Request-User: id, X-Auth-Request-Email: id }   # these two if left out; id is the one word
-  # browser:                              # the forward-auth that was there before; none if left out
+  # browser:                              # leave out for keys only, or delegate browsers as below
   #   auth: http://oauth2-proxy:4180/oauth2/auth
   #   sign_in: https://auth.example.com/oauth2/start?rd={url}
 ```
@@ -1371,17 +1371,22 @@ stream never connects, and the SCIM endpoint answers every call `503`; the
 message is *first record does not look like a TLS handshake*, which reads like
 a certificate problem and is a missing line.
 
-**The door is for the reverse proxy and for nothing else.** It believes
-`X-Forwarded-Host` and `X-Forwarded-Method`, and whoever reaches `door.addr`
-directly writes both themselves, so the port is open to the proxy alone. It is a
-listener of its own for the SCIM endpoint's reason. It asks roster over
-`server.http`, so it has no `insecure`: `door.connect` says `http` or `https`. It answers no liveness path:
-probe the socket. A block that makes no door stops `roster serve` and `roster
-door serve` before anything is opened, a key whose file is not there among them;
-a command at the box is not stopped, since one makes that key. How it is
-installed in a tenant, who may have a key for it and what the proxy must be told
-are [relying-party.md](relying-party.md) § *`door`: the same page, and a script
-with a key*; a walk holds a real proxy to the last.
+**Open `door.addr` to the reverse proxy alone.** The door trusts
+`X-Forwarded-Host` and `X-Forwarded-Method`. Anyone who can reach the
+listener directly can write both. Probe the socket for liveness. The door
+asks roster over `server.http`, using the scheme in `door.connect`. A missing
+key file stops `roster serve` and `roster door serve` at startup. The command
+that makes the key still runs. See [relying-party.md](relying-party.md)
+for installation, key scopes and the reverse proxy settings.
+
+With `door.browser` omitted the door accepts keys only.
+`door.browser.auth` delegates browser requests to the configured sign-in
+proxy. To let the door handle OIDC for selected hosts, set
+`door.browser.sites` and route their login, callback and logout endpoints to
+a separate `door.browser.addr`. Each site defaults to encrypted cookies and
+can opt into PostgreSQL for immediate session revocation. See the
+[two-site example](relying-party.md#browser-sign-in-at-the-door) for cookie
+filtering at the proxy, key rotation and rollback.
 
 **A flag of their own commands is the setting it says.** `roster account serve`,
 `roster ldap serve`, `roster login serve`, `roster scim serve` and `roster

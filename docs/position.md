@@ -246,17 +246,19 @@ of Hydra's.
 
 Which of the two you want is the table below: one relying party, or many.
 
-### It does not replace a reverse proxy
+### A reverse proxy still routes the traffic
 
-Worth saying because the shape suggests it. A deployment with `oauth2-proxy` in
-front of each internal service has the proxy holding the session and forwarding
-to the app; roster has no such thing and `Door.Proxy` is not it -- that one
-proxies to **roster**, as the person, for the account page's own calls.
+A site may delegate browser login to `oauth2-proxy` or opt into
+[Door's OIDC client](relying-party.md#browser-sign-in-at-the-door) (#843).
+Either way the reverse proxy routes the request and passes the verified
+identity to the application. With built-in sign-in Door holds the site's
+session, Hydra handles single sign-on and roster checks who the subject is.
+`Door.Proxy` is a different operation. It proxies the account page's own
+calls to roster as the person.
 
-With several services the answer is not to replace the proxy. It is to change
-what the proxy points at: Entra today, Hydra once there is a Login App, so that
-the `sub` in the token every service already trusts is a `Holder.id` rather than
-Entra's `oid`. The proxies do not change and neither do the services.
+A deployment with several services can also keep all its existing proxies
+and point them at Hydra once there is a Login App. The `sub` they pass to
+each service is then a `Holder.id`.
 
 The alternative, for a deployment that is not ready for Hydra, is to leave the
 flow alone and resolve the identity at the app boundary: `oauth2-proxy` passes

@@ -12,6 +12,20 @@ import (
 	"time"
 )
 
+// Site authenticates a browser at one host. Its login endpoints are served
+// separately from this proxy-only handler.
+type Site interface {
+	// Authenticate checks the forwarded origin and session. On success it
+	// returns the holder's identifier without writing a response. Otherwise
+	// it writes the complete refusal or redirect and returns false.
+	Authenticate(w http.ResponseWriter, r *http.Request) (holder string, ok bool)
+
+	// AppCookies returns just the Cookie header values to send to the app.
+	// It must strip the site's login and session cookies on every success,
+	// including a request authenticated by key.
+	AppCookies(h http.Header) []string
+}
+
 // wait is how long [Browser.Auth] has to answer, within the request's own time.
 const wait = 5 * time.Second
 
@@ -24,6 +38,25 @@ const maxBody = 1 << 20
 func browses(h http.Header) bool {
 	return len(h.Values("Cookie")) > 0 || len(h.Values("Sec-Fetch-Mode")) > 0 ||
 		slices.ContainsFunc(h.Values("Accept"), func(v string) bool { return strings.Contains(strings.ToLower(v), "text/html") })
+}
+
+// ambiguous catches duplicate Authorization lines, even when a proxy joins them.
+// An app may use commas in its own scheme, e.g. Digest.
+func ambiguous(h http.Header) bool {
+	values := h.Values("Authorization")
+	if len(values) != 1 {
+		return len(values) > 1
+	}
+	if !strings.Contains(values[0], ",") {
+		return false
+	}
+	for _, word := range strings.FieldsFunc(values[0], func(c rune) bool { return c == ',' || c == ' ' || c == '\t' }) {
+		if ofRosters(word) || strings.EqualFold(word, "Bearer") {
+			return true
+		}
+	}
+
+	return false
 }
 
 // pass asks [Browser.Auth] about a request the door has no key of, and answers

@@ -743,7 +743,7 @@ services:
       - source: gate
         target: /etc/traefik/traefik.yaml
       - source: gate-routes
-        target: /etc/traefik/routes.yaml
+        target: /etc/traefik/routes/delegated.yaml
     networks:
       default:
         # Two sites, so that a key for one is seen refused at the other.
@@ -809,7 +809,7 @@ configs:
             insecure: true
       providers:
         file:
-          filename: /etc/traefik/routes.yaml
+          directory: /etc/traefik/routes
       global:
         checkNewVersion: false
         sendAnonymousUsage: false

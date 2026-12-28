@@ -1,0 +1,129 @@
+# scripts/hydra.sh adds this file for the two HTTPS sites in docker/door.sh.
+# HTTP still exercises the existing delegated middleware on the same Traefik.
+#
+# The OIDC client requires HTTPS except on loopback. Give the two Door
+# processes and a second, in-memory Hydra one network namespace, so even the
+# issuer's discovered URLs work unchanged. Only the test browser outside that
+# namespace needs curl's --connect-to.
+x-door: &door
+  image: ${ROSTER_DEV_IMAGE:-roster-dev}
+  network_mode: service:door-issuer
+  entrypoint: ["roster", "--config", "/door.yaml", "door", "serve"]
+  volumes:
+    - account:/var/lib/roster-account:ro
+  configs:
+    - source: door-oidc
+      target: /door.yaml
+
+services:
+  door-issuer:
+    image: oryd/hydra:v26.2.0
+    command: ["serve", "all", "--dev"]
+    environment:
+      DSN: memory
+      SECRETS_SYSTEM: development-only-door-issuer
+      URLS_SELF_ISSUER: http://127.0.0.1:4444
+      URLS_LOGIN: http://login.oidc.test:8091/login
+      URLS_CONSENT: http://login.oidc.test:8091/consent
+      LOG_LEVEL: warn
+
+  door-login:
+    image: ${ROSTER_DEV_IMAGE:-roster-dev}
+    entrypoint: ["/usr/local/bin/login.sh"]
+    environment:
+      HYDRA_ADMIN: http://door-issuer:4445
+    volumes:
+      - account:/var/lib/roster-account:ro
+    networks:
+      default:
+        aliases: ["login.oidc.test"]
+
+  door-first:
+    <<: *door
+    command: ["--listen=:4181"]
+    environment:
+      ROSTER_DOOR_BROWSER_ADDR: ":4182"
+
+  door-second:
+    <<: *door
+    command: ["--listen=:4183"]
+    environment:
+      ROSTER_DOOR_BROWSER_ADDR: ":4184"
+
+  gate:
+    configs:
+      - source: door-routes
+        target: /etc/traefik/routes/oidc.yaml
+
+configs:
+  door-oidc:
+    content: |
+      door:
+        connect: http://roster:8080
+        key: $${file:/var/lib/roster-account/door.key}
+        tenant: ${SEED_CUSTOMER:-contoso}
+        app: door
+        account: http://account.test:8090
+        browser:
+          postgres: postgres://roster:roster@postgres:5432/roster?sslmode=disable
+          sites:
+            - id: wiki
+              origin: https://wiki.behind.test:8000
+              issuer: http://127.0.0.1:4444
+              client_id: wiki
+              client_secret: wiki-development-secret
+              session:
+                seal: [MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=]
+            - id: notes
+              origin: https://notes.behind.test:8000
+              issuer: http://127.0.0.1:4444
+              client_id: notes
+              client_secret: notes-development-secret
+              session:
+                store: postgres
+
+  # TLS on the existing entry point. The login starts on one replica and
+  # returns to the other. Only the browser listener gets these public routes.
+  door-routes:
+    content: |
+      http:
+        routers:
+          start:
+            rule: (Host(`wiki.behind.test`) || Host(`notes.behind.test`)) && Path(`/oidc/login`)
+            tls: {}
+            service: first
+          finish:
+            rule: (Host(`wiki.behind.test`) || Host(`notes.behind.test`)) && (Path(`/oidc/callback`) || Path(`/oidc/logout`))
+            tls: {}
+            service: second
+          local:
+            rule: Host(`wiki.behind.test`) || Host(`notes.behind.test`)
+            tls: {}
+            middlewares: [local]
+            service: page
+        middlewares:
+          local:
+            forwardAuth:
+              address: http://door-issuer:4181/
+              trustForwardHeader: false
+              authResponseHeaders:
+                - Cookie
+                - Authorization
+                - X-Auth-Request-User
+                - X-Auth-Request-Email
+                - X-Auth-Request-Groups
+                - X-Auth-Request-Preferred-Username
+                - X-Auth-Request-Access-Token
+                - X-Forwarded-User
+                - X-Forwarded-Email
+                - X-Forwarded-Groups
+                - X-Forwarded-Preferred-Username
+        services:
+          first:
+            loadBalancer:
+              servers:
+                - url: http://door-issuer:4182
+          second:
+            loadBalancer:
+              servers:
+                - url: http://door-issuer:4184

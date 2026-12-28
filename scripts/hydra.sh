@@ -33,6 +33,9 @@ cd "${__root}"
 # `localhost`, which is what their own browser wants.
 export ISSUER_HOST=hydra.test
 
+# Keep the extra issuer and the two replicas in the lifecycle of this test.
+export COMPOSE_FILE=compose.yaml:docker/door-oidc.yaml
+
 hold=0
 if [ "${1:-}" = "--hold" ]; then
 	hold=1
@@ -42,7 +45,7 @@ fi
 down() {
 	if [ "${hold}" = "1" ]; then
 		echo
-		echo "left up. 'docker compose down -v' when you are done with it"
+		echo "left up. 'COMPOSE_FILE=${COMPOSE_FILE} docker compose down -v' when you are done with it"
 		return
 	fi
 	docker compose down -v >/dev/null 2>&1 || true
@@ -263,9 +266,17 @@ docker compose run --rm --no-deps --entrypoint /usr/local/bin/behind.sh login "$
 # and nothing before this needed it.
 echo
 echo "== and a script with a key, through a reverse proxy that asks the door"
+# The local OIDC clients' callback hosts determine their tenant.
+docker compose exec -T -e "OPERATOR=${ROSTER_ROOT_USER:-admin}" roster sh -ec '
+	for host in wiki.behind.test notes.behind.test; do
+		printf "{\"tenant\":{\"alias\":\"%s\"},\"name\":\"%s\"}" "${SEED_CUSTOMER:-contoso}" "${host}" \
+			| roster --as "${OPERATOR}" host add - >/dev/null
+	done'
 docker compose up -d --no-deps account door page gate >/dev/null
+# The two replicas depend on the issuer's network namespace.
+docker compose up -d door-issuer door-login door-first door-second >/dev/null
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/door.sh \
-	-e "EXPECT_SUB=${sub}" login "$@"
+	-e "EXPECT_SUB=${sub}" -e DOOR_OIDC=1 login "$@"
 
 # And the other one, which fails differently: an app that holds the token and
 # builds its own URLs. What `flow.sh` cannot check is exactly those, because it
