@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/sync.proto.
  */
 export const file_app_sync: GenFile = /*@__PURE__*/
-  fileDesc("Cg5hcHAvc3luYy5wcm90bxIGcm9zdGVyIhIKEFN5bmNXYXRjaFJlcXVlc3QiyQIKCVN5bmNFdmVudBIOCgZob2xkZXIYASABKAwSDgoGdGVuYW50GAIgASgMEiIKBnJlYXNvbhgIIAEoDjISLnJvc3Rlci5TeW5jUmVhc29uEi0KCWRhdGVfc2VudBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQZGF0ZV9pbnZhbGlkYXRlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2RhdGVfY2xvc2VkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCr1AQoKU3luY1JlYXNvbhIbChdTWU5DX1JFQVNPTl9VTlNQRUNJRklFRBAAEhsKF1NZTkNfUkVBU09OX0lOVkFMSURBVEVEEAESGQoVU1lOQ19SRUFTT05fU1VTUEVOREVEEAISGgoWU1lOQ19SRUFTT05fUkVJTlNUQVRFRBADEhYKElNZTkNfUkVBU09OX0VSQVNFRBAEEhYKElNZTkNfUkVBU09OX0NMT1NFRBAFEhgKFFNZTkNfUkVBU09OX1JFT1BFTkVEEAYSFQoRU1lOQ19SRUFTT05fUkVBQ0gQBxIVChFTWU5DX1JFQVNPTl9OQU1FUxAIMkUKC1N5bmNTZXJ2aWNlEjYKBVdhdGNoEhgucm9zdGVyLlN5bmNXYXRjaFJlcXVlc3QaES5yb3N0ZXIuU3luY0V2ZW50MAFCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_google_protobuf_timestamp]);
+  fileDesc("Cg5hcHAvc3luYy5wcm90bxIGcm9zdGVyIhIKEFN5bmNXYXRjaFJlcXVlc3Qi3wMKCVN5bmNFdmVudBIOCgZob2xkZXIYASABKAwSDgoGdGVuYW50GAIgASgMEiIKBnJlYXNvbhgIIAEoDjISLnJvc3Rlci5TeW5jUmVhc29uEi0KCWRhdGVfc2VudBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQZGF0ZV9pbnZhbGlkYXRlZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNZGF0ZV9kaXNhYmxlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGF0ZV9lcmFzZWQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2RhdGVfY2xvc2VkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxkYXRlX3N0YXJ0ZWQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGRhdGVfZXhwaXJlZBgbIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCqNAgoKU3luY1JlYXNvbhIbChdTWU5DX1JFQVNPTl9VTlNQRUNJRklFRBAAEhsKF1NZTkNfUkVBU09OX0lOVkFMSURBVEVEEAESGQoVU1lOQ19SRUFTT05fU1VTUEVOREVEEAISGgoWU1lOQ19SRUFTT05fUkVJTlNUQVRFRBADEhYKElNZTkNfUkVBU09OX0VSQVNFRBAEEhYKElNZTkNfUkVBU09OX0NMT1NFRBAFEhgKFFNZTkNfUkVBU09OX1JFT1BFTkVEEAYSFQoRU1lOQ19SRUFTT05fUkVBQ0gQBxIVChFTWU5DX1JFQVNPTl9OQU1FUxAIEhYKElNZTkNfUkVBU09OX1dJTkRPVxAJMkUKC1N5bmNTZXJ2aWNlEjYKBVdhdGNoEhgucm9zdGVyLlN5bmNXYXRjaFJlcXVlc3QaES5yb3N0ZXIuU3luY0V2ZW50MAFCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_google_protobuf_timestamp]);
 
 /**
  * Nothing that names **whose** events: who an app hears is the caller's own
@@ -55,14 +55,13 @@ export const SyncWatchRequestSchema: GenMessage<SyncWatchRequest> = /*@__PURE__*
  * # It carries state and not a delta
  *
  * Which is the rule the whole watch machinery is built on, and the reason a
- * stream that missed something is still correct: what arrives is the four
- * facts as they are, so a duplicate is a no-op and an out-of-order pair
- * converges. An app that reconnects is told nothing of anybody until they are
+ * stream that missed something is still correct: each event carries the current
+ * facts. Use the holder's date_updated to order competing schedules. An app that reconnects is told nothing of anybody until they are
  * next written, and forgets what it held. An event saying only *invalidated*
  * would be a delta, and a delta that did not arrive is a lie that never gets
  * corrected.
  *
- * So the four timestamps below are the message, and [SyncEvent.reason] is
+ * So the account timestamps below are the message, and [SyncEvent.reason] is
  * commentary on them.
  *
  * @generated from message roster.SyncEvent
@@ -96,9 +95,9 @@ export type SyncEvent = Message<"roster.SyncEvent"> & {
    * what changed by remembering what it last sent, so the first time it hears
    * about somebody it has the facts and not the movement -- which is exactly
    * what every event is immediately after a reconnect, and is why the facts are
-   * here beside it. An app that switches on this field alone will be told
-   * nothing on that first event; an app that compares the four timestamps
-   * against its own session is right every time.
+   * here beside it. An explicit Schedule can be identified even on a
+   * first event that clears both bounds. Always check the facts, including
+   * the current clock against both bounds, even with no further events.
    *
    * `SYNC_REASON_REACH` is the one answer that is not about the timestamps,
    * and is never a guess: an event sent for what somebody may call says so,
@@ -113,7 +112,7 @@ export type SyncEvent = Message<"roster.SyncEvent"> & {
 
   /**
    * When this was sent, which is worth having for a log and for nothing else.
-   * What decides anything is the four fields below.
+   * Check the account timestamps below instead.
    *
    * @generated from field: google.protobuf.Timestamp date_sent = 9;
    */
@@ -169,6 +168,25 @@ export type SyncEvent = Message<"roster.SyncEvent"> & {
    * @generated from field: google.protobuf.Timestamp date_closed = 15;
    */
   dateClosed?: Timestamp | undefined;
+
+  /**
+   * Bounds can pass without a write. Check the current time even when
+   * nothing else was heard. Use the holder version to order concurrent
+   * changes to a schedule and reads of the current account.
+   *
+   * @generated from field: google.protobuf.Timestamp date_started = 26;
+   */
+  dateStarted?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp date_expired = 27;
+   */
+  dateExpired?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp date_updated = 13;
+   */
+  dateUpdated?: Timestamp | undefined;
 };
 
 /**
@@ -279,6 +297,13 @@ export enum SyncReason {
    * @generated from enum value: SYNC_REASON_NAMES = 8;
    */
   NAMES = 8,
+
+  /**
+   * A holder's scheduled start or end changed.
+   *
+   * @generated from enum value: SYNC_REASON_WINDOW = 9;
+   */
+  WINDOW = 9,
 }
 
 /**
@@ -319,8 +344,8 @@ export const SyncReasonSchema: GenEnum<SyncReason> = /*@__PURE__*/
  * being good, and -- once per person per connection, the first time it hears of
  * them with anything at all set -- when one may already have.
  *
- * It is also **less** than a watch on purpose: no row travels, only the four
- * facts. And the generated `Watch` refuses a subscription with no filters --
+ * It is also **less** than a watch on purpose: no row travels, only the facts
+ * that affect access. And the generated `Watch` refuses a subscription with no filters --
  * *the whole table, forever* -- which is exactly the subscription an app wants
  * here and cannot narrow, because it does not know in advance who will sign in
  * next. What makes that affordable is that this carries no rows: the cost is
@@ -345,7 +370,7 @@ export const SyncReasonSchema: GenEnum<SyncReason> = /*@__PURE__*/
  *
  * # And what they may do
  *
- * The decision an app holds has two halves, and the four facts are the first:
+ * The decision an app holds has two halves, and account standing is the first:
  * *this is that person*. The second -- *they may do these things* -- is what
  * `HolderService/Reaches` answered when the app asked, and it stops being true
  * when somebody writes a role, a binding or a membership that reaches them, or

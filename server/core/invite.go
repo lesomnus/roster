@@ -54,8 +54,8 @@ func (s coreHolder) Invite(ctx context.Context, req *app.HolderInviteRequest) (*
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
 			Labels:       z.Ptr(true),
-			DateDisabled: z.Ptr(true),
-			Tenant:       app.TenantSelect_builder{Config: z.Ptr(true), DateClosed: z.Ptr(true)}.Build(),
+			DateDisabled: z.Ptr(true), DateStarted: z.Ptr(true), DateExpired: z.Ptr(true),
+			Tenant: app.TenantSelect_builder{Config: z.Ptr(true), DateClosed: z.Ptr(true)}.Build(),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -70,6 +70,8 @@ func (s coreHolder) Invite(ctx context.Context, req *app.HolderInviteRequest) (*
 	case who.NoPerson():
 		return nil, status.Error(codes.FailedPrecondition,
 			"ref: that is an app's holder, which is no person and is not invited; an app signs in with a key")
+	case !who.InWindow(time.Now()):
+		return nil, status.Error(codes.FailedPrecondition, "ref: cannot invite somebody outside their access period")
 	case who.GetDateDisabled() != nil:
 		return nil, status.Error(codes.FailedPrecondition,
 			"ref: they are suspended, and somebody not to sign in is somebody not to invite")

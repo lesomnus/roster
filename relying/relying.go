@@ -87,10 +87,10 @@ import (
 // which is asked every time and kept nowhere). Nobody there is refused, and
 // that is also somebody of a tenant this app does not serve, since the app
 // asks as its holder in its own tenant and sees nobody else's. So is anybody
-// suspended, erased, or whose tenant is closed. Signed out everywhere before
-// now is no refusal: this is a sign-in after it. roster not answering is
-// `authoidc.ErrIssuerUnavailable` wrapped, so the page says the sign-in could
-// not be asked about and not that the person may not come in.
+// suspended, erased, outside their access period or whose tenant is closed.
+// An earlier sign-out leaves this new sign-in possible. If roster cannot
+// answer, the error wraps `authoidc.ErrIssuerUnavailable` so the page
+// can tell the person that sign-in is temporarily unavailable.
 //
 // What it answers is the holder, their tenant, and the whole grant: what
 // somebody may call is the app's gate's to say at each call (`reach`), not
@@ -117,8 +117,8 @@ func Session(a *standing.Accounts) authoidc.PageSession {
 			// The browser left while roster was asked: its doing, and no
 			// refusal of anybody.
 			return authsession.Session{}, err
-		case !st.Disabled.IsZero() || !st.Erased.IsZero() || !st.Closed.IsZero():
-			return authsession.Session{}, errors.New("relying: roster says this holder is suspended, erased, or their directory is closed")
+		case !a.CanSignIn(st):
+			return authsession.Session{}, errors.New("relying: roster says this holder is suspended, erased, outside their access period or their directory is closed")
 		}
 
 		return authsession.Session{
@@ -212,9 +212,10 @@ func Held(h auth.Handler, a *standing.Accounts, sessions *authsession.Sessions) 
 // the issuer's grants -- the Login App has the issuer revoke them -- so no new
 // token is minted from before it, and one already minted runs out within its
 // own life. [Held], for a page's session, has the ID token's `auth_time` and
-// holds it to all four. What roster said is kept as [standing.Accounts.Held]
-// keeps it, so a token of somebody roster has nobody for is one row of
-// roster's access record a [standing.HeldTtl] and not one a call. The one
+// holds it to the sign-out time as well. Both enforce the access period.
+// [standing.Accounts.Held] keeps what roster said, so a token of somebody
+// roster has nobody for costs one row of roster's access record per
+// [standing.HeldTtl] even when used many times. The one
 // thing the present costs: where this process's clock is behind roster's, a
 // token is refused for that long after its person signs out everywhere, which
 // errs to the side of refusing.

@@ -1531,6 +1531,7 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 		WithStream(AskedAgain(s.recheck, again, r, Public, policy)).
 		WithUnary(auth.InterceptorUnary(pd.App, h, r, Public)).
 		WithStream(auth.InterceptorStream(pd.App, h, r, Public)).
+		WithStream(untilHolderExpires).
 		WithUnary(grpcx.LimitUnary(rate, gate.ByTenant(), pd.Cost)).
 		WithStream(grpcx.LimitStream(rate, gate.ByTenant())).
 		With(s.accessed().Interceptor()).

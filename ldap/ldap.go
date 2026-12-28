@@ -52,6 +52,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/pdid"
@@ -141,6 +142,8 @@ type Config struct {
 // Recheck is how long a bound connection is served before roster is asked
 // again whether whoever bound it still stands: at most this long after
 // somebody is stopped, a connection they had bound goes on reading.
+// A known account expiry brings that check forward to the first search
+// at or after the deadline. An extension may have been made in between.
 //
 // Five minutes, which is what roster's own streams are held to where a
 // deployment says nothing (`stream.recheck`, `cmd.AskedAgain`), and for that
@@ -503,10 +506,15 @@ func (d *Directory) bind(ctx context.Context, c *wire.Conn, req wire.BindRequest
 
 			return refused, how
 		}
-		c.Keep(d.nameOf(t, v.GetAlias()), &binding{
+		b := &binding{
 			tenant: t, holder: v.GetId(), key: pw,
 			from: c.RemoteAddr().String(), asked: d.c.Now(),
-		})
+		}
+		if err := b.window(b.asked, v.GetDateStarted(), v.GetDateExpired()); err != nil {
+			how.ended = endedRefused
+			return refused, how
+		}
+		c.Keep(d.nameOf(t, v.GetAlias()), b)
 		how.ended = endedBound
 
 		return wire.Ok, how
@@ -552,10 +560,20 @@ func (d *Directory) bind(ctx context.Context, c *wire.Conn, req wire.BindRequest
 		}
 		// A row's alias is in small letters or it was not written, so the
 		// name as it was folded is the name the tree has.
-		c.Keep(d.nameOf(t, alias), &binding{
+		b := &binding{
 			tenant: t, holder: v.GetHolder(), began: began,
 			from: c.RemoteAddr().String(), asked: d.c.Now(),
-		})
+		}
+		// Verify proves the password but does not return the holder's
+		// expiry. Read it once here so even a very short window bounds
+		// the first search.
+		if err := d.ask(ctx, b); err != nil {
+			if !errors.Is(err, errStopped) && unsaid(ctx, err) {
+				return away(err, how)
+			}
+			return refused, how
+		}
+		c.Keep(d.nameOf(t, alias), b)
 		how.ended = endedBound
 
 		return wire.Ok, how
@@ -654,12 +672,30 @@ type binding struct {
 	// and are served by it.
 	mu      sync.Mutex
 	asked   time.Time
+	expires time.Time
 	stopped bool
 }
 
 // errStopped is whoever bound a connection being somebody who would not be
 // let bind it now.
 var errStopped = errors.New("whoever bound this connection may not any more")
+
+// window keeps the account deadline from a successful bind or recheck.
+// A later check can move or clear the deadline.
+func (b *binding) window(now time.Time, start, end *timestamppb.Timestamp) error {
+	var from, until time.Time
+	if start != nil {
+		from = start.AsTime()
+	}
+	if end != nil {
+		until = end.AsTime()
+	}
+	if !rstr.InWindow(now, from, until) {
+		return errStopped
+	}
+	b.expires = until
+	return nil
+}
 
 // boundTenant is whose directory a connection is reading: the tenant of
 // whoever bound it, for as long as they still stand, and nobody's before a
@@ -719,7 +755,8 @@ func (d *Directory) stands(ctx context.Context, b *binding) error {
 	if b.stopped {
 		return errStopped
 	}
-	if d.c.Now().Sub(b.asked) < Recheck {
+	now := d.c.Now()
+	if now.Sub(b.asked) < Recheck && (b.expires.IsZero() || now.Before(b.expires)) {
 		return nil
 	}
 
@@ -758,7 +795,7 @@ func (d *Directory) ask(ctx context.Context, b *binding) error {
 				return errStopped
 			}
 
-			return nil
+			return b.window(d.c.Now(), v.GetDateStarted(), v.GetDateExpired())
 		case unsaid(ctx, err):
 			return err
 		default:
@@ -767,7 +804,7 @@ func (d *Directory) ask(ctx context.Context, b *binding) error {
 	}
 
 	// The person, by the directory's own key, since their password was not
-	// kept. The four facts and nothing they are called, which is what
+	// kept. Their standing and nothing they are called, which is what
 	// `standing` reads of an account and for its reason: this is asked about
 	// every bound connection, and a read that carried a name would be a row
 	// of roster's access record each time.
@@ -777,6 +814,8 @@ func (d *Directory) ask(ctx context.Context, b *binding) error {
 			Tenant:          rstr.TenantSelect_builder{DateClosed: proto.Bool(true)}.Build(),
 			DateInvalidated: proto.Bool(true),
 			DateDisabled:    proto.Bool(true),
+			DateStarted:     proto.Bool(true),
+			DateExpired:     proto.Bool(true),
 			DateErased:      proto.Bool(true),
 		}.Build(),
 	}.Build())
@@ -796,7 +835,7 @@ func (d *Directory) ask(ctx context.Context, b *binding) error {
 		// every sign-in of theirs ends this one.
 		return errStopped
 	default:
-		return nil
+		return b.window(d.c.Now(), v.GetDateStarted(), v.GetDateExpired())
 	}
 }
 

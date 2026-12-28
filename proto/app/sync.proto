@@ -38,8 +38,8 @@ option go_package = "github.com/lesomnus/roster/rstr";
 // being good, and -- once per person per connection, the first time it hears of
 // them with anything at all set -- when one may already have.
 //
-// It is also **less** than a watch on purpose: no row travels, only the four
-// facts. And the generated `Watch` refuses a subscription with no filters --
+// It is also **less** than a watch on purpose: no row travels, only the facts
+// that affect access. And the generated `Watch` refuses a subscription with no filters --
 // *the whole table, forever* -- which is exactly the subscription an app wants
 // here and cannot narrow, because it does not know in advance who will sign in
 // next. What makes that affordable is that this carries no rows: the cost is
@@ -64,7 +64,7 @@ option go_package = "github.com/lesomnus/roster/rstr";
 //
 // # And what they may do
 //
-// The decision an app holds has two halves, and the four facts are the first:
+// The decision an app holds has two halves, and account standing is the first:
 // *this is that person*. The second -- *they may do these things* -- is what
 // `HolderService/Reaches` answered when the app asked, and it stops being true
 // when somebody writes a role, a binding or a membership that reaches them, or
@@ -119,14 +119,13 @@ message SyncWatchRequest {
 // # It carries state and not a delta
 //
 // Which is the rule the whole watch machinery is built on, and the reason a
-// stream that missed something is still correct: what arrives is the four
-// facts as they are, so a duplicate is a no-op and an out-of-order pair
-// converges. An app that reconnects is told nothing of anybody until they are
+// stream that missed something is still correct: each event carries the current
+// facts. Use the holder's date_updated to order competing schedules. An app that reconnects is told nothing of anybody until they are
 // next written, and forgets what it held. An event saying only *invalidated*
 // would be a delta, and a delta that did not arrive is a lie that never gets
 // corrected.
 //
-// So the four timestamps below are the message, and [SyncEvent.reason] is
+// So the account timestamps below are the message, and [SyncEvent.reason] is
 // commentary on them.
 message SyncEvent {
   // Who it is about, by the identifier every product knows them by -- `sub`.
@@ -148,9 +147,9 @@ message SyncEvent {
   // what changed by remembering what it last sent, so the first time it hears
   // about somebody it has the facts and not the movement -- which is exactly
   // what every event is immediately after a reconnect, and is why the facts are
-  // here beside it. An app that switches on this field alone will be told
-  // nothing on that first event; an app that compares the four timestamps
-  // against its own session is right every time.
+  // here beside it. An explicit Schedule can be identified even on a
+  // first event that clears both bounds. Always check the facts, including
+  // the current clock against both bounds, even with no further events.
   //
   // `SYNC_REASON_REACH` is the one answer that is not about the timestamps,
   // and is never a guess: an event sent for what somebody may call says so,
@@ -161,7 +160,7 @@ message SyncEvent {
   SyncReason reason = 8;
 
   // When this was sent, which is worth having for a log and for nothing else.
-  // What decides anything is the four fields below.
+  // Check the account timestamps below instead.
   google.protobuf.Timestamp date_sent = 9;
 
   // Everything issued to them before this is void, and unset means nothing is.
@@ -198,6 +197,13 @@ message SyncEvent {
   // A stream reads a tenant's people when the tenant moves, so closing a
   // tenant of ten thousand is ten thousand events, once.
   google.protobuf.Timestamp date_closed = 15;
+
+  // Bounds can pass without a write. Check the current time even when
+  // nothing else was heard. Use the holder version to order concurrent
+  // changes to a schedule and reads of the current account.
+  google.protobuf.Timestamp date_started = 26;
+  google.protobuf.Timestamp date_expired = 27;
+  google.protobuf.Timestamp date_updated = 13;
 }
 
 // SyncReason is why a copy has stopped being good.
@@ -261,4 +267,7 @@ enum SyncReason {
   // past the servers, put on the deployment's queue and published by its
   // drain.
   SYNC_REASON_NAMES = 8;
+
+  // A holder's scheduled start or end changed.
+  SYNC_REASON_WINDOW = 9;
 }

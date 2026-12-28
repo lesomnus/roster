@@ -36,29 +36,31 @@
 // shipped.
 //
 // Beside that, and smaller: the generated `Watch` carries the whole row and
-// every change to it, because that is what a watch is; this carries four
-// columns -- three of the person's and their tenant's closing -- and only when
-// one of them moved, with a rename or a re-label swallowed.
+// every change to it. This carries the person's standing, including both
+// schedule bounds, and their tenant's closing. It reports changes to those
+// facts and swallows a rename or a re-label.
 //
 // # How it knows what changed, without being told
 //
-// It does not read the RPC, and could not usefully: `watch.Next` answers with
+// In general an RPC cannot say what moved. `watch.Next` answers with
 // the method the **call** was dispatched under, so a stamp moved by
 // `HolderService/Disable` and one moved by `MeService/SignOutEverywhere` arrive
 // under different names, and a write made on the way to somewhere else -- the
 // holder that comes with a new tenant -- under a third. A table of those names
 // is a table that is wrong the day somebody adds an RPC, and wrong silently.
 //
-// So it compares state. The four facts are columns; the stream keeps what it
+// So it compares state. The facts are columns. The stream keeps what it
 // last sent for each person and can then say which of them moved. That is the
 // model the watch machinery is built on -- *a stream of state gets cheaper when
 // it falls behind, which a stream of deltas cannot* -- applied one level up:
-// what is kept is not the row but the four stamps.
+// it keeps just the stamps that affect standing. The row version travels
+// with the event for consumers ordering concurrent reads. It changes on
+// every edit and has no part in the comparison.
 //
 // # And the first time it hears about somebody
 //
-// It sends the facts, with no reason -- unless there are no facts, in which
-// case it remembers and says nothing.
+// Ordinarily it sends the facts with no reason, or remembers and says
+// nothing where none is set.
 //
 // The reason is missing because there is nothing to compare against and so no
 // movement to name. The facts go anyway: they are what the event carries, they
@@ -70,11 +72,9 @@
 // nicety: a suspension landing just after an app connects is the first thing
 // this stream hears about that person, and so was the one event it swallowed.
 //
-// What replaces it is narrower than "always send": somebody with all four
-// stamps unset has had nothing happen to them, so no copy anybody holds can be
-// wrong, and there is nothing to say. That keeps a rename silent -- which is
-// the sentence the whole service is argued from -- and still carries the write
-// that mattered.
+// A first sight with no stamps set normally stays silent. A Schedule
+// that clears the last bound is worth sending even then. A consumer may
+// have read the previous bound separately and set a timer for it.
 //
 // # And somebody it cannot read
 //
@@ -99,8 +99,8 @@
 // A tenant closing (`TenantService.Close`, #98) is a decision about everybody
 // in it at once, and what an app holds is sessions for **people**. So it is
 // heard as one event for each person the caller may see, each carrying their
-// tenant's `date_closed` beside their own three stamps -- the fourth fact,
-// compared like the others -- rather than as an event about the tenant that
+// tenant's `date_closed` beside their own stamps, compared like the others,
+// rather than as an event about the tenant that
 // every app would need a second index to act on. `sync.proto` says the same
 // from the other side.
 //
@@ -118,16 +118,16 @@
 // the person a binding or a membership names, everybody in the group a binding
 // names, everybody a role reaches by any of those, everybody in a group or on a
 // team that was erased. Each of them the caller may see is told, with their
-// four facts as they are and `SYNC_REASON_REACH`, once per batch and not at all
+// facts as they are and `SYNC_REASON_REACH`, once per batch and not at all
 // when a fact of theirs moved in it -- an event about them is already on its
 // way, and an app drops what it knew of somebody on any event.
 //
-// It compares nothing, unlike the four facts. Whether what a person reaches
+// It compares nothing, unlike the facts. Whether what a person reaches
 // really moved is the policy asked about everybody a role is bound to, at every
 // write to the role; and remembering what was sent would be remembering what
 // they reach, which this stream never sends. So a rename of a role wakes its
 // people, who are asked about once more -- a call each, for a write nobody
-// makes often -- and the four facts are never touched by it: the memory those
+// makes often -- and the facts are never touched by it: the memory those
 // are compared against is left as it was, so a fact that moved is still told
 // by an event of its own, which an app holding sessions waits for. Recorded
 // there, a stamp this read early -- written after the batch was taken, its own
@@ -214,6 +214,9 @@ type Left struct {
 	Tenant      []byte
 	Invalidated time.Time
 	Disabled    time.Time
+	Started     time.Time
+	Expired     time.Time
+	Updated     time.Time
 	Erased      time.Time
 	Closed      time.Time
 }
@@ -236,7 +239,8 @@ func Erased(db *ent.Client, narrow bare.Scope) Gone {
 			q = q.Where(p)
 		}
 		v, err := q.
-			Select(holder.FieldTenantId, holder.FieldDateInvalidated, holder.FieldDateDisabled, holder.FieldDateErased).
+			Select(holder.FieldTenantId, holder.FieldDateInvalidated, holder.FieldDateDisabled, holder.FieldDateErased,
+				holder.FieldDateStarted, holder.FieldDateExpired, holder.FieldDateUpdated).
 			WithTenant(func(t *ent.TenantQuery) { t.Select(tenant.FieldDateClosed) }).
 			Only(ctx)
 		if ent.IsNotFound(err) {
@@ -250,6 +254,9 @@ func Erased(db *ent.Client, narrow bare.Scope) Gone {
 			Tenant:      v.TenantId[:],
 			Invalidated: deref(v.DateInvalidated),
 			Disabled:    deref(v.DateDisabled),
+			Started:     deref(v.DateStarted),
+			Expired:     deref(v.DateExpired),
+			Updated:     v.DateUpdated,
 			Erased:      deref(v.DateErased),
 		}
 		if t := v.Edges.Tenant; t != nil {
@@ -268,10 +275,6 @@ func deref(v *time.Time) time.Time {
 	return *v
 }
 
-// held is the four stamps, as this stream last sent them.
-//
-// `time.Time` and not the message, because what is compared is the instant and
-// keeping the message would keep a row this stream deliberately does not send.
 // holderService is the prefix of every RPC of that service, which is how a
 // change is known to be about a Holder.
 //
@@ -298,16 +301,13 @@ type held struct {
 	tenant string
 }
 
-// stamps is the four facts, and is its own type so that `==` compares those
-// and only those: the person's three, and their tenant's closing.
-//
-// A holder does not move between tenants, so the tenant beside them can never
-// be the thing that changed -- and a struct that compared it would make the
-// first sight of an ordinary person look like news. Its **closing** can, and
-// is the fourth stamp for that reason.
+// stamps holds the facts compared by ==. Including the tenant identifier
+// or the row version would make a rename look like news.
 type stamps struct {
 	invalidated time.Time
 	disabled    time.Time
+	started     time.Time
+	expired     time.Time
 	erased      time.Time
 	closed      time.Time
 }
@@ -360,11 +360,11 @@ func (s *server) watch(_ *app.SyncWatchRequest, out grpc.ServerStreamingServer[a
 			reach := map[pdid.Id]bool{}
 			// And whose names it wrote, each told once however many.
 			named := map[string]bool{}
-			for k := range ks {
+			for k, method := range ks {
 				var err error
 				switch k.Domain() {
 				case pd.HolderDomain:
-					err = s.one(ctx, told, was, k)
+					err = s.one(ctx, told, was, k, method)
 				case pd.TenantDomain:
 					err = s.people(ctx, told, was, tenants, k)
 				case pd.BindingDomain, pd.RoleDomain, pd.GroupDomain, pd.TeamDomain, pd.GroupMembershipDomain, pd.TeamMembershipDomain:
@@ -422,7 +422,7 @@ func (s sending) Send(v *app.SyncEvent) error {
 	return s.ServerStreamingServer.Send(v)
 }
 
-// one reads a person and sends the four facts, if any of them moved.
+// one reads a person and sends the facts, if any of them moved.
 //
 // A read that answers `NotFound` is not an error here and is not silence
 // either: the wall narrows this exactly as it narrows any read, so a person in
@@ -442,6 +442,7 @@ func (s *server) one(
 	out grpc.ServerStreamingServer[app.SyncEvent],
 	was map[pdid.Id]held,
 	k pdid.Id,
+	method string,
 ) error {
 	v, err := s.facts(ctx, k)
 	if status.Code(err) == codes.NotFound {
@@ -458,25 +459,38 @@ func (s *server) one(
 		return err
 	}
 
-	return s.tell(out, was, k, v, v.GetTenant().GetId(), at(v.GetTenant().GetDateClosed()), app.SyncReason_SYNC_REASON_UNSPECIFIED)
+	reason := app.SyncReason_SYNC_REASON_UNSPECIFIED
+	if _, known := was[k]; !known && method == app.HolderService_Schedule_FullMethodName {
+		reason = app.SyncReason_SYNC_REASON_WINDOW
+	}
+	return s.tell(out, was, k, v, v.GetTenant().GetId(), at(v.GetTenant().GetDateClosed()), reason)
 }
 
-// facts reads a person's three stamps and their tenant's closing through the
-// wall, and nothing else of them.
+// standingFields is the same projection for a single holder and every
+// person listed when a tenant closes. Only the first needs the tenant edge.
+func standingFields() *app.HolderSelect {
+	return app.HolderSelect_builder{
+		DateUpdated:     ptr(true),
+		DateInvalidated: ptr(true),
+		DateDisabled:    ptr(true),
+		DateStarted:     ptr(true),
+		DateExpired:     ptr(true),
+		DateErased:      ptr(true),
+	}.Build()
+}
+
+// facts reads the standing and version through the wall.
 func (s *server) facts(ctx context.Context, k pdid.Id) (*app.Holder, error) {
+	fields := standingFields()
+	fields.SetTenant(app.TenantSelect_builder{DateClosed: ptr(true)}.Build())
 	return s.s.Holder().Get(ctx, app.HolderGetRequest_builder{
-		Ref: app.HolderRef_builder{Id: k.Bytes()}.Build(),
-		Select: app.HolderSelect_builder{
-			Tenant:          app.TenantSelect_builder{DateClosed: ptr(true)}.Build(),
-			DateInvalidated: ptr(true),
-			DateDisabled:    ptr(true),
-			DateErased:      ptr(true),
-		}.Build(),
+		Ref:    app.HolderRef_builder{Id: k.Bytes()}.Build(),
+		Select: fields,
 	}.Build())
 }
 
 // reach tells an app that what a person may call may have changed, with their
-// four facts as they are.
+// facts as they are.
 //
 // Read through the wall like any other person, so somebody a binding in
 // another tenant reaches -- or anybody this caller may not see -- is nobody's
@@ -500,6 +514,9 @@ func (s *server) reach(ctx context.Context, out grpc.ServerStreamingServer[app.S
 		DateSent:        timestamppb.New(time.Now()),
 		DateInvalidated: v.GetDateInvalidated(),
 		DateDisabled:    v.GetDateDisabled(),
+		DateStarted:     v.GetDateStarted(),
+		DateExpired:     v.GetDateExpired(),
+		DateUpdated:     v.GetDateUpdated(),
 		DateErased:      v.GetDateErased(),
 		DateClosed:      v.GetTenant().GetDateClosed(),
 	}.Build())
@@ -563,7 +580,8 @@ func (s *server) people(
 			Filters: []*app.HolderFilter{app.HolderFilter_builder{
 				Tenant: app.TenantRef_builder{Id: k.Bytes()}.Build(),
 			}.Build()},
-			After: after,
+			After:  after,
+			Select: standingFields(),
 		}.Build())
 		if err != nil {
 			return err
@@ -602,6 +620,8 @@ func (s *server) tell(
 		stamps: stamps{
 			invalidated: at(v.GetDateInvalidated()),
 			disabled:    at(v.GetDateDisabled()),
+			started:     at(v.GetDateStarted()),
+			expired:     at(v.GetDateExpired()),
 			erased:      at(v.GetDateErased()),
 			closed:      closed,
 		},
@@ -618,10 +638,8 @@ func (s *server) tell(
 
 	was[k] = now
 
-	if !told && now.stamps == (stamps{}) {
-		// Never heard of them, and nothing has ever happened to them: no
-		// session anybody holds can be wrong. Remembered rather than sent, so
-		// that the next write is a comparison and not another first sight.
+	if !told && now.stamps == (stamps{}) && moved != app.SyncReason_SYNC_REASON_WINDOW {
+		// Remember even a silent first sight so the next write is a comparison.
 		return nil
 	}
 
@@ -637,6 +655,9 @@ func (s *server) tell(
 		DateSent:        timestamppb.New(time.Now()),
 		DateInvalidated: v.GetDateInvalidated(),
 		DateDisabled:    v.GetDateDisabled(),
+		DateStarted:     v.GetDateStarted(),
+		DateExpired:     v.GetDateExpired(),
+		DateUpdated:     v.GetDateUpdated(),
 		DateErased:      v.GetDateErased(),
 		DateClosed:      stamp(now.closed),
 	}.Build())
@@ -671,7 +692,10 @@ func (s *server) first(
 
 	// Remembered as gone, so that it is said once.
 	was[k] = held{
-		stamps: stamps{invalidated: v.Invalidated, disabled: v.Disabled, erased: v.Erased, closed: v.Closed},
+		stamps: stamps{
+			invalidated: v.Invalidated, disabled: v.Disabled, erased: v.Erased, closed: v.Closed,
+			started: v.Started, expired: v.Expired,
+		},
 		tenant: string(v.Tenant),
 	}
 
@@ -682,6 +706,9 @@ func (s *server) first(
 		DateSent:        timestamppb.New(time.Now()),
 		DateInvalidated: stamp(v.Invalidated),
 		DateDisabled:    stamp(v.Disabled),
+		DateStarted:     stamp(v.Started),
+		DateExpired:     stamp(v.Expired),
+		DateUpdated:     stamp(v.Updated),
 		DateErased:      stamp(v.Erased),
 		DateClosed:      stamp(v.Closed),
 	}.Build())
@@ -690,10 +717,8 @@ func (s *server) first(
 // why names the movement, when there was one to see.
 //
 // Read in the order somebody would: gone, then shut -- the tenant, then the
-// person -- then void. Two of them
-// moving in one write is not a thing any RPC does, and if it ever were, the
-// timestamps on the event are all there either way -- this only decides which
-// word goes on it.
+// person -- then a schedule, then void. A schedule may also invalidate
+// earlier sessions. The event carries both facts regardless of the reason.
 func why(prior, now stamps, told bool) app.SyncReason {
 	switch {
 	case !told:
@@ -718,6 +743,9 @@ func why(prior, now stamps, told bool) app.SyncReason {
 
 		return app.SyncReason_SYNC_REASON_SUSPENDED
 
+	case !now.started.Equal(prior.started) || !now.expired.Equal(prior.expired):
+		return app.SyncReason_SYNC_REASON_WINDOW
+
 	case now.invalidated.After(prior.invalidated):
 		// A restore is heard here too. `forget.Restore` clears `date_erased`
 		// and stamps this in the one write, and puts the person on the
@@ -727,11 +755,8 @@ func why(prior, now stamps, told bool) app.SyncReason {
 		return app.SyncReason_SYNC_REASON_INVALIDATED
 
 	default:
-		// Something moved -- the caller checked -- and it was none of the
-		// three going forward. A stamp cleared or wound back, and nothing
-		// else, is the only way here, which no RPC does and a restore no
-		// longer does. There is no word for it; the facts are on the event
-		// regardless.
+		// A stamp cleared or wound back without a known transition.
+		// The event still carries all the facts.
 		return app.SyncReason_SYNC_REASON_UNSPECIFIED
 	}
 }

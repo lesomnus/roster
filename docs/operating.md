@@ -481,6 +481,30 @@ guess passwords. The lockout in `vouch.lockout` is what makes that expensive,
 and this being off by default is what keeps the surface off a port that is
 reachable by design.
 
+## Holder access periods
+
+[Set either boundary or both](usage/ways-in.md#scheduling-holder-access).
+The access period belongs to the account. Keep the clocks of the roster
+servers, Login App and relying applications synchronized. Include the
+operator's time zone offset on input. Store and compare instants in UTC.
+
+| Where | When access stops |
+| --- | --- |
+| Roster | A request at or after the end fails even if no worker has run. Passwords, links, external identities, console sessions, API keys, nominations and delegations use the holder's current period. The account and its external links stay present, so automatic enrollment cannot create a replacement. |
+| Streams | The credential and holder deadlines known when the stream opens both apply. Reconnect after an extension if the stream ends at the old deadline. The normal stream recheck interval applies to changes made while it is open. |
+| Door and relying apps | Updated `standing`, `reach` and `bearer` callers compare known bounds to their clock on use. A shortened period can take up to the normal 30-second cache lifetime to reach them. A key refused before the start may likewise need up to 30 seconds for a cached refusal to clear. Door checks configured service grants afresh. |
+| LDAP | A bind with a known end is checked again at the next search from that instant onward. A subsequent change can take up to the normal five-minute recheck interval. SCIM activation still represents the directory's suspension decision. |
+| Hydra and independent apps | See [the issuer boundary](login.md#scheduled-expiry-and-refresh). Configure finite lifetimes and check account standing at the resource when an exact cutoff is required. |
+
+Roster checks a credential's own end independently. Scheduling its owner
+does not turn a key with no expiry into a time-limited key acceptable to
+Door. Before reopening an expired period, roster invalidates previous
+sign-ins and revokes existing keys in the same transaction. Grant
+`/roster.HolderService/Schedule` only to administrators trusted to change
+access. A tenant should retain an active administrator without an end
+date, including when the others have overlapping temporary periods.
+Retain the deployment operator's recovery access.
+
 ## The user console
 
 ```yaml

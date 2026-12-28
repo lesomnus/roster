@@ -47,6 +47,12 @@ func (Holder) Fields() []ent.Field {
 		field.Time("date_disabled").
 			Nillable().
 			Optional(),
+		field.Time("date_started").
+			Nillable().
+			Optional(),
+		field.Time("date_expired").
+			Nillable().
+			Optional(),
 		field.Int32("directory_standing"),
 		field.String("directory_subject").
 			Nillable().

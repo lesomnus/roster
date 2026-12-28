@@ -173,6 +173,11 @@ message MeLeaveResponse {
 }
 
 message MeGetResponse {
+  // Account access bounds and the version at which they were read.
+  google.protobuf.Timestamp date_started = 26;
+  google.protobuf.Timestamp date_expired = 27;
+  google.protobuf.Timestamp date_updated = 20;
+
   // The caller, by the identifier every product knows them by -- `sub`.
   bytes id = 1;
   bytes tenant = 2;

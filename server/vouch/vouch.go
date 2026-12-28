@@ -347,7 +347,7 @@ func (s *Server) verify(ctx context.Context, who *app.VouchWho, kind, name strin
 		return no(), nil, nil
 	}
 
-	if v.GetHolder().GetDateDisabled() != nil || v.GetHolder().GetTenant().GetDateClosed() != nil {
+	if !signable(v.GetHolder()) {
 		// Not to sign in, and their rows stay -- so unlike an erasure this is a
 		// person who is still here and still readable. What it costs is the
 		// same as everything else that is not somebody proving themselves: one
@@ -750,6 +750,12 @@ func (s *Server) claim(ctx context.Context, v *app.Credential, step int64) (*app
 	// Never landed. Refused, since accepting it is accepting a code nothing
 	// records as used.
 	return nil, false, nil
+}
+
+// signable is the same at a password, a provider and a mailed link.
+// Each read selects the holder's two bounds, suspension and tenant closure.
+func signable(h *app.Holder) bool {
+	return h.InWindow(time.Now()) && h.GetDateDisabled() == nil && h.GetTenant().GetDateClosed() == nil
 }
 
 // no is the answer to everything that is not somebody proving themselves.

@@ -7,6 +7,7 @@ import (
 	"github.com/protobuf-orm/ent/dialect"
 	entsql "github.com/protobuf-orm/ent/dialect/sql"
 	"slices"
+	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -634,6 +635,9 @@ var roster = uuid.Nil()
 // Every one of the four ways a role reaches somebody is read at the app, and
 // so is what a deployment's file grants, which is roster's.
 func (p policy) of(ctx context.Context, who uuid.UUID, app uuid.UUID) (held, error) {
+	if tx := core.ScopeDriver(ctx); tx != nil {
+		p.db = ent.NewClient(ent.Driver(tx))
+	}
 	h := held{methods: map[string]struct{}{}, everywhere: map[string]struct{}{}}
 
 	vs, err := bindingsReaching(ctx, p.db, who)
@@ -1001,7 +1005,10 @@ func Administered(db *ent.Client) core.Administered {
 			return false, nil
 		}
 
-		live := []predicate.Holder{holder.DateErasedIsNil(), holder.DateDisabledIsNil()}
+		// A scheduled start may still be ahead, and an end can pass without
+		// a write. Preserve an active administrator with no scheduled end.
+		live := []predicate.Holder{holder.DateErasedIsNil(), holder.DateDisabledIsNil(),
+			holder.DateExpiredIsNil(), holder.Or(holder.DateStartedIsNil(), holder.DateStartedLTE(time.Now()))}
 		across := []predicate.Binding{binding.RoleIdIn(ids...), binding.DateErasedIsNil(), binding.Not(binding.HasSite()), binding.AppIdIsNil()}
 		ok, err := c.Binding.Query().Where(append(across, binding.HasHolderWith(live...))...).Exist(ctx)
 		if err != nil || ok {

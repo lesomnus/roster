@@ -265,7 +265,7 @@ func Store(deployment app.Server, tenant app.Server) auth.TokenStore {
 
 			// Carried so that a stream ends when the key does; see
 			// `auth.InterceptorStream`.
-			DateExpired: v.Expires,
+			DateExpired: deadline(v.Expires, v.Holder),
 
 			// The key's row, whoever it is answered as: what [Service]
 			// answers an app for the same key (`frame.Frame.CredentialId`).
@@ -393,6 +393,8 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 			Holder: app.HolderSelect_builder{
 				Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
 				DateDisabled: z.Ptr(true),
+				DateStarted:  z.Ptr(true),
+				DateExpired:  z.Ptr(true),
 			}.Build(),
 
 			// And the app it is spent at, which decides where it is a

@@ -370,7 +370,18 @@ func (s coreDelegation) Issue(ctx context.Context, req *app.DelegationIssueReque
 	if err := s.mayWriteAWayIn(ctx, "holder", app.HolderRef_builder{Id: who.Bytes()}.Build()); err != nil {
 		return nil, err
 	}
-	tenant, err := s.tenantOfHolder(ctx, app.HolderRef_builder{Id: who.Bytes()}.Build())
+	person, err := s.Next().Holder().Get(ctx, app.HolderGetRequest_builder{
+		Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+		Select: app.HolderSelect_builder{Tenant: app.TenantSelect_builder{}.Build(),
+			DateStarted: z.Ptr(true), DateExpired: z.Ptr(true)}.Build(),
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+	if !person.InWindow(time.Now()) {
+		return nil, status.Error(codes.FailedPrecondition, "holder: outside the access period")
+	}
+	tenant, err := pdid.From(person.GetTenant().GetId())
 	if err != nil {
 		return nil, err
 	}

@@ -81,7 +81,7 @@ func (at versionedAt) ask(t *testing.T, method string, req proto.Message) versio
 	return a
 }
 
-// TestAVersionThatMovedIsAbortedInOneSentence: each of the eighteen verbs on
+// TestAVersionThatMovedIsAbortedInOneSentence: each of the nineteen verbs on
 // the wire that take a version (`date_updated`) answers one that has moved
 // `Aborted`, over HTTP 409, in one sentence that names `date_updated` and says
 // to read again and send again.
@@ -154,6 +154,7 @@ func TestAVersionThatMovedIsAbortedInOneSentence(t *testing.T) {
 		{app.HolderService_Update_FullMethodName, app.HolderUpdateRequest_builder{Ref: someone, DateUpdated: stale, Profile: &app.Profile{}}.Build()},
 		{app.HolderService_Realias_FullMethodName, app.HolderRealiasRequest_builder{Ref: someone, DateUpdated: stale, Alias: "versioned-again"}.Build()},
 		{app.HolderService_Disable_FullMethodName, app.HolderDisableRequest_builder{Ref: someone, DateUpdated: stale}.Build()},
+		{app.HolderService_Schedule_FullMethodName, app.HolderScheduleRequest_builder{Ref: someone, DateUpdated: stale, DateStarted: stale}.Build()},
 		{app.HolderService_Enable_FullMethodName, app.HolderEnableRequest_builder{Ref: someone, DateUpdated: stale}.Build()},
 		{app.HolderService_Invalidate_FullMethodName, app.HolderInvalidateRequest_builder{Ref: someone, DateUpdated: stale}.Build()},
 		{app.HolderService_Portray_FullMethodName, app.HolderPortrayRequest_builder{Ref: someone, DateUpdated: stale}.Build()},
@@ -184,7 +185,7 @@ func TestAVersionThatMovedIsAbortedInOneSentence(t *testing.T) {
 		answered(c.method, data.ask(t, c.method, c.req))
 	}
 
-	// The seventeenth, at the operators' port: a tenant closed is nobody of
+	// The final verb, at the operators' port: a tenant closed is nobody of
 	// its own's to write.
 	{
 		s, c, out := adminDeployment(t, nil)
@@ -216,7 +217,7 @@ func TestAVersionThatMovedIsAbortedInOneSentence(t *testing.T) {
 
 	x.Len(sentences, 1, "one refusal, in one sentence: %v", sentences)
 	for said, methods := range sentences {
-		x.Len(methods, 18)
+		x.Len(methods, 19)
 		x.Contains(said, "date_updated", "the sentence names the field")
 		x.Contains(said, "read it again", "and says what mends it")
 	}

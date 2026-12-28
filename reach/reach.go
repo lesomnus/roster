@@ -151,7 +151,7 @@ type Config struct {
 	// context carries.
 	Log *slog.Logger
 
-	// Now is the clock what is kept is aged by. Nil is `time.Now`.
+	// Now checks the holder's schedule and ages cached answers. Nil is `time.Now`.
 	Now func() time.Time
 
 	// Refused is how long a stream roster refused is left before it is asked
@@ -163,6 +163,10 @@ type Config struct {
 // answered.
 type Reach struct {
 	Holder pdid.Id
+
+	// The holder's inclusive start and exclusive end. A zero stamp
+	// leaves that side open.
+	Started, Expired time.Time
 
 	// Methods is the union roster's gate asks -- *may they ever call this* --
 	// as the patterns the roles wrote. roster's wall then narrows the rows a
@@ -184,6 +188,19 @@ type Reach struct {
 // `frame.Covers`'s rule -- one of them has to, and the union never stands in
 // for a pattern nobody holds.
 func (r Reach) Covers(method string) bool {
+	return r.at(time.Now()).covers(method)
+}
+
+// at closes every grant at the known deadline, even when the snapshot
+// was taken before expiry and no sync event has arrived.
+func (r Reach) at(now time.Time) Reach {
+	if !rstr.InWindow(now, r.Started, r.Expired) {
+		return Reach{Holder: r.Holder, Started: r.Started, Expired: r.Expired}
+	}
+	return r
+}
+
+func (r Reach) covers(method string) bool {
 	if method == "" {
 		return false
 	}
@@ -315,13 +332,19 @@ func (h *Holders) ReachOf(ctx context.Context, holder pdid.Id) (Reach, error) {
 		EverySite:  v.GetEverySite(),
 		Everywhere: v.GetEverywhere(),
 	}
+	if v.HasDateStarted() {
+		r.Started = v.GetDateStarted().AsTime()
+	}
+	if v.HasDateExpired() {
+		r.Expired = v.GetDateExpired().AsTime()
+	}
 	for _, b := range v.GetSites() {
 		if k, err := pdid.From(b); err == nil {
 			r.Sites = append(r.Sites, k)
 		}
 	}
 
-	return r, nil
+	return r.at(h.now()), nil
 }
 
 // Reach is what somebody may call, by what roster said of them: kept for
@@ -352,7 +375,9 @@ func (h *Holders) reach(ctx context.Context, holder pdid.Id) (Reach, error) {
 	h.mu.Unlock()
 	answered := v.err == nil || errors.Is(v.err, ErrNoPerson)
 	fresh := ok && (answered && now.Sub(v.at) < standing.HeldTtl || !answered && now.Sub(v.at) < standing.HeldRetry)
-	if !fresh {
+	// Before the start roster returns no grants. Ask for them as soon
+	// as that changes, even if the cached denial is only a second old.
+	if !fresh || v.at.Before(v.r.Started) && !now.Before(v.r.Started) {
 		r, err := h.ReachOf(ctx, holder)
 		if err != nil && !errors.Is(err, ErrNoPerson) && !errors.Is(err, ErrUnreachable) {
 			// The caller's doing, and nothing is kept of it.
@@ -374,7 +399,7 @@ func (h *Holders) reach(ctx context.Context, holder pdid.Id) (Reach, error) {
 		return Reach{}, v.err
 	}
 
-	return v.r, nil
+	return v.r.at(h.now()), nil
 }
 
 // May answers whether a holder may call `method` -- a full gRPC method name,
@@ -407,7 +432,7 @@ func (h *Holders) May(ctx context.Context, holder pdid.Id, method string) error 
 		return denied(fmt.Errorf("%w: %w", ErrDenied, ErrNoPerson))
 	case err != nil:
 		return err
-	case !r.Covers(method):
+	case !r.covers(method):
 		return denied(fmt.Errorf("%w: %s", ErrDenied, method))
 	}
 

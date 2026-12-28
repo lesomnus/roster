@@ -200,8 +200,7 @@ type Config struct {
 	// says why by address, and why the address is the deployment's to say.
 	Limit frontdoor.AddressLimit
 
-	// Now is the clock what a name resolved to is aged by (`login/at.go`). Nil
-	// is `time.Now`.
+	// Now checks account windows and ages name lookups. Nil is time.Now.
 	Now func() time.Time
 
 	// Refused is how long a sync stream roster refused is left before it is
@@ -498,7 +497,6 @@ func New(ctx context.Context, c Config) (*App, error) {
 		// process started, and this is where it does.
 		outs: newSignOuts(time.Now()),
 	}
-	a.admin.settle = a.outs.settle
 	a.arrives = arrives.New(arrives.WithFront(a.roster, a.front), c.Secret)
 	a.arrives.SlackAPI = c.SlackAPI
 	a.arrives.GitHub = c.GitHub
@@ -813,12 +811,12 @@ func (a *App) begin(w http.ResponseWriter, r *http.Request) {
 	// browser back to the authorization request with `prompt=login` -- a fresh
 	// sign-in, which the next flow through here is.
 	if v.Skip {
-		_, err := a.reads(r.Context(), r, o, v.Subject)
+		me, err := a.reads(r.Context(), r, o, v.Subject)
 		switch {
 		case err == nil:
 			// Answered from memory, so nothing was proved at this request and
 			// Hydra is told none (`amr.go`).
-			to, err := a.admin.acceptLogin(r.Context(), challenge, v.Subject, a.c.Remember, nil)
+			to, err := a.acceptLogin(r.Context(), challenge, me, nil)
 			if err != nil {
 				a.broken(w, r, err)
 
@@ -931,6 +929,12 @@ func (a *App) reads(ctx context.Context, r *http.Request, o *tenant, subject str
 		return nil, err
 	}
 
+	return a.readAs(as, subject)
+}
+
+// readAs checks the delegation for both an existing session and a provider
+// callback that has just received a delegation for this sign-in.
+func (a *App) readAs(as context.Context, subject string) (*rstr.MeGetResponse, error) {
 	me, err := a.me.Get(as, rstr.MeGetRequest_builder{}.Build())
 	switch {
 	case status.Code(err) == codes.Unauthenticated:
@@ -939,8 +943,15 @@ func (a *App) reads(ctx context.Context, r *http.Request, o *tenant, subject str
 		return nil, err
 	}
 
-	if id, err := pdid.From(me.GetId()); err != nil || id.String() != subject {
+	id, err := pdid.From(me.GetId())
+	if err != nil || id.String() != subject {
 		return nil, frontdoor.ErrNotSignedIn
+	}
+
+	// A holder can reach the end between the delegation check and this
+	// answer. The local decision also applies when Watch is unavailable.
+	if !a.eligible(id, me) {
+		return nil, errRefused
 	}
 
 	return me, nil
@@ -1014,7 +1025,8 @@ func (a *App) accept(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := a.reads(ctx, r, o, s.Who.String()); err != nil {
+	me, err := a.reads(ctx, r, o, s.Who.String())
+	if err != nil {
 		if errors.Is(err, frontdoor.ErrNotSignedIn) {
 			http.Error(w, "no", http.StatusUnauthorized)
 
@@ -1027,7 +1039,7 @@ func (a *App) accept(w http.ResponseWriter, r *http.Request) {
 
 	// What the sign-in the session is of proved, as roster said it and in its
 	// order: a password, or a password and a code (`amr.go`).
-	to, err := a.admin.acceptLogin(ctx, challenge, s.Who.String(), a.c.Remember, s.Proved)
+	to, err := a.acceptLogin(ctx, challenge, me, s.Proved)
 	if err != nil {
 		a.broken(w, r, err)
 
@@ -1660,7 +1672,7 @@ func (a *App) grant(w http.ResponseWriter, r *http.Request, v *consentRequest, o
 		return "", false
 	}
 
-	to, err := a.admin.acceptConsent(ctx, v.Challenge, v, claimsOf(me, v.Scope, v.Client.Id), a.c.Remember)
+	to, err := a.admin.acceptConsent(ctx, v.Challenge, v, claimsOf(me, v.Scope, v.Client.Id), a.remember(me))
 	if err != nil {
 		a.broken(w, r, err)
 

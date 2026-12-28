@@ -38,6 +38,10 @@ const (
 	FieldDateInvalidated = "date_invalidated"
 	// FieldDateDisabled holds the string denoting the date_disabled field in the database.
 	FieldDateDisabled = "date_disabled"
+	// FieldDateStarted holds the string denoting the date_started field in the database.
+	FieldDateStarted = "date_started"
+	// FieldDateExpired holds the string denoting the date_expired field in the database.
+	FieldDateExpired = "date_expired"
 	// FieldDirectoryStanding holds the string denoting the directory_standing field in the database.
 	FieldDirectoryStanding = "directory_standing"
 	// FieldDirectorySubject holds the string denoting the directory_subject field in the database.
@@ -79,6 +83,8 @@ var Columns = []string{
 	FieldData,
 	FieldDateInvalidated,
 	FieldDateDisabled,
+	FieldDateStarted,
+	FieldDateExpired,
 	FieldDirectoryStanding,
 	FieldDirectorySubject,
 	FieldDirectoryAddress,
@@ -154,6 +160,16 @@ func ByDateInvalidated(opts ...sql.OrderTermOption) OrderOption {
 // ByDateDisabled orders the results by the date_disabled field.
 func ByDateDisabled(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDateDisabled, opts...).ToFunc()
+}
+
+// ByDateStarted orders the results by the date_started field.
+func ByDateStarted(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDateStarted, opts...).ToFunc()
+}
+
+// ByDateExpired orders the results by the date_expired field.
+func ByDateExpired(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDateExpired, opts...).ToFunc()
 }
 
 // ByDirectoryStanding orders the results by the directory_standing field.

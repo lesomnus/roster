@@ -388,6 +388,11 @@ func (s *Server) settle(ctx context.Context, metered, last []byte) error {
 // say, because only they know how it began; an invitation is not held. The
 // tenant's word is read here, never taken from a caller.
 func (s *Server) answer(ctx context.Context, h *app.Holder, satisfied []string, metered []byte, issuer pdid.Id, held bool) (*app.VouchVerifyResponse, error) {
+	// A credential comparison can cross the end of the period, as can a
+	// second form submitted with a continuation minted while still active.
+	if !signable(h) {
+		return no(), nil
+	}
 	holder, err := pdid.From(h.GetId())
 	if err != nil {
 		return nil, err
@@ -685,6 +690,8 @@ func (s *Server) continuation(ctx context.Context, handle string, by pdid.Id) (*
 			Holder: app.HolderSelect_builder{
 				Tenant:          app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
 				DateDisabled:    z.Ptr(true),
+				DateStarted:     z.Ptr(true),
+				DateExpired:     z.Ptr(true),
 				DateInvalidated: z.Ptr(true),
 			}.Build(),
 		}.Build(),
@@ -716,7 +723,7 @@ func (s *Server) continuation(ctx context.Context, handle string, by pdid.Id) (*
 	// was not found -- and the attempt was spent to say so (#277). Refused
 	// here, nothing is.
 	h := v.GetHolder()
-	if gone := len(h.GetTenant().GetId()) == 0; gone || h.GetDateDisabled() != nil || h.GetTenant().GetDateClosed() != nil {
+	if gone := len(h.GetTenant().GetId()) == 0; gone || !signable(h) {
 		return nil, status.Error(codes.NotFound, "no such continuation")
 	}
 
@@ -828,6 +835,8 @@ func (s *Server) credentialNamed(ctx context.Context, from app.Server, ref *app.
 				Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
 				DateErased:   z.Ptr(true),
 				DateDisabled: z.Ptr(true),
+				DateStarted:  z.Ptr(true),
+				DateExpired:  z.Ptr(true),
 			}.Build(),
 		}.Build(),
 	}.Build())

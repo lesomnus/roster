@@ -432,9 +432,9 @@ func (s coreBadge) Verify(ctx context.Context, req *app.BadgeVerifyRequest) (*ap
 	whose, err := s.Next().Holder().Get(ctx, app.HolderGetRequest_builder{
 		Ref: app.HolderRef_builder{Id: v.GetHolder().GetId()}.Build(),
 		Select: app.HolderSelect_builder{
-			DateDisabled: z.Ptr(true),
-			DateErased:   z.Ptr(true),
-			Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
+			DateDisabled: z.Ptr(true), DateStarted: z.Ptr(true), DateExpired: z.Ptr(true),
+			DateErased: z.Ptr(true),
+			Tenant:     app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -444,7 +444,7 @@ func (s coreBadge) Verify(ctx context.Context, req *app.BadgeVerifyRequest) (*ap
 
 		return no()
 	}
-	if whose.GetDateDisabled() != nil || whose.GetDateErased() != nil || whose.GetTenant().GetDateClosed() != nil {
+	if !whose.InWindow(time.Now()) || whose.GetDateDisabled() != nil || whose.GetDateErased() != nil || whose.GetTenant().GetDateClosed() != nil {
 		return no()
 	}
 

@@ -53,7 +53,9 @@ type (
 
 	// roster.HolderReachesResponse
 	reachesResponse struct {
-		Everywhere []string `json:"everywhere"`
+		Everywhere  []string  `json:"everywhere"`
+		DateStarted time.Time `json:"dateStarted"`
+		DateExpired time.Time `json:"dateExpired"`
 	}
 
 	// roster.HolderGetRequest
@@ -73,6 +75,8 @@ type (
 		Tenant          tenantSelect `json:"tenant"`
 		DateInvalidated bool         `json:"dateInvalidated"`
 		DateDisabled    bool         `json:"dateDisabled"`
+		DateStarted     bool         `json:"dateStarted"`
+		DateExpired     bool         `json:"dateExpired"`
 		DateErased      bool         `json:"dateErased"`
 	}
 
@@ -86,6 +90,8 @@ type (
 		Tenant          tenant    `json:"tenant"`
 		DateInvalidated time.Time `json:"dateInvalidated"`
 		DateDisabled    time.Time `json:"dateDisabled"`
+		DateStarted     time.Time `json:"dateStarted"`
+		DateExpired     time.Time `json:"dateExpired"`
 		DateErased      time.Time `json:"dateErased"`
 	}
 
@@ -96,14 +102,16 @@ type (
 	}
 )
 
-// standing is the four facts `standing.Standing` is.
+// standing is the account state and access period in `standing.Standing`.
 type standing struct {
 	tenant                                string
 	invalidated, disabled, erased, closed time.Time
+	started, expired                      time.Time
 }
 
-func (v standing) good(at time.Time) bool {
-	return v.disabled.IsZero() && v.erased.IsZero() && v.closed.IsZero() && !at.Before(v.invalidated)
+func (v standing) good(issued, now time.Time) bool {
+	return v.disabled.IsZero() && v.erased.IsZero() && v.closed.IsZero() &&
+		!issued.Before(v.invalidated) && wire.InWindow(now, v.started, v.expired)
 }
 
 // wait is [Wait], which a test makes short.
@@ -148,23 +156,21 @@ func (r roster) introspect(ctx context.Context, token string) (Caller, error) {
 	}, nil
 }
 
-func (r roster) reaches(ctx context.Context, holder, app string) ([]string, error) {
+func (r roster) reaches(ctx context.Context, holder, app string) (reachesResponse, error) {
 	id, err := parseId(holder)
 	if err != nil {
-		return nil, failed(ctx, err)
+		return reachesResponse{}, failed(ctx, err)
 	}
 	req := reachesRequest{Ref: holderRef{Id: id}}
 	if app != "" {
 		req.App.Id, err = parseId(app)
 		if err != nil {
-			return nil, failed(ctx, err)
+			return reachesResponse{}, failed(ctx, err)
 		}
 	}
 	// An omitted app asks about the caller's own roles. In either case only
 	// everywhere applies. Methods includes roles held at a single site.
-	v, err := call[reachesResponse](ctx, r, reaches, req)
-
-	return v.Everywhere, err
+	return call[reachesResponse](ctx, r, reaches, req)
 }
 
 func (r roster) standing(ctx context.Context, id []byte) (standing, error) {
@@ -174,6 +180,8 @@ func (r roster) standing(ctx context.Context, id []byte) (standing, error) {
 			Tenant:          tenantSelect{DateClosed: true},
 			DateInvalidated: true,
 			DateDisabled:    true,
+			DateStarted:     true,
+			DateExpired:     true,
 			DateErased:      true,
 		},
 	})
@@ -182,6 +190,8 @@ func (r roster) standing(ctx context.Context, id []byte) (standing, error) {
 		tenant:      formatId(v.Tenant.Id),
 		invalidated: v.DateInvalidated,
 		disabled:    v.DateDisabled,
+		started:     v.DateStarted,
+		expired:     v.DateExpired,
 		erased:      v.DateErased,
 		closed:      v.Tenant.DateClosed,
 	}, err

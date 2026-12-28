@@ -174,6 +174,18 @@ type bearer struct {
 // answered about, and presented to roster is no key at all.
 func (v *bearer) ForRoster() bool { return len(v.App) == 0 }
 
+// deadline caps a stream at the earliest known holder boundary. Introspection
+// keeps the key's own end, including zero for an unbounded key. Door must
+// still reject an unbounded key even when its holder has an end.
+func deadline(end time.Time, holders ...*app.Holder) time.Time {
+	for _, h := range holders {
+		if v := h.GetDateExpired(); v != nil && (end.IsZero() || v.AsTime().Before(end)) {
+			end = v.AsTime()
+		}
+	}
+	return end
+}
+
 // findKey is [lookup] as a bearer, plus the one holder-level refusal both
 // tables share.
 //
@@ -213,8 +225,8 @@ func findKey(ctx context.Context, s app.Server, token string) (*bearer, error) {
 	}, nil
 }
 
-// signable refuses a token whose holder is suspended or erased, or whose
-// tenant is closed. See [findKey].
+// signable refuses a token whose holder is suspended, erased, outside the
+// access period or in a closed tenant. See [findKey].
 //
 // **Erased** was not asked, and it is the stronger of the two: a key is not
 // erased with its holder -- the row stays, the edge is immutable, and the
@@ -238,7 +250,7 @@ func findKey(ctx context.Context, s app.Server, token string) (*bearer, error) {
 // nothing about that passes the resolver.
 func signable(v *app.Holder) error {
 	gone := len(v.GetTenant().GetId()) == 0
-	if gone || v.GetDateDisabled() != nil || v.GetTenant().GetDateClosed() != nil {
+	if gone || v.GetDateDisabled() != nil || v.GetTenant().GetDateClosed() != nil || !v.InWindow(time.Now()) {
 		return status.Error(codes.NotFound, "no such token")
 	}
 
@@ -286,6 +298,8 @@ func findDelegation(ctx context.Context, s app.Server, token string) (*bearer, e
 				Tenant:          app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
 				DateInvalidated: z.Ptr(true),
 				DateDisabled:    z.Ptr(true),
+				DateStarted:     z.Ptr(true),
+				DateExpired:     z.Ptr(true),
 			}.Build(),
 		}.Build(),
 	}.Build())

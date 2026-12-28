@@ -28,6 +28,7 @@ const (
 	HolderService_Update_FullMethodName       = "/roster.HolderService/Update"
 	HolderService_Realias_FullMethodName      = "/roster.HolderService/Realias"
 	HolderService_Disable_FullMethodName      = "/roster.HolderService/Disable"
+	HolderService_Schedule_FullMethodName     = "/roster.HolderService/Schedule"
 	HolderService_Enable_FullMethodName       = "/roster.HolderService/Enable"
 	HolderService_Invalidate_FullMethodName   = "/roster.HolderService/Invalidate"
 	HolderService_SignsIn_FullMethodName      = "/roster.HolderService/SignsIn"
@@ -159,6 +160,10 @@ type HolderServiceClient interface {
 	// and roles are lists of methods, so a separate name is the only way a
 	// deployment can grant one without granting the other.
 	Disable(ctx context.Context, in *HolderDisableRequest, opts ...grpc.CallOption) (*Holder, error)
+	// Replace the period of access independently of suspension. Like
+	// Realias this requires the version read by the caller. Grant it to
+	// administrators who may change when an account can be used.
+	Schedule(ctx context.Context, in *HolderScheduleRequest, opts ...grpc.CallOption) (*Holder, error)
 	// Enable is the other direction, and is a second method for the same reason
 	// the first is one: what a role may do is what it names.
 	Enable(ctx context.Context, in *HolderEnableRequest, opts ...grpc.CallOption) (*Holder, error)
@@ -649,6 +654,16 @@ func (c *holderServiceClient) Disable(ctx context.Context, in *HolderDisableRequ
 	return out, nil
 }
 
+func (c *holderServiceClient) Schedule(ctx context.Context, in *HolderScheduleRequest, opts ...grpc.CallOption) (*Holder, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Holder)
+	err := c.cc.Invoke(ctx, HolderService_Schedule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *holderServiceClient) Enable(ctx context.Context, in *HolderEnableRequest, opts ...grpc.CallOption) (*Holder, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Holder)
@@ -949,6 +964,10 @@ type HolderServiceServer interface {
 	// and roles are lists of methods, so a separate name is the only way a
 	// deployment can grant one without granting the other.
 	Disable(context.Context, *HolderDisableRequest) (*Holder, error)
+	// Replace the period of access independently of suspension. Like
+	// Realias this requires the version read by the caller. Grant it to
+	// administrators who may change when an account can be used.
+	Schedule(context.Context, *HolderScheduleRequest) (*Holder, error)
 	// Enable is the other direction, and is a second method for the same reason
 	// the first is one: what a role may do is what it names.
 	Enable(context.Context, *HolderEnableRequest) (*Holder, error)
@@ -1367,6 +1386,9 @@ func (UnimplementedHolderServiceServer) Realias(context.Context, *HolderRealiasR
 func (UnimplementedHolderServiceServer) Disable(context.Context, *HolderDisableRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Disable not implemented")
 }
+func (UnimplementedHolderServiceServer) Schedule(context.Context, *HolderScheduleRequest) (*Holder, error) {
+	return nil, status.Error(codes.Unimplemented, "method Schedule not implemented")
+}
 func (UnimplementedHolderServiceServer) Enable(context.Context, *HolderEnableRequest) (*Holder, error) {
 	return nil, status.Error(codes.Unimplemented, "method Enable not implemented")
 }
@@ -1596,6 +1618,24 @@ func _HolderService_Disable_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(HolderServiceServer).Disable(ctx, req.(*HolderDisableRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HolderService_Schedule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderScheduleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).Schedule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_Schedule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).Schedule(ctx, req.(*HolderScheduleRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1980,6 +2020,10 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Disable",
 			Handler:    _HolderService_Disable_Handler,
+		},
+		{
+			MethodName: "Schedule",
+			Handler:    _HolderService_Schedule_Handler,
 		},
 		{
 			MethodName: "Enable",

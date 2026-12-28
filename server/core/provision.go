@@ -378,8 +378,8 @@ func (s coreTenant) owner(ctx context.Context, req *app.TenantProvisionRequest, 
 		Select: app.HolderSelect_builder{
 			Name:         z.Ptr(true),
 			Labels:       z.Ptr(true),
-			DateDisabled: z.Ptr(true),
-			DateErased:   z.Ptr(true),
+			DateDisabled: z.Ptr(true), DateStarted: z.Ptr(true), DateExpired: z.Ptr(true),
+			DateErased: z.Ptr(true),
 			Tenant: app.TenantSelect_builder{
 				DateClosed:    z.Ptr(true),
 				DateDestroyed: z.Ptr(true),
@@ -401,6 +401,8 @@ func (s coreTenant) owner(ctx context.Context, req *app.TenantProvisionRequest, 
 	switch {
 	case h.GetDateErased() != nil:
 		return nil, refused("erased")
+	case !h.InWindow(time.Now()):
+		return nil, refused("outside the access period")
 	case h.GetDateDisabled() != nil:
 		return nil, refused("suspended")
 	case h.GetTenant().GetDateDestroyed() != nil:

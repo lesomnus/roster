@@ -52,10 +52,10 @@ func init() {
 	holderDescData := holderFields[9].Descriptor()
 	entholder.ValueScanner.Data = holderDescData.ValueScanner.(field.TypeValueScanner[*anypb.Any])
 	// holderDescPortrait is the schema descriptor for portrait field.
-	holderDescPortrait := holderFields[16].Descriptor()
+	holderDescPortrait := holderFields[18].Descriptor()
 	entholder.ValueScanner.Portrait = holderDescPortrait.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
 	// holderDescBanner is the schema descriptor for banner field.
-	holderDescBanner := holderFields[17].Descriptor()
+	holderDescBanner := holderFields[19].Descriptor()
 	entholder.ValueScanner.Banner = holderDescBanner.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
 	linkFields := schema.Link{}.Fields()
 	_ = linkFields

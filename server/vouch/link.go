@@ -138,6 +138,8 @@ func (s *Server) Link(ctx context.Context, req *app.VouchLinkRequest) (*app.Vouc
 		Select: app.HolderSelect_builder{
 			DateErased:   z.Ptr(true),
 			DateDisabled: z.Ptr(true),
+			DateStarted:  z.Ptr(true),
+			DateExpired:  z.Ptr(true),
 			Tenant:       app.TenantSelect_builder{Config: z.Ptr(true), DateClosed: z.Ptr(true)}.Build(),
 		}.Build(),
 	}.Build())
@@ -168,7 +170,7 @@ func (s *Server) Link(ctx context.Context, req *app.VouchLinkRequest) (*app.Vouc
 			DateExpired: timestamppb.New(expires),
 		}.Build(), nil
 	}
-	if who.GetDateDisabled() != nil || who.GetTenant().GetDateClosed() != nil {
+	if !signable(who) {
 		// Somebody not to sign in is somebody not to send a way in to -- and
 		// so is everybody of a tenant that closed -- and the answer is the same
 		// one a stranger gets.
@@ -285,13 +287,8 @@ func (s *Server) Redeem(ctx context.Context, req *app.VouchRedeemRequest) (*app.
 		return app.VouchDelegateResponse_builder{Verified: res}.Build(), nil
 	}
 
-	holder, err := pdid.From(v.GetHolder().GetId())
-	if err != nil {
-		return nil, err
-	}
-
 	// Proved now: the link was in the mailbox, and it has just been spent.
-	return s.mint(ctx, res, holder, issuer, methods, req.GetDateExpired(), time.Now())
+	return s.mint(ctx, res, v.GetHolder(), issuer, methods, req.GetDateExpired(), time.Now())
 }
 
 // redeemInvite is [Server.Redeem] of an invitation ([Server.link] has found
@@ -345,15 +342,10 @@ func (s *Server) redeemInvite(ctx context.Context, v *app.Link, methods []string
 		return app.VouchDelegateResponse_builder{Verified: res}.Build(), nil
 	}
 
-	holder, err := pdid.From(h.GetId())
-	if err != nil {
-		return nil, err
-	}
-
 	// Proved now, which is what lets them set a first password of their own
 	// (`CredentialService/Set`) and connect an account (`IdentityService/
 	// Attest`), by the rules there are.
-	return s.mint(ctx, res, holder, issuer, methods, until, time.Now())
+	return s.mint(ctx, res, h, issuer, methods, until, time.Now())
 }
 
 // link finds the row a token names, if it is the caller's and still open.
@@ -493,6 +485,8 @@ func (s *Server) row(ctx context.Context, token string) (*app.Link, error) {
 				// read, which is made either way.
 				Tenant:          app.TenantSelect_builder{Alias: z.Ptr(true), DateClosed: z.Ptr(true), Config: z.Ptr(true)}.Build(),
 				DateDisabled:    z.Ptr(true),
+				DateStarted:     z.Ptr(true),
+				DateExpired:     z.Ptr(true),
 				DateInvalidated: z.Ptr(true),
 			}.Build(),
 		}.Build(),
@@ -526,7 +520,7 @@ func (s *Server) row(ctx context.Context, token string) (*app.Link, error) {
 	// as `Unknown` where every other dead link is one answer (#277). Refused
 	// here, it is that answer, and before anything is spent.
 	h := v.GetHolder()
-	if gone := len(h.GetTenant().GetId()) == 0; gone || h.GetDateDisabled() != nil || h.GetTenant().GetDateClosed() != nil {
+	if gone := len(h.GetTenant().GetId()) == 0; gone || !signable(h) {
 		return nil, status.Error(codes.NotFound, "no such link")
 	}
 

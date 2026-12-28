@@ -88,13 +88,15 @@ func (s *Server) LeaveLink(ctx context.Context, req *app.VouchLeaveLinkRequest) 
 		Ref: ref,
 		Select: app.HolderSelect_builder{
 			DateDisabled: z.Ptr(true),
+			DateStarted:  z.Ptr(true),
+			DateExpired:  z.Ptr(true),
 			Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
 		}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
 	}
-	if who.GetDateDisabled() != nil || who.GetTenant().GetDateClosed() != nil {
+	if !signable(who) {
 		// Somebody not to sign in is somebody not to send anything to, as
 		// `Link` says -- and one who could not spend it either (`row`).
 		return nil, status.Error(codes.FailedPrecondition,

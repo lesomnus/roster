@@ -26908,6 +26908,14 @@ func (s guardedHolder) Disable(ctx context.Context, req *rstr.HolderDisableReque
 	return s.HolderServiceServer.Disable(ctx, req)
 }
 
+func (s guardedHolder) Schedule(ctx context.Context, req *rstr.HolderScheduleRequest) (*rstr.Holder, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_Schedule_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.Schedule(ctx, req)
+}
+
 func (s guardedHolder) Enable(ctx context.Context, req *rstr.HolderEnableRequest) (*rstr.Holder, error) {
 	if err := gate.Direct(ctx, rstr.HolderService_Enable_FullMethodName); err != nil {
 		return nil, err
@@ -34358,6 +34366,11 @@ func (s interceptHolder) Disable(ctx context.Context, req *rstr.HolderDisableReq
 		rstr.HolderService_Disable_FullMethodName, req, s.HolderServiceServer.Disable)
 }
 
+func (s interceptHolder) Schedule(ctx context.Context, req *rstr.HolderScheduleRequest) (*rstr.Holder, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_Schedule_FullMethodName, req, s.HolderServiceServer.Schedule)
+}
+
 func (s interceptHolder) Enable(ctx context.Context, req *rstr.HolderEnableRequest) (*rstr.Holder, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
 		rstr.HolderService_Enable_FullMethodName, req, s.HolderServiceServer.Enable)
@@ -38096,6 +38109,8 @@ func resourceProjector(db *ent.Client, scope bare.Scope, guard resource.Guard, r
 				{Number: 15, Name: entHolder.FieldDateCreated, Type: 65, Nullable: false, Key: 0},
 				{Number: 11, Name: entHolder.FieldDateInvalidated, Type: 65, Nullable: true, Key: 0},
 				{Number: 12, Name: entHolder.FieldDateDisabled, Type: 65, Nullable: true, Key: 0},
+				{Number: 26, Name: entHolder.FieldDateStarted, Type: 65, Nullable: true, Key: 0},
+				{Number: 27, Name: entHolder.FieldDateExpired, Type: 65, Nullable: true, Key: 0},
 				{Number: 20, Name: entHolder.FieldDirectoryStanding, Type: 14, Nullable: false, Key: 0},
 			}, v)
 			if err != nil {

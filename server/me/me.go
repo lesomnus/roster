@@ -150,7 +150,8 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 	// a holder's row carries the app's `data` and a portrait besides.
 	v, err := s.db.Holder.Query().
 		Where(holder.IdEQ(f.Actor.Uuid())).
-		Select(holder.FieldAlias, holder.FieldName, holder.FieldProfile, holder.FieldTenantId).
+		Select(holder.FieldAlias, holder.FieldName, holder.FieldProfile, holder.FieldTenantId,
+			holder.FieldDateStarted, holder.FieldDateExpired, holder.FieldDateUpdated).
 		WithTenant(func(q *ent.TenantQuery) { q.Select(tenant.FieldId) }).
 		Only(ctx)
 	if err != nil {
@@ -165,10 +166,17 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 	}
 
 	res := app.MeGetResponse_builder{
-		Id:     f.Actor.Bytes(),
-		Tenant: f.Tenant.Bytes(),
-		Alias:  v.Alias,
-		Name:   called(v.Profile, v.Name),
+		Id:          f.Actor.Bytes(),
+		Tenant:      f.Tenant.Bytes(),
+		Alias:       v.Alias,
+		Name:        called(v.Profile, v.Name),
+		DateUpdated: timestamppb.New(v.DateUpdated),
+	}
+	if v.DateStarted != nil {
+		res.DateStarted = timestamppb.New(*v.DateStarted)
+	}
+	if v.DateExpired != nil {
+		res.DateExpired = timestamppb.New(*v.DateExpired)
 	}
 
 	if res.Emails, err = s.emails(ctx, f.Actor); err != nil {

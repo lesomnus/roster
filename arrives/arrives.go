@@ -205,6 +205,11 @@ var ErrUnlinked = errors.New("arrives: known here, and not this front door's to 
 // own.
 var ErrAnotherAccount = errors.New("arrives: the address is somebody's who signs in here by another account at this provider")
 
+// ErrOutsideWindow is a known account before its start or at or after its
+// expiry. The link remains authoritative. Returning "unknown" would let an
+// enrolling front door replace the same person with a new account.
+var ErrOutsideWindow = errors.New("arrives: this account is not available for sign-in")
+
 // ErrErased is what [Providers.Known] answers for somebody who was erased:
 // found by the account they had at this provider, or by an address they
 // proved.
@@ -542,7 +547,11 @@ func invitation(ctx context.Context, c rstr.Client, who Caller) (pdid.Id, bool, 
 			EnteredBy:    proto.Bool(true),
 			VouchedBy:    rstr.IdentitySelect_builder{}.Build(),
 			// With their tenant, which is how somebody erased is told ([gone]).
-			Holder: rstr.HolderSelect_builder{Tenant: rstr.TenantSelect_builder{}.Build()}.Build(),
+			Holder: rstr.HolderSelect_builder{
+				Tenant:      rstr.TenantSelect_builder{}.Build(),
+				DateStarted: proto.Bool(true),
+				DateExpired: proto.Bool(true),
+			}.Build(),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -577,27 +586,33 @@ func invitation(ctx context.Context, c rstr.Client, who Caller) (pdid.Id, bool, 
 		return pdid.Nil, false, erased(ctx, who, id, "an address they proved")
 	}
 
-	switch {
-	case v.GetDateVerified() != nil:
-		return id, true, nil
-	case len(v.GetVouchedBy().GetId()) > 0:
-		// A directory's word that it did not check.
-		return pdid.Nil, false, nil
-	case bytes.Equal(v.GetEnteredBy(), h.GetId()):
-		// Their own claim about a mailbox.
-		return pdid.Nil, false, nil
+	if v.GetDateVerified() == nil {
+		switch {
+		case len(v.GetVouchedBy().GetId()) > 0:
+			// A directory's word that it did not check.
+			return pdid.Nil, false, nil
+		case bytes.Equal(v.GetEnteredBy(), h.GetId()):
+			// Their own claim about a mailbox.
+			return pdid.Nil, false, nil
+		}
+
+		ways, err := c.Holder().SignsIn(ctx, rstr.HolderSignsInRequest_builder{
+			Ref: rstr.HolderRef_builder{Id: id.Bytes()}.Build(),
+		}.Build())
+		if err != nil {
+			return pdid.Nil, false, err
+		}
+		if !ways.NoWayIn() {
+			// Somebody who has arrived already: whatever wrote the address, a way
+			// into their account is not handed to whoever proves a mailbox now.
+			return pdid.Nil, false, nil
+		}
 	}
 
-	ways, err := c.Holder().SignsIn(ctx, rstr.HolderSignsInRequest_builder{
-		Ref: rstr.HolderRef_builder{Id: id.Bytes()}.Build(),
-	}.Build())
-	if err != nil {
-		return pdid.Nil, false, err
-	}
-	if !ways.NoWayIn() {
-		// Somebody who has arrived already: whatever wrote the address, a way
-		// into their account is not handed to whoever proves a mailbox now.
-		return pdid.Nil, false, nil
+	// Only a proved address or a genuine invitation names a person. An
+	// unchecked claim cannot prevent whoever owns the mailbox from arriving.
+	if !h.InWindow(time.Now()) {
+		return pdid.Nil, false, ErrOutsideWindow
 	}
 
 	return id, true, nil
@@ -1367,6 +1382,9 @@ func (p *Providers) linked(ctx context.Context, who *Caller) (pdid.Id, bool, err
 	if gone(v.GetHolder()) {
 		return pdid.Nil, false, erased(ctx, *who, id, "the account they had")
 	}
+	if !v.GetHolder().InWindow(time.Now()) {
+		return pdid.Nil, false, ErrOutsideWindow
+	}
 	p.attestAgain(ctx, id, v, *who)
 
 	return id, true, nil
@@ -1470,7 +1488,11 @@ func (p *Providers) identity(ctx context.Context, who *Caller, subject string) (
 		}.Build(),
 		Select: rstr.IdentitySelect_builder{
 			// With their tenant, which is how somebody erased is told ([gone]).
-			Holder: rstr.HolderSelect_builder{Tenant: rstr.TenantSelect_builder{}.Build()}.Build(),
+			Holder: rstr.HolderSelect_builder{
+				Tenant:      rstr.TenantSelect_builder{}.Build(),
+				DateStarted: proto.Bool(true),
+				DateExpired: proto.Bool(true),
+			}.Build(),
 		}.Build(),
 	}.Build())
 }
@@ -1535,6 +1557,9 @@ func (p *Providers) moved(ctx context.Context, who *Caller) (pdid.Id, bool, erro
 		return pdid.Nil, false, erased(ctx, *who, id, "the account they had, by the `sub` it was keyed by")
 	}
 
+	if !v.GetHolder().InWindow(time.Now()) {
+		return pdid.Nil, false, ErrOutsideWindow
+	}
 	if _, err := p.roster.Identity().Resubject(ctx, rstr.IdentityResubjectRequest_builder{
 		Ref:     rstr.IdentityRef_builder{Id: v.GetId()}.Build(),
 		Subject: who.Subject,

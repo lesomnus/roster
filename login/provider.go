@@ -1,6 +1,7 @@
 package login
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/frontdoor"
+	"github.com/lesomnus/roster/rstr"
 )
 
 // The other way in: an account at a provider, ending where the password ends.
@@ -250,6 +252,11 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 
 			return
 		}
+		if errors.Is(err, arrives.ErrOutsideWindow) {
+			http.Error(w, "this account is not available for sign-in", http.StatusForbidden)
+
+			return
+		}
 		if errors.Is(err, arrives.ErrErased) {
 			// Somebody erased, whose account at the provider and whose proved
 			// address are theirs until they are forgotten: a refusal too, and
@@ -287,9 +294,19 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	// The session, for the same reason the password half has one: the consent
 	// hop reads this person's record **as them** to fill the token's claims,
 	// and there is no other credential here that may.
-	if err := a.door.Accept(as, w, frontdoor.Claim{
+	var me *rstr.MeGetResponse
+	err = a.door.AcceptChecked(as, w, frontdoor.Claim{
 		Tenant: o.id.String(), Provider: who.Provider, Subject: who.Subject, Authenticated: who.Authenticated,
-	}); err != nil {
+	}, func(acting context.Context) error {
+		var err error
+		me, err = a.readAs(acting, holder.String())
+		return err
+	})
+	if err != nil {
+		if errors.Is(err, frontdoor.ErrNotSignedIn) {
+			http.Error(w, "this account is not available for sign-in", http.StatusForbidden)
+			return
+		}
 		// A domain's person through a connection that is not theirs, where
 		// their tenant says they sign in through their own: roster's refusal,
 		// and a page, not this login failing. Any other refusal of `Accept`
@@ -315,7 +332,7 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 
 	// What the provider proved at this request, where it said it asked them
 	// during this round trip, and nothing otherwise (`amr.go`).
-	to, err := a.admin.acceptLogin(ctx, f.challenge, holder.String(), a.c.Remember, provedBy(f, who.Authenticated))
+	to, err := a.acceptLogin(ctx, f.challenge, me, provedBy(f, who.Authenticated))
 	if err != nil {
 		a.broken(w, r, err)
 

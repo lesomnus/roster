@@ -750,6 +750,7 @@ func TestEveryVerbIsAReadAWayInOrAWriteAHookIsAskedAbout(t *testing.T) {
 		"/roster.HolderService/Portray",
 		"/roster.HolderService/Provision",
 		"/roster.HolderService/Realias",
+		"/roster.HolderService/Schedule",
 		"/roster.HolderService/Tell",
 		"/roster.HolderService/Update",
 		"/roster.HostService/Update",

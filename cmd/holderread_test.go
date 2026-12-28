@@ -152,6 +152,6 @@ func TestTheGateReadsOfSomebodyOnlyWhatItUses(t *testing.T) {
 		x.NoError(err)
 		x.Equal(who.String(), got.Id)
 		x.Equal(of.String(), got.TenantId)
-		x.Equal([]string{"date_invalidated", "id", "tenant_id"}, read(t, "holder"))
+		x.Equal([]string{"date_expired", "date_invalidated", "date_started", "id", "tenant_id"}, read(t, "holder"))
 	})
 }

@@ -1270,6 +1270,7 @@ is not a request* -- which survives because the generated check sits in the
 | #843 | [browser sign-in at the door](relying-party.md#browser-sign-in-at-the-door) | **done** — opt in by site. Encrypted cookies are the default for a built-in site. PostgreSQL sessions support immediate revocation across replicas. Other sites keep their sign-in proxy. |
 | #837 | [repository security alerts](../SECURITY.md) | **done** — maintainers check the dependency graph, alert access and both CodeQL analyses. Renovate owns update PRs. The guide covers private triage and credential rotation. |
 | #865 | [service permissions at Door](relying-party.md#who-may-enter-each-service) | **done** — an optional host and path map selects the permission checked on each request. Browser sessions and scoped keys share the same entry check. |
+| #864 | [scheduled holder access](usage/ways-in.md#scheduling-holder-access) | **done** — optional inclusive start and exclusive end instants govern account use, apart from suspension. Versioned changes are audited. Sign-in, sessions, delegation, keys, LDAP and relying apps check the period. |
 
 ## Open, for whoever picks this up next
 

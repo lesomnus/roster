@@ -54,14 +54,15 @@ const password = "correct horse battery staple"
 type hydra struct {
 	*httptest.Server
 
-	mu        sync.Mutex
-	client    map[string]string // challenge -> the client it was raised for
-	subject   string            // what `acceptLoginRequest` was told
-	claims    map[string]any    // what `acceptConsentRequest` was told
-	accepted  int
-	rejected  bool
-	forgotten []string // the subjects hydra was told to forget
-	ungranted []string // the subjects whose every client's grant hydra was told to revoke
+	mu          sync.Mutex
+	client      map[string]string // challenge -> the client it was raised for
+	subject     string            // what `acceptLoginRequest` was told
+	rememberFor int64             // how long that login can be remembered in seconds
+	claims      map[string]any    // what `acceptConsentRequest` was told
+	accepted    int
+	rejected    bool
+	forgotten   []string // the subjects hydra was told to forget
+	ungranted   []string // the subjects whose every client's grant hydra was told to revoke
 
 	// The third challenge. `rp` is whether a relying party started it, which
 	// is the field the app's one refusal reads; `leaving` is whose session at
@@ -173,8 +174,9 @@ func newHydra(t *testing.T) *hydra {
 	})
 	m.HandleFunc("PUT /admin/oauth2/auth/requests/login/accept", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Subject string    `json:"subject"`
-			Amr     *[]string `json:"amr"`
+			Subject     string    `json:"subject"`
+			Amr         *[]string `json:"amr"`
+			RememberFor int64     `json:"remember_for"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 
@@ -182,6 +184,7 @@ func newHydra(t *testing.T) *hydra {
 
 		h.mu.Lock()
 		h.subject, h.accepted = body.Subject, h.accepted+1
+		h.rememberFor = body.RememberFor
 		h.subjectOf[c] = body.Subject
 		delete(h.amr, c)
 		if body.Amr != nil {

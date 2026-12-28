@@ -184,6 +184,7 @@ func Acting(deployment app.Server, tenant app.Server) auth.Handler {
 			return no()
 		}
 
+		var nominee *app.Holder
 		raw := k.Id
 		if whose {
 			if k.Holder == nil || len(k.Holder.GetId()) == 0 {
@@ -221,6 +222,7 @@ func Acting(deployment app.Server, tenant app.Server) auth.Handler {
 				return no()
 			}
 
+			nominee = h
 			raw = h.GetId()
 		}
 
@@ -254,6 +256,10 @@ func Acting(deployment app.Server, tenant app.Server) auth.Handler {
 			return auth.Identity{}, err
 		}
 
+		until := deadline(v.Expires, v.Holder, k.Holder, nominee)
+		if !k.Expires.IsZero() && k.Expires.Before(until) {
+			until = k.Expires
+		}
 		id := auth.Identity{
 			// The person, and only what the delegation was minted for. An
 			// empty list allows nothing, which is `frame.Grant`'s zero.
@@ -263,9 +269,8 @@ func Acting(deployment app.Server, tenant app.Server) auth.Handler {
 			// see [Through].
 			Authority: authorityActing + through.String(),
 
-			// Always set on a delegation -- [findDelegation] refuses a row
-			// without one -- so a stream carrying this ends when it does.
-			DateExpired: v.Expires,
+			// The stream ends with the first holder or credential to expire.
+			DateExpired: until,
 
 			// The delegation's row, as [Service] answers it for the same
 			// token: it is what admitted the call as the person, and the key

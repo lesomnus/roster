@@ -804,6 +804,28 @@ A product's page need not write the flow that reads this token: payday's
 holding the session to roster's word after ([relying-app.md](relying-app.md)
 § *Signed in through roster's issuer: `relying`*).
 
+### Scheduled expiry and refresh
+
+The Login App checks [the holder's access period](operating.md#holder-access-periods)
+before approving sign-in and consent, including remembered decisions.
+It limits how long it asks Hydra to remember the decision to the remaining
+period. A login at another provider can still succeed after this end.
+Roster keeps the existing identity link and refuses admission here.
+
+The Login App learns the end from a fresh account read or a schedule
+event. Its sign-out worker asks Hydra to revoke the subject's grants and
+login sessions at the observed deadline. A newer window supersedes the
+old deadline. The worker can retry, but its pending deadlines live in
+the process. A restart or missed event can lose an expiry or an extension.
+
+A refresh can race this work or take place without calling the Login App.
+Set finite [client token lifetimes](https://www.ory.com/docs/hydra/guides/client-token-expiration)
+and [revoke outstanding consent](https://www.ory.com/docs/oauth2-oidc/revoke-consent)
+when needed. A resource validating JWTs offline can continue accepting a
+token until its expiry. An app with an independent cookie must bound its
+session or check standing on use. Neither a shorter remember time nor
+signing out of the issuer alone ends a session held by that app.
+
 ### A relying party that grants on groups
 
 Some relying parties cannot ask roster what somebody may do: Dependency-Track,

@@ -345,6 +345,9 @@ func (b0 MeLeaveResponse_builder) Build() *MeLeaveResponse {
 
 type MeGetResponse struct {
 	state                         protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_DateStarted        *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_started,json=dateStarted"`
+	xxx_hidden_DateExpired        *timestamppb.Timestamp `protobuf:"bytes,27,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateUpdated        *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_Id                 []byte                 `protobuf:"bytes,1,opt,name=id"`
 	xxx_hidden_Tenant             []byte                 `protobuf:"bytes,2,opt,name=tenant"`
 	xxx_hidden_Alias              string                 `protobuf:"bytes,4,opt,name=alias"`
@@ -388,6 +391,27 @@ func (x *MeGetResponse) ProtoReflect() protoreflect.Message {
 		return ms
 	}
 	return mi.MessageOf(x)
+}
+
+func (x *MeGetResponse) GetDateStarted() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateStarted
+	}
+	return nil
+}
+
+func (x *MeGetResponse) GetDateExpired() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateExpired
+	}
+	return nil
+}
+
+func (x *MeGetResponse) GetDateUpdated() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateUpdated
+	}
+	return nil
 }
 
 func (x *MeGetResponse) GetId() []byte {
@@ -514,6 +538,18 @@ func (x *MeGetResponse) GetGroups() []*MeGroup {
 	return nil
 }
 
+func (x *MeGetResponse) SetDateStarted(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateStarted = v
+}
+
+func (x *MeGetResponse) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
+}
+
+func (x *MeGetResponse) SetDateUpdated(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUpdated = v
+}
+
 func (x *MeGetResponse) SetId(v []byte) {
 	if v == nil {
 		v = []byte{}
@@ -584,9 +620,46 @@ func (x *MeGetResponse) SetGroups(v []*MeGroup) {
 	x.xxx_hidden_Groups = &v
 }
 
+func (x *MeGetResponse) HasDateStarted() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateStarted != nil
+}
+
+func (x *MeGetResponse) HasDateExpired() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateExpired != nil
+}
+
+func (x *MeGetResponse) HasDateUpdated() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateUpdated != nil
+}
+
+func (x *MeGetResponse) ClearDateStarted() {
+	x.xxx_hidden_DateStarted = nil
+}
+
+func (x *MeGetResponse) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
+}
+
+func (x *MeGetResponse) ClearDateUpdated() {
+	x.xxx_hidden_DateUpdated = nil
+}
+
 type MeGetResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// Account access bounds and the version at which they were read.
+	DateStarted *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
+	DateUpdated *timestamppb.Timestamp
 	// The caller, by the identifier every product knows them by -- `sub`.
 	Id     []byte
 	Tenant []byte
@@ -701,6 +774,9 @@ func (b0 MeGetResponse_builder) Build() *MeGetResponse {
 	m0 := &MeGetResponse{}
 	b, x := &b0, m0
 	_, _ = b, x
+	x.xxx_hidden_DateStarted = b.DateStarted
+	x.xxx_hidden_DateExpired = b.DateExpired
+	x.xxx_hidden_DateUpdated = b.DateUpdated
 	x.xxx_hidden_Id = b.Id
 	x.xxx_hidden_Tenant = b.Tenant
 	x.xxx_hidden_Alias = b.Alias
@@ -1633,8 +1709,11 @@ const file_app_me_proto_rawDesc = "" +
 	"\x0fMeLeaveResponse\x12;\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"dateErased\x12A\n" +
-	"\x0edate_forgotten\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\rdateForgotten\"\xaa\x04\n" +
-	"\rMeGetResponse\x12\x0e\n" +
+	"\x0edate_forgotten\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\rdateForgotten\"\xe7\x05\n" +
+	"\rMeGetResponse\x12=\n" +
+	"\fdate_started\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateStarted\x12=\n" +
+	"\fdate_expired\x18\x1b \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12=\n" +
+	"\fdate_updated\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x16\n" +
 	"\x06tenant\x18\x02 \x01(\fR\x06tenant\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12\x12\n" +
@@ -1722,31 +1801,34 @@ var file_app_me_proto_depIdxs = []int32{
 	12, // 0: roster.MeSignOutEverywhereResponse.date_invalidated:type_name -> google.protobuf.Timestamp
 	12, // 1: roster.MeLeaveResponse.date_erased:type_name -> google.protobuf.Timestamp
 	12, // 2: roster.MeLeaveResponse.date_forgotten:type_name -> google.protobuf.Timestamp
-	9,  // 3: roster.MeGetResponse.emails:type_name -> roster.MeEmail
-	11, // 4: roster.MeGetResponse.teams:type_name -> roster.MeTeam
-	7,  // 5: roster.MeGetResponse.identities:type_name -> roster.SignInIdentity
-	8,  // 6: roster.MeGetResponse.credentials:type_name -> roster.SignInCredential
-	6,  // 7: roster.MeGetResponse.keys:type_name -> roster.SignInKey
-	10, // 8: roster.MeGetResponse.groups:type_name -> roster.MeGroup
-	12, // 9: roster.SignInKey.date_expired:type_name -> google.protobuf.Timestamp
-	12, // 10: roster.SignInKey.date_used:type_name -> google.protobuf.Timestamp
-	12, // 11: roster.SignInKey.date_revoked:type_name -> google.protobuf.Timestamp
-	12, // 12: roster.SignInIdentity.date_created:type_name -> google.protobuf.Timestamp
-	12, // 13: roster.SignInCredential.date_rotated:type_name -> google.protobuf.Timestamp
-	12, // 14: roster.SignInCredential.date_unlocked:type_name -> google.protobuf.Timestamp
-	12, // 15: roster.MeEmail.date_verified:type_name -> google.protobuf.Timestamp
-	12, // 16: roster.MeTeam.date_appointed:type_name -> google.protobuf.Timestamp
-	0,  // 17: roster.MeService.Get:input_type -> roster.MeGetRequest
-	1,  // 18: roster.MeService.SignOutEverywhere:input_type -> roster.MeSignOutEverywhereRequest
-	3,  // 19: roster.MeService.Leave:input_type -> roster.MeLeaveRequest
-	5,  // 20: roster.MeService.Get:output_type -> roster.MeGetResponse
-	2,  // 21: roster.MeService.SignOutEverywhere:output_type -> roster.MeSignOutEverywhereResponse
-	4,  // 22: roster.MeService.Leave:output_type -> roster.MeLeaveResponse
-	20, // [20:23] is the sub-list for method output_type
-	17, // [17:20] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	12, // 3: roster.MeGetResponse.date_started:type_name -> google.protobuf.Timestamp
+	12, // 4: roster.MeGetResponse.date_expired:type_name -> google.protobuf.Timestamp
+	12, // 5: roster.MeGetResponse.date_updated:type_name -> google.protobuf.Timestamp
+	9,  // 6: roster.MeGetResponse.emails:type_name -> roster.MeEmail
+	11, // 7: roster.MeGetResponse.teams:type_name -> roster.MeTeam
+	7,  // 8: roster.MeGetResponse.identities:type_name -> roster.SignInIdentity
+	8,  // 9: roster.MeGetResponse.credentials:type_name -> roster.SignInCredential
+	6,  // 10: roster.MeGetResponse.keys:type_name -> roster.SignInKey
+	10, // 11: roster.MeGetResponse.groups:type_name -> roster.MeGroup
+	12, // 12: roster.SignInKey.date_expired:type_name -> google.protobuf.Timestamp
+	12, // 13: roster.SignInKey.date_used:type_name -> google.protobuf.Timestamp
+	12, // 14: roster.SignInKey.date_revoked:type_name -> google.protobuf.Timestamp
+	12, // 15: roster.SignInIdentity.date_created:type_name -> google.protobuf.Timestamp
+	12, // 16: roster.SignInCredential.date_rotated:type_name -> google.protobuf.Timestamp
+	12, // 17: roster.SignInCredential.date_unlocked:type_name -> google.protobuf.Timestamp
+	12, // 18: roster.MeEmail.date_verified:type_name -> google.protobuf.Timestamp
+	12, // 19: roster.MeTeam.date_appointed:type_name -> google.protobuf.Timestamp
+	0,  // 20: roster.MeService.Get:input_type -> roster.MeGetRequest
+	1,  // 21: roster.MeService.SignOutEverywhere:input_type -> roster.MeSignOutEverywhereRequest
+	3,  // 22: roster.MeService.Leave:input_type -> roster.MeLeaveRequest
+	5,  // 23: roster.MeService.Get:output_type -> roster.MeGetResponse
+	2,  // 24: roster.MeService.SignOutEverywhere:output_type -> roster.MeSignOutEverywhereResponse
+	4,  // 25: roster.MeService.Leave:output_type -> roster.MeLeaveResponse
+	23, // [23:26] is the sub-list for method output_type
+	20, // [20:23] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_app_me_proto_init() }

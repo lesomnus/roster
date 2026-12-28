@@ -220,8 +220,8 @@ func (d *Directory) byAlias(ctx context.Context, t *tenant, r *reads, alias stri
 }
 
 // listed is whether a holder is one of the tenant's people, as this tree
-// shows them. Not somebody disabled or erased, which a directory says by
-// absence rather than by a flag; and not a machine.
+// shows them. A directory omits machines and people disabled, erased
+// or outside their access period.
 //
 // # A machine is not a person here
 //
@@ -242,7 +242,7 @@ func (d *Directory) byAlias(ctx context.Context, t *tenant, r *reads, alias stri
 // person says so.
 func (d *Directory) listed(t *tenant, v *rstr.Holder) bool {
 	switch {
-	case v == nil, v.GetDateDisabled() != nil, v.GetDateErased() != nil:
+	case v == nil, v.GetDateDisabled() != nil, v.GetDateErased() != nil, !v.InWindow(d.c.Now()):
 		return false
 	case v.NoPerson():
 		return false

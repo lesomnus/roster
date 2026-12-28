@@ -56,6 +56,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/lesomnus/z"
 	"google.golang.org/grpc"
@@ -166,6 +167,10 @@ func OperatorNamed(ctx context.Context, s *Server, as string) (Operator, error) 
 		// not to sign in anywhere, and a shell naming them is somebody else's
 		// word for what they did.
 		return Operator{}, fmt.Errorf("--as %s: that operator is disabled, and a disabled operator does not act", as)
+	}
+
+	if !v.InWindow(time.Now()) {
+		return Operator{}, fmt.Errorf("--as %s: outside that operator's access period", as)
 	}
 
 	who, err := pdid.From(v.GetId())

@@ -45,6 +45,10 @@ type Holder struct {
 	DateInvalidated *time.Time `json:"date_invalidated,omitempty"`
 	// DateDisabled holds the value of the "date_disabled" field.
 	DateDisabled *time.Time `json:"date_disabled,omitempty"`
+	// DateStarted holds the value of the "date_started" field.
+	DateStarted *time.Time `json:"date_started,omitempty"`
+	// DateExpired holds the value of the "date_expired" field.
+	DateExpired *time.Time `json:"date_expired,omitempty"`
 	// DirectoryStanding holds the value of the "directory_standing" field.
 	DirectoryStanding int32 `json:"directory_standing,omitempty"`
 	// DirectorySubject holds the value of the "directory_subject" field.
@@ -96,7 +100,7 @@ func (*Holder) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case entholder.FieldAlias, entholder.FieldName, entholder.FieldDesc, entholder.FieldDirectorySubject, entholder.FieldDirectoryAddress, entholder.FieldDirectoryName:
 			values[i] = new(sql.NullString)
-		case entholder.FieldDateUpdated, entholder.FieldDateErased, entholder.FieldDateCreated, entholder.FieldDateInvalidated, entholder.FieldDateDisabled:
+		case entholder.FieldDateUpdated, entholder.FieldDateErased, entholder.FieldDateCreated, entholder.FieldDateInvalidated, entholder.FieldDateDisabled, entholder.FieldDateStarted, entholder.FieldDateExpired:
 			values[i] = new(sql.NullTime)
 		case entholder.FieldId, entholder.FieldTenantId:
 			values[i] = new(uuid.UUID)
@@ -199,6 +203,20 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DateDisabled = new(time.Time)
 				*_m.DateDisabled = value.Time
+			}
+		case entholder.FieldDateStarted:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field date_started", values[i])
+			} else if value.Valid {
+				_m.DateStarted = new(time.Time)
+				*_m.DateStarted = value.Time
+			}
+		case entholder.FieldDateExpired:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field date_expired", values[i])
+			} else if value.Valid {
+				_m.DateExpired = new(time.Time)
+				*_m.DateExpired = value.Time
 			}
 		case entholder.FieldDirectoryStanding:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -322,6 +340,16 @@ func (_m *Holder) String() string {
 	builder.WriteString(", ")
 	if v := _m.DateDisabled; v != nil {
 		builder.WriteString("date_disabled=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.DateStarted; v != nil {
+		builder.WriteString("date_started=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.DateExpired; v != nil {
+		builder.WriteString("date_expired=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
