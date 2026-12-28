@@ -80,6 +80,7 @@ import (
 
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/frontdoor"
+	"github.com/lesomnus/roster/login/admission"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/tenancy"
@@ -121,6 +122,10 @@ const logoutChallenge = "logout_challenge"
 
 // Config is what a deployment has to say.
 type Config struct {
+	// Admission maps Hydra clients to permissions at this app for the
+	// selected tenants and holders. Omitted, it changes no sign-in.
+	Admission []admission.Policy
+
 	// Roster is where the data plane speaks gRPC.
 	Roster string
 
@@ -352,6 +357,9 @@ type App struct {
 	// (`login/sync.go`).
 	outs *signOuts
 
+	admission admission.Rules
+	rechecks  chan admissionCheck
+
 	// arrives is the relying-party half, shared with the account app: the
 	// `Connection` rows, the discovery, the exchange and the enrolment.
 	arrives *arrives.Providers
@@ -419,6 +427,10 @@ func New(ctx context.Context, c Config) (*App, error) {
 		// duration whose sign came out wrong is not one to guess at.
 		return nil, errors.New("login: Refused: a wait cannot be over before it begins")
 	}
+	rules, err := admission.Compile(c.Admission)
+	if err != nil {
+		return nil, err
+	}
 	limit, err := frontdoor.NewLimiter(c.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("login: Limit: %w", err)
@@ -479,23 +491,27 @@ func New(ctx context.Context, c Config) (*App, error) {
 	}
 
 	a := &App{
-		c:      c,
-		conn:   conn,
-		roster: rstr.NewClient(conn),
-		me:     rstr.NewMeServiceClient(conn),
-		sync:   rstr.NewSyncServiceClient(conn),
-		vouch:  rstr.NewVouchServiceClient(conn),
-		front:  rstr.NewFrontServiceClient(conn),
-		admin:  hydraAt(c.Hydra, c.HydraHeader),
-		flows:  arrives.Held[flow](),
-		limit:  limit,
-		known:  &hosts{at: map[string]*tenant{}},
+		admission: rules,
+		c:         c,
+		conn:      conn,
+		roster:    rstr.NewClient(conn),
+		me:        rstr.NewMeServiceClient(conn),
+		sync:      rstr.NewSyncServiceClient(conn),
+		vouch:     rstr.NewVouchServiceClient(conn),
+		front:     rstr.NewFrontServiceClient(conn),
+		admin:     hydraAt(c.Hydra, c.HydraHeader),
+		flows:     arrives.Held[flow](),
+		limit:     limit,
+		known:     &hosts{at: map[string]*tenant{}},
 
 		renamed: make(chan struct{}, 1),
 
 		// From now: what a sign-out first heard is held against is when this
 		// process started, and this is where it does.
 		outs: newSignOuts(time.Now()),
+	}
+	if len(c.Admission) > 0 {
+		a.rechecks = make(chan admissionCheck, admissionBacklog)
 	}
 	a.arrives = arrives.New(arrives.WithFront(a.roster, a.front), c.Secret)
 	a.arrives.SlackAPI = c.SlackAPI
@@ -816,7 +832,7 @@ func (a *App) begin(w http.ResponseWriter, r *http.Request) {
 		case err == nil:
 			// Answered from memory, so nothing was proved at this request and
 			// Hydra is told none (`amr.go`).
-			to, err := a.acceptLogin(r.Context(), challenge, me, nil)
+			to, err := a.answerLogin(w, r, o, challenge, v.Client.Id, me, nil)
 			if err != nil {
 				a.broken(w, r, err)
 
@@ -1016,8 +1032,9 @@ func (a *App) accept(w http.ResponseWriter, r *http.Request) {
 	challenge := r.URL.Query().Get(Challenge)
 
 	o, flowing := tenantOf(ctx)
+	v, asked := loginOf(ctx)
 	s, ok := a.door.SignedIn(ctx, r)
-	if !flowing || !ok || s.For == "" || s.For != madeFor(challenge) || s.Tenant != o.id {
+	if !flowing || !asked || !ok || s.For == "" || s.For != madeFor(challenge) || s.Tenant != o.id {
 		// Not signed in, or half way; or signed in for something else. Each
 		// is the same to a caller: there is nobody here to name for this.
 		http.Error(w, "no", http.StatusUnauthorized)
@@ -1039,7 +1056,7 @@ func (a *App) accept(w http.ResponseWriter, r *http.Request) {
 
 	// What the sign-in the session is of proved, as roster said it and in its
 	// order: a password, or a password and a code (`amr.go`).
-	to, err := a.acceptLogin(ctx, challenge, me, s.Proved)
+	to, err := a.answerLogin(w, r, o, challenge, v.Client.Id, me, s.Proved)
 	if err != nil {
 		a.broken(w, r, err)
 
@@ -1672,7 +1689,18 @@ func (a *App) grant(w http.ResponseWriter, r *http.Request, v *consentRequest, o
 		return "", false
 	}
 
-	to, err := a.admin.acceptConsent(ctx, v.Challenge, v, claimsOf(me, v.Scope, v.Client.Id), a.remember(me))
+	allowed, err := a.admits(ctx, o.id, me, v.Client.Id, "consent")
+	if err != nil {
+		a.broken(w, r, err)
+
+		return "", false
+	}
+	var to string
+	if allowed {
+		to, err = a.admin.acceptConsent(ctx, v.Challenge, v, claimsOf(me, v.Scope, v.Client.Id), a.remember(me))
+	} else {
+		to, err = a.admin.refuseConsent(ctx, v.Challenge, "access_denied", admissionDenied)
+	}
 	if err != nil {
 		a.broken(w, r, err)
 

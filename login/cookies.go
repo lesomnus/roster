@@ -117,11 +117,17 @@ func (k cookies) dropping(name string) *http.Cookie {
 // put adds c to the answer in place of any `Set-Cookie` of its name the answer
 // already carries.
 func put(w http.ResponseWriter, c *http.Cookie) {
+	omitCookie(w, c.Name)
+	http.SetCookie(w, c)
+}
+
+// omitCookie leaves a browser's existing cookie untouched, even if this
+// response was going to replace or delete it.
+func omitCookie(w http.ResponseWriter, key string) {
 	h := w.Header()
 	h["Set-Cookie"] = slices.DeleteFunc(h["Set-Cookie"], func(v string) bool {
 		name, _, _ := strings.Cut(v, "=")
 
-		return strings.TrimSpace(name) == c.Name
+		return strings.TrimSpace(name) == key
 	})
-	http.SetCookie(w, c)
 }

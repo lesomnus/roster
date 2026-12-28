@@ -183,7 +183,9 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 
 			// What completes a tenant given a name, before anything can
 			// give one: the resources below, or a caller (`cli/complete.go`).
-			completesWith(s, *c, func() (map[string]*AppDocument, error) { return apps, nil })
+			if err := completesWith(s, *c, func() (map[string]*AppDocument, error) { return apps, nil }); err != nil {
+				return err
+			}
 
 			if err := Ready(ctx, s, *c); err != nil {
 				return err
@@ -504,11 +506,18 @@ func loginApp(ctx context.Context, c *cmd.Config, l net.Listener, s *cmd.Server)
 			return gc, "", nil
 		}
 
+		door, err := loginDoor(gc)
+		if err != nil {
+			return gc, "", err
+		}
+		if err := checkAdmissionRows(ctx, s, gc.Admission, toLog); err != nil {
+			return gc, "", err
+		}
 		token, borrower, err := provisionKey(ctx, s, loginResolvingFor(gc), "")
 		if err != nil {
 			return gc, "", fmt.Errorf("login.deployment_key: none named, and making one here: %w", err)
 		}
-		if _, err := nominate(ctx, s, loginMethodsFor(gc.Enrol), borrower); err != nil {
+		if _, err := nominate(ctx, s, door, borrower); err != nil {
 			return gc, "", fmt.Errorf("login.deployment_key: none named, and making one here: %w", err)
 		}
 		slog.Warn("login: key made at start, which is one replica; login.deployment_key names one to share")

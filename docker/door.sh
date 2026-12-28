@@ -300,7 +300,6 @@ site_flow() (
 	site=https://${id}.behind.test:8000
 	login=http://login.oidc.test:8091
 	browse() { c --insecure --connect-to 127.0.0.1:4444:door-issuer:4444 "$@"; }
-	: >"${jar}"
 	i=0
 	until got=$(curl -ksS ${PROBE} -o /dev/null -w '%{http_code}' "${site}/" 2>/dev/null) && [ "${got}" = 401 ]; do
 		i=$((i + 1))
@@ -320,9 +319,33 @@ site_flow() (
 	# This Hydra is in memory and starts empty each run.
 	curl -fsS ${DIAL} -o /dev/null -H 'Content-Type: application/json' \
 		-d "{\"client_id\":\"${id}\",\"client_secret\":\"${id}-development-secret\",
-			\"grant_types\":[\"authorization_code\"],\"response_types\":[\"code\"],
-			\"scope\":\"openid\",\"token_endpoint_auth_method\":\"client_secret_basic\",
+			\"grant_types\":[\"authorization_code\",\"refresh_token\"],\"response_types\":[\"code\"],
+			\"scope\":\"openid offline_access\",\"token_endpoint_auth_method\":\"client_secret_basic\",
 			\"redirect_uris\":[\"${site}/oidc/callback\"]}" http://door-issuer:4445/admin/clients
+
+	# Signing out of wiki ended only its own session. The issuer still
+	# remembers this browser, which has no sign-in grant at notes yet.
+	if [ "${id}" = notes ]; then
+		l=$(browse -o /dev/null -D - "${site}/oidc/login?next=/" | loc)
+		l=$(browse -o /dev/null -D - "${l}" | loc)
+		case "${l}" in
+		"${login}/login?login_challenge="*) ;;
+		*) die "notes raised no login challenge" ;;
+		esac
+		l=$(browse -o /dev/null -D - "${l}" | loc)
+		[ -n "${l}" ] || die "the Login App drew the form again for the wiki browser"
+		l=$(browse -o /dev/null -D - "${l}" | loc)
+		case "${l}" in
+		"${site}/oidc/callback?"*) ;;
+		*) die "the issuer did not return the refusal to notes" ;;
+		esac
+		case "&${l#*\?}&" in
+		*'&code='*) die "notes got a code before its grant" ;;
+		*'&error=access_denied&'*) step "  wiki's browser at notes" "access_denied, no code" ;;
+		*) die "notes did not get access_denied" ;;
+		esac
+		as_operator role widen "@${tenant}/client-sign-in" '{"methods":["/login.Notes/SignIn"]}'
+	fi
 
 	got=$(browse -o /dev/null -w '%{http_code}' "${site}/oidc/login?next=%2F%2Felsewhere.test")
 	[ "${got}" = 400 ] || die "${id} did not refuse an off-site return address (${got})"
@@ -341,11 +364,16 @@ site_flow() (
 	l=$(browse -o /dev/null -D - "${l}" | loc)
 	challenge=$(printf '%s' "${l}" | sed -n 's/.*login_challenge=//p')
 	[ -n "${challenge}" ] || die "${id} raised no login challenge"
-	got=$(browse -o /dev/null -w '%{http_code}' -X POST "${login}/session?login_challenge=${challenge}" \
-		-H 'content-type: application/json' \
-		-d "$(printf '{"alias":"%s","password":"%s"}' "${SEED_USER}" "${SEED_PASSWORD}")")
-	[ "${got}" = 204 ] || die "${id} sign-in failed (${got})"
-	to=$(browse -X POST "${login}/accept?login_challenge=${challenge}" | json redirect_to | sed 's|\\u0026|\&|g')
+	if [ "${id}" = wiki ]; then
+		got=$(browse -o /dev/null -w '%{http_code}' -X POST "${login}/session?login_challenge=${challenge}" \
+			-H 'content-type: application/json' \
+			-d "$(printf '{"alias":"%s","password":"%s"}' "${SEED_USER}" "${SEED_PASSWORD}")")
+		[ "${got}" = 204 ] || die "${id} sign-in failed (${got})"
+		to=$(browse -X POST "${login}/accept?login_challenge=${challenge}" | json redirect_to | sed 's|\\u0026|\&|g')
+	else
+		to=$(browse -o /dev/null -D - "${l}" | loc)
+		[ -n "${to}" ] || die "notes asked for another sign-in after the grant"
+	fi
 	l=$(browse -o /dev/null -D - "${to}" | loc)
 	l=$(browse -o /dev/null -D - "${l}" | loc)
 	l=$(browse -o /dev/null -D - "${l}" | loc)
@@ -388,9 +416,85 @@ site_flow() (
 	fi
 	step "  ${id}, two Door replicas" "one subject, credentials isolated, signed out"
 )
+
+# Refresh requests never visit the Login App. On the same SSO session,
+# obtain and rotate both clients' grants before removing one permission.
+withdraw_access() (
+	issuer=http://127.0.0.1:4444
+	login=http://login.oidc.test:8091
+	browse() { c --connect-to 127.0.0.1:4444:door-issuer:4444 "$@"; }
+	refresh_at() {
+		reply=$(printf %s "$2" | curl -s ${DIAL} -u "$1:$1-development-secret" \
+			-d grant_type=refresh_token --data-urlencode refresh_token@- http://door-issuer:4444/oauth2/token) \
+			|| die "$1 refresh request failed"
+	}
+	for id in wiki notes; do
+		callback="https://${id}.behind.test:8000/oidc/callback"
+		l=$(browse -o /dev/null -D - -G "${issuer}/oauth2/auth" \
+			-d "client_id=${id}" -d response_type=code -d "state=verify-consent-${id}" \
+			--data-urlencode 'scope=openid offline_access' --data-urlencode "redirect_uri=${callback}" | loc)
+		for hop in 1 2 3 4; do
+			case "${l}" in
+			"${callback}?"*) break ;;
+			"${login}/login?"*|"${login}/consent?"*|"${issuer}/oauth2/auth?"*) ;;
+			*) die "${id} unexpected redirect at SSO hop ${hop}" ;;
+			esac
+			l=$(browse -o /dev/null -D - "${l}" | loc)
+		done
+		case "${l}" in
+		"${callback}?"*) ;;
+		*) die "${id} refresh flow never reached the callback" ;;
+		esac
+		grant=$(printf %s "${l}" | sed -n 's/.*[?&]code=\([^&]*\).*/\1/p')
+		[ -n "${grant}" ] || die "${id} refresh flow handed back no code"
+		reply=$(printf %s "${grant}" | curl -fs ${DIAL} -u "${id}:${id}-development-secret" \
+			-d grant_type=authorization_code --data-urlencode "redirect_uri=${callback}" \
+			--data-urlencode code@- http://door-issuer:4444/oauth2/token) || die "${id} token exchange failed"
+		who=$(printf %s "${reply}" | json id_token | cut -d. -f2 | tr '_-' '/+' \
+			| awk '{ n = length($0) % 4; if (n) $0 = $0 substr("===", 1, 4 - n); print }' | base64 -d 2>/dev/null | json sub)
+		[ "${who}" = "${sub}" ] || die "${id} did not name the expected holder"
+		first=$(printf %s "${reply}" | json refresh_token)
+		[ -n "${first}" ] || die "${id} received no refresh token"
+		refresh_at "${id}" "${first}"
+		next=$(printf %s "${reply}" | json refresh_token)
+		[ -n "${next}" ] && [ "${next}" != "${first}" ] || die "${id} refresh did not rotate before withdrawal"
+		case "${id}" in
+		wiki) wiki_refresh=${next} ;;
+		notes) notes_refresh=${next} ;;
+		esac
+	done
+	step "  same holder at wiki and notes" "both refreshed before withdrawal"
+
+	# Use the same broker as the serving instance. The Login App has to
+	# hear the change and ask Hydra to revoke just this grant.
+	ROSTER_WATCH_BROKER=postgres as_operator role narrow "@${tenant}/client-sign-in" '{"methods":["/login.Notes/SignIn"]}'
+	i=0
+	while [ "${i}" -lt 16 ]; do
+		i=$((i + 1))
+		sleep 1
+		refresh_at notes "${notes_refresh}"
+		[ "$(printf %s "${reply}" | json error)" != invalid_grant ] || break
+		notes_refresh=$(printf %s "${reply}" | json refresh_token)
+		[ -n "${notes_refresh}" ] || die "unexpected result during notes refresh"
+	done
+	[ "$(printf %s "${reply}" | json error)" = invalid_grant ] || die "notes refresh did not return invalid_grant"
+	refresh_at wiki "${wiki_refresh}"
+	[ -n "$(printf %s "${reply}" | json access_token)" ] && [ -n "$(printf %s "${reply}" | json refresh_token)" ] \
+		|| die "wiki did not refresh after the notes grant was withdrawn"
+	step "  after withdrawing notes" "notes invalid_grant, wiki still refreshes"
+)
+
 if [ "${DOOR_OIDC:-}" = 1 ]; then
+	# This Login App shares the original app's key. Grant its local holder
+	# the read that admission needs without provisioning a replacement key.
+	as_operator role widen "@${tenant}/login-app" '{"methods":["/roster.HolderService/Reaches"]}'
+	as_operator role add "@${tenant}/client-sign-in" "$(printf '{"app":{"slug":{"alias":"login-app","tenant":{"alias":"%s"}}},"methods":["/login.Wiki/SignIn"]}' "${tenant}")"
+	printf '{"role":{"slug":{"alias":"client-sign-in","tenant":{"alias":"%s"}}},"holder":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}}}' \
+		"${tenant}" "${SEED_USER}" "${tenant}" | as_operator binding add -
+	: >"${jar}"
 	site_flow wiki
 	site_flow notes
+	withdraw_access
 fi
 
 # 10. The key ended by its person, by the account page's own calls, and refused

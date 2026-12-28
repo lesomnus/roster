@@ -211,7 +211,11 @@ func unnamed(ctx context.Context, c cmd.Config) (*cmd.Server, error) {
 
 	// And a tenant a command gives a name completed as one a running
 	// `serve` does (`cli/complete.go`).
-	completes(s, c)
+	if err := completes(s, c); err != nil {
+		s.Close()
+
+		return nil, err
+	}
 
 	return s, nil
 }

@@ -62,12 +62,18 @@ import (
 // for a runbook step rather than a second name for one.
 const accountProvisioned = core.AccountRole
 
+func accountDoor(enrol string) frontDoorOf {
+	return frontDoorOf{
+		alias:      accountProvisioned,
+		methods:    policyMethods(account.Calls, enrol),
+		declaredBy: "config: account",
+	}
+}
+
 // provisionAccount ensures the account app's rows in every tenant that has a
 // name, mints its one deployment key, and answers with the key and how many
 // tenants nominated its holder.
 func provisionAccount(ctx context.Context, s *cmd.Server, enrol string, out string) (string, int, error) {
-	methods := policyMethods(account.Calls, enrol)
-
 	if out != "" {
 		if err := os.MkdirAll(out, 0o700); err != nil {
 			return "", 0, err
@@ -82,7 +88,7 @@ func provisionAccount(ctx context.Context, s *cmd.Server, enrol string, out stri
 	if err != nil {
 		return "", 0, err
 	}
-	n, err := nominateAs(ctx, s, accountProvisioned, methods, borrower, "config: account")
+	n, err := nominate(ctx, s, accountDoor(enrol), borrower)
 	if err != nil {
 		return "", 0, err
 	}

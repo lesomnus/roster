@@ -13,8 +13,8 @@ import (
 
 	"github.com/lesomnus/payday/pdid"
 
-	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/login/admission"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/core"
 )
@@ -37,10 +37,10 @@ import (
 //
 // What each provision writes, by the one function that writes it in a tenant
 // ([nominateIn]): the holder, the role, the binding, the nomination, each
-// declared. The role's methods are read from this process's configuration --
-// `login.enrol` and `account.enrol` -- so in five processes those two settings
-// are in `serve`'s file as well as the app's, or a role written here lacks what
-// `enrolling` adds until the next `provision` (`docs/operating.md`).
+// declared. The role's methods come from this configuration. In separate
+// processes `login.enrol`, `login.admission` and `account.enrol` belong in
+// `serve`'s file as well as the app's. A role written here without them lacks
+// what those policies add until the next `provision` (`docs/operating.md`).
 //
 // A tenant already nominated in, for that door's key, is not touched: a second
 // name writes nothing, and a role a deployment narrowed at the box stays as it
@@ -52,18 +52,19 @@ import (
 // ([unnamed]), which reads the documents of `apps:` when a tenant is
 // provisioned and not before, so that a document that does not read stops no
 // `roster tenant ls`.
-func completes(s *cmd.Server, c cmd.Config) {
-	completesWith(s, c, sync.OnceValues(func() (map[string]*AppDocument, error) { return declaredApps(c) }))
+func completes(s *cmd.Server, c cmd.Config) error {
+	return completesWith(s, c, sync.OnceValues(func() (map[string]*AppDocument, error) { return declaredApps(c) }))
 }
 
 // completesWith is [completes] with the documents of `apps:` read by `apps`:
 // `roster serve` reads them as it starts ([declaredApps]) and hands them
 // here. The method lists are taken from the configuration once, here.
-func completesWith(s *cmd.Server, c cmd.Config, apps func() (map[string]*AppDocument, error)) {
-	doors := []frontDoorOf{
-		{alias: provisioned, methods: loginMethodsFor(c.Login.Enrol), declaredBy: "config: login"},
-		{alias: accountProvisioned, methods: policyMethods(account.Calls, c.Account.Enrol), declaredBy: "config: account"},
+func completesWith(s *cmd.Server, c cmd.Config, apps func() (map[string]*AppDocument, error)) error {
+	login, err := loginDoor(c.Login)
+	if err != nil {
+		return err
 	}
+	doors := []frontDoorOf{login, accountDoor(c.Account.Enrol)}
 
 	s.Complete(cmd.Completing{
 		Front: func(ctx context.Context, s *cmd.Server, tenant pdid.Id) error {
@@ -73,6 +74,8 @@ func completesWith(s *cmd.Server, c cmd.Config, apps func() (map[string]*AppDocu
 			return installDeclared(ctx, s, apps, alias, name, administer, mends)
 		},
 	})
+
+	return nil
 }
 
 // installDeclared installs the app `apps:` declares as `name` in the tenant
@@ -164,7 +167,19 @@ func declaredApps(c cmd.Config) (map[string]*AppDocument, error) {
 type frontDoorOf struct {
 	alias      string
 	methods    []string
+	admission  admission.Rules
 	declaredBy string
+}
+
+// methodsIn adds the permission to ask about a holder's grants only where
+// the Login App has a client to check. A policy denying every client needs
+// no lookup. The deployment key and the person's delegation keep their lists.
+func (d frontDoorOf) methodsIn(tenant pdid.Id) []string {
+	if d.admission.NeedsReaches(tenant) {
+		return append(slices.Clip(d.methods), rstr.HolderService_Reaches_FullMethodName)
+	}
+
+	return d.methods
 }
 
 // frontIn nominates each of `doors` this deployment runs in `tenant`, unless
@@ -198,7 +213,7 @@ func frontIn(ctx context.Context, s *cmd.Server, tenant pdid.Id, doors []frontDo
 			return err
 		}
 
-		if _, err := nominateIn(ctx, s, tenant, d.alias, d.methods, borrower, d.declaredBy, toLog); err != nil {
+		if _, err := nominateIn(ctx, s, tenant, d, borrower, toLog); err != nil {
 			return err
 		}
 	}

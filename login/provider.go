@@ -12,7 +12,6 @@ import (
 
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/frontdoor"
-	"github.com/lesomnus/roster/rstr"
 )
 
 // The other way in: an account at a provider, ending where the password ends.
@@ -95,6 +94,7 @@ type flow struct {
 	tenant     *tenant
 	trip       *arrives.Trip
 	challenge  string
+	client     string
 	connection string
 	begun      time.Time
 }
@@ -140,8 +140,10 @@ func (a *App) provider(w http.ResponseWriter, r *http.Request) {
 	// provider. Read off the login request `inFlow` read, so Hydra is asked
 	// once a request.
 	again := false
+	var clientID string
 	if v, ok := loginOf(ctx); ok {
 		again = prompted(v.Url, "login")
+		clientID = v.Client.Id
 	}
 
 	key, _ := tripOf(state)
@@ -157,7 +159,10 @@ func (a *App) provider(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	if !a.flows.Put(state, flow{tenant: o, trip: trip, challenge: r.URL.Query().Get(Challenge), connection: name, begun: time.Now()}, 10*time.Minute) {
+	if !a.flows.Put(state, flow{
+		tenant: o, trip: trip, challenge: r.URL.Query().Get(Challenge),
+		client: clientID, connection: name, begun: time.Now(),
+	}, 10*time.Minute) {
 		// As many round trips are under way as this holds (`arrives.StatesHeld`).
 		a.forget(w, o.id)
 		w.Header().Set("retry-after", "30")
@@ -205,9 +210,9 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	o := f.tenant
 	as := withTenant(withAt(ctx, o.at), o)
 
-	// The way this browser came in at this tenant is forgotten by every
-	// answer from here, and put back by the one that ends in a sign-in -- in
-	// the place of this, so that the answer sets the name once (`cookies.go`).
+	// Forget the previous connection on a failed round trip. An admitted
+	// sign-in replaces it. A client denied access to this account leaves
+	// the previous session and its connection alone.
 	a.forget(w, o.id)
 
 	who, err := a.arrives.Claim(as, f.trip, r)
@@ -294,15 +299,32 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 	// The session, for the same reason the password half has one: the consent
 	// hop reads this person's record **as them** to fill the token's claims,
 	// and there is no other credential here that may.
-	var me *rstr.MeGetResponse
+	var checked *checkedLogin
 	err = a.door.AcceptChecked(as, w, frontdoor.Claim{
 		Tenant: o.id.String(), Provider: who.Provider, Subject: who.Subject, Authenticated: who.Authenticated,
 	}, func(acting context.Context) error {
-		var err error
-		me, err = a.readAs(acting, holder.String())
+		me, err := a.readAs(acting, holder.String())
+		if err != nil || f.challenge == "" {
+			return err
+		}
+		// Ask as the nominee, before replacing the browser's session.
+		// A refusal here also retires the unused delegation.
+		checked, err = a.checkLogin(ctx, o, f.client, me)
+		if err != nil {
+			omitCookie(w, a.last().name(o.id.String()))
+		}
 		return err
 	})
 	if err != nil {
+		if errors.Is(err, errAdmissionDenied) {
+			to, err := a.admin.refuseLogin(ctx, f.challenge, "access_denied", admissionDenied)
+			if err != nil {
+				a.broken(w, r, err)
+				return
+			}
+			http.Redirect(w, r, to, http.StatusSeeOther)
+			return
+		}
 		if errors.Is(err, frontdoor.ErrNotSignedIn) {
 			http.Error(w, "this account is not available for sign-in", http.StatusForbidden)
 			return
@@ -332,7 +354,7 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 
 	// What the provider proved at this request, where it said it asked them
 	// during this round trip, and nothing otherwise (`amr.go`).
-	to, err := a.acceptLogin(ctx, f.challenge, me, provedBy(f, who.Authenticated))
+	to, err := a.acceptLogin(ctx, f.challenge, checked, provedBy(f, who.Authenticated))
 	if err != nil {
 		a.broken(w, r, err)
 
