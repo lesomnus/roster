@@ -58,6 +58,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/session"
 	"github.com/lesomnus/roster/internal/moment"
+	"github.com/lesomnus/roster/rstr/wire"
 	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/pd"
 )
@@ -172,8 +173,13 @@ func (s *Store) Renew(ctx context.Context, key string, idle time.Time) error {
 	}
 
 	return s.written(ctx, Used, pdid.Id(was.Id), was.HolderId, func(ctx context.Context, db *ent.Client) (bool, error) {
+		// The account may be active again after a gap. Require the same
+		// invalidation precondition as Get on the write itself so a
+		// delayed renewal cannot touch a session the gap retired.
 		u := db.Session.Update().
-			Where(session.IdEQ(was.Id), session.DateErasedIsNil()).
+			Where(session.IdEQ(was.Id), session.DateErasedIsNil(),
+				session.HasHolderWith(holder.DateErasedIsNil(),
+					holder.Or(holder.DateInvalidatedIsNil(), holder.DateInvalidatedLT(was.DateCreated)))).
 			SetDateUpdated(moment.Now())
 		if idle.IsZero() {
 			u = u.ClearDateIdle()
@@ -229,9 +235,20 @@ func (s *Store) written(
 		return err
 	}
 
-	of, err := tx.Holder.Query().Where(holder.IdEQ(who)).Select(holder.FieldTenantId).Only(ctx)
+	of, err := tx.Holder.Query().Where(holder.IdEQ(who)).
+		Select(holder.FieldTenantId, holder.FieldDateStarted, holder.FieldDateExpired).Only(ctx)
 	if err != nil {
 		return err
+	}
+	// A sign-in or idle-clock update in progress when the period ended
+	// must roll back. The session can still be ended or revoked.
+	if !inWindow(of, time.Now()) {
+		switch act {
+		case Minted:
+			return authsession.ErrNobody
+		case Used:
+			return authsession.ErrNoSession
+		}
 	}
 
 	as := frame.Into(ctx, frame.New(pdid.Id(who), pdid.Id(of.TenantId), frame.Grant{}))
@@ -242,17 +259,27 @@ func (s *Store) written(
 	return tx.Commit()
 }
 
+func inWindow(h *ent.Holder, at time.Time) bool {
+	var start, end time.Time
+	if h.DateStarted != nil {
+		start = *h.DateStarted
+	}
+	if h.DateExpired != nil {
+		end = *h.DateExpired
+	}
+	return wire.InWindow(at, start, end)
+}
+
 // Get answers the session a key names.
 //
-// Expiry is **not** checked here, deliberately: `authsession.Handler` checks it
-// itself and says why -- *a store may forget a session at any time; expiry is
-// checked here rather than trusted to it.* A store that also checked would be a
-// second opinion about the clock, and the two would disagree at the edges.
+// The session's own expiry is checked by `authsession.Handler`. The holder's
+// clock lives here, alongside the invalidation stamp. Every read checks it,
+// even if no session sweep or account write ran at the boundary.
 func (s *Store) Get(ctx context.Context, key string) (authsession.Session, error) {
 	v, err := s.db.Session.Query().
 		Where(session.SecretEQ(Sum(key)), session.DateErasedIsNil()).
 		WithHolder(func(q *ent.HolderQuery) {
-			q.Where(holder.DateErasedIsNil()).Select(holder.FieldTenantId, holder.FieldDateInvalidated)
+			q.Where(holder.DateErasedIsNil()).Select(holder.FieldTenantId, holder.FieldDateInvalidated, holder.FieldDateStarted, holder.FieldDateExpired)
 		}).
 		Only(ctx)
 	if err != nil {
@@ -276,6 +303,10 @@ func (s *Store) Get(ctx context.Context, key string) (authsession.Session, error
 		// `cmd.Resolver` refuses the same person one hop later, so this is not
 		// the only wall. It is the cheaper one, and a session for somebody who
 		// is gone is not a session.
+		return authsession.Session{}, authsession.ErrNoSession
+	}
+
+	if !inWindow(h, time.Now()) {
 		return authsession.Session{}, authsession.ErrNoSession
 	}
 
@@ -321,6 +352,9 @@ func (s *Store) Get(ctx context.Context, key string) (authsession.Session, error
 	if v.DateAuthenticated != nil {
 		out.DateAuthenticated = *v.DateAuthenticated
 	}
+	// Keep the two clocks independent. Sessions.Read uses this value
+	// to cap the next idle renewal, which may outlive an account deadline
+	// the administrator later extends.
 	if v.DateExpired != nil {
 		out.Expires = *v.DateExpired
 	}

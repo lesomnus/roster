@@ -126,9 +126,15 @@ func syncLine(v *app.SyncEvent) string {
 		{"disabled", v.GetDateDisabled()},
 		{"erased", v.GetDateErased()},
 		{"closed", v.GetDateClosed()},
+		{"started", v.GetDateStarted()},
+		{"expired", v.GetDateExpired()},
 	} {
 		if w.at != nil {
-			fmt.Fprintf(&b, "\t%s=%s", w.name, w.at.AsTime().Format(time.RFC3339))
+			layout := time.RFC3339
+			if w.name == "started" || w.name == "expired" {
+				layout = time.RFC3339Nano
+			}
+			fmt.Fprintf(&b, "\t%s=%s", w.name, w.at.AsTime().Format(layout))
 		}
 	}
 

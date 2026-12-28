@@ -103,6 +103,8 @@ type Holder struct {
 	xxx_hidden_Data              *anypb.Any             `protobuf:"bytes,10,opt,name=data"`
 	xxx_hidden_DateInvalidated   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_invalidated,json=dateInvalidated"`
 	xxx_hidden_DateDisabled      *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_disabled,json=dateDisabled"`
+	xxx_hidden_DateStarted       *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_started,json=dateStarted"`
+	xxx_hidden_DateExpired       *timestamppb.Timestamp `protobuf:"bytes,27,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DirectoryStanding DirectoryStanding      `protobuf:"varint,20,opt,name=directory_standing,json=directoryStanding,enum=roster.DirectoryStanding"`
 	xxx_hidden_DirectorySubject  string                 `protobuf:"bytes,17,opt,name=directory_subject,json=directorySubject"`
 	xxx_hidden_DirectoryAddress  string                 `protobuf:"bytes,18,opt,name=directory_address,json=directoryAddress"`
@@ -229,6 +231,20 @@ func (x *Holder) GetDateDisabled() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Holder) GetDateStarted() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateStarted
+	}
+	return nil
+}
+
+func (x *Holder) GetDateExpired() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateExpired
+	}
+	return nil
+}
+
 func (x *Holder) GetDirectoryStanding() DirectoryStanding {
 	if x != nil {
 		return x.xxx_hidden_DirectoryStanding
@@ -326,6 +342,14 @@ func (x *Holder) SetDateDisabled(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateDisabled = v
 }
 
+func (x *Holder) SetDateStarted(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateStarted = v
+}
+
+func (x *Holder) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
+}
+
 func (x *Holder) SetDirectoryStanding(v DirectoryStanding) {
 	x.xxx_hidden_DirectoryStanding = v
 }
@@ -406,6 +430,20 @@ func (x *Holder) HasDateDisabled() bool {
 	return x.xxx_hidden_DateDisabled != nil
 }
 
+func (x *Holder) HasDateStarted() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateStarted != nil
+}
+
+func (x *Holder) HasDateExpired() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateExpired != nil
+}
+
 func (x *Holder) HasPortrait() bool {
 	if x == nil {
 		return false
@@ -450,6 +488,14 @@ func (x *Holder) ClearDateInvalidated() {
 
 func (x *Holder) ClearDateDisabled() {
 	x.xxx_hidden_DateDisabled = nil
+}
+
+func (x *Holder) ClearDateStarted() {
+	x.xxx_hidden_DateStarted = nil
+}
+
+func (x *Holder) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
 }
 
 func (x *Holder) ClearPortrait() {
@@ -590,6 +636,15 @@ type Holder_builder struct {
 	// A timestamp for the reason above, and because *since when* is a question an
 	// operator asks.
 	DateDisabled *timestamppb.Timestamp
+	// The period in which this account may be used. A missing bound leaves
+	// that side open. Compare against the current time on each check, even
+	// when a cached answer predates the boundary. Stored at UTC microsecond
+	// precision. An operator's or directory's suspension remains independent.
+	//
+	// The start is inclusive. A person may sign in at this instant.
+	DateStarted *timestamppb.Timestamp
+	// The end is exclusive. The row and its identity links stay in place.
+	DateExpired *timestamppb.Timestamp
 	// Whose suspension `date_disabled` is, when it is the **directory's**: the
 	// directory provisioning this person (SCIM, `docs/scim.md`) said they are
 	// inactive, or deleted them ([DirectoryStanding]). Unspecified when nobody
@@ -827,6 +882,8 @@ func (b0 Holder_builder) Build() *Holder {
 	x.xxx_hidden_Data = b.Data
 	x.xxx_hidden_DateInvalidated = b.DateInvalidated
 	x.xxx_hidden_DateDisabled = b.DateDisabled
+	x.xxx_hidden_DateStarted = b.DateStarted
+	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DirectoryStanding = b.DirectoryStanding
 	x.xxx_hidden_DirectorySubject = b.DirectorySubject
 	x.xxx_hidden_DirectoryAddress = b.DirectoryAddress
@@ -1218,7 +1275,7 @@ var File_roster_payday_holder_proto protoreflect.FileDescriptor
 
 const file_roster_payday_holder_proto_rawDesc = "" +
 	"\n" +
-	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x12payday/image.proto\x1a\x1aroster/payday/tenant.proto\"\xec\v\n" +
+	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x12payday/image.proto\x1a\x1aroster/payday/tenant.proto\"\xfa\f\n" +
 	"\x06Holder\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x0e.roster.TenantB\x06\xf2\x82\x16\x02@\x01R\x06tenant\x12\x1c\n" +
@@ -1234,7 +1291,9 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\x04data\x18\n" +
 	" \x01(\v2\x14.google.protobuf.AnyB\x06\xaa\xc1\x16\x02\x18\x01R\x04data\x12M\n" +
 	"\x10date_invalidated\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\x0fdateInvalidated\x12G\n" +
-	"\rdate_disabled\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\fdateDisabled\x12R\n" +
+	"\rdate_disabled\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\fdateDisabled\x12E\n" +
+	"\fdate_started\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\vdateStarted\x12E\n" +
+	"\fdate_expired\x18\x1b \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\vdateExpired\x12R\n" +
 	"\x12directory_standing\x18\x14 \x01(\x0e2\x19.roster.DirectoryStandingB\b\xaa\xc1\x16\x04\x10\x01\x18\x00R\x11directoryStanding\x12;\n" +
 	"\x11directory_subject\x18\x11 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x10directorySubject\x12;\n" +
 	"\x11directory_address\x18\x12 \x01(\tB\x0e\xea\x82\x16\x028\x01\xaa\xc1\x16\x04\x10\x01\x18\x01R\x10directoryAddress\x125\n" +
@@ -1318,16 +1377,18 @@ var file_roster_payday_holder_proto_depIdxs = []int32{
 	8,  // 6: roster.Holder.data:type_name -> google.protobuf.Any
 	7,  // 7: roster.Holder.date_invalidated:type_name -> google.protobuf.Timestamp
 	7,  // 8: roster.Holder.date_disabled:type_name -> google.protobuf.Timestamp
-	0,  // 9: roster.Holder.directory_standing:type_name -> roster.DirectoryStanding
-	9,  // 10: roster.Holder.portrait:type_name -> payday.EditableImage
-	9,  // 11: roster.Holder.banner:type_name -> payday.EditableImage
-	3,  // 12: roster.Profile.accounts:type_name -> roster.ProfileAccount
-	4,  // 13: roster.Profile.links:type_name -> roster.ProfileLink
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	7,  // 9: roster.Holder.date_started:type_name -> google.protobuf.Timestamp
+	7,  // 10: roster.Holder.date_expired:type_name -> google.protobuf.Timestamp
+	0,  // 11: roster.Holder.directory_standing:type_name -> roster.DirectoryStanding
+	9,  // 12: roster.Holder.portrait:type_name -> payday.EditableImage
+	9,  // 13: roster.Holder.banner:type_name -> payday.EditableImage
+	3,  // 14: roster.Profile.accounts:type_name -> roster.ProfileAccount
+	4,  // 15: roster.Profile.links:type_name -> roster.ProfileLink
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_holder_proto_init() }

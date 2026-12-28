@@ -76,6 +76,8 @@ const (
 	// past the servers, put on the deployment's queue and published by its
 	// drain.
 	SyncReason_SYNC_REASON_NAMES SyncReason = 8
+	// A holder's scheduled start or end changed.
+	SyncReason_SYNC_REASON_WINDOW SyncReason = 9
 )
 
 // Enum value maps for SyncReason.
@@ -90,6 +92,7 @@ var (
 		6: "SYNC_REASON_REOPENED",
 		7: "SYNC_REASON_REACH",
 		8: "SYNC_REASON_NAMES",
+		9: "SYNC_REASON_WINDOW",
 	}
 	SyncReason_value = map[string]int32{
 		"SYNC_REASON_UNSPECIFIED": 0,
@@ -101,6 +104,7 @@ var (
 		"SYNC_REASON_REOPENED":    6,
 		"SYNC_REASON_REACH":       7,
 		"SYNC_REASON_NAMES":       8,
+		"SYNC_REASON_WINDOW":      9,
 	}
 )
 
@@ -175,14 +179,13 @@ func (b0 SyncWatchRequest_builder) Build() *SyncWatchRequest {
 // # It carries state and not a delta
 //
 // Which is the rule the whole watch machinery is built on, and the reason a
-// stream that missed something is still correct: what arrives is the four
-// facts as they are, so a duplicate is a no-op and an out-of-order pair
-// converges. An app that reconnects is told nothing of anybody until they are
+// stream that missed something is still correct: each event carries the current
+// facts. Use the holder's date_updated to order competing schedules. An app that reconnects is told nothing of anybody until they are
 // next written, and forgets what it held. An event saying only *invalidated*
 // would be a delta, and a delta that did not arrive is a lie that never gets
 // corrected.
 //
-// So the four timestamps below are the message, and [SyncEvent.reason] is
+// So the account timestamps below are the message, and [SyncEvent.reason] is
 // commentary on them.
 type SyncEvent struct {
 	state                      protoimpl.MessageState `protogen:"opaque.v1"`
@@ -194,6 +197,9 @@ type SyncEvent struct {
 	xxx_hidden_DateDisabled    *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_disabled,json=dateDisabled"`
 	xxx_hidden_DateErased      *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateClosed      *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_closed,json=dateClosed"`
+	xxx_hidden_DateStarted     *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_started,json=dateStarted"`
+	xxx_hidden_DateExpired     *timestamppb.Timestamp `protobuf:"bytes,27,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateUpdated     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
 	unknownFields              protoimpl.UnknownFields
 	sizeCache                  protoimpl.SizeCache
 }
@@ -279,6 +285,27 @@ func (x *SyncEvent) GetDateClosed() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *SyncEvent) GetDateStarted() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateStarted
+	}
+	return nil
+}
+
+func (x *SyncEvent) GetDateExpired() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateExpired
+	}
+	return nil
+}
+
+func (x *SyncEvent) GetDateUpdated() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateUpdated
+	}
+	return nil
+}
+
 func (x *SyncEvent) SetHolder(v []byte) {
 	if v == nil {
 		v = []byte{}
@@ -317,6 +344,18 @@ func (x *SyncEvent) SetDateClosed(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateClosed = v
 }
 
+func (x *SyncEvent) SetDateStarted(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateStarted = v
+}
+
+func (x *SyncEvent) SetDateExpired(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateExpired = v
+}
+
+func (x *SyncEvent) SetDateUpdated(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUpdated = v
+}
+
 func (x *SyncEvent) HasDateSent() bool {
 	if x == nil {
 		return false
@@ -352,6 +391,27 @@ func (x *SyncEvent) HasDateClosed() bool {
 	return x.xxx_hidden_DateClosed != nil
 }
 
+func (x *SyncEvent) HasDateStarted() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateStarted != nil
+}
+
+func (x *SyncEvent) HasDateExpired() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateExpired != nil
+}
+
+func (x *SyncEvent) HasDateUpdated() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateUpdated != nil
+}
+
 func (x *SyncEvent) ClearDateSent() {
 	x.xxx_hidden_DateSent = nil
 }
@@ -370,6 +430,18 @@ func (x *SyncEvent) ClearDateErased() {
 
 func (x *SyncEvent) ClearDateClosed() {
 	x.xxx_hidden_DateClosed = nil
+}
+
+func (x *SyncEvent) ClearDateStarted() {
+	x.xxx_hidden_DateStarted = nil
+}
+
+func (x *SyncEvent) ClearDateExpired() {
+	x.xxx_hidden_DateExpired = nil
+}
+
+func (x *SyncEvent) ClearDateUpdated() {
+	x.xxx_hidden_DateUpdated = nil
 }
 
 type SyncEvent_builder struct {
@@ -392,9 +464,9 @@ type SyncEvent_builder struct {
 	// what changed by remembering what it last sent, so the first time it hears
 	// about somebody it has the facts and not the movement -- which is exactly
 	// what every event is immediately after a reconnect, and is why the facts are
-	// here beside it. An app that switches on this field alone will be told
-	// nothing on that first event; an app that compares the four timestamps
-	// against its own session is right every time.
+	// here beside it. An explicit Schedule can be identified even on a
+	// first event that clears both bounds. Always check the facts, including
+	// the current clock against both bounds, even with no further events.
 	//
 	// `SYNC_REASON_REACH` is the one answer that is not about the timestamps,
 	// and is never a guess: an event sent for what somebody may call says so,
@@ -404,7 +476,7 @@ type SyncEvent_builder struct {
 	// and nothing else may pass it by.
 	Reason SyncReason
 	// When this was sent, which is worth having for a log and for nothing else.
-	// What decides anything is the four fields below.
+	// Check the account timestamps below instead.
 	DateSent *timestamppb.Timestamp
 	// Everything issued to them before this is void, and unset means nothing is.
 	//
@@ -437,6 +509,12 @@ type SyncEvent_builder struct {
 	// A stream reads a tenant's people when the tenant moves, so closing a
 	// tenant of ten thousand is ten thousand events, once.
 	DateClosed *timestamppb.Timestamp
+	// Bounds can pass without a write. Check the current time even when
+	// nothing else was heard. Use the holder version to order concurrent
+	// changes to a schedule and reads of the current account.
+	DateStarted *timestamppb.Timestamp
+	DateExpired *timestamppb.Timestamp
+	DateUpdated *timestamppb.Timestamp
 }
 
 func (b0 SyncEvent_builder) Build() *SyncEvent {
@@ -451,6 +529,9 @@ func (b0 SyncEvent_builder) Build() *SyncEvent {
 	x.xxx_hidden_DateDisabled = b.DateDisabled
 	x.xxx_hidden_DateErased = b.DateErased
 	x.xxx_hidden_DateClosed = b.DateClosed
+	x.xxx_hidden_DateStarted = b.DateStarted
+	x.xxx_hidden_DateExpired = b.DateExpired
+	x.xxx_hidden_DateUpdated = b.DateUpdated
 	return m0
 }
 
@@ -459,7 +540,7 @@ var File_app_sync_proto protoreflect.FileDescriptor
 const file_app_sync_proto_rawDesc = "" +
 	"\n" +
 	"\x0eapp/sync.proto\x12\x06roster\x1a\x1fgoogle/protobuf/timestamp.proto\"\x12\n" +
-	"\x10SyncWatchRequest\"\xa2\x03\n" +
+	"\x10SyncWatchRequest\"\xdf\x04\n" +
 	"\tSyncEvent\x12\x16\n" +
 	"\x06holder\x18\x01 \x01(\fR\x06holder\x12\x16\n" +
 	"\x06tenant\x18\x02 \x01(\fR\x06tenant\x12*\n" +
@@ -470,7 +551,10 @@ const file_app_sync_proto_rawDesc = "" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"dateErased\x12;\n" +
 	"\vdate_closed\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"dateClosed*\xf5\x01\n" +
+	"dateClosed\x12=\n" +
+	"\fdate_started\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateStarted\x12=\n" +
+	"\fdate_expired\x18\x1b \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12=\n" +
+	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated*\x8d\x02\n" +
 	"\n" +
 	"SyncReason\x12\x1b\n" +
 	"\x17SYNC_REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -481,7 +565,8 @@ const file_app_sync_proto_rawDesc = "" +
 	"\x12SYNC_REASON_CLOSED\x10\x05\x12\x18\n" +
 	"\x14SYNC_REASON_REOPENED\x10\x06\x12\x15\n" +
 	"\x11SYNC_REASON_REACH\x10\a\x12\x15\n" +
-	"\x11SYNC_REASON_NAMES\x10\b2E\n" +
+	"\x11SYNC_REASON_NAMES\x10\b\x12\x16\n" +
+	"\x12SYNC_REASON_WINDOW\x10\t2E\n" +
 	"\vSyncService\x126\n" +
 	"\x05Watch\x12\x18.roster.SyncWatchRequest\x1a\x11.roster.SyncEvent0\x01B&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
@@ -494,19 +579,22 @@ var file_app_sync_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
 }
 var file_app_sync_proto_depIdxs = []int32{
-	0, // 0: roster.SyncEvent.reason:type_name -> roster.SyncReason
-	3, // 1: roster.SyncEvent.date_sent:type_name -> google.protobuf.Timestamp
-	3, // 2: roster.SyncEvent.date_invalidated:type_name -> google.protobuf.Timestamp
-	3, // 3: roster.SyncEvent.date_disabled:type_name -> google.protobuf.Timestamp
-	3, // 4: roster.SyncEvent.date_erased:type_name -> google.protobuf.Timestamp
-	3, // 5: roster.SyncEvent.date_closed:type_name -> google.protobuf.Timestamp
-	1, // 6: roster.SyncService.Watch:input_type -> roster.SyncWatchRequest
-	2, // 7: roster.SyncService.Watch:output_type -> roster.SyncEvent
-	7, // [7:8] is the sub-list for method output_type
-	6, // [6:7] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: roster.SyncEvent.reason:type_name -> roster.SyncReason
+	3,  // 1: roster.SyncEvent.date_sent:type_name -> google.protobuf.Timestamp
+	3,  // 2: roster.SyncEvent.date_invalidated:type_name -> google.protobuf.Timestamp
+	3,  // 3: roster.SyncEvent.date_disabled:type_name -> google.protobuf.Timestamp
+	3,  // 4: roster.SyncEvent.date_erased:type_name -> google.protobuf.Timestamp
+	3,  // 5: roster.SyncEvent.date_closed:type_name -> google.protobuf.Timestamp
+	3,  // 6: roster.SyncEvent.date_started:type_name -> google.protobuf.Timestamp
+	3,  // 7: roster.SyncEvent.date_expired:type_name -> google.protobuf.Timestamp
+	3,  // 8: roster.SyncEvent.date_updated:type_name -> google.protobuf.Timestamp
+	1,  // 9: roster.SyncService.Watch:input_type -> roster.SyncWatchRequest
+	2,  // 10: roster.SyncService.Watch:output_type -> roster.SyncEvent
+	10, // [10:11] is the sub-list for method output_type
+	9,  // [9:10] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_app_sync_proto_init() }

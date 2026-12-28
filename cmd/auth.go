@@ -3,16 +3,21 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/lesomnus/z"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/frame"
+	"github.com/lesomnus/payday/grpcx"
+	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdid"
 
 	app "github.com/lesomnus/roster/rstr"
@@ -88,6 +93,9 @@ func Resolver(s app.Server, keyrows app.Server) auth.Resolver {
 			// to sign them in.
 			return nil, fmt.Errorf("%w: this holder is disabled", auth.ErrNoCredential)
 		}
+		if !v.InWindow(time.Now()) {
+			return nil, fmt.Errorf("%w: outside this holder's access period", auth.ErrNoCredential)
+		}
 		if v.GetTenant().GetDateClosed() != nil {
 			// The same refusal one level up, and for the same reason it is
 			// here: a session, a tenant key, a delegation and a nomination into
@@ -157,6 +165,40 @@ func Resolver(s app.Server, keyrows app.Server) auth.Resolver {
 
 		return served, nil
 	})
+}
+
+// untilHolderExpires follows auth.InterceptorStream. That interceptor
+// limits a stream to its credential. The holder's end is independent and
+// may come first, even on a call made with a certificate or a cookie.
+// Resolver has already read the row. AskedAgain covers a later change.
+func untilHolderExpires(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, next grpc.StreamHandler) error {
+	var h *app.Holder
+	if f, ok := frame.From(ss.Context()); ok {
+		switch v := f.Row.(type) {
+		case *app.Holder:
+			h = v
+		case *app.Delegation:
+			h = v.GetHolder()
+		}
+	}
+	end := h.GetDateExpired()
+	if end == nil {
+		return next(srv, ss)
+	}
+
+	remaining := time.Until(end.AsTime())
+	if remaining <= 0 {
+		return pderr.Refusef(pderr.CredentialExpired, "%s", auth.ErrExpired)
+	}
+	ctx, cancel := context.WithCancelCause(ss.Context())
+	defer cancel(nil)
+	timer := time.AfterFunc(remaining, func() { cancel(auth.ErrExpired) })
+	defer timer.Stop()
+	err := next(srv, grpcx.StreamWithContext(ss, ctx))
+	if errors.Is(context.Cause(ctx), auth.ErrExpired) {
+		return pderr.Refusef(pderr.CredentialExpired, "%s", auth.ErrExpired)
+	}
+	return err
 }
 
 // delegated is the row of a call made through a delegation: the delegation,
@@ -235,14 +277,20 @@ func presenter(ctx context.Context, s app.Server, d *app.Delegation) (*frame.Pri
 	}
 
 	h, err := s.Holder().Get(ctx, app.HolderGetRequest_builder{
-		Ref:    app.HolderRef_builder{Id: who.Bytes()}.Build(),
-		Select: app.HolderSelect_builder{Tenant: app.TenantSelect_builder{}.Build()}.Build(),
+		Ref: app.HolderRef_builder{Id: who.Bytes()}.Build(),
+		Select: app.HolderSelect_builder{
+			Tenant:      app.TenantSelect_builder{}.Build(),
+			DateStarted: z.Ptr(true), DateExpired: z.Ptr(true),
+		}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
 		return nil, fmt.Errorf("%w: the caller a delegation was issued to is nobody here", auth.ErrNoCredential)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !h.InWindow(time.Now()) {
+		return nil, fmt.Errorf("%w: the caller is outside its access period", auth.ErrNoCredential)
 	}
 	at, err := pdid.From(h.GetTenant().GetId())
 	if err != nil {
@@ -353,20 +401,24 @@ func keyed(ctx context.Context, keys app.Server, id auth.Identity) (*frame.Frame
 		return nil, false, fmt.Errorf("%w: this deployment has no keys", auth.ErrNoCredential)
 	}
 
-	if _, err := keys.ApiKey().Get(ctx, app.ApiKeyGetRequest_builder{
+	// A key can be the actor even when the identity did not come from
+	// keys.Store. Its owner must still be in the access period.
+	key, err := keys.ApiKey().Get(ctx, app.ApiKeyGetRequest_builder{
 		Ref: app.ApiKeyRef_builder{Id: k.Bytes()}.Build(),
-
-		// Nothing is read off it. The question is whether the row is there --
-		// the secret was already checked by whatever produced this identity,
-		// and checking it again here would need the token, which a resolver is
-		// deliberately never given.
-		Select: app.ApiKeySelect_builder{}.Build(),
-	}.Build()); err != nil {
+		Select: app.ApiKeySelect_builder{
+			Holder: app.HolderSelect_builder{DateStarted: z.Ptr(true), DateExpired: z.Ptr(true)}.Build(),
+		}.Build(),
+	}.Build())
+	if err != nil {
 		if status.Code(err) == codes.NotFound {
 			return nil, false, fmt.Errorf("%w: no such key", auth.ErrNoCredential)
 		}
 
 		return nil, false, err
+	}
+
+	if !key.GetHolder().InWindow(time.Now()) {
+		return nil, false, fmt.Errorf("%w: no such key", auth.ErrNoCredential)
 	}
 
 	// The grant is deliberately not set here. `auth.Interceptor` takes it from

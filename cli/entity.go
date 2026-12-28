@@ -209,6 +209,11 @@ func NewCmdEntities(c *cmd.Config) xli.Commands {
 	}
 
 	overlays(t)
+	t.Command("holder/schedule").Examples = `
+		# First read the version. Substitute its date_updated in the write.
+		roster --as admin holder window @acme/alice
+		roster --as admin holder schedule @acme/alice '{"date_updated":"2026-12-01T12:30:00Z","date_started":"2027-01-01T00:00:00Z","date_expired":"2027-07-01T00:00:00Z"}'
+	`
 	handsOverSaid(t)
 	nowhere(t)
 
@@ -374,6 +379,7 @@ func overlays(t *pdcmd.Tree) {
 	for _, v := range []struct{ path, method, brief string }{
 		{"holder/update", "roster.HolderService.Update", "replace somebody's profile, whole"},
 		{"holder/realias", "roster.HolderService.Realias", "change what somebody is written as; the old alias comes free"},
+		{"holder/schedule", "roster.HolderService.Schedule", "replace or clear a holder's access window under the version read"},
 		{"holder/disable", "roster.HolderService.Disable", "refuse somebody everywhere, now"},
 		{"holder/enable", "roster.HolderService.Enable", "let a disabled somebody back in"},
 		{"holder/invalidate", "roster.HolderService.Invalidate", "void everything issued to somebody before now"},
@@ -424,6 +430,13 @@ func overlays(t *pdcmd.Tree) {
 		if err := t.Add(v.path, u); err != nil {
 			panic(err)
 		}
+	}
+	schedule := t.Command("holder/schedule")
+	schedule.Synop = "Use date_updated from holder window. Give date_started (inclusive), date_expired (exclusive) or both as RFC 3339 timestamps. " +
+		"Each write replaces the whole window. An omitted bound is removed. To remove both, set clear to true. Suspension is independent. " +
+		"Moving an active holder outside the window ends their sessions and revokes their keys."
+	if err := t.Add("holder/window", newCmdHolderWindow(t)); err != nil {
+		panic(err)
 	}
 }
 

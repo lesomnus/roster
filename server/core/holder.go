@@ -607,14 +607,15 @@ func (s coreHolder) Reaches(ctx context.Context, req *app.HolderReachesRequest) 
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
-			DateDisabled: z.Ptr(true),
-			Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
+			DateDisabled: z.Ptr(true), DateStarted: z.Ptr(true), DateExpired: z.Ptr(true),
+			Tenant: app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
 		}.Build(),
 	}.Build())
 	if err != nil {
 		return nil, err
 	}
-	if v.GetDateDisabled() != nil || v.GetTenant().GetDateClosed() != nil {
+	res := app.HolderReachesResponse_builder{DateStarted: v.GetDateStarted(), DateExpired: v.GetDateExpired()}
+	if v.GetDateDisabled() != nil || v.GetTenant().GetDateClosed() != nil || !v.InWindow(time.Now()) {
 		// Suspended, or in a tenant that is closed: every credential of
 		// theirs is refused before the gate is asked, so the gate's answer is
 		// nothing. Answering their bindings instead told an app checking an
@@ -626,7 +627,7 @@ func (s coreHolder) Reaches(ctx context.Context, req *app.HolderReachesRequest) 
 		// a deployment key as itself -- was answered their bindings for as
 		// long as the tenant was closed, while `standing` asked by the same
 		// key refused them.
-		return app.HolderReachesResponse_builder{EverySite: false}.Build(), nil
+		return res.Build(), nil
 	}
 	if s.rules.Held == nil {
 		return nil, status.Error(codes.Unimplemented,
@@ -643,7 +644,7 @@ func (s coreHolder) Reaches(ctx context.Context, req *app.HolderReachesRequest) 
 		return nil, err
 	}
 
-	res := app.HolderReachesResponse_builder{Methods: ms, EverySite: every}
+	res.Methods, res.EverySite = ms, every
 	for _, k := range sites {
 		res.Sites = append(res.Sites, k.Bytes())
 	}

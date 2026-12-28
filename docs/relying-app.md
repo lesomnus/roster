@@ -31,7 +31,7 @@ fields of it (#715).
 
 | the app asks | the package | asked with | kept |
 | --- | --- | --- | --- |
-| whether somebody is still in good standing | `standing` | `HolderService/Get`, four stamps | `standing.HeldTtl`, thirty seconds, and dropped by the stream |
+| whether somebody is still in good standing | `standing` | `HolderService/Get`, standing and scheduled bounds | `standing.HeldTtl`, thirty seconds, and dropped by the stream |
 | what they may call | `reach` | `HolderService/Reaches` | `standing.HeldTtl`, and dropped by the stream |
 | who they are, for a screen | `person` | `HolderService/Get`, the alias, the name and the profile | `person.Kept`, ten minutes, and dropped by the app (`Recheck`) |
 
@@ -404,7 +404,7 @@ wraps the error before it returns it has chosen its own words.
   roster when the account was dropped keeps nothing of its answer, which may be
   from before the drop: the next call asks (`TestWhatIsDroppedWhileRosterIsAskedIsNotKept`).
 
-`Accounts.StandingOf` is the asking with nothing kept. It reads the four facts
+`Accounts.StandingOf` is the asking with nothing kept. It reads the standing fields
 and nothing else -- no name, nothing declared personal -- because a read that
 carries a person's data is a row of roster's access record, and a session held
 to roster is asked about every thirty seconds; Loft's read of the whole row was
@@ -503,10 +503,15 @@ What it does not do:
 - **It adds nothing to a terminal's sign-in** but `relying.Withdrawn` on the
   API's side.
 
+A [scheduled access period](operating.md#holder-access-periods) can end
+during a cache hit. Check the current clock on use even if the session was
+issued earlier. Updated `standing` and `reach` callers do so. The stream
+announces a changed schedule and may stay silent as the boundary passes.
+
 ## Heard: the stream
 
 `Accounts.Follow(ctx, on)` holds `SyncService/Watch` open and hands `on` each
-account it speaks of, as a `standing.Standing` -- the four facts as they are
+account it speaks of, as a `standing.Standing` -- the standing fields as they are
 now, which is what the stream carries (`proto/app/sync.proto`). Each one is also
 dropped from what this process knows, so the next `Held` asks: that is how a
 suspension reaches a session already open at once rather than within
@@ -522,7 +527,7 @@ what was not handed on is let go -- the next reconcile is what finds it -- and
 `Follow` returns once `on` has.
 
 The stream also says when what somebody may call may have changed
-(`SYNC_REASON_REACH`), which is `reach`'s to act on. None of the four facts on
+(`SYNC_REASON_REACH`), which is `reach`'s to act on. None of the standing fields on
 such an event is news -- a fact that moved is an event of its own -- so
 `Follow` passes it by: nothing is dropped for it and `on` is not handed it,
 which would otherwise be a standing asked again, and `on` run, for everybody a

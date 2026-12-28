@@ -66,19 +66,21 @@ import (
 
 // Standing is what roster says of an account now: when everything issued to
 // them before stopped being good, when they were suspended, when they were
-// erased, and when the directory they are in was closed; zero for not.
+// erased, when their directory closed and the bounds of their account's
+// access period. A zero stamp means the fact is unset.
 //
-// It is state and not a movement -- the four facts as they are, which is what
+// It is state and not a movement -- the facts as they are, which is what
 // roster's stream sends (`proto/app/sync.proto`) -- so the same one twice
 // changes nothing, and two that arrive out of order still say what is true.
 type Standing struct {
 	Holder, Tenant                        pdid.Id
 	Invalidated, Disabled, Erased, Closed time.Time
+	Started, Expired                      time.Time
 }
 
-// Since is the latest of the four: what was issued before it, or at all when
-// they are suspended, erased or their directory is closed, is not good. Zero
-// is good standing.
+// Since is the latest sign-out, suspension, erasure or tenant closure.
+// A scheduled bound can be in the future and does not belong in that
+// history. Use [Standing.Good] to check a session against both clocks.
 func (v Standing) Since() time.Time {
 	t := v.Invalidated
 	for _, u := range []time.Time{v.Disabled, v.Erased, v.Closed} {
@@ -90,10 +92,25 @@ func (v Standing) Since() time.Time {
 	return t
 }
 
-// Good says whether something issued at `at` is still good: a session that
-// began then, say.
-func (v Standing) Good(at time.Time) bool {
-	return v.Disabled.IsZero() && v.Erased.IsZero() && v.Closed.IsZero() && !at.Before(v.Invalidated)
+// Good says whether a session or token issued at the given time is still good now.
+func (v Standing) Good(began time.Time) bool {
+	return v.goodAt(began, time.Now())
+}
+
+func (v Standing) goodAt(began, now time.Time) bool {
+	return !began.Before(v.Invalidated) && v.active(now)
+}
+
+func (v Standing) active(now time.Time) bool {
+	return v.Disabled.IsZero() && v.Erased.IsZero() && v.Closed.IsZero() &&
+		rstr.InWindow(now, v.Started, v.Expired)
+}
+
+// CanSignIn checks a fresh [Accounts.StandingOf] for a new sign-in.
+// An earlier sign-out invalidates old sessions but leaves a new login
+// possible during the account's access period.
+func (a *Accounts) CanSignIn(v Standing) bool {
+	return v.active(a.now())
 }
 
 var (
@@ -240,7 +257,7 @@ type Config struct {
 	// context carries -- payday's, which `spin.Run` names each loop on.
 	Log *slog.Logger
 
-	// Now is the clock what is known is aged by. Nil is `time.Now`.
+	// Now checks the account's schedule and ages cached answers. Nil is `time.Now`.
 	Now func() time.Time
 
 	// Refused is how long a stream roster refused is left before it is asked
@@ -329,7 +346,7 @@ func failed(ctx context.Context, err error) error {
 // roster does not have; [ErrUnreachable] a roster that could not be asked; and
 // a caller whose own context ended is told that, and neither.
 //
-// It reads the four facts and nothing else. Not the person's name or anything
+// It reads the standing facts and nothing else. Not the person's name or anything
 // else declared personal, because none of it is used, and a read that carries
 // it is a read of somebody's data in roster's access record: a session held to
 // roster is asked about every [HeldTtl], and every one was a row. Asking about
@@ -347,7 +364,7 @@ func failed(ctx context.Context, err error) error {
 // a holder **in** that directory, a closed one answers nothing at all -- every
 // credential that resolves into it is refused -- so the app hears a roster
 // that will not answer, which is no session either; asked from outside it, as
-// a deployment key on its own may, it is the fourth fact.
+// a deployment key on its own may, the answer includes when it closed.
 func (a *Accounts) StandingOf(ctx context.Context, account pdid.Id) (Standing, error) {
 	as, err := a.as(ctx)
 	if err != nil {
@@ -361,6 +378,8 @@ func (a *Accounts) StandingOf(ctx context.Context, account pdid.Id) (Standing, e
 			Tenant:          rstr.TenantSelect_builder{DateClosed: proto.Bool(true)}.Build(),
 			DateInvalidated: proto.Bool(true),
 			DateDisabled:    proto.Bool(true),
+			DateStarted:     proto.Bool(true),
+			DateExpired:     proto.Bool(true),
 			DateErased:      proto.Bool(true),
 		}.Build(),
 	}.Build())
@@ -380,6 +399,8 @@ func (a *Accounts) StandingOf(ctx context.Context, account pdid.Id) (Standing, e
 		Tenant:      tenant,
 		Invalidated: at(v.GetDateInvalidated()),
 		Disabled:    at(v.GetDateDisabled()),
+		Started:     at(v.GetDateStarted()),
+		Expired:     at(v.GetDateExpired()),
 		Erased:      at(v.GetDateErased()),
 		Closed:      at(v.GetTenant().GetDateClosed()),
 	}, nil
@@ -398,6 +419,8 @@ func (a *Accounts) StandingOf(ctx context.Context, account pdid.Id) (Standing, e
 // sentence and nothing else, while `Error` says everything for the app's log
 // (`answer`). An app that wraps it first has chosen its own words.
 //
+// Every check compares the current time with the bounds, including on a
+// cache hit. Crossing a known bound needs no write or sync event.
 // What roster said is believed for [HeldTtl], and that it could not be asked
 // for [HeldRetry]; nobody there is an answer, and kept as long as one.
 //
@@ -444,8 +467,8 @@ func (a *Accounts) Held(ctx context.Context, account pdid.Id, began time.Time) e
 		return &answer{codes.Unauthenticated, ErrRefused, fmt.Errorf("%w: roster has %w", ErrRefused, v.err)}
 	case v.err != nil:
 		return v.err
-	case !v.st.Good(began):
-		return &answer{codes.Unauthenticated, ErrRefused, fmt.Errorf("%w: suspended, erased, signed out everywhere or their directory closed since", ErrRefused)}
+	case !v.st.goodAt(began, a.now()):
+		return &answer{codes.Unauthenticated, ErrRefused, fmt.Errorf("%w: suspended, erased, outside the access period, signed out everywhere or their directory closed since", ErrRefused)}
 	}
 
 	return nil

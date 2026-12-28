@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lesomnus/z"
+	"github.com/protobuf-orm/ent/dialect"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -91,7 +92,45 @@ func (s coreApiKey) Add(ctx context.Context, req *app.ApiKeyAddRequest) (*app.Ap
 		return nil, err
 	}
 
-	return s.ApiKeyServiceServer.Add(ctx, req)
+	if req.GetHolder() == nil {
+		return s.ApiKeyServiceServer.Add(ctx, req)
+	}
+
+	// Schedule retires the old period's keys while holding this same
+	// row. An issue in progress is either seen by that write or checked
+	// against its result. An operator can still prepare a key for a
+	// scheduled account. The holder cannot issue one through an old session.
+	owner, err := s.holderOf(ctx, req.GetHolder())
+	if err != nil {
+		return nil, err
+	}
+	ref := app.HolderRef_builder{Id: owner.Bytes()}.Build()
+	var key *app.ApiKey
+	err = s.only(ctx, owner.Bytes(), func(next app.Server, tx dialect.Driver) error {
+		ctx := scopeOn(ctx, tx)
+		if f, ok := frame.From(ctx); ok && f.Actor == owner {
+			h, err := next.Holder().Get(ctx, app.HolderGetRequest_builder{
+				Ref: ref, Select: app.HolderSelect_builder{
+					DateStarted: z.Ptr(true), DateExpired: z.Ptr(true),
+				}.Build(),
+			}.Build())
+			if err != nil {
+				return err
+			}
+			if !h.InWindow(time.Now()) {
+				return status.Error(codes.Unauthenticated, "holder: outside the access period")
+			}
+		}
+		in := proto.CloneOf(req)
+		in.SetHolder(ref)
+		var err error
+		key, err = next.ApiKey().Add(ctx, in)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return key, nil
 }
 
 // Patch is held to the same rule, and it has to be: a key whose methods can be

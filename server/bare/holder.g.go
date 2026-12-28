@@ -193,6 +193,12 @@ func (st HolderServiceServer) create(ctx context.Context, req *rstr.HolderAddReq
 	if req.HasDateDisabled() {
 		q.SetDateDisabled(written(req.GetDateDisabled().AsTime()))
 	}
+	if req.HasDateStarted() {
+		q.SetDateStarted(written(req.GetDateStarted().AsTime()))
+	}
+	if req.HasDateExpired() {
+		q.SetDateExpired(written(req.GetDateExpired().AsTime()))
+	}
 	q.SetDirectoryStanding(int32(req.GetDirectoryStanding()))
 	if req.HasDirectorySubject() {
 		q.SetDirectorySubject(req.GetDirectorySubject())
@@ -371,6 +377,12 @@ func HolderSelectedFields(m *rstr.HolderSelect) []string {
 	if m.GetDateDisabled() {
 		vs = append(vs, entHolder.FieldDateDisabled)
 	}
+	if m.GetDateStarted() {
+		vs = append(vs, entHolder.FieldDateStarted)
+	}
+	if m.GetDateExpired() {
+		vs = append(vs, entHolder.FieldDateExpired)
+	}
 	if m.GetDirectoryStanding() {
 		vs = append(vs, entHolder.FieldDirectoryStanding)
 	}
@@ -479,7 +491,7 @@ func HolderGetKey(ctx context.Context, db *ent.Client, ref *rstr.HolderRef) (uui
 var holderOrmEntity = ormpatch.MustEntityOf(rstr.File_roster_payday_holder_proto, "Holder")
 
 var holderPatchColumns = entpatch.Columns{
-	1: entHolder.FieldId, 2: entHolder.TenantColumn, 4: entHolder.FieldAlias, 5: entHolder.FieldName, 6: entHolder.FieldDesc, 7: entHolder.FieldLabels, 13: entHolder.FieldDateUpdated, 14: entHolder.FieldDateErased, 15: entHolder.FieldDateCreated, 9: entHolder.FieldProfile, 10: entHolder.FieldData, 11: entHolder.FieldDateInvalidated, 12: entHolder.FieldDateDisabled, 20: entHolder.FieldDirectoryStanding, 17: entHolder.FieldDirectorySubject, 18: entHolder.FieldDirectoryAddress, 19: entHolder.FieldDirectoryName, 24: entHolder.FieldPortrait, 25: entHolder.FieldBanner}
+	1: entHolder.FieldId, 2: entHolder.TenantColumn, 4: entHolder.FieldAlias, 5: entHolder.FieldName, 6: entHolder.FieldDesc, 7: entHolder.FieldLabels, 13: entHolder.FieldDateUpdated, 14: entHolder.FieldDateErased, 15: entHolder.FieldDateCreated, 9: entHolder.FieldProfile, 10: entHolder.FieldData, 11: entHolder.FieldDateInvalidated, 12: entHolder.FieldDateDisabled, 26: entHolder.FieldDateStarted, 27: entHolder.FieldDateExpired, 20: entHolder.FieldDirectoryStanding, 17: entHolder.FieldDirectorySubject, 18: entHolder.FieldDirectoryAddress, 19: entHolder.FieldDirectoryName, 24: entHolder.FieldPortrait, 25: entHolder.FieldBanner}
 
 func (s HolderServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.HolderRef) (uuid.UUID, error) {
 	if ref.HasId() {
@@ -513,7 +525,7 @@ func (s HolderServiceServer) apply(ctx context.Context, ref *rstr.HolderRef, doc
 		plan = v
 		for i, u := range plan.Writes {
 			switch u.Prop.Number() {
-			case 13, 14, 15, 11, 12:
+			case 13, 14, 15, 11, 12, 26, 27:
 				if op, ok := u.Op.(ormpatch.SetColumn); ok {
 					plan.Writes[i].Op = ormpatch.SetColumn{Value: writtenTimestamp(op.Value)}
 				}

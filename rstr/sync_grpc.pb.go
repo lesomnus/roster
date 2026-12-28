@@ -57,8 +57,8 @@ const (
 // being good, and -- once per person per connection, the first time it hears of
 // them with anything at all set -- when one may already have.
 //
-// It is also **less** than a watch on purpose: no row travels, only the four
-// facts. And the generated `Watch` refuses a subscription with no filters --
+// It is also **less** than a watch on purpose: no row travels, only the facts
+// that affect access. And the generated `Watch` refuses a subscription with no filters --
 // *the whole table, forever* -- which is exactly the subscription an app wants
 // here and cannot narrow, because it does not know in advance who will sign in
 // next. What makes that affordable is that this carries no rows: the cost is
@@ -83,7 +83,7 @@ const (
 //
 // # And what they may do
 //
-// The decision an app holds has two halves, and the four facts are the first:
+// The decision an app holds has two halves, and account standing is the first:
 // *this is that person*. The second -- *they may do these things* -- is what
 // `HolderService/Reaches` answered when the app asked, and it stops being true
 // when somebody writes a role, a binding or a membership that reaches them, or
@@ -172,8 +172,8 @@ type SyncService_WatchClient = grpc.ServerStreamingClient[SyncEvent]
 // being good, and -- once per person per connection, the first time it hears of
 // them with anything at all set -- when one may already have.
 //
-// It is also **less** than a watch on purpose: no row travels, only the four
-// facts. And the generated `Watch` refuses a subscription with no filters --
+// It is also **less** than a watch on purpose: no row travels, only the facts
+// that affect access. And the generated `Watch` refuses a subscription with no filters --
 // *the whole table, forever* -- which is exactly the subscription an app wants
 // here and cannot narrow, because it does not know in advance who will sign in
 // next. What makes that affordable is that this carries no rows: the cost is
@@ -198,7 +198,7 @@ type SyncService_WatchClient = grpc.ServerStreamingClient[SyncEvent]
 //
 // # And what they may do
 //
-// The decision an app holds has two halves, and the four facts are the first:
+// The decision an app holds has two halves, and account standing is the first:
 // *this is that person*. The second -- *they may do these things* -- is what
 // `HolderService/Reaches` answered when the app asked, and it stops being true
 // when somebody writes a role, a binding or a membership that reaches them, or

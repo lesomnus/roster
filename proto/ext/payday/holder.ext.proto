@@ -112,6 +112,17 @@ message Holder {
   // operator asks.
   google.protobuf.Timestamp date_disabled = 12 [(orm.field) = {nullable: true}];
 
+  // The period in which this account may be used. A missing bound leaves
+  // that side open. Compare against the current time on each check, even
+  // when a cached answer predates the boundary. Stored at UTC microsecond
+  // precision. An operator's or directory's suspension remains independent.
+  //
+  // The start is inclusive. A person may sign in at this instant.
+  google.protobuf.Timestamp date_started = 26 [(orm.field) = {nullable: true}];
+
+  // The end is exclusive. The row and its identity links stay in place.
+  google.protobuf.Timestamp date_expired = 27 [(orm.field) = {nullable: true}];
+
   // Whose suspension `date_disabled` is, when it is the **directory's**: the
   // directory provisioning this person (SCIM, `docs/scim.md`) said they are
   // inactive, or deleted them ([DirectoryStanding]). Unspecified when nobody

@@ -119,6 +119,10 @@ service HolderService {
   // and roles are lists of methods, so a separate name is the only way a
   // deployment can grant one without granting the other.
   rpc Disable(HolderDisableRequest) returns (Holder);
+  // Replace the period of access independently of suspension. Like
+  // Realias this requires the version read by the caller. Grant it to
+  // administrators who may change when an account can be used.
+  rpc Schedule(HolderScheduleRequest) returns (Holder);
   // Enable is the other direction, and is a second method for the same reason
   // the first is one: what a role may do is what it names.
   rpc Enable(HolderEnableRequest) returns (Holder);
@@ -514,6 +518,8 @@ message HolderAddRequest {
   google.protobuf.Any data = 10;
   google.protobuf.Timestamp date_invalidated = 11;
   google.protobuf.Timestamp date_disabled = 12;
+  google.protobuf.Timestamp date_started = 26;
+  google.protobuf.Timestamp date_expired = 27;
   DirectoryStanding directory_standing = 20 [features.field_presence = IMPLICIT];
   string directory_subject = 17;
   string directory_address = 18;
@@ -571,6 +577,8 @@ message HolderSelect {
   bool data = 10;
   bool date_invalidated = 11;
   bool date_disabled = 12;
+  bool date_started = 26;
+  bool date_expired = 27;
   bool directory_standing = 20;
   bool directory_subject = 17;
   bool directory_address = 18;
@@ -623,6 +631,18 @@ message HolderPatchRequest {
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and date_disabled clears.
   bool date_disabled_null = 25;
+  google.protobuf.Timestamp date_started = 52;
+  // Clear date_started instead of writing it.
+  // It takes a field of its own because an unset value already means
+  // "leave it alone", so no value could have meant NULL. It wins
+  // outright: setting both this and date_started clears.
+  bool date_started_null = 53;
+  google.protobuf.Timestamp date_expired = 54;
+  // Clear date_expired instead of writing it.
+  // It takes a field of its own because an unset value already means
+  // "leave it alone", so no value could have meant NULL. It wins
+  // outright: setting both this and date_expired clears.
+  bool date_expired_null = 55;
   DirectoryStanding directory_standing = 40;
   string directory_subject = 34;
   // Clear directory_subject instead of writing it.
@@ -815,6 +835,17 @@ message HolderDisableRequest {
   google.protobuf.Timestamp date_updated = 13;
 }
 
+message HolderScheduleRequest {
+  HolderRef ref = 1;
+  google.protobuf.Timestamp date_updated = 13;
+
+  // Supply at least one bound, or clear both explicitly. An omitted
+  // bound in a replacement leaves that side of the period open.
+  google.protobuf.Timestamp date_started = 26;
+  google.protobuf.Timestamp date_expired = 27;
+  bool clear = 2 [features.field_presence = IMPLICIT];
+}
+
 message HolderEnableRequest {
   HolderRef ref = 1;
 
@@ -919,6 +950,11 @@ message HolderReachesRequest {
 }
 
 message HolderReachesResponse {
+  // Cached permissions stop at the account boundary, including a denial
+  // cached before the start. The key used to ask has its own lifetime.
+  google.protobuf.Timestamp date_started = 26;
+  google.protobuf.Timestamp date_expired = 27;
+
   // Each of these is of the roles of the app asked about, and of no other's.
   //
   // The patterns, as the roles wrote them, in the shape `frame.Covers` reads

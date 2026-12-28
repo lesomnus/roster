@@ -1376,6 +1376,60 @@ record has each verification that answered somebody, under their tenant, naming
 the station and the badge; [apps.md](../apps.md) § *A station that reads badges*
 is the app's side of it.
 
+## Scheduling holder access
+
+A temporary account can have either bound or both. Access starts **at**
+`date_started` and ends **at** `date_expired`, so the start is included and
+the end excluded. Without bounds a holder has the same access as before.
+Use RFC 3339 timestamps. Roster stores them in UTC to the microsecond and
+refuses an end that is no later than the start at that precision. Both
+timestamps must fit in signed Unix nanoseconds on either database, so
+the same window survives a move between backends.
+
+```sh
+roster --as admin holder add @newco/guest \
+  '{"date_started":"2027-01-01T00:00:00Z","date_expired":"2027-07-01T00:00:00Z"}'
+roster --as admin holder window @newco/guest
+```
+
+`holder window` prints one JSON object with the holder's `id`, `state`,
+`date_started`, `date_expired`, `date_disabled` and exact `date_updated`.
+A missing bound reads as `null`. The holder is `scheduled` before the
+start, `active` within the window and `expired` from the end onward.
+A suspension takes precedence and shows `disabled` with both bounds
+still visible. The same commands under `roster control holder` manage
+the deployment's own accounts.
+
+**Each replacement covers both bounds.** To extend or shorten the
+window, include the start again to keep it. Omitting one bound removes
+it. To remove both, send `clear` alone beside the version. Read the window
+before each change and replace the sample `date_updated` below with the
+one you read. If another write intervenes, the server answers `Aborted`.
+Read the new window before deciding whether to retry.
+
+```sh
+roster --as admin holder schedule @newco/guest \
+  '{"date_updated":"2026-12-01T12:30:00.123456Z","date_started":"2027-01-01T00:00:00Z","date_expired":"2027-10-01T00:00:00Z"}'
+roster --as admin holder window @newco/guest
+roster --as admin holder schedule @newco/guest \
+  '{"date_updated":"2026-12-02T15:30:00.654321Z","clear":true}'
+```
+
+Over the wire, grant `/roster.HolderService/Get` to inspect the window
+and `/roster.HolderService/Schedule` to change it. Permission to edit a
+profile alone cannot change the window. Ordinary tenant changes must
+leave an active administrator without a scheduled end. Each successful
+replacement goes on the trail.
+
+Changing the window leaves a manual or SCIM suspension in place.
+Lifting a suspension preserves the window. Expiry keeps the holder,
+linked identities and audit history. Reopening an expired window requires
+a fresh sign-in and fresh API keys. Moving the start into the future on
+an active holder also ends their existing credentials. Extending a
+still-active period before its deadline preserves existing credentials
+within their own lifetimes. See [what happens at the boundary](../operating.md#holder-access-periods)
+for active streams, caches, and tokens issued by another system.
+
 ## Stopping one
 
 ```sh
@@ -1397,8 +1451,8 @@ nothing: `ApiKeyService/Renounce`, which any key of a tenant's may call whatever
 its list names, ends the key the call was made with as `Erase` does --
 `roster sign-out` (§ *Signing a terminal out*).
 
-For a person rather than a key, there are three acts — separate because a role
-is a list of methods, and what you can grant is exactly what you can name:
+Alongside [the access window](#scheduling-holder-access), a role can grant
+each of these actions separately.
 
 | | |
 | --- | --- |
@@ -1416,11 +1470,11 @@ So is a sign-in begun before it and waiting for its second factor. A link that
 confirms an address is not, since it signs nobody in; what stops that one is
 what stops every link -- the person suspended or erased, or their tenant closed.
 
-**`Enable` brings back what `Disable` stopped, as it was.** A suspension refuses
-a session and ends none: one still inside its life when the person is enabled
-answers again, on whichever browser holds its cookie. So an account stopped
-because somebody else was in it is `Invalidate`d before it is enabled, or the
-session that was the reason comes back with the person.
+**`Enable` lifts the suspension.** A suspension alone leaves sessions intact.
+If the holder's window is open and the session is still valid, the same
+cookie works again once the holder is enabled. If somebody else had access
+to the account, use `Invalidate` before enabling it so that session stays
+closed.
 
 **`roster restore` does not bring them back.** Somebody erased cannot be
 `Invalidate`d first -- no verb reads them -- so a restore does it itself: it

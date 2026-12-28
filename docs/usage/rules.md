@@ -81,7 +81,7 @@ roster itself failing, and is not mended by changing the request.
 `TestTheManualsTableOfFailuresIsWhatIsAnswered` sends each failure a test can
 make to a verb of five or six services, over gRPC and through the transcoder,
 and holds the code and the status to this table's, reading the rows from this
-page. `TestAVersionThatMovedIsAbortedInOneSentence` asks each of the eighteen
+page. `TestAVersionThatMovedIsAbortedInOneSentence` asks each of the nineteen
 verbs that take a version with one that has moved, and holds each to the same
 code, status and sentence. `TestADeploymentNotSetUpForSomethingIsUnimplemented`
 asks the verbs that answered a deployment not set up `FailedPrecondition`.
@@ -262,7 +262,7 @@ person (`server/core/escalate.go`, `mayReach`).
 | | written in | held to it by |
 | --- | --- | --- |
 | A tenant is made with somebody who administers it, whole or not at all: a refusal or a failure part way leaves nothing, and the alias free -- at the data plane, at `admin.addr`, at the box, and for a tenant a file declares | `server/core/tenant.go`, `cmd/admin.go` | `TestATenantIsMadeWithSomebodyWhoCanAdministerIt` · `TestATenantMadeAtTheOperatorsPortIsWholeOrNotThere` · `TestAFilesTenantIsWholeOrNotThere` |
-| No write leaves a tenant with nobody administering it -- narrowing, erasing, unbinding, suspending, whichever way | `server/core/administered.go` | `TestATenantKeepsSomebodyAdministeringIt` · `TestEveryWriteThatEndsTheLastAdministrationIsRefused` · `TestAnAdministratorThroughAGroupCounts` · `TestTwoNarrowingsCannotBothTakeTheLast` |
+| Ordinary tenant changes must leave an active administrator without a scheduled end. A future start or any end disqualifies a holder from this count | `server/core/administered.go` · `cmd/policy.go` | `TestATenantKeepsSomebodyAdministeringIt` · `TestEveryWriteThatEndsTheLastAdministrationIsRefused` · `TestAnAdministratorThroughAGroupCounts` · `TestTwoNarrowingsCannotBothTakeTheLast` |
 | And administering it is holding `/roster.*/*` at roster: a role of an app's naming it administers nothing | `cmd/policy.go` | `TestTheRulesThatProtectATenantReadRostersRoles` |
 | Leaving is signed out everywhere and erased, both or neither: the last administrator who asks to leave is refused, and stays signed in | `server/me/me.go` | `TestTheLastAdministratorWhoAsksToLeaveStaysSignedIn` |
 | Nor the deployment with nobody operating it, by a key | `server/core/administered.go` | `TestAKeyOfTheDeploymentsIsNotTheDeployment` |
@@ -508,6 +508,8 @@ how many requests are worked on at once is `scim.concurrency`.
 | A group erased is shown to no client: an exposure of it is `NotFound`, *Group not found*, at every port, as a read of it is | `server/core/group.go` | `TestAGroupThatIsGoneIsNotExposed` |
 | A site is erased when nothing is in it | `server/core/tenantwide.go` | `TestASiteIsErasedWhenNothingIsInIt` |
 | And when two act at once: of an erase and a team, a role, a group or a binding put in the site in the same moment, one is refused; and what is in a customer's site is counted at the operators' port too | `server/core/tenantwide.go` | `TestASiteIsErasedWithNothingInItByTwoCallersAtOnce` · `TestAnOperatorErasesASiteWhenNothingIsInItToo` |
+| A [holder's window](ways-in.md#scheduling-holder-access) includes its start and excludes its end. `Add` and `Schedule` require a valid range at UTC microsecond precision. `Schedule` replaces both bounds under the version read, records the change and preserves any suspension | `server/core/schedule.go` · `rstr/window.go` | `TestHeldChecksTheScheduleOnEveryUse` · `TestTheHoldersWindowAndSuspensionAreIndependent` · `TestHolderWindowAndSchedule` |
+| Roster checks the window on sign-in and use, even if no cleanup runs. Reopening after expiry leaves old sessions, delegations and keys unusable | `cmd/auth.go` · `server/core/schedule.go` | `TestClosingAHoldersWindowEndsIssuedAccessAndRefusesSignIn` · `TestTheHoldersWindowBoundsIntrospectionAndStreams` |
 | Somebody suspended, somebody erased, a tenant closed: no credential of theirs works, and a stream they left open ends | `cmd/auth.go` | `TestASuspendedHolderReachesNothing` · `TestAnErasedHolderIsStoppedAtTheWire` · `TestAClosedTenantLetsNobodyIn` · `TestAStreamLeftOpenIsAskedAgainWhoOpenedIt` |
 | And a server that could not ask is not somebody stopped: a stream is ended only where asking again says its caller is not who they were, may not call this, or may not see it (`Unauthenticated`, `PermissionDenied`, `NotFound`). A store that does not answer one asking leaves the stream open, and it is asked again next time | `cmd/askedagain.go` | `TestAStoreThatDoesNotAnswerOnceEndsNoStream` |
 | And asking again is not use: a session whose only activity is an open stream ends at its idle deadline, and the stream is cut then, as its handshake said; a call is use, and moves the deadline as it did. A key, a delegation and a certificate are asked again as a call asks them | `cmd/serve.go` · `cmd/admin.go` | `TestAskingAnOpenStreamAgainIsNotUseOfItsSession` |

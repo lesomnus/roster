@@ -61,13 +61,14 @@ func (s *scripted) Watch(_ *rstr.SyncWatchRequest, out grpc.ServerStreamingServe
 // whatever `may` holds, and a count of the askings.
 type reaching struct {
 	rstr.UnimplementedHolderServiceServer
-	asked atomic.Int32
-	may   []string
+	asked            atomic.Int32
+	may              []string
+	started, expired *timestamppb.Timestamp
 }
 
 func (r *reaching) Reaches(_ context.Context, req *rstr.HolderReachesRequest) (*rstr.HolderReachesResponse, error) {
 	r.asked.Add(1)
-	return rstr.HolderReachesResponse_builder{Everywhere: r.may}.Build(), nil
+	return rstr.HolderReachesResponse_builder{Everywhere: r.may, DateStarted: r.started, DateExpired: r.expired}.Build(), nil
 }
 
 // newScripted serves a [scripted] roster on a listener in memory, and dials it.
@@ -183,4 +184,31 @@ func (l *logs) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.b.String()
+}
+
+// A denial from before the start must not last beyond it, and a grant must
+// stop at the end, even while cached and without an event.
+func TestCachedGrantsStopAtTheAccountDeadline(t *testing.T) {
+	x := require.New(t)
+	start := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(time.Second)
+	r := &reaching{may: []string{get}, started: timestamppb.New(start), expired: timestamppb.New(end)}
+	_, conn := newScripted(t, r)
+	c := &clock{now: start.Add(-time.Microsecond)}
+	h := holders(t, reach.Config{Conn: conn, As: func(ctx context.Context) (context.Context, error) { return ctx, nil }, Now: c.Now})
+	who := pdid.New(pdid.Domain(2))
+	ctx := t.Context()
+	x.ErrorIs(h.May(ctx, who, get), reach.ErrDenied)
+	x.Equal(int32(1), r.asked.Load())
+	c.now = start
+	x.NoError(h.May(ctx, who, get))
+	x.Equal(int32(2), r.asked.Load(), "ask again for grants at the start")
+	c.now = end.Add(-time.Microsecond)
+	x.NoError(h.May(ctx, who, get))
+	c.now = end
+	x.ErrorIs(h.May(ctx, who, get), reach.ErrDenied)
+	got, err := h.Reach(ctx, who)
+	x.NoError(err)
+	x.Empty(got.Everywhere)
+	x.Equal(int32(2), r.asked.Load(), "a known cutoff works even if roster is unavailable")
 }

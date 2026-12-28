@@ -102,6 +102,13 @@ import (
 // written down is tried until Hydra takes it or this process stops, and a
 // sign-in of the same person waits for it ([signOuts.settle]).
 //
+// A scheduled end needs no further write. The same worker waits for
+// deadlines learned from a change or a successful Me.Get. Its record
+// is local to this process. A restart can lose a pending deadline and a
+// disconnected watcher can miss a shortening or extension. Every new
+// consent still checks the window directly. Clients refreshing without
+// another consent need a finite issuer lifetime as well.
+//
 // # A stream roster refuses
 //
 // A deployment with no broker cannot serve this at all, and a key whose list
@@ -319,6 +326,9 @@ func (a *App) stream(ctx context.Context, at string, served func()) error {
 			continue
 		}
 
+		changed := v.GetReason() == rstr.SyncReason_SYNC_REASON_WINDOW || v.GetDateStarted() != nil
+		a.outs.schedule(who, instant(v.GetDateUpdated()), instant(v.GetDateExpired()), changed)
+
 		// Their tenant closing is the fourth way, and is heard on each of its
 		// people for exactly this: a subject is what Hydra forgets.
 		at := latest(v.GetDateInvalidated().AsTime(), v.GetDateDisabled().AsTime(), v.GetDateErased().AsTime(), v.GetDateClosed().AsTime())
@@ -364,6 +374,11 @@ type signOuts struct {
 	// and a time each, which for a hundred thousand people heard of is a few
 	// megabytes.
 	seen map[pdid.Id]time.Time
+
+	// The worker wakes at the earliest scheduled end as well as for
+	// sign-outs that have already happened. See schedule.
+	windows  map[pdid.Id]deadline
+	firstEnd time.Time
 
 	// owed is whom Hydra is still to be told to forget, by subject -- which is
 	// what Hydra is told, and what a login is accepted as.
@@ -415,10 +430,11 @@ const settleWaits = 5 * time.Second
 
 func newSignOuts(started time.Time) *signOuts {
 	return &signOuts{
-		since: started.Add(-watchGrace),
-		seen:  map[pdid.Id]time.Time{},
-		owed:  map[string]*owing{},
-		woken: make(chan struct{}, 1),
+		since:   started.Add(-watchGrace),
+		seen:    map[pdid.Id]time.Time{},
+		windows: map[pdid.Id]deadline{},
+		owed:    map[string]*owing{},
+		woken:   make(chan struct{}, 1),
 	}
 }
 
@@ -428,6 +444,10 @@ func (o *signOuts) hear(who pdid.Id, at time.Time) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 
+	o.hearLocked(who, at)
+}
+
+func (o *signOuts) hearLocked(who pdid.Id, at time.Time) {
 	was, heard := o.seen[who]
 	if heard && !at.After(was) {
 		// What was heard already, said again: every event about somebody
@@ -465,6 +485,10 @@ func (o *signOuts) hear(who pdid.Id, at time.Time) {
 		wait:    carryFirst,
 		done:    make(chan struct{}),
 	}
+	o.wake()
+}
+
+func (o *signOuts) wake() {
 	select {
 	case o.woken <- struct{}{}:
 	default:
@@ -516,10 +540,8 @@ func (o *signOuts) due(now time.Time) ([]owing, time.Duration) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 
-	var (
-		out  []owing
-		next time.Duration
-	)
+	next := o.expireLocked(now)
+	var out []owing
 	for _, v := range o.owed {
 		if in := v.due.Sub(now); in > 0 {
 			if next == 0 || in < next {
@@ -595,7 +617,7 @@ func (o *signOuts) answered(ctx context.Context, tried owing, err error) {
 }
 
 // settle waits until Hydra is owed nothing about a subject, and is what every
-// login passes before Hydra is told of it ([admin.settle]).
+// login passes before Hydra is told of it ([App.acceptLogin]).
 //
 // # Why a sign-in waits for a sign-out
 //

@@ -84,6 +84,8 @@ func Nominated(ctx context.Context, tenant app.Server, at string, borrower []byt
 			ActsAs: app.HolderSelect_builder{
 				Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
 				DateDisabled: z.Ptr(true),
+				DateStarted:  z.Ptr(true),
+				DateExpired:  z.Ptr(true),
 			}.Build(),
 		}.Build(),
 	}.Build())
@@ -320,7 +322,7 @@ func At(deployment app.Server, tenant app.Server) auth.Handler {
 
 			// The key's, so that a stream opened with it ends when it does, as
 			// one answered by [Store] would. Left out, a watch outlived the key.
-			DateExpired: k.Expires,
+			DateExpired: deadline(k.Expires, k.Holder, h),
 
 			// The key that was narrowed, which is the credential the call came
 			// with: the holder is who it is answered as, and not a row of it.

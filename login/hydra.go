@@ -42,16 +42,6 @@ type admin struct {
 	base   string
 	header http.Header
 	client *http.Client
-
-	// settle is told the subject of every login before Hydra is told of it,
-	// and answers when Hydra is owed no forgetting about them
-	// ([signOuts.settle]): a sign-in is told to Hydra after the sign-out it
-	// follows. Here, on the one call every accepted login passes, so that no
-	// door has to remember to ask.
-	//
-	// Nil is nothing to wait for, which is `roster login doctor`'s client: it
-	// accepts nobody.
-	settle func(ctx context.Context, subject string)
 }
 
 // adminTimeout is how long one call to Hydra's admin API may take, from the
@@ -178,11 +168,6 @@ func (a admin) login(ctx context.Context, challenge string) (*loginRequest, erro
 // not sent -- for a request answered from memory or on the word of a provider
 // that did not say it asked them now (`login/amr.go`).
 func (a admin) acceptLogin(ctx context.Context, challenge, subject string, remember time.Duration, proved []string) (string, error) {
-	// After the forgetting it follows, where there is one on its way.
-	if a.settle != nil {
-		a.settle(ctx, subject)
-	}
-
 	v := &redirect{}
 	body := acceptLogin{
 		Subject:     subject,

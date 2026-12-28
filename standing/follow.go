@@ -28,7 +28,8 @@ const (
 
 // Follow holds roster's sync stream open and hands `on` each account it speaks
 // of, with what roster says of it now: signed out everywhere, suspended,
-// erased, a directory closed, or none of them any more (roster's `SyncService`).
+// erased, a directory closed, or the account's schedule changed. The
+// passage of time alone sends no event (roster's `SyncService`).
 // It is how something already open ends when roster ends it, rather than at
 // the next time it is held to roster, and how an app hears an account leave.
 //
@@ -49,7 +50,7 @@ const (
 // go, and Follow returns once `on` has.
 //
 // An event about what somebody may call (`SYNC_REASON_REACH`) is passed by:
-// it is `reach`'s, and none of the four facts on it is news.
+// it is `reach`'s, and none of the facts on it is news.
 //
 // It returns once ctx is done, and not before.
 //
@@ -309,7 +310,7 @@ func (h *handing) run(ctx context.Context, on func(ctx context.Context, v Standi
 	}
 }
 
-// standingOf is a sync event as the four facts it carries. Its reason is left
+// standingOf is a sync event as the facts it carries. Its reason is left
 // behind: it is commentary on them, and best effort (`proto/app/sync.proto`).
 func standingOf(ev *rstr.SyncEvent) (Standing, error) {
 	h, err := pdid.From(ev.GetHolder())
@@ -323,6 +324,8 @@ func standingOf(ev *rstr.SyncEvent) (Standing, error) {
 		Tenant:      t,
 		Invalidated: at(ev.GetDateInvalidated()),
 		Disabled:    at(ev.GetDateDisabled()),
+		Started:     at(ev.GetDateStarted()),
+		Expired:     at(ev.GetDateExpired()),
 		Erased:      at(ev.GetDateErased()),
 		Closed:      at(ev.GetDateClosed()),
 	}, nil

@@ -40,6 +40,12 @@ func (e *Holder) Proto() *rstr.Holder {
 	if e.DateDisabled != nil {
 		x.SetDateDisabled(timestamppb.New(*e.DateDisabled))
 	}
+	if e.DateStarted != nil {
+		x.SetDateStarted(timestamppb.New(*e.DateStarted))
+	}
+	if e.DateExpired != nil {
+		x.SetDateExpired(timestamppb.New(*e.DateExpired))
+	}
 	x.SetDirectoryStanding(rstr.DirectoryStanding(e.DirectoryStanding))
 	if e.DirectorySubject != nil {
 		x.SetDirectorySubject(*e.DirectorySubject)

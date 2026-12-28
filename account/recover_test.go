@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/roster/account"
 	rstr "github.com/lesomnus/roster/rstr"
@@ -70,6 +71,11 @@ func TestARecoveryLinkGoesOutOnlyWhereItWouldWork(t *testing.T) {
 		Ref: rstr.HolderRef_builder{Id: dave}.Build(),
 	}.Build())
 	x.NoError(err)
+	finn := person("finn", "finn@fabrikam.com", true)
+	_, err = d.ungated.Holder().Patch(ctx, rstr.HolderPatchRequest_builder{
+		Ref: rstr.HolderRef_builder{Id: finn}.Build(), DateExpired: timestamppb.Now(), DateUpdatedForce: proto.Bool(true),
+	}.Build())
+	x.NoError(err)
 	erik := person("erik", "erik@fabrikam.com", true)
 	_, err = d.ungated.Holder().Erase(ctx, rstr.HolderRef_builder{Id: erik}.Build())
 	x.NoError(err)
@@ -85,6 +91,7 @@ func TestARecoveryLinkGoesOutOnlyWhereItWouldWork(t *testing.T) {
 		{"nobody's", "nobody@fabrikam.com", false},
 		{"somebody suspended", "dave@fabrikam.com", false},
 		{"somebody erased", "erik@fabrikam.com", false},
+		{"somebody whose access expired", "finn@fabrikam.com", false},
 	} {
 		x.Equal(c.works, works(c.address), "roster does not answer %q as this test says", c.state)
 

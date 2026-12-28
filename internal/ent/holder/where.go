@@ -96,6 +96,16 @@ func DateDisabled(v time.Time) predicate.Holder {
 	return predicate.Holder(sql.FieldEQ(FieldDateDisabled, v))
 }
 
+// DateStarted applies equality check predicate on the "date_started" field. It's identical to DateStartedEQ.
+func DateStarted(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldEQ(FieldDateStarted, v))
+}
+
+// DateExpired applies equality check predicate on the "date_expired" field. It's identical to DateExpiredEQ.
+func DateExpired(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldEQ(FieldDateExpired, v))
+}
+
 // DirectoryStanding applies equality check predicate on the "directory_standing" field. It's identical to DirectoryStandingEQ.
 func DirectoryStanding(v int32) predicate.Holder {
 	return predicate.Holder(sql.FieldEQ(FieldDirectoryStanding, v))
@@ -584,6 +594,106 @@ func DateDisabledIsNil() predicate.Holder {
 // DateDisabledNotNil applies the NotNil predicate on the "date_disabled" field.
 func DateDisabledNotNil() predicate.Holder {
 	return predicate.Holder(sql.FieldNotNull(FieldDateDisabled))
+}
+
+// DateStartedEQ applies the EQ predicate on the "date_started" field.
+func DateStartedEQ(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldEQ(FieldDateStarted, v))
+}
+
+// DateStartedNEQ applies the NEQ predicate on the "date_started" field.
+func DateStartedNEQ(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldNEQ(FieldDateStarted, v))
+}
+
+// DateStartedIn applies the In predicate on the "date_started" field.
+func DateStartedIn(vs ...time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldIn(FieldDateStarted, vs...))
+}
+
+// DateStartedNotIn applies the NotIn predicate on the "date_started" field.
+func DateStartedNotIn(vs ...time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldNotIn(FieldDateStarted, vs...))
+}
+
+// DateStartedGT applies the GT predicate on the "date_started" field.
+func DateStartedGT(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldGT(FieldDateStarted, v))
+}
+
+// DateStartedGTE applies the GTE predicate on the "date_started" field.
+func DateStartedGTE(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldGTE(FieldDateStarted, v))
+}
+
+// DateStartedLT applies the LT predicate on the "date_started" field.
+func DateStartedLT(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldLT(FieldDateStarted, v))
+}
+
+// DateStartedLTE applies the LTE predicate on the "date_started" field.
+func DateStartedLTE(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldLTE(FieldDateStarted, v))
+}
+
+// DateStartedIsNil applies the IsNil predicate on the "date_started" field.
+func DateStartedIsNil() predicate.Holder {
+	return predicate.Holder(sql.FieldIsNull(FieldDateStarted))
+}
+
+// DateStartedNotNil applies the NotNil predicate on the "date_started" field.
+func DateStartedNotNil() predicate.Holder {
+	return predicate.Holder(sql.FieldNotNull(FieldDateStarted))
+}
+
+// DateExpiredEQ applies the EQ predicate on the "date_expired" field.
+func DateExpiredEQ(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldEQ(FieldDateExpired, v))
+}
+
+// DateExpiredNEQ applies the NEQ predicate on the "date_expired" field.
+func DateExpiredNEQ(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldNEQ(FieldDateExpired, v))
+}
+
+// DateExpiredIn applies the In predicate on the "date_expired" field.
+func DateExpiredIn(vs ...time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldIn(FieldDateExpired, vs...))
+}
+
+// DateExpiredNotIn applies the NotIn predicate on the "date_expired" field.
+func DateExpiredNotIn(vs ...time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldNotIn(FieldDateExpired, vs...))
+}
+
+// DateExpiredGT applies the GT predicate on the "date_expired" field.
+func DateExpiredGT(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldGT(FieldDateExpired, v))
+}
+
+// DateExpiredGTE applies the GTE predicate on the "date_expired" field.
+func DateExpiredGTE(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldGTE(FieldDateExpired, v))
+}
+
+// DateExpiredLT applies the LT predicate on the "date_expired" field.
+func DateExpiredLT(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldLT(FieldDateExpired, v))
+}
+
+// DateExpiredLTE applies the LTE predicate on the "date_expired" field.
+func DateExpiredLTE(v time.Time) predicate.Holder {
+	return predicate.Holder(sql.FieldLTE(FieldDateExpired, v))
+}
+
+// DateExpiredIsNil applies the IsNil predicate on the "date_expired" field.
+func DateExpiredIsNil() predicate.Holder {
+	return predicate.Holder(sql.FieldIsNull(FieldDateExpired))
+}
+
+// DateExpiredNotNil applies the NotNil predicate on the "date_expired" field.
+func DateExpiredNotNil() predicate.Holder {
+	return predicate.Holder(sql.FieldNotNull(FieldDateExpired))
 }
 
 // DirectoryStandingEQ applies the EQ predicate on the "directory_standing" field.

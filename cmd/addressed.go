@@ -67,6 +67,7 @@ func Addressed(db *ent.Client) front.Addressed {
 		// The joins are a predicate's, so that ent reads the rows it knows
 		// the columns of; they narrow, and add no row, since each address
 		// has one holder and each holder one tenant.
+		now := time.Now()
 		joined := predicate.Email(func(s *sql.Selector) {
 			h := sql.Table(holder.Table)
 			t := sql.Table(tenant.Table)
@@ -75,6 +76,8 @@ func Addressed(db *ent.Client) front.Addressed {
 			s.Where(sql.And(
 				sql.IsNull(h.C(holder.FieldDateErased)),
 				sql.IsNull(h.C(holder.FieldDateDisabled)),
+				sql.Or(sql.IsNull(h.C(holder.FieldDateStarted)), sql.LTE(h.C(holder.FieldDateStarted), now)),
+				sql.Or(sql.IsNull(h.C(holder.FieldDateExpired)), sql.GT(h.C(holder.FieldDateExpired), now)),
 				sql.IsNull(t.C(tenant.FieldDateClosed)),
 				sql.Not(labelled(h.C(holder.FieldLabels), app.LabelApp)),
 				sql.Not(labelled(h.C(holder.FieldLabels), app.LabelDeclared)),

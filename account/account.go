@@ -1371,6 +1371,10 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 				"an administrator of your organisation has to say which account is theirs", http.StatusForbidden)
 			return
 		}
+		if errors.Is(err, arrives.ErrOutsideWindow) {
+			http.Error(w, "this account is not available for sign-in", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, arrives.ErrErased) {
 			// Somebody erased, whose account at the provider and whose proved
 			// address are theirs until they are forgotten: a refusal too, and
@@ -1793,6 +1797,8 @@ func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 				DateVerified: proto.Bool(true),
 				Holder: rstr.HolderSelect_builder{
 					DateDisabled: proto.Bool(true),
+					DateStarted:  proto.Bool(true),
+					DateExpired:  proto.Bool(true),
 					Tenant:       rstr.TenantSelect_builder{Config: proto.Bool(true), DateClosed: proto.Bool(true)}.Build(),
 				}.Build(),
 			}.Build(),
@@ -1838,7 +1844,8 @@ func (a *App) recover(w http.ResponseWriter, r *http.Request) {
 //     an unproved row names nobody (#42);
 //   - `Link`: the tenant offers passwords, through the same predicate
 //     `vouch.Offers` asks (`rstr.Tenant.OffersPassword`), since a recovery
-//     ends in one; the holder is not suspended; the tenant is not closed.
+//     ends in one. The holder must be within their access period, free
+//     of suspension and in an open tenant.
 //
 // What spending a link refuses of its holder -- erased, suspended, a tenant
 // closed (`vouch.row`) -- is in that list too, so a link this says would work
@@ -1870,6 +1877,7 @@ func redeemable(row *rstr.Email) bool {
 		h.GetTenant() == nil,
 		!h.GetTenant().OffersPassword(),
 		h.GetDateDisabled() != nil,
+		!h.InWindow(time.Now()),
 		h.GetTenant().GetDateClosed() != nil:
 		return false
 	}

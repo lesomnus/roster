@@ -31,6 +31,8 @@ type Mutation struct {
 	data                  **anypb.Any
 	date_invalidated      *time.Time
 	date_disabled         *time.Time
+	date_started          *time.Time
+	date_expired          *time.Time
 	directory_standing    *int32
 	adddirectory_standing *int32
 	directory_subject     *string
@@ -392,6 +394,78 @@ func (m *Mutation) ResetDateDisabled() {
 	delete(m.exprs, FieldDateDisabled)
 }
 
+// SetDateStarted sets the "date_started" field.
+func (m *Mutation) SetDateStarted(t time.Time) {
+	m.date_started = &t
+	delete(m.clearedFields, FieldDateStarted)
+	delete(m.exprs, FieldDateStarted)
+}
+
+// DateStarted returns the value of the "date_started" field in the mutation.
+func (m *Mutation) DateStarted() (r time.Time, exists bool) {
+	v := m.date_started
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDateStarted clears the value of the "date_started" field.
+func (m *Mutation) ClearDateStarted() {
+	m.date_started = nil
+	delete(m.exprs, FieldDateStarted)
+	m.clearedFields[FieldDateStarted] = struct{}{}
+}
+
+// DateStartedCleared returns if the "date_started" field was cleared in this mutation.
+func (m *Mutation) DateStartedCleared() bool {
+	_, ok := m.clearedFields[FieldDateStarted]
+	return ok
+}
+
+// ResetDateStarted resets all changes to the "date_started" field.
+func (m *Mutation) ResetDateStarted() {
+	m.date_started = nil
+	delete(m.clearedFields, FieldDateStarted)
+	delete(m.exprs, FieldDateStarted)
+}
+
+// SetDateExpired sets the "date_expired" field.
+func (m *Mutation) SetDateExpired(t time.Time) {
+	m.date_expired = &t
+	delete(m.clearedFields, FieldDateExpired)
+	delete(m.exprs, FieldDateExpired)
+}
+
+// DateExpired returns the value of the "date_expired" field in the mutation.
+func (m *Mutation) DateExpired() (r time.Time, exists bool) {
+	v := m.date_expired
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDateExpired clears the value of the "date_expired" field.
+func (m *Mutation) ClearDateExpired() {
+	m.date_expired = nil
+	delete(m.exprs, FieldDateExpired)
+	m.clearedFields[FieldDateExpired] = struct{}{}
+}
+
+// DateExpiredCleared returns if the "date_expired" field was cleared in this mutation.
+func (m *Mutation) DateExpiredCleared() bool {
+	_, ok := m.clearedFields[FieldDateExpired]
+	return ok
+}
+
+// ResetDateExpired resets all changes to the "date_expired" field.
+func (m *Mutation) ResetDateExpired() {
+	m.date_expired = nil
+	delete(m.clearedFields, FieldDateExpired)
+	delete(m.exprs, FieldDateExpired)
+}
+
 // SetDirectoryStanding sets the "directory_standing" field.
 func (m *Mutation) SetDirectoryStanding(i int32) {
 	m.directory_standing = &i
@@ -693,7 +767,7 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 18)
+	fields := make([]string, 0, 20)
 	if m.alias != nil || m.exprs[FieldAlias] != nil {
 		fields = append(fields, FieldAlias)
 	}
@@ -726,6 +800,12 @@ func (m *Mutation) Fields() []string {
 	}
 	if m.date_disabled != nil || m.exprs[FieldDateDisabled] != nil {
 		fields = append(fields, FieldDateDisabled)
+	}
+	if m.date_started != nil || m.exprs[FieldDateStarted] != nil {
+		fields = append(fields, FieldDateStarted)
+	}
+	if m.date_expired != nil || m.exprs[FieldDateExpired] != nil {
+		fields = append(fields, FieldDateExpired)
 	}
 	if m.directory_standing != nil || m.exprs[FieldDirectoryStanding] != nil {
 		fields = append(fields, FieldDirectoryStanding)
@@ -784,6 +864,10 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return m.DateInvalidated()
 	case FieldDateDisabled:
 		return m.DateDisabled()
+	case FieldDateStarted:
+		return m.DateStarted()
+	case FieldDateExpired:
+		return m.DateExpired()
 	case FieldDirectoryStanding:
 		return m.DirectoryStanding()
 	case FieldDirectorySubject:
@@ -927,6 +1011,26 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDateDisabled(v)
 		return nil
+	case FieldDateStarted:
+		v, ok := value.(time.Time)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDateStarted(v)
+		return nil
+	case FieldDateExpired:
+		v, ok := value.(time.Time)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDateExpired(v)
+		return nil
 	case FieldDirectoryStanding:
 		v, ok := value.(int32)
 		if !ok {
@@ -1041,6 +1145,10 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 		m.ResetDateInvalidated()
 	case FieldDateDisabled:
 		m.ResetDateDisabled()
+	case FieldDateStarted:
+		m.ResetDateStarted()
+	case FieldDateExpired:
+		m.ResetDateExpired()
 	case FieldDirectoryStanding:
 		m.ResetDirectoryStanding()
 	case FieldDirectorySubject:
@@ -1105,6 +1213,12 @@ func (m *Mutation) ExprFields() []string {
 	}
 	if _, ok := m.exprs[FieldDateDisabled]; ok {
 		fields = append(fields, FieldDateDisabled)
+	}
+	if _, ok := m.exprs[FieldDateStarted]; ok {
+		fields = append(fields, FieldDateStarted)
+	}
+	if _, ok := m.exprs[FieldDateExpired]; ok {
+		fields = append(fields, FieldDateExpired)
 	}
 	if _, ok := m.exprs[FieldDirectoryStanding]; ok {
 		fields = append(fields, FieldDirectoryStanding)
@@ -1189,6 +1303,12 @@ func (m *Mutation) ClearedFields() []string {
 	if m.FieldCleared(FieldDateDisabled) {
 		fields = append(fields, FieldDateDisabled)
 	}
+	if m.FieldCleared(FieldDateStarted) {
+		fields = append(fields, FieldDateStarted)
+	}
+	if m.FieldCleared(FieldDateExpired) {
+		fields = append(fields, FieldDateExpired)
+	}
 	if m.FieldCleared(FieldDirectorySubject) {
 		fields = append(fields, FieldDirectorySubject)
 	}
@@ -1238,6 +1358,12 @@ func (m *Mutation) ClearField(name string) error {
 		return nil
 	case FieldDateDisabled:
 		m.ClearDateDisabled()
+		return nil
+	case FieldDateStarted:
+		m.ClearDateStarted()
+		return nil
+	case FieldDateExpired:
+		m.ClearDateExpired()
 		return nil
 	case FieldDirectorySubject:
 		m.ClearDirectorySubject()
@@ -1294,6 +1420,12 @@ func (m *Mutation) ResetField(name string) error {
 		return nil
 	case FieldDateDisabled:
 		m.ResetDateDisabled()
+		return nil
+	case FieldDateStarted:
+		m.ResetDateStarted()
+		return nil
+	case FieldDateExpired:
+		m.ResetDateExpired()
 		return nil
 	case FieldDirectoryStanding:
 		m.ResetDirectoryStanding()

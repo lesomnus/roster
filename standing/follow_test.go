@@ -175,9 +175,10 @@ func TestAnEventAboutNobodyIsPassedBy(t *testing.T) {
 // the test says so, and good otherwise.
 type standings struct {
 	rstr.UnimplementedHolderServiceServer
-	mu        sync.Mutex
-	suspended map[pdid.Id]time.Time
-	asked     map[pdid.Id]int
+	mu               sync.Mutex
+	suspended        map[pdid.Id]time.Time
+	asked            map[pdid.Id]int
+	started, expired *timestamppb.Timestamp
 }
 
 func newStandings() *standings {
@@ -200,6 +201,12 @@ func (s *standings) Get(_ context.Context, req *rstr.HolderGetRequest) (*rstr.Ho
 	defer s.mu.Unlock()
 	s.asked[k]++
 	v := &rstr.Holder{}
+	if req.GetSelect().GetDateStarted() {
+		v.SetDateStarted(s.started)
+	}
+	if req.GetSelect().GetDateExpired() {
+		v.SetDateExpired(s.expired)
+	}
 	if at, ok := s.suspended[k]; ok {
 		v.SetDateDisabled(timestamppb.New(at))
 	}
@@ -414,4 +421,36 @@ func (l *logs) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.b.String()
+}
+
+// No write or event arrives at either boundary. Both fit inside one cache
+// lifetime, and the time of issue is distinct from the time of use.
+func TestHeldChecksTheScheduleOnEveryUse(t *testing.T) {
+	x := require.New(t)
+	start := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(time.Second)
+	s := newStandings()
+	s.started, s.expired = timestamppb.New(start), timestamppb.New(end)
+	_, conn := newScripted(t, func(g grpc.ServiceRegistrar) { rstr.RegisterHolderServiceServer(g, s) })
+	c := &clock{now: start.Add(-time.Microsecond)}
+	a := accounts(t, standing.Config{Conn: conn, As: func(ctx context.Context) (context.Context, error) { return ctx, nil }, Now: c.Now})
+	who := pdid.New(pdid.Domain(2))
+	ctx := t.Context()
+	x.ErrorIs(a.Held(ctx, who, start), standing.ErrRefused)
+	c.now = start
+	x.NoError(a.Held(ctx, who, start))
+	c.now = end.Add(-time.Microsecond)
+	x.NoError(a.Held(ctx, who, start))
+	c.now = end
+	x.ErrorIs(a.Held(ctx, who, start), standing.ErrRefused)
+	x.Equal(1, s.askedOf(who))
+
+	// The request starts inside the period and gets its answer at the
+	// cutoff. The instant used to age the cache would still let it through.
+	c.now = start
+	late := accounts(t, standing.Config{Conn: conn, Now: c.Now, As: func(ctx context.Context) (context.Context, error) {
+		c.now = end
+		return ctx, nil
+	}})
+	x.ErrorIs(late.Held(ctx, who, start), standing.ErrRefused)
 }

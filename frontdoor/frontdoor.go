@@ -973,7 +973,15 @@ func proving(token string, proved []string) map[string]string {
 // The exchange, the state parameter, and which tenant the browser arrived in.
 // This takes the claim and nothing about the browser's journey to it.
 func (d *Door) Accept(ctx context.Context, w http.ResponseWriter, c Claim) error {
-	_, err := d.accept(ctx, w, c, "")
+	return d.AcceptChecked(ctx, w, c, nil)
+}
+
+// AcceptChecked is [Door.Accept] with one last check as the person being
+// signed in. The callback receives the acting context for their new
+// delegation. The browser still holds the previous session, if any.
+// A refusal leaves the browser untouched and ends the unused delegation.
+func (d *Door) AcceptChecked(ctx context.Context, w http.ResponseWriter, c Claim, check func(context.Context) error) error {
+	_, err := d.accept(ctx, w, c, "", check)
 
 	return err
 }
@@ -1015,7 +1023,7 @@ func (d *Door) HandOn(ctx context.Context, w http.ResponseWriter, c Claim, at st
 		return "", ErrNotSignedIn
 	}
 
-	res, err := d.accept(ctx, w, c, at)
+	res, err := d.accept(ctx, w, c, at, nil)
 	if err != nil {
 		return "", err
 	}
@@ -1026,9 +1034,9 @@ func (d *Door) HandOn(ctx context.Context, w http.ResponseWriter, c Claim, at st
 	return res.GetLink(), nil
 }
 
-// accept is the two above: the claim to roster, and the session that holds
-// what roster answered.
-func (d *Door) accept(ctx context.Context, w http.ResponseWriter, c Claim, at string) (*rstr.VouchDelegateResponse, error) {
+// accept exchanges a verified claim for a delegation and issues the cookie
+// once every check on that delegation has passed.
+func (d *Door) accept(ctx context.Context, w http.ResponseWriter, c Claim, at string, check func(context.Context) error) (*rstr.VouchDelegateResponse, error) {
 	if c.Provider == "" || c.Subject == "" {
 		return nil, ErrNotSignedIn
 	}
@@ -1060,6 +1068,19 @@ func (d *Door) accept(ctx context.Context, w http.ResponseWriter, c Claim, at st
 	who, err := pdid.From(res.GetVerified().GetHolder())
 	if err != nil {
 		return nil, err
+	}
+
+	if check != nil {
+		if res.GetToken() == "" {
+			return nil, ErrNotSignedIn
+		}
+		as := metadata.AppendToOutgoingContext(ctx, rstr.HeaderActing, res.GetToken())
+		if err := check(as); err != nil {
+			if _, revokeErr := d.c.Delegation.Revoke(ctx, rstr.DelegationRevokeRequest_builder{Token: res.GetToken()}.Build()); revokeErr != nil {
+				slog.WarnContext(ctx, "frontdoor: could not revoke an unused delegation", "holder", who, "tenant", id, "err", revokeErr)
+			}
+			return nil, err
+		}
 	}
 
 	_, cookie, err := d.c.Sessions.Mint(ctx, authsession.Session{

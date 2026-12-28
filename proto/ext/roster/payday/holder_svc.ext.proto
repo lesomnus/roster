@@ -95,6 +95,11 @@ service HolderService {
   // deployment can grant one without granting the other.
   rpc Disable(HolderDisableRequest) returns (Holder);
 
+  // Replace the period of access independently of suspension. Like
+  // Realias this requires the version read by the caller. Grant it to
+  // administrators who may change when an account can be used.
+  rpc Schedule(HolderScheduleRequest) returns (Holder);
+
   // Enable is the other direction, and is a second method for the same reason
   // the first is one: what a role may do is what it names.
   rpc Enable(HolderEnableRequest) returns (Holder);
@@ -833,6 +838,11 @@ message HolderReachesRequest {
 }
 
 message HolderReachesResponse {
+  // Cached permissions stop at the account boundary, including a denial
+  // cached before the start. The key used to ask has its own lifetime.
+  google.protobuf.Timestamp date_started = 26;
+  google.protobuf.Timestamp date_expired = 27;
+
   // Each of these is of the roles of the app asked about, and of no other's.
   //
   // The patterns, as the roles wrote them, in the shape `frame.Covers` reads
@@ -954,6 +964,17 @@ message HolderDisableRequest {
   // since is answered `Aborted`, and the caller reads again. `Enable` and
   // `Invalidate` take theirs the same way.
   google.protobuf.Timestamp date_updated = 13;
+}
+
+message HolderScheduleRequest {
+  HolderRef ref = 1;
+  google.protobuf.Timestamp date_updated = 13;
+
+  // Supply at least one bound, or clear both explicitly. An omitted
+  // bound in a replacement leaves that side of the period open.
+  google.protobuf.Timestamp date_started = 26;
+  google.protobuf.Timestamp date_expired = 27;
+  bool clear = 2 [features.field_presence = IMPLICIT];
 }
 
 message HolderEnableRequest {

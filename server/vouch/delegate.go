@@ -105,13 +105,8 @@ func (s *Server) Delegate(ctx context.Context, req *app.VouchDelegateRequest) (*
 		return app.VouchDelegateResponse_builder{Verified: res}.Build(), nil
 	}
 
-	who, err := pdid.From(v.GetHolder().GetId())
-	if err != nil {
-		return nil, err
-	}
-
 	// Proved now: the last secret of the sign-in was checked a moment ago.
-	return s.mint(ctx, res, who, issuer, methods, req.GetDateExpired(), time.Now())
+	return s.mint(ctx, res, v.GetHolder(), issuer, methods, req.GetDateExpired(), time.Now())
 }
 
 // mint is the credential a finished sign-in answers with.
@@ -121,7 +116,17 @@ func (s *Server) Delegate(ctx context.Context, req *app.VouchDelegateRequest) (*
 // how long it lives. `authenticated` is when the person proved who they are,
 // which the delegation carries (`Delegation.date_authenticated`); zero is a
 // sign-in that cannot say.
-func (s *Server) mint(ctx context.Context, res *app.VouchVerifyResponse, who, issuer pdid.Id, methods []string, until *timestamppb.Timestamp, authenticated time.Time) (*app.VouchDelegateResponse, error) {
+func (s *Server) mint(ctx context.Context, res *app.VouchVerifyResponse, h *app.Holder, issuer pdid.Id, methods []string, until *timestamppb.Timestamp, authenticated time.Time) (*app.VouchDelegateResponse, error) {
+	// A second factor or a provider handoff may have crossed the cutoff.
+	// Delegation use checks the then-current window too, so an extension
+	// made before expiry can preserve an otherwise live delegation.
+	if !h.InWindow(time.Now()) {
+		return nil, status.Error(codes.PermissionDenied, "not to sign in")
+	}
+	who, err := pdid.From(h.GetId())
+	if err != nil {
+		return nil, err
+	}
 	expires := time.Now().Add(keys.DelegateFor)
 	if u := until; u != nil {
 		expires = u.AsTime()
@@ -421,7 +426,7 @@ func (s *Server) Accept(ctx context.Context, req *app.VouchAcceptRequest) (*app.
 		authenticated = v.AsTime()
 	}
 
-	out, err := s.mint(ctx, res, holder, issuer, methods, req.GetDateExpired(), authenticated)
+	out, err := s.mint(ctx, res, who, issuer, methods, req.GetDateExpired(), authenticated)
 	if err != nil {
 		return nil, err
 	}
@@ -515,6 +520,8 @@ func (s *Server) claimed(ctx context.Context, claim *app.VouchClaim) (*app.Holde
 			Holder: app.HolderSelect_builder{
 				Tenant:       app.TenantSelect_builder{Config: z.Ptr(true), DateClosed: z.Ptr(true)}.Build(),
 				DateDisabled: z.Ptr(true),
+				DateStarted:  z.Ptr(true),
+				DateExpired:  z.Ptr(true),
 			}.Build(),
 		}.Build(),
 	}.Build())
@@ -551,7 +558,7 @@ func (s *Server) claimed(ctx context.Context, claim *app.VouchClaim) (*app.Holde
 		// answer a claim that reaches nobody gets, and says nothing of which.
 		return nil, status.Error(codes.NotFound, "no such identity")
 	}
-	if who.GetDateDisabled() != nil || who.GetTenant().GetDateClosed() != nil {
+	if !signable(who) {
 		// The same refusal `verify` makes, and it has to be here too: a
 		// suspension that held for a password and not for a token would be a
 		// suspension that depends on which door somebody came through. A

@@ -369,7 +369,7 @@ func (s coreEmail) provable(ctx context.Context, whose []byte) error {
 		Ref: app.HolderRef_builder{Id: whose}.Build(),
 		Select: app.HolderSelect_builder{
 			Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
-			DateDisabled: z.Ptr(true),
+			DateDisabled: z.Ptr(true), DateStarted: z.Ptr(true), DateExpired: z.Ptr(true),
 		}.Build(),
 	}.Build())
 	switch {
@@ -377,7 +377,7 @@ func (s coreEmail) provable(ctx context.Context, whose []byte) error {
 		return no
 	case err != nil:
 		return err
-	case h.GetDateDisabled() != nil, h.GetTenant().GetDateClosed() != nil:
+	case !h.InWindow(time.Now()), h.GetDateDisabled() != nil, h.GetTenant().GetDateClosed() != nil:
 		return no
 	}
 
@@ -660,7 +660,7 @@ func (s coreEmail) Confirm(ctx context.Context, req *app.EmailConfirmRequest) (*
 			// asked below.
 			Holder: app.HolderSelect_builder{
 				Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
-				DateDisabled: z.Ptr(true),
+				DateDisabled: z.Ptr(true), DateStarted: z.Ptr(true), DateExpired: z.Ptr(true),
 			}.Build(),
 		}.Build(),
 	}.Build())
@@ -709,7 +709,7 @@ func (s coreEmail) Confirm(ctx context.Context, req *app.EmailConfirmRequest) (*
 	// mailbox signs nobody in. And before the spend, like every refusal above,
 	// so that what is refused is not also used up.
 	h := l.GetHolder()
-	if gone := len(h.GetTenant().GetId()) == 0; gone || h.GetDateDisabled() != nil || h.GetTenant().GetDateClosed() != nil {
+	if gone := len(h.GetTenant().GetId()) == 0; gone || !h.InWindow(time.Now()) || h.GetDateDisabled() != nil || h.GetTenant().GetDateClosed() != nil {
 		return nil, no
 	}
 

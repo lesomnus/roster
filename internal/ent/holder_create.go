@@ -125,6 +125,34 @@ func (_c *HolderCreate) SetNillableDateDisabled(v *time.Time) *HolderCreate {
 	return _c
 }
 
+// SetDateStarted sets the "date_started" field.
+func (_c *HolderCreate) SetDateStarted(v time.Time) *HolderCreate {
+	_c.mutation.SetDateStarted(v)
+	return _c
+}
+
+// SetNillableDateStarted sets the "date_started" field if the given value is not nil.
+func (_c *HolderCreate) SetNillableDateStarted(v *time.Time) *HolderCreate {
+	if v != nil {
+		_c.SetDateStarted(*v)
+	}
+	return _c
+}
+
+// SetDateExpired sets the "date_expired" field.
+func (_c *HolderCreate) SetDateExpired(v time.Time) *HolderCreate {
+	_c.mutation.SetDateExpired(v)
+	return _c
+}
+
+// SetNillableDateExpired sets the "date_expired" field if the given value is not nil.
+func (_c *HolderCreate) SetNillableDateExpired(v *time.Time) *HolderCreate {
+	if v != nil {
+		_c.SetDateExpired(*v)
+	}
+	return _c
+}
+
 // SetDirectoryStanding sets the "directory_standing" field.
 func (_c *HolderCreate) SetDirectoryStanding(v int32) *HolderCreate {
 	_c.mutation.SetDirectoryStanding(v)
@@ -371,6 +399,14 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 	if value, ok := _c.mutation.DateDisabled(); ok {
 		_spec.SetField(entholder.FieldDateDisabled, field.TypeTime, value)
 		_node.DateDisabled = &value
+	}
+	if value, ok := _c.mutation.DateStarted(); ok {
+		_spec.SetField(entholder.FieldDateStarted, field.TypeTime, value)
+		_node.DateStarted = &value
+	}
+	if value, ok := _c.mutation.DateExpired(); ok {
+		_spec.SetField(entholder.FieldDateExpired, field.TypeTime, value)
+		_node.DateExpired = &value
 	}
 	if value, ok := _c.mutation.DirectoryStanding(); ok {
 		_spec.SetField(entholder.FieldDirectoryStanding, field.TypeInt32, value)

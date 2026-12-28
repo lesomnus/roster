@@ -5273,6 +5273,40 @@ func (m *HolderMutation) OldDateDisabled(ctx context.Context) (v *time.Time, err
 	return oldValue.DateDisabled, nil
 }
 
+// OldDateStarted returns the old "date_started" field's value of the Holder entity.
+// If the Holder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HolderMutation) OldDateStarted(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateStarted is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateStarted requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateStarted: %w", err)
+	}
+	return oldValue.DateStarted, nil
+}
+
+// OldDateExpired returns the old "date_expired" field's value of the Holder entity.
+// If the Holder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HolderMutation) OldDateExpired(ctx context.Context) (v *time.Time, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldDateExpired is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldDateExpired requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDateExpired: %w", err)
+	}
+	return oldValue.DateExpired, nil
+}
+
 // OldDirectoryStanding returns the old "directory_standing" field's value of the Holder entity.
 // If the Holder object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -5419,6 +5453,10 @@ func (m *HolderMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldDateInvalidated(ctx)
 	case entholder.FieldDateDisabled:
 		return m.OldDateDisabled(ctx)
+	case entholder.FieldDateStarted:
+		return m.OldDateStarted(ctx)
+	case entholder.FieldDateExpired:
+		return m.OldDateExpired(ctx)
 	case entholder.FieldDirectoryStanding:
 		return m.OldDirectoryStanding(ctx)
 	case entholder.FieldDirectorySubject:

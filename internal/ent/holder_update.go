@@ -184,6 +184,46 @@ func (_u *HolderUpdate) ClearDateDisabled() *HolderUpdate {
 	return _u
 }
 
+// SetDateStarted sets the "date_started" field.
+func (_u *HolderUpdate) SetDateStarted(v time.Time) *HolderUpdate {
+	_u.mutation.SetDateStarted(v)
+	return _u
+}
+
+// SetNillableDateStarted sets the "date_started" field if the given value is not nil.
+func (_u *HolderUpdate) SetNillableDateStarted(v *time.Time) *HolderUpdate {
+	if v != nil {
+		_u.SetDateStarted(*v)
+	}
+	return _u
+}
+
+// ClearDateStarted clears the value of the "date_started" field.
+func (_u *HolderUpdate) ClearDateStarted() *HolderUpdate {
+	_u.mutation.ClearDateStarted()
+	return _u
+}
+
+// SetDateExpired sets the "date_expired" field.
+func (_u *HolderUpdate) SetDateExpired(v time.Time) *HolderUpdate {
+	_u.mutation.SetDateExpired(v)
+	return _u
+}
+
+// SetNillableDateExpired sets the "date_expired" field if the given value is not nil.
+func (_u *HolderUpdate) SetNillableDateExpired(v *time.Time) *HolderUpdate {
+	if v != nil {
+		_u.SetDateExpired(*v)
+	}
+	return _u
+}
+
+// ClearDateExpired clears the value of the "date_expired" field.
+func (_u *HolderUpdate) ClearDateExpired() *HolderUpdate {
+	_u.mutation.ClearDateExpired()
+	return _u
+}
+
 // SetDirectoryStanding sets the "directory_standing" field.
 func (_u *HolderUpdate) SetDirectoryStanding(v int32) *HolderUpdate {
 	_u.mutation.ResetDirectoryStanding()
@@ -442,6 +482,24 @@ func (_u *HolderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.DateDisabledCleared() {
 		_spec.ClearField(entholder.FieldDateDisabled, field.TypeTime)
 	}
+	if value, ok := _u.mutation.DateStarted(); ok {
+		_spec.SetField(entholder.FieldDateStarted, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldDateStarted); ok {
+		_spec.SetField(entholder.FieldDateStarted, field.TypeTime, e)
+	}
+	if _u.mutation.DateStartedCleared() {
+		_spec.ClearField(entholder.FieldDateStarted, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DateExpired(); ok {
+		_spec.SetField(entholder.FieldDateExpired, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldDateExpired); ok {
+		_spec.SetField(entholder.FieldDateExpired, field.TypeTime, e)
+	}
+	if _u.mutation.DateExpiredCleared() {
+		_spec.ClearField(entholder.FieldDateExpired, field.TypeTime)
+	}
 	if value, ok := _u.mutation.DirectoryStanding(); ok {
 		_spec.SetField(entholder.FieldDirectoryStanding, field.TypeInt32, value)
 	}
@@ -681,6 +739,46 @@ func (_u *HolderUpdateOne) SetNillableDateDisabled(v *time.Time) *HolderUpdateOn
 // ClearDateDisabled clears the value of the "date_disabled" field.
 func (_u *HolderUpdateOne) ClearDateDisabled() *HolderUpdateOne {
 	_u.mutation.ClearDateDisabled()
+	return _u
+}
+
+// SetDateStarted sets the "date_started" field.
+func (_u *HolderUpdateOne) SetDateStarted(v time.Time) *HolderUpdateOne {
+	_u.mutation.SetDateStarted(v)
+	return _u
+}
+
+// SetNillableDateStarted sets the "date_started" field if the given value is not nil.
+func (_u *HolderUpdateOne) SetNillableDateStarted(v *time.Time) *HolderUpdateOne {
+	if v != nil {
+		_u.SetDateStarted(*v)
+	}
+	return _u
+}
+
+// ClearDateStarted clears the value of the "date_started" field.
+func (_u *HolderUpdateOne) ClearDateStarted() *HolderUpdateOne {
+	_u.mutation.ClearDateStarted()
+	return _u
+}
+
+// SetDateExpired sets the "date_expired" field.
+func (_u *HolderUpdateOne) SetDateExpired(v time.Time) *HolderUpdateOne {
+	_u.mutation.SetDateExpired(v)
+	return _u
+}
+
+// SetNillableDateExpired sets the "date_expired" field if the given value is not nil.
+func (_u *HolderUpdateOne) SetNillableDateExpired(v *time.Time) *HolderUpdateOne {
+	if v != nil {
+		_u.SetDateExpired(*v)
+	}
+	return _u
+}
+
+// ClearDateExpired clears the value of the "date_expired" field.
+func (_u *HolderUpdateOne) ClearDateExpired() *HolderUpdateOne {
+	_u.mutation.ClearDateExpired()
 	return _u
 }
 
@@ -971,6 +1069,24 @@ func (_u *HolderUpdateOne) sqlSave(ctx context.Context) (_node *Holder, err erro
 	}
 	if _u.mutation.DateDisabledCleared() {
 		_spec.ClearField(entholder.FieldDateDisabled, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DateStarted(); ok {
+		_spec.SetField(entholder.FieldDateStarted, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldDateStarted); ok {
+		_spec.SetField(entholder.FieldDateStarted, field.TypeTime, e)
+	}
+	if _u.mutation.DateStartedCleared() {
+		_spec.ClearField(entholder.FieldDateStarted, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DateExpired(); ok {
+		_spec.SetField(entholder.FieldDateExpired, field.TypeTime, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldDateExpired); ok {
+		_spec.SetField(entholder.FieldDateExpired, field.TypeTime, e)
+	}
+	if _u.mutation.DateExpiredCleared() {
+		_spec.ClearField(entholder.FieldDateExpired, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DirectoryStanding(); ok {
 		_spec.SetField(entholder.FieldDirectoryStanding, field.TypeInt32, value)

@@ -3,10 +3,12 @@ package cmd_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/pdid"
 
@@ -88,6 +90,17 @@ func TestEveryWriteThatEndsTheLastAdministrationIsRefused(t *testing.T) {
 			require.NoError(t, err)
 			_, err = l.b.Walled.Role().Patch(l.as, app.RolePatchRequest_builder{
 				Ref: l.everything, Methods: []string{"/roster.HolderService/*"}, DateUpdated: v.GetDateUpdated(),
+			}.Build())
+			return err
+		}},
+		{"their account expires tomorrow", func(t *testing.T, ctx context.Context, l lastAdmin) error {
+			h := l.b.Walled.Holder()
+			ref := app.HolderRef_builder{Id: l.admin.Bytes()}.Build()
+			v, err := h.Get(l.as, app.HolderGetRequest_builder{Ref: ref}.Build())
+			require.NoError(t, err)
+			_, err = h.Schedule(l.as, app.HolderScheduleRequest_builder{
+				Ref: ref, DateUpdated: v.GetDateUpdated(),
+				DateExpired: timestamppb.New(time.Now().Add(24 * time.Hour)),
 			}.Build())
 			return err
 		}},

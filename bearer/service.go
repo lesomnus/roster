@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+
+	"github.com/lesomnus/roster/rstr/wire"
 )
 
 // ValidID reports whether v is a nonzero UUID in the canonical form returned
@@ -39,7 +41,7 @@ func (c *Callers) Allows(ctx context.Context, holder, app, permission string) (b
 	if err != nil {
 		return false, err
 	}
-	return covered(holds, permission), nil
+	return wire.InWindow(c.now(), holds.DateStarted, holds.DateExpired) && covered(holds.Everywhere, permission), nil
 }
 
 // AllowsServiceKey checks only the key's method restriction for service

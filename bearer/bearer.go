@@ -184,7 +184,7 @@ type Callers struct {
 	// process holds nobody's credential.
 	mu       sync.Mutex
 	keys     map[[sha256.Size]byte]kept[Caller]
-	reach    map[string]kept[[]string]
+	reach    map[string]kept[reachesResponse]
 	standing map[string]kept[standing]
 	dropped  uint64
 }
@@ -222,7 +222,7 @@ func New(c Config) (*Callers, error) {
 		roster:   roster{at: strings.TrimSuffix(at.String(), "/"), key: c.Key, to: to, http: h, wait: wait},
 		now:      c.Now,
 		keys:     map[[sha256.Size]byte]kept[Caller]{},
-		reach:    map[string]kept[[]string]{},
+		reach:    map[string]kept[reachesResponse]{},
 		standing: map[string]kept[standing]{},
 	}
 	if v.now == nil {
@@ -285,8 +285,8 @@ func (c *Callers) Subject(ctx context.Context, sub string, issued time.Time) (Ca
 	if err != nil {
 		return Caller{}, err
 	}
-	if !v.good(issued) {
-		return Caller{}, fmt.Errorf("%w: suspended, erased, signed out everywhere or their directory closed since", ErrRefused)
+	if !v.good(issued, c.now()) {
+		return Caller{}, fmt.Errorf("%w: suspended, outside the access period, erased, signed out everywhere or their directory closed since", ErrRefused)
 	}
 
 	return c.reaching(ctx, Caller{Holder: holder, Tenant: v.tenant, whole: true})
@@ -294,11 +294,17 @@ func (c *Callers) Subject(ctx context.Context, sub string, issued time.Time) (Ca
 
 // reaching is `v` with what its person holds at the app.
 func (c *Callers) reaching(ctx context.Context, v Caller) (Caller, error) {
-	holds, err := ask(ctx, c, c.reach, v.Holder, func() ([]string, error) { return c.roster.reaches(ctx, v.Holder, "") })
+	holds, err := ask(ctx, c, c.reach, v.Holder, func() (reachesResponse, error) { return c.roster.reaches(ctx, v.Holder, "") })
 	if err != nil {
 		return Caller{}, err
 	}
-	v.holds = holds
+	// The holder's window is a separate clock from the key's. Even a
+	// cached identity-only key must stop working at the known cutoff.
+	// Reaches supplies the window so a key needs no additional Get grant.
+	if !wire.InWindow(c.now(), holds.DateStarted, holds.DateExpired) {
+		return Caller{}, fmt.Errorf("%w: outside the access period", ErrRefused)
+	}
+	v.holds = holds.Everywhere
 
 	return v, nil
 }
@@ -333,6 +339,11 @@ type kept[T any] struct {
 // fresh says whether an answer is still believed: a refusal is an answer, and
 // a roster that could not be asked is none.
 func (v kept[T]) fresh(now time.Time) bool {
+	// A pre-start Reaches response names no permissions. Ask again
+	// at the inclusive start rather than holding that denial for Ttl.
+	if r, ok := any(v.v).(reachesResponse); ok && v.at.Before(r.DateStarted) && !now.Before(r.DateStarted) {
+		return false
+	}
 	ttl := Ttl
 	if errors.Is(v.err, ErrUnreachable) {
 		ttl = Retry
