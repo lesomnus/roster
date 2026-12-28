@@ -2804,7 +2804,7 @@ func (s *Server) serveAdminHttp(ctx context.Context, c Config, g, control *grpc.
 			return h, err
 		}
 		// Reuse the control server's session, wall, policy and audit chain.
-		// Only the console's RPCs are mounted, never the control HTTP mux
+		// Only the admin console's RPCs are mounted, never the control HTTP mux
 		// (which can also serve diagnostics) or a second sign-in endpoint.
 		rpc, err := web.Transcode(control, web.WithMaxRecvMsgSize(c.Control.MaxRecvMsgSize))
 		if err != nil {

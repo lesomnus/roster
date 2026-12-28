@@ -668,7 +668,7 @@ func svgFiles(t *testing.T) map[string][]byte {
 // each is taken, and written to bytes it reads again the same.
 func TestEverySVGInTheRepositoryIsTaken(t *testing.T) {
 	files := svgFiles(t)
-	require.Len(t, files, 14, "an SVG was added or taken out of the repository; say here whether it is taken")
+	require.Len(t, files, 17, "an SVG was added or taken out of the repository; say here whether it is taken")
 	for name, b := range files {
 		t.Run(name, func(t *testing.T) {
 			require.True(t, portrait.IsSVG(b))
