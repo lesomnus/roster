@@ -47,4 +47,4 @@ images:
   - name: oryd/hydra
     newTag: v26.2.0
   - name: curlimages/curl
-    newTag: "8.23.0"
+    newTag: "8.24.0"
