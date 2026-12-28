@@ -3,7 +3,9 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 
@@ -11,8 +13,12 @@ import (
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/cfg"
 	"github.com/lesomnus/xli/flg"
+	"golang.org/x/sync/errgroup"
 
+	"github.com/lesomnus/roster/bearer"
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/door"
+	"github.com/lesomnus/roster/internal/doorbrowser"
 )
 
 // NewCmdDoor is `roster door`: what a reverse proxy's forward-auth asks for an
@@ -25,7 +31,7 @@ func NewCmdDoor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:     "door",
 		Brief:    "what a reverse proxy asks for an app with no sign-in of its own, which takes a person's key",
-		Commands: xli.Commands{newCmdDoorServe(l, c)},
+		Commands: xli.Commands{newCmdDoorServe(l, c), newCmdDoorRevoke(c)},
 		Handler:  xli.RequireSubcommand(),
 	}
 }
@@ -33,7 +39,7 @@ func NewCmdDoor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 func newCmdDoorServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "serve",
-		Brief: "answer a reverse proxy's forward-auth, at every path; for the proxy alone, and not the internet",
+		Brief: "answer the proxy's forward-auth and serve any configured browser sites on their own listener",
 		// Bound to `door:`; see `cli/account.go`.
 		Flags: flg.Flags{
 			cfg.Bind(l, &c.Door.Addr, &flg.String{Name: "listen", Brief: "where to speak HTTP; :4181 if empty"}),
@@ -68,28 +74,54 @@ func newCmdDoorServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 // and nothing else, for the reason `serveAccount` is: two callers build it the
 // same way.
 func serveDoor(ctx context.Context, dc cmd.DoorConfig) error {
-	d, err := dc.Build(log.From(ctx))
+	var browser *doorbrowser.Service
+	d, err := dc.BuildWithSites(log.From(ctx), func(keys *bearer.Callers) (map[string]door.Site, error) {
+		b := dc.Browser
+		s, err := doorbrowser.Open(ctx, b.Sites, b.Postgres, keys)
+		if err != nil {
+			return nil, err
+		}
+		browser = s
+		return s.Sites, nil
+	})
+	if browser != nil {
+		defer browser.Close()
+	}
 	if err != nil {
 		return err
 	}
 
-	l, err := cmd.Listen(ctx, dc.Addr)
+	// Bind both sockets before serving either. A browser must never reach
+	// the private endpoint that trusts the reverse proxy's headers.
+	private, err := cmd.Listen(ctx, dc.Addr)
 	if err != nil {
 		return err
 	}
-	log.From(ctx).InfoContext(ctx, "door", slog.String("addr", l.Addr().String()))
-
-	// The door at every path, and no path beside it that says the process is
-	// up: a deployment asks the socket. With the clocks the SCIM endpoint's
-	// listener has, since the headers a proxy asks with are a stranger's.
-	srv := &http.Server{
-		Handler:           d,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-		MaxHeaderBytes:    64 << 10,
+	var public net.Listener
+	if browser != nil {
+		public, err = cmd.Listen(ctx, dc.Browser.Addr)
+		if err != nil {
+			private.Close()
+			return fmt.Errorf("door.browser.addr: %w", err)
+		}
 	}
 
-	// Stopped as roster's own listeners stop: a request in flight is answered,
-	// under the one grace from the signal.
-	return cmd.ServeUntil(ctx, srv, l)
+	// Both listeners take the same grace on shutdown. A failure on either
+	// stops the other before the shared session store is closed.
+	g, ctx := errgroup.WithContext(ctx)
+	start := func(name string, l net.Listener, handler http.Handler) {
+		log.From(ctx).InfoContext(ctx, name, slog.String("addr", l.Addr().String()))
+		srv := &http.Server{
+			Handler:           handler,
+			ReadHeaderTimeout: 10 * time.Second,
+			IdleTimeout:       2 * time.Minute,
+			MaxHeaderBytes:    64 << 10,
+		}
+		g.Go(func() error { return cmd.ServeUntil(ctx, srv, l) })
+	}
+	start("door", private, d)
+	if browser != nil {
+		start("door.browser", public, browser)
+	}
+	return g.Wait()
 }

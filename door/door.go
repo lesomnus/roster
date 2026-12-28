@@ -8,8 +8,8 @@
 // stamped. That knows a cookie and nothing else: a script, or an agent working
 // for somebody, was answered a redirect to a page it cannot use. The door is
 // asked in the sign-in proxy's place. A person's key for it (`ApiKey.app`, the
-// door's holder at roster) is taken from anybody, and a browser is passed on to
-// the forward-auth that was there before.
+// door's holder at roster) is taken from anybody. A browser goes to the [Site]
+// configured for its host, or to the previous forward-auth.
 //
 //	the request                                  the door answers
 //	a key, at a host its scope names             200, and who the person is ([Config.Headers])
@@ -67,14 +67,16 @@
 //
 // # What the proxy must be told
 //
-// Three things, and none of this holds without them:
+// The proxy enforces the following rules.
 //
 //   - `X-Forwarded-Host` and `X-Forwarded-Method` are the proxy's own words
-//     about the request, and what a client wrote in them is dropped;
+//     about the request, and what a client wrote in them is dropped.
 //   - **every identity header, and `Authorization`, is replaced with the door's
 //     answer**, and removed where the answer has none. So a header a client
 //     wrote is not read as the door's, and a key goes no further than the door:
-//     an app behind cannot present it at the next site;
+//     an app behind cannot present it at the next site.
+//   - at a [Site], replace `Cookie` too, so that only the app's cookies go on
+//     to the app, even when the request carried a key.
 //   - a header whose name differs from one of those only by `_`, `.` or the like
 //     is dropped. It is another header to the proxy and the same one to some app
 //     servers, and no list of names has every mix.
@@ -88,14 +90,11 @@
 //
 // # What it is not
 //
-// It holds no session and reads no cookie: whose a browser's is, is said by the
-// forward-auth it passes the request on to. It reads nothing of a request but
-// its host, its method and its credential, so it has no rules by path; a site
-// that lets a key do less than its person may says so itself. It answers no
-// OAuth discovery: what to do next is in the refusal, for somebody who was told
-// nothing beforehand. And it begins no sign-in, since the account front door
-// holds a bounded number of them, and a refusal that began one would let
-// whoever scans a site fill it.
+// A [Site] or a separate sign-in proxy owns the browser session. A key's
+// scope is checked against the host and method. An app that wants rules by
+// path applies them itself. The door's refusal tells a script how to begin
+// a terminal sign-in. Beginning one on the script's behalf would let whoever
+// scans a site fill the account front door's bounded number of pending sign-ins.
 package door
 
 import (
@@ -145,9 +144,8 @@ type Config struct {
 	// them, and no app has needed either.
 	Headers map[string]Says
 
-	// Browser is the forward-auth that was there before the door, for a
-	// request the door has no key of. The zero value is none: such a request is
-	// refused as any other.
+	// Browser says who authenticates a browser without a key. The zero value
+	// refuses it as any other request without a key.
 	Browser Browser
 
 	// Http is what asks [Browser.Auth]. Nil is a client of this package's own.
@@ -164,9 +162,12 @@ type Config struct {
 	Log *slog.Logger
 }
 
-// Browser is the forward-auth a request with no key is passed on to, where it
-// carries something a sign-in proxy can read.
+// Browser chooses who answers about a browser session.
 type Browser struct {
+	// Sites names the hosts with a session of their own, by lowercase hostname
+	// without a port or trailing dot. Only unlisted hosts use Auth.
+	Sites map[string]Site
+
 	// Auth is the address asked: the sign-in proxy's forward-auth endpoint.
 	Auth string
 
@@ -215,11 +216,21 @@ func New(c Config) (*Door, error) {
 		if !token(name) {
 			return nil, fmt.Errorf("door: Headers: %q is not a header's name", name)
 		}
-		if http.CanonicalHeaderKey(name) == "Authorization" {
+		switch http.CanonicalHeaderKey(name) {
+		case "Authorization":
 			return nil, errors.New("door: Headers: Authorization is a credential's, and says nothing of the person")
+		case "Cookie", "Set-Cookie":
+			if len(c.Browser.Sites) > 0 {
+				return nil, fmt.Errorf("door: Headers: %s is reserved for browser sessions", name)
+			}
 		}
 		if says != Identifier {
 			return nil, fmt.Errorf("door: Headers: %s says nothing the door knows (%d)", name, says)
+		}
+	}
+	for host, site := range c.Browser.Sites {
+		if !ValidSiteHost(host) || site == nil {
+			return nil, fmt.Errorf("door: Browser.Sites: %q needs a site and a hostname a key can name", host)
 		}
 	}
 	if c.Browser.Auth == "" && c.Browser.SignIn != "" {
@@ -242,6 +253,7 @@ func New(c Config) (*Door, error) {
 		now:     c.Now,
 		log:     c.Log,
 	}
+	d.browser.Sites = maps.Clone(c.Browser.Sites)
 	if d.life == 0 {
 		d.life = Life
 	}
@@ -305,8 +317,7 @@ func about(h http.Header) (asked, error) {
 	if host == "" {
 		return asked{}, errUnsaid
 	}
-	// `read-only` is in a scope the other word, and no host.
-	if !isHost(host) || host == readOnly || len(proposed(host)) > maxScope {
+	if !ValidSiteHost(host) {
 		return asked{}, errUnnamed
 	}
 
@@ -319,6 +330,12 @@ func about(h http.Header) (asked, error) {
 	}
 
 	return asked{host: host, method: methods[0], address: proto + "://" + hosts[0] + uri}, nil
+}
+
+// ValidSiteHost holds the configured site and the forwarded host to the same
+// constraint. A key has to be able to name it alongside `read-only`.
+func ValidSiteHost(host string) bool {
+	return isHost(host) && host != readOnly && len(proposed(host)) <= maxScope
 }
 
 // hostname is a host as one is compared: lowered, with no port and without the
@@ -368,10 +385,27 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	key, rosters := credential(r.Header)
+	site := d.browser.Sites[a.host]
 	switch {
+	case site != nil && (ambiguous(r.Header) || rosters && key == ""):
+		// A malformed or ambiguous credential must never turn into a cookie login.
+		d.refuse(w, http.StatusUnauthorized, a, "expected a single Authorization header with a person's Bearer key")
 	case key != "":
-		d.key(w, r, a, key)
-	case d.browser.Auth != "" && browses(r.Header):
+		d.key(w, r, a, key, site)
+	case site != nil && browses(r.Header):
+		holder, ok := site.Authenticate(w, r)
+		if !ok {
+			return
+		}
+		if holder == "" {
+			later(w, "the site returned no holder")
+			return
+		}
+		if own := r.Header.Get("Authorization"); own != "" {
+			w.Header().Set("Authorization", own)
+		}
+		d.allow(w, r, site, holder)
+	case site == nil && d.browser.Auth != "" && browses(r.Header):
 		d.pass(w, r, a, rosters)
 	default:
 		d.refuse(w, http.StatusUnauthorized, a, "no key was sent")
@@ -379,7 +413,7 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // key answers a request that carries a person's key.
-func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string) {
+func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string, site Site) {
 	who, err := d.keys.Key(r.Context(), key)
 	if errors.Is(err, bearer.ErrRefused) {
 		d.refuse(w, http.StatusUnauthorized, a, "the key is refused: it was never one, has ended, or is for something else")
@@ -406,12 +440,22 @@ func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string) 
 	case scope.ReadOnly() && !slices.Contains([]string{http.MethodGet, http.MethodHead, http.MethodOptions}, a.method):
 		d.refuse(w, http.StatusForbidden, a, "this key only reads, and this was a "+a.method)
 	default:
-		for name := range d.headers {
-			w.Header().Set(name, who.Holder) // [Identifier], the one thing a header says
-		}
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusOK)
+		d.allow(w, r, site, who.Holder)
 	}
+}
+
+// allow gives the app the same identity by key and by browser session.
+func (d *Door) allow(w http.ResponseWriter, r *http.Request, site Site, holder string) {
+	if site != nil {
+		for _, line := range site.AppCookies(r.Header) {
+			w.Header().Add("Cookie", line)
+		}
+	}
+	for name := range d.headers {
+		w.Header().Set(name, holder)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
 }
 
 // say is an answer of the door's own that is one sentence.

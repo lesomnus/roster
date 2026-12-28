@@ -471,8 +471,9 @@ calls, because a `__Host-` session cookie is host-only.
 `roster login serve` is the sign-in pages an issuer sends a browser to;
 `roster scim serve` is where a tenant's directory provisions its people, and
 holds no key;
-`roster door serve` is what a reverse proxy's forward-auth asks for an app with
-no sign-in of its own, and is for that proxy alone.
+`roster door serve` answers the reverse proxy alone on `door.addr`.
+Sites opting into browser OIDC expose the sign-in routes separately on
+`door.browser.addr` (see `docs/relying-party.md`).
 
 Those five are also **blocks** — `account:`, `ldap:`, `login:`, `scim:` and `door:`,
 named is a listener and empty is nowhere — so `roster serve` opens them and a

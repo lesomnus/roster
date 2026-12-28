@@ -1267,6 +1267,7 @@ is not a request* -- which survives because the generated check sits in the
 | #856 | all matching holder identifiers | **done** — `roster holder ids` follows each page in order and reports an incomplete export if a later one fails. `TestHolderIDsFollowsEveryPage` · `TestHolderIDsReportsAnIncompleteExport` |
 | #817 | roster beside an app on the same payday | **done** — the server and client were generated with payday v0.2.1. The weekly compatibility check builds against payday main in a temporary module. Both applications need matching generated servers to start together. |
 | #836 | a shared cluster | **done** — the [opt-in overlay](../examples/shared-cluster/README.md) restricts admin access and sets login TLS and request limits. CI checks the rendered policies and effective settings. |
+| #843 | [browser sign-in at the door](relying-party.md#browser-sign-in-at-the-door) | **done** — opt in by site. Encrypted cookies are the default for a built-in site. PostgreSQL sessions support immediate revocation across replicas. Other sites keep their sign-in proxy. |
 
 ## Open, for whoever picks this up next
 

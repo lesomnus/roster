@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 
 	"github.com/lesomnus/roster/bearer"
 	"github.com/lesomnus/roster/door"
+	browserconfig "github.com/lesomnus/roster/internal/doorbrowser/config"
 	"github.com/lesomnus/roster/server/front"
 )
 
@@ -551,13 +554,27 @@ type DoorConfig struct {
 	// both `id`.
 	Headers map[string]string `yaml:"headers"`
 
-	// Browser is the forward-auth that was there before the door.
+	// Browser is how a request without a key can sign in.
 	Browser DoorBrowser `yaml:"browser"`
 }
 
-// DoorBrowser is where a request with no key goes that comes from a browser.
-// Empty is nowhere: it is refused as any other.
+// DoorSite and DoorSession are the per-site settings a process can supply
+// alongside the door's own. The database driver stays in the serving process.
+type DoorSite = browserconfig.SiteConfig
+type DoorSession = browserconfig.SessionConfig
+
+// DoorBrowser serves the named sites itself. Other hosts can still use
+// the deployment's existing sign-in proxy.
 type DoorBrowser struct {
+	// Addr serves the browser's OIDC routes. Only the reverse proxy may
+	// reach the separate forward-auth listener at DoorConfig.Addr.
+	Addr string `yaml:"addr"`
+
+	// Sites opt in by origin. Postgres is the shared connection string
+	// for those which need immediate session revocation.
+	Sites    []DoorSite `yaml:"sites"`
+	Postgres Token      `yaml:"postgres"`
+
 	// Auth is the sign-in proxy's forward-auth endpoint.
 	Auth string `yaml:"auth"`
 
@@ -569,17 +586,28 @@ type DoorBrowser struct {
 // Serves is whether this deployment answers a forward-auth.
 func (c DoorConfig) Serves() bool { return c.Addr != "" }
 
-// Meant refuses a `door:` block that makes no door, by making it: what the
-// block means is `door`'s and `bearer`'s to say, and [DoorConfig.Build] says it
-// in the block's words.
+// Meant checks both listeners without contacting Roster, an issuer or a store.
 func (c DoorConfig) Meant() error {
-	_, err := c.Build(nil)
-
+	_, err := c.build(nil, nil)
 	return err
 }
 
-// Build is the door the block says, which has asked nobody anything.
+// Build makes a key-only door or one delegating to an external proxy.
+// A site that manages its own sessions needs [DoorConfig.BuildWithSites].
 func (c DoorConfig) Build(log *slog.Logger) (*door.Door, error) {
+	return c.BuildWithSites(log, nil)
+}
+
+// BuildWithSites opens the configured sites after validation. Both kinds
+// of credentials are checked against the same tenant and caller cache.
+func (c DoorConfig) BuildWithSites(log *slog.Logger, open func(*bearer.Callers) (map[string]door.Site, error)) (*door.Door, error) {
+	if len(c.Browser.Sites) != 0 && open == nil {
+		return nil, errors.New("door.browser.sites: the browser listener must be opened with the door")
+	}
+	return c.build(log, open)
+}
+
+func (c DoorConfig) build(log *slog.Logger, open func(*bearer.Callers) (map[string]door.Site, error)) (*door.Door, error) {
 	// `door.New` refuses one in Account itself; asked here as well, so that the
 	// four are refused in the same words.
 	for _, v := range []struct{ key, address string }{
@@ -602,31 +630,73 @@ func (c DoorConfig) Build(log *slog.Logger) (*door.Door, error) {
 		return nil, doorWorded(err)
 	}
 
+	b := c.Browser
+	if (b.Addr != "") != (len(b.Sites) != 0) {
+		return nil, errors.New("door.browser.addr and door.browser.sites: the browser routes need both an address and a site")
+	}
+	if b.Addr != "" {
+		_, port, err := net.SplitHostPort(b.Addr)
+		if _, portErr := strconv.ParseUint(port, 10, 16); err != nil || portErr != nil {
+			return nil, errors.New("door.browser.addr: expected an address with a numeric port, as :4182")
+		}
+		if b.Addr == c.Addr {
+			return nil, errors.New("door.browser.addr: use a separate address from door.addr for the public browser routes")
+		}
+	}
+	if err := browserconfig.Check(b.Sites, b.Postgres); err != nil {
+		return nil, err
+	}
+
 	// Nil is the default, so what is unsaid stays nil.
 	var headers map[string]door.Says
 	if c.Headers != nil {
 		headers = map[string]door.Says{}
 	}
 	for name, word := range c.Headers {
+		if len(b.Sites) > 0 && (strings.EqualFold(name, "Cookie") || strings.EqualFold(name, "Set-Cookie")) {
+			return nil, fmt.Errorf("door.headers: %s is reserved for browser sessions", name)
+		}
 		if word != doorId {
 			return nil, fmt.Errorf("door.headers.%s: %q is no word the door has for the person. there is one: %s, their identifier", name, word, doorId)
 		}
 		headers[name] = door.Identifier
 	}
 
-	d, err := door.New(door.Config{
+	args := door.Config{
 		Keys:    keys,
 		App:     c.App,
 		Account: c.Account,
 		Life:    c.Life,
 		Headers: headers,
-		Browser: door.Browser{Auth: c.Browser.Auth, SignIn: c.Browser.SignIn},
+		Browser: door.Browser{Auth: b.Auth, SignIn: b.SignIn},
 		Log:     log,
-	})
+	}
+	d, err := door.New(args)
 	if err != nil {
 		return nil, doorWorded(err)
 	}
+	if open == nil || len(b.Sites) == 0 {
+		return d, nil
+	}
 
+	args.Browser.Sites, err = open(keys)
+	if err != nil {
+		return nil, err
+	}
+	// A missing site would silently fall through to the external proxy.
+	if len(args.Browser.Sites) != len(b.Sites) {
+		return nil, errors.New("door.browser.sites: the opened sites must match the configured sites")
+	}
+	for _, site := range b.Sites {
+		u, err := url.Parse(site.Origin)
+		if err != nil || args.Browser.Sites[strings.ToLower(u.Hostname())] == nil {
+			return nil, fmt.Errorf("door.browser.sites: site %q was not opened", site.ID)
+		}
+	}
+	d, err = door.New(args)
+	if err != nil {
+		return nil, doorWorded(err)
+	}
 	return d, nil
 }
 
@@ -636,14 +706,15 @@ const doorId = "id"
 // doorKeys is the block's name for each field `door.New` and `bearer.New`
 // refuse, with the flag beside it where there is one.
 var doorKeys = map[string]string{
-	"At":           "door.connect (--connect)",
-	"Key":          "door.key (--key)",
-	"Tenant":       "door.tenant (--tenant)",
-	"App":          "door.app (--app)",
-	"Account":      "door.account (--account)",
-	"Life":         "door.life",
-	"Headers":      "door.headers",
-	"Browser.Auth": "door.browser.auth",
+	"At":            "door.connect (--connect)",
+	"Key":           "door.key (--key)",
+	"Tenant":        "door.tenant (--tenant)",
+	"App":           "door.app (--app)",
+	"Account":       "door.account (--account)",
+	"Life":          "door.life",
+	"Headers":       "door.headers",
+	"Browser.Auth":  "door.browser.auth",
+	"Browser.Sites": "door.browser.sites",
 }
 
 // doorWorded is a refusal of `door.New` or `bearer.New`, which begins with the

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/pem"
 	"io"
 	"math/big"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -144,6 +146,27 @@ func startableHere(t *testing.T, c cmd.Config) cmd.Config {
 	}
 	if !c.Door.Key.IsZero() {
 		c.Door.Key = tokenOf(t, "rk_x")
+	}
+	browser := &c.Door.Browser
+	if browser.Postgres.Ref() != "" {
+		browser.Postgres = tokenOf(t, "postgres://roster@db/door")
+	}
+	browser.Sites = slices.Clone(browser.Sites)
+	for i := range browser.Sites {
+		site := &browser.Sites[i]
+		if site.ClientSecret.Ref() != "" {
+			site.ClientSecret = tokenOf(t, "secret-"+site.ID)
+		}
+		site.Session.Seal = slices.Clone(site.Session.Seal)
+		for j := range site.Session.Seal {
+			if site.Session.Seal[j].Ref() == "" {
+				continue
+			}
+			var key [32]byte
+			_, err := rand.Read(key[:])
+			require.NoError(t, err)
+			site.Session.Seal[j] = tokenOf(t, base64.StdEncoding.EncodeToString(key[:]))
+		}
 	}
 	for _, b := range listenerBlocks(&c) {
 		if b.Tls.Active() {

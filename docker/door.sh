@@ -250,7 +250,112 @@ got=$(c -o "${page}" -w '%{http_code}' -H 'Authorization: Bearer rk_somebody-pas
 [ "$(saw x-auth-request-user)" = "${sub}" ] || die "a deployment's key changed who the session is: $(cat "${page}")"
 step "a session, and the app's own token" "it reaches the app; a key of roster's does not"
 
-# 9. The key ended by its person, by the account page's own calls, and refused
+# 9. The same two hosts over TLS use Door itself as the OIDC client. One
+# replica starts the flow, the other handles the callback and logout. All
+# requests to the page go through Traefik and ask the first replica.
+#
+# The test browser alone accepts Traefik's generated test certificate. The
+# issuer is the loopback address that the two replicas share with Hydra.
+# --connect-to keeps every issuer URL and cookie intact from this container.
+site_flow() (
+	id=$1
+	site=https://${id}.behind.test:8000
+	login=http://login.oidc.test:8091
+	browse() { c --insecure --connect-to 127.0.0.1:4444:door-issuer:4444 "$@"; }
+	: >"${jar}"
+	i=0
+	until got=$(curl -ksS ${PROBE} -o /dev/null -w '%{http_code}' "${site}/" 2>/dev/null) && [ "${got}" = 401 ]; do
+		i=$((i + 1))
+		[ "${i}" -lt 30 ] || die "${id} never answered a script (${got:-nothing})"
+		sleep 1
+	done
+	ask --insecure "${site}/"
+	told 401 "a script at ${id}"
+	[ "$(answered www-authenticate)" = Bearer ] || die "${id} did not ask for a bearer key"
+
+	if [ "${id}" = wiki ]; then
+		ask --insecure "${site}/" -H "${bearer}"
+		[ "${got}" = 200 ] && [ "$(saw x-auth-request-user)" = "${sub}" ] || die "wiki refused the key without a cookie"
+		[ -z "$(saw authorization)" ] || die "wiki received a scoped key"
+	fi
+
+	# This Hydra is in memory and starts empty each run.
+	curl -fsS ${DIAL} -o /dev/null -H 'Content-Type: application/json' \
+		-d "{\"client_id\":\"${id}\",\"client_secret\":\"${id}-development-secret\",
+			\"grant_types\":[\"authorization_code\"],\"response_types\":[\"code\"],
+			\"scope\":\"openid\",\"token_endpoint_auth_method\":\"client_secret_basic\",
+			\"redirect_uris\":[\"${site}/oidc/callback\"]}" http://door-issuer:4445/admin/clients
+
+	got=$(browse -o /dev/null -w '%{http_code}' "${site}/oidc/login?next=%2F%2Felsewhere.test")
+	[ "${got}" = 400 ] || die "${id} did not refuse an off-site return address (${got})"
+	path='/a/page?of=two&parts=1'
+	l=$(browse -o /dev/null -D - -H 'Accept: text/html' -H 'Sec-Fetch-Mode: navigate' \
+		-H 'X-Forwarded-Host: elsewhere.test' "${site}${path}" | loc)
+	case "${l}" in
+	"${site}/oidc/login?"*) ;;
+	*) die "${id} did not start login at its own origin" ;;
+	esac
+	l=$(browse -o /dev/null -D - "${l}" | loc)
+	case "${l}" in
+	http://127.0.0.1:4444/oauth2/auth?*) ;;
+	*) die "${id} did not send the browser to its issuer" ;;
+	esac
+	l=$(browse -o /dev/null -D - "${l}" | loc)
+	challenge=$(printf '%s' "${l}" | sed -n 's/.*login_challenge=//p')
+	[ -n "${challenge}" ] || die "${id} raised no login challenge"
+	got=$(browse -o /dev/null -w '%{http_code}' -X POST "${login}/session?login_challenge=${challenge}" \
+		-H 'content-type: application/json' \
+		-d "$(printf '{"alias":"%s","password":"%s"}' "${SEED_USER}" "${SEED_PASSWORD}")")
+	[ "${got}" = 204 ] || die "${id} sign-in failed (${got})"
+	to=$(browse -X POST "${login}/accept?login_challenge=${challenge}" | json redirect_to | sed 's|\\u0026|\&|g')
+	l=$(browse -o /dev/null -D - "${to}" | loc)
+	l=$(browse -o /dev/null -D - "${l}" | loc)
+	l=$(browse -o /dev/null -D - "${l}" | loc)
+	case "${l}" in
+	"${site}/oidc/callback?"*) ;;
+	*) die "the issuer did not return to ${id}'s registered callback" ;;
+	esac
+	browse -o /dev/null -D "${head}" "${l}"
+	l=$(loc <"${head}")
+	case "${l}" in
+	"${path}" | "${site}${path}") ;;
+	*) die "${id} did not return to the original path and query" ;;
+	esac
+	grep -i '^set-cookie: __Host-roster_door=' "${head}" | grep -i '; Secure' | grep -qi '; HttpOnly' \
+		|| die "${id} did not set a secure HttpOnly session cookie"
+	got=$(browse -o "${page}" -w '%{http_code}' "${site}${path}" -H 'X-Auth-Request-User: wrong')
+	[ "${got}" = 200 ] && [ "$(saw x-auth-request-user)" = "${sub}" ] || die "${id} cookie and key disagree (${got})"
+	[ -z "$(saw cookie)" ] || die "${id} received the sign-in cookie"
+
+	# The app keeps its own credentials. A refused scoped key is never
+	# retried as a successful browser session.
+	browse -o "${page}" -b 'theme=dark' -H 'Authorization: Bearer own' "${site}/"
+	[ "$(saw cookie)" = 'theme=dark' ] && [ "$(saw authorization)" = 'Bearer own' ] || die "${id} lost its own credentials"
+	got=$(browse -o "${page}" -w '%{http_code}' -H "${bearer}" "${site}/")
+	if [ "${id}" = wiki ]; then
+		[ "${got}" = 200 ] && [ "$(saw x-auth-request-user)" = "${sub}" ] || die "the wiki key did not pass"
+		[ -z "$(saw authorization)$(saw cookie)" ] || die "wiki received a Door credential"
+		got=$(browse -o /dev/null -w '%{http_code}' -H "${bearer}" -X POST "${site}/")
+	fi
+	[ "${got}" = 403 ] || die "${id} did not enforce the key's scope alongside a session (${got})"
+
+	cp "${jar}" "${own}"
+	got=$(browse -o /dev/null -w '%{http_code}' -X POST -H "Origin: ${site}" "${site}/oidc/logout")
+	[ "${got}" = 204 ] || die "${id} logout failed (${got})"
+	got=$(browse -o /dev/null -w '%{http_code}' -H 'Sec-Fetch-Mode: cors' "${site}/poll")
+	[ "${got}" = 401 ] || die "${id} signed-out polling expected 401, got ${got}"
+	if [ "${id}" = notes ]; then
+		got=$(curl -ksS ${DIAL} -o /dev/null -w '%{http_code}' -b "${own}" -H 'Sec-Fetch-Mode: cors' "${site}/poll")
+		[ "${got}" = 401 ] || die "the other replica still accepts the revoked Postgres session (${got})"
+	fi
+	step "  ${id}, two Door replicas" "one subject, credentials isolated, signed out"
+)
+if [ "${DOOR_OIDC:-}" = 1 ]; then
+	site_flow wiki
+	site_flow notes
+fi
+
+# 10. The key ended by its person, by the account page's own calls, and refused
 #    within what the door keeps of it.
 : >"${jar}"
 got=$(c -o /dev/null -w '%{http_code}' -X POST "${ACCOUNT}/session" -H 'content-type: application/json' \

@@ -229,6 +229,18 @@ func TestADeploymentSaysWhatItsDoorIs(t *testing.T) {
 		{"a header that says nothing", func(c *door.Config) { c.Headers = map[string]door.Says{"X-User": 0} }, "Headers"},
 		{"a header that says something else", func(c *door.Config) { c.Headers = map[string]door.Says{"X-User": 99} }, "Headers"},
 		{"a credential's header", func(c *door.Config) { c.Headers = map[string]door.Says{"authorization": door.Identifier} }, "Headers"},
+		{"a site without a session reader", func(c *door.Config) { c.Browser.Sites = map[string]door.Site{site: nil} }, "Browser.Sites"},
+		{"a site with a port", func(c *door.Config) {
+			c.Browser.Sites = map[string]door.Site{site + ":443": localSite(nil)}
+		}, "Browser.Sites"},
+		{"a site's cookie header", func(c *door.Config) {
+			c.Browser.Sites = map[string]door.Site{site: localSite(nil)}
+			c.Headers = map[string]door.Says{"cookie": door.Identifier}
+		}, "Headers"},
+		{"a site's set-cookie header", func(c *door.Config) {
+			c.Browser.Sites = map[string]door.Site{site: localSite(nil)}
+			c.Headers = map[string]door.Says{"Set-Cookie": door.Identifier}
+		}, "Headers"},
 		{"a forward-auth that is no address", browser("proxy:4180", ""), "Browser.Auth"},
 		{"a sign-in and no forward-auth", browser("", "https://in.example.com?rd={url}"), "Browser.Auth"},
 	} {

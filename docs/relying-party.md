@@ -31,7 +31,8 @@ the issuer's side; this document is it from the product's.
 | `examples/product/product_test.go` | its flow against `internal/idptest`, a fake issuer |
 | `docker/itself.sh` | the walk: sign in, read the page, sign out, and be asked for a form again |
 | `docker/behind.sh` | the same walk for the proxy shape, plus the two asymmetries only it has |
-| `docker/door.sh` | the proxy shape with a reverse proxy in front that asks the door: a script with a key and a browser with a cookie, at one page (§ *`door`: the same page, and a script with a key*) |
+| `docker/door.sh` | the same page through Traefik with a scoped key and a browser cookie, including [OIDC at the door](#browser-sign-in-at-the-door) |
+| `docker/door-oidc.yaml` | the two door replicas, their OIDC clients and the Traefik routes for the HTTPS walk |
 | `docker/device.sh` | the third shape: a client with **no browser**, RFC 8628 ([`login.md`](login.md) § *A device with no browser*) |
 | `docker/terminal.sh` | a terminal: a **public** client, the code grant back to a loopback port with PKCE and no secret, the device grant, a refresh and its revocation ([`login.md`](login.md) § *What changes when Hydra is in front*, *A command line*) |
 | `compose.yaml` | the services, their clients, the reverse proxy's two files, and Hydra's six `URLS_*` |
@@ -237,12 +238,12 @@ that is what made *sign out* a lie.
 | the Login App | `GET /login` · `GET /consent` · `POST /consent` · `GET /logout` · `POST /logout` · `GET /device` · `POST /device` · `GET /signed-out` · `GET /flow` · `POST /session` · `POST /session/continue` · `POST /session/enrol` · `DELETE /session` · `POST /accept` | the pages Hydra's five `URLS_*` point at, the one endpoint the page may ask (`/flow`), and `frontdoor`'s four (`POST /session` and after) |
 | roster, gRPC | `roster.FrontService/WhoseHost` · `roster.VouchService/Delegate` · `roster.DelegationService/Revoke` · `roster.MeService/Get` · `roster.TenantService/Get` · `roster.SyncService/Watch` | the whole of what roster is asked on this route. `WhoseHost` turns the redirect's host into a tenant, before the Login App's key is narrowed to the holder that tenant nominated for it; `Delegate` verifies the secret **and** mints the `rd_` that `Me.Get` is then made with; `Watch` is continuous and in none of the diagrams -- it is how somebody being disabled reaches the sessions already open |
 
-Two things that table says better than prose. The product and the proxy never
-reach roster -- **no roster key, no RPC, nothing but a token** -- because neither
-decides anything about the person beyond who they are; a product that does asks
-roster, below -- and keeps asking after the sign-in, which is
-[relying-app.md](relying-app.md). And roster is never told what a flow is: it is asked to prove a secret, to say who the caller
-is, and to revoke a delegation.
+In those diagrams `examples/product` and `oauth2-proxy` learn who the
+person is from a token and never call roster. An app that needs to check
+the account after sign-in keeps asking roster ([relying-app.md](relying-app.md)).
+The [door's OIDC client](#browser-sign-in-at-the-door) does this over HTTP.
+The Login App keeps track of the flow with Hydra. It asks roster to prove a
+secret, to say who the caller is and to revoke a delegation.
 
 What is not in those four is the **other way in**: `GET /provider` and
 `GET /callback/{tenant}/{connection}` on the Login App, where somebody arrives
@@ -299,8 +300,8 @@ the only endpoint its page has.
 
 ## `behind`: a page with a proxy in front
 
-Nothing of ours runs in this shape. `oauth2-proxy` holds the session and the
-page behind it has never heard of OIDC -- a real one in the deployment, and
+In `behind`, `oauth2-proxy` holds the session and the page behind it
+has never heard of OIDC -- a real one in the deployment, and
 `static://200` here, since what is being checked is the proxy. What is worth
 reading is the handful of configuration lines that are **decisions** rather than
 defaults, from `compose.yaml`:
@@ -381,17 +382,16 @@ which is why the rule is written down where a page's author can find it.
 
 ## `door`: the same page, and a script with a key
 
-The page above knows a browser's cookie and nothing else. A script, or an agent
-working for somebody, is answered a redirect to a page it cannot use. **The door**
-is what the reverse proxy asks instead: a person's key for it passes, a request
-from a browser is passed on to the sign-in proxy that was asked before, and
-anything else is told how to get a key. What it answers to what, and why, is
-`door/door.go`; running it is [operating.md](operating.md) § *One process, or
-six*.
+The proxy above knows a browser's cookie. A script or an agent working for
+somebody gets a redirect to a page it cannot use. **The door** checks a
+person's key and tells a script without one how to get one. For browsers,
+the door can keep asking the existing sign-in proxy as shown below, or
+[handle OIDC for selected sites](#browser-sign-in-at-the-door).
+See `door/door.go` and [operating.md](operating.md) § *One process, or six*.
 
-The rig has it as three services beside `behind`: `gate`, a Traefik that serves
-two sites; `door`, which is `roster door serve`; and `page`, which answers with
-the headers it was sent. `docker/door.sh` walks it.
+For the delegated flow the rig runs three services beside `behind`. Traefik
+(`gate`) serves two sites, `door` runs `roster door serve` and `page` answers
+with the headers it received. `docker/door.sh` walks the flow below.
 
 ```mermaid
 sequenceDiagram
@@ -558,10 +558,11 @@ has to believe the balancer, so that is not the one to rely on. The forward-auth
 does not trust them, whatever the entry point does; the rig's entry point
 believes them so that the walk holds this line and not the other.
 
-It holds the scheme too. Behind a balancer that ends TLS the proxy says `http`, as
-the balancer reached it, whatever `X-Forwarded-Proto` said: a browser sent to
-sign in comes back to `http://`, and the balancer has to redirect it to
-`https://`.
+It holds the scheme too. Behind a balancer that ends TLS the proxy says `http`
+if the balancer reached it that way, whatever `X-Forwarded-Proto` said. For
+the delegated flow above the balancer has to redirect the browser back to
+`https://`. For the door's own OIDC sites, keep HTTPS through to Traefik so
+that the forwarded scheme matches the registered origin.
 
 **`middlewares: [door]`**, and nothing that turns a `401` or a `403` into a page
 or a redirect. The door sends a browser to sign in itself, and such a middleware
@@ -579,7 +580,7 @@ For a proxy that is not Traefik, the same in words:
   never reaches the app;
 - a `401`, a `403` and a `302` of the door's are answered to the caller as they
   are, and nothing on the route turns one into something else;
-- the door's port is open to the proxy alone, since whoever reaches it directly
+- `door.addr` is open to the proxy alone, since whoever reaches it directly
   writes the two headers themselves.
 
 And the sign-in proxy, which is now asked about other hosts than its own, is told
@@ -627,7 +628,7 @@ passes at that host, for reading. A write with it, or another host, is `403` wit
 the same steps. The person ends it at the account page, and it is refused within
 thirty seconds (`bearer.Ttl`).
 
-### What a browser sees, and what changes for a site that moves
+### Keeping the sign-in proxy
 
 A browser sees what it saw: with no session it is sent to sign in and comes back
 to the address it asked for, and with one it has the page. The app's own token
@@ -639,6 +640,141 @@ thing it may have leaned on: **its own `401` and `403` are no longer turned into
 a redirect to sign in.** A route in front of a sign-in proxy often has a
 middleware that does that to every `401` it sees, the app's among them. There is
 none here, so what the app answers is what its caller is told.
+
+### Browser sign-in at the door
+
+For a site listed in `door.browser.sites`, the door itself is the OIDC client.
+Hydra still manages single sign-on and issues tokens. The door checks the
+site's session on each browser request. The app gets the same holder ID
+(`sub`) from a browser and from a person's scoped key.
+
+Here Acme's wiki uses the default encrypted cookie. Payroll needs immediate
+revocation and keeps its sessions in PostgreSQL. Both use the door installed
+above. Other hosts continue through `browser.auth`. Omit `auth` and `sign_in`
+when no host uses an external sign-in proxy.
+
+```yaml
+door:
+  addr: :4181
+  connect: https://roster.example.com
+  key: ${file:/run/roster-door/door.key}
+  tenant: acme
+  app: door
+  account: https://account.example.com
+  browser:
+    auth: http://oauth2-proxy:4180/oauth2/auth
+    sign_in: https://auth.example.com/oauth2/start?rd={url}
+    addr: :4182
+    postgres: ${file:/run/roster-door/session-dsn}
+    sites:
+      - id: wiki
+        origin: https://wiki.example.com
+        issuer: https://issuer.example.com
+        client_id: wiki
+        client_secret: ${file:/run/roster-door/wiki-secret}
+        session:
+          seal:
+            - ${file:/run/roster-door/wiki-seal}
+      - id: payroll
+        origin: https://payroll.example.com
+        issuer: https://issuer.example.com
+        client_id: payroll
+        client_secret: ${file:/run/roster-door/payroll-secret}
+        session:
+          store: postgres
+          lifetime: 1h
+          idle: 10m
+```
+
+Give each site a stable ID and a distinct host. Cookies on a host can reach
+every port and path there. Use HTTPS for both `origin` and `issuer` (HTTP is
+allowed on loopback). Match the origin to the scheme, host and port the
+browser sends. Use a lowercase host, omit default ports and leave off the
+trailing slash. Claim each host for the tenant in
+roster and register a confidential Hydra client for each site with
+`authorization_code`, response type `code`, scope `openid` and
+`client_secret_basic`. Register the exact
+callback, here `https://wiki.example.com/oidc/callback` for the wiki.
+
+**Route the two listeners separately.** Keep `door.addr` private. At each
+configured origin, forward `GET /oidc/login`, `GET /oidc/callback` and
+`POST /oidc/logout` directly to `door.browser.addr`, preserving `Host`. Put
+those routes ahead of the app route so the callback can complete without a
+session. For the app route, copy the Traefik middleware above and **add
+`Cookie` to `authResponseHeaders`**. Keep `Authorization` and the full
+identity header list. The door strips its own session and login cookies,
+even on a request with a key, and preserves the app's own cookies and
+authorization on a successful browser check. Keep the original middleware
+on delegated sites. If the old proxy set a cookie for a shared parent
+domain, keep that cookie out of the migrated app as well.
+
+Opening a page without a session starts the code flow with PKCE. The door
+checks state, nonce, issuer and audience and returns the browser to the
+original path and query. An explicit `/oidc/login?next=...` takes a path on
+this origin. An external destination gets `400`. A poll with an expired
+session gets `401`, a suspended holder gets `403`, and an unavailable
+account check gets `503`. A refused key stays refused even beside a valid
+session. A script still gets the `sign_in` instructions above.
+
+**Sign out of this site.** Send a same-origin `POST /oidc/logout` with the
+browser's `Origin` header. A successful `204` ends the local sign-in. Land
+on a page outside the protected routes. Otherwise the next page can start
+a new sign-in and Hydra's existing session can bring the browser straight
+back. Ending a session leaves permission to sign in again unchanged.
+
+On HTTPS both modes use a host-only `__Host-roster_door` cookie with
+`Secure`, `HttpOnly` and `SameSite=Lax`. The default lifetime is 15 minutes.
+
+- **`cookie`** puts the encrypted session in the cookie. Sign-out clears
+  this browser's copy. Another copy can remain valid until fixed expiry.
+  The sealed session includes the ID token. Keep the claims small. If
+  the resulting cookie would exceed the browser budget, sign-in stops
+  before the return redirect. Reduce the claims or use PostgreSQL.
+  Give all replicas the same site-specific seal keys, each 32 random bytes
+  encoded in standard base64. To rotate, restart the replicas with the new
+  key after the current one, then restart with the new key first everywhere.
+  Keep the old key until the last cookie it sealed has expired.
+- **`postgres`** puts a random session ID in the cookie. Every replica reads
+  the session on the primary at each check. The optional `idle` limits time
+  between uses within the absolute `lifetime`. Put the connection string in
+  the `session-dsn` file above. Use a private schema and a role that can create
+  the table and indexes. Protect the table and backups as credentials.
+  Checks that start after revocation commits reject those sessions. Requests
+  already allowed may finish. Configure failover to preserve committed
+  revocations. If the store cannot confirm a session or its deletion, expect
+  `503` and retry.
+
+**Revoke one holder's sessions on one site.** On a machine with the site's
+Door configuration and database access, pass the site's ID and the holder's
+UUID as the app sees it.
+
+```sh
+roster door revoke --site payroll --subject 01020304-0506-8708-8902-0b0c0d0e0f10
+```
+
+This local command prints the number removed after the database confirms
+deletion. It cannot revoke a sealed cookie. Other sites, scoped keys and
+the issuer's login stay active. To prevent a new login, withdraw access
+separately.
+
+Coordinate rotation of each OIDC client secret with Hydra and restart all
+replicas with the new secret. In-flight sign-ins may need to restart.
+
+Both modes check the holder in roster at sign-in and on use, with the
+permissions installed above. Each replica can keep roster's answer for
+30 seconds (`bearer.Ttl`), so allow that long for account suspension or
+sign-out everywhere to reach it. The app still decides what the person
+may do.
+
+**Move one site at a time.** Bring up the new replicas alongside the old
+ones. Switch the site's routes and middleware together. Verify a login and
+callback on different replicas, compare the ID with a scoped key, inspect
+the app's headers and try sign-out. Roll back by restoring the old routes,
+middleware and configuration together. Omit `browser.postgres` when no site
+uses PostgreSQL and `browser.addr` when no site handles OIDC at the door.
+Plan for fresh sign-ins when changing stores or proxies. Retire the old
+seal keys or remove the old site's session rows before reusing a store,
+so a rollback cannot revive old sessions.
 
 ### What the walk asserts that no test can
 
@@ -654,6 +790,11 @@ themselves, so what they hold is the door, given a proxy that does as it is told
   `X-Forwarded-…` says;
 - a browser that signed in is back at the address it asked for, query and all,
   as the same person the key was.
+
+The HTTPS routes in `docker/door-oidc.yaml` start a login on one replica
+and send the callback to the other. The wiki uses an encrypted cookie and
+notes uses PostgreSQL. The walk checks what reached the app, then signs out
+and checks the next poll.
 
 `Authorization` or a group's header taken out of the list, the option on spellings
 taken out, `trustForwardHeader` turned on, and `door.browser.sign_in` left unsaid
