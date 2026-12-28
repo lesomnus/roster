@@ -324,7 +324,7 @@ func (a *App) again(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A code typed now, and nothing else this request proved.
-	to, err := a.acceptLogin(ctx, challenge, me, []string{totp})
+	to, err := a.answerLogin(w, r, o, challenge, v.Client.Id, me, []string{totp})
 	if err != nil {
 		a.broken(w, r, err)
 

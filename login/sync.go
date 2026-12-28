@@ -109,6 +109,13 @@ import (
 // consent still checks the window directly. Clients refreshing without
 // another consent need a finite issuer lifetime as well.
 //
+// A change to a grant is narrower. Where admission is configured, a
+// separate worker rechecks that holder's clients. This is best effort.
+// The queue is bounded and local to this process, the stream replays no
+// missed changes, and changing a policy file sends no event. An existing
+// grant can outlive a restart or a failed recheck. Keep refresh lifetimes
+// finite and revoke outstanding consents when changing the policy.
+//
 // # A stream roster refuses
 //
 // A deployment with no broker cannot serve this at all, and a key whose list
@@ -120,15 +127,14 @@ import (
 // every [watchRefused], and what is said is said when the refusing begins and
 // when it ends.
 func (a *App) Watch(ctx context.Context) error {
-	// The worker lives exactly as long as the stream is asked for, and is
-	// waited for: once this has returned, nothing tells Hydra anything on its
-	// behalf.
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		a.outs.carry(ctx, a.admin.revokeSessions)
-	}()
-	defer func() { <-done }()
+	// Workers are shared by all tenant streams, including reconnects.
+	// Once this returns, nothing tells Hydra anything on its behalf.
+	var workers sync.WaitGroup
+	defer workers.Wait()
+	workers.Go(func() { a.outs.carry(ctx, a.admin.revokeSessions) })
+	if a.rechecks != nil {
+		workers.Go(func() { a.recheckAdmissions(ctx) })
+	}
 
 	if len(a.c.Tenants) == 0 {
 		return a.watch(ctx, "")
@@ -267,8 +273,8 @@ var errEnded = errors.New("roster ended the stream")
 // stream is one connection, from asking for it to the error that ended it.
 // `served` is told when roster is seen to be serving it.
 //
-// Nothing here waits on Hydra, and nothing it remembers is its own: what an
-// event says is written down in [signOuts], which outlives it.
+// Nothing here waits on Hydra. The queues for sign-outs and admission
+// rechecks both outlive this connection.
 func (a *App) stream(ctx context.Context, at string, served func()) error {
 	// No `roster-at` where `at` is empty, which is the whole of what makes
 	// this one stream; see the paragraph above. Said, the wall narrows it to
@@ -293,6 +299,7 @@ func (a *App) stream(ctx context.Context, at string, served func()) error {
 	quiet := time.AfterFunc(watchServed, served)
 	defer quiet.Stop()
 
+	var warnAfter time.Time
 	for {
 		v, err := s.Recv()
 		if errors.Is(err, io.EOF) {
@@ -316,13 +323,15 @@ func (a *App) stream(ctx context.Context, at string, served func()) error {
 		if err != nil {
 			continue
 		}
+		// A batch that reports a change to this holder's standing omits
+		// a separate REACH event for the same holder (server/sync).
+		// Recheck on either, without waiting for a lookup on the stream.
+		if !a.queueAdmission(v.GetTenant(), who) && time.Now().After(warnAfter) {
+			slog.WarnContext(ctx, "login: admission queue full, some consents may survive grant changes")
+			warnAfter = time.Now().Add(time.Minute)
+		}
 		if v.GetReason() == rstr.SyncReason_SYNC_REASON_REACH {
-			// What they may call, which is no session of Hydra's. None of the
-			// facts on it is news (`sync.proto`): a stamp that moved was an
-			// event of its own. Read as if they were, one role edit would be
-			// the first this process hears of everybody it reaches, and
-			// Hydra forgetting each of them whose last sign-out it was not
-			// there for.
+			// A REACH event alone carries no new sign-out or schedule.
 			continue
 		}
 

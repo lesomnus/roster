@@ -32,6 +32,12 @@ services:
     entrypoint: ["/usr/local/bin/login.sh"]
     environment:
       HYDRA_ADMIN: http://door-issuer:4445
+      # Only this issuer tests client admission. The regular Login App and
+      # the delegated proxy still have their original configuration.
+      ROSTER_LOGIN_ADMISSION: >-
+        [{"tenant":"${DOOR_TENANT_ID:-}","holders":["${DOOR_HOLDER_ID:-}"],"clients":[
+          {"id":"wiki","permission":"/login.Wiki/SignIn"},
+          {"id":"notes","permission":"/login.Notes/SignIn"}]}]
     volumes:
       - account:/var/lib/roster-account:ro
     networks:

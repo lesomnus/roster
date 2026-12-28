@@ -2,6 +2,8 @@ package login
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -27,20 +29,56 @@ func (a *App) eligible(who pdid.Id, me *rstr.MeGetResponse) bool {
 	return current && rstr.InWindow(a.now(), instant(me.GetDateStarted()), end)
 }
 
-// acceptLogin is the last step every sign-in takes. Settling a previous
-// sign-out can take seconds. Check the window again after the wait and
-// calculate the remaining lifetime only then.
-func (a *App) acceptLogin(ctx context.Context, challenge string, me *rstr.MeGetResponse, proved []string) (string, error) {
+// A provider checks a new delegation before it becomes a cookie. The
+// other paths already have a session. Both must settle any previous
+// sign-out and read the current grant before approving this challenge.
+type checkedLogin struct {
+	who pdid.Id
+	me  *rstr.MeGetResponse
+}
+
+var errAdmissionDenied = errors.New(admissionDenied)
+
+func (a *App) checkLogin(ctx context.Context, o *tenant, clientID string, me *rstr.MeGetResponse) (*checkedLogin, error) {
 	who, err := pdid.From(me.GetId())
+	if err != nil {
+		return nil, err
+	}
+	a.outs.settle(ctx, who.String())
+	allowed, err := a.admits(ctx, o.id, me, clientID, "login")
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, errAdmissionDenied
+	}
+	return &checkedLogin{who: who, me: me}, nil
+}
+
+// answerLogin is for a browser with a verified session. A rejected
+// challenge has no later consent hop to close a one-use delegation.
+func (a *App) answerLogin(w http.ResponseWriter, r *http.Request, o *tenant, challenge, clientID string, me *rstr.MeGetResponse, proved []string) (string, error) {
+	ctx := r.Context()
+	v, err := a.checkLogin(ctx, o, clientID, me)
+	if errors.Is(err, errAdmissionDenied) {
+		if !a.remembers() {
+			http.SetCookie(w, a.door.End(ctx, r))
+		}
+		return a.admin.refuseLogin(ctx, challenge, "access_denied", admissionDenied)
+	}
 	if err != nil {
 		return "", err
 	}
-	subject := who.String()
-	a.outs.settle(ctx, subject)
-	if !a.eligible(who, me) {
+	return a.acceptLogin(ctx, challenge, v, proved)
+}
+
+// acceptLogin is the last step every sign-in takes. The checks can take
+// seconds. Check the window again and only then calculate the time left.
+func (a *App) acceptLogin(ctx context.Context, challenge string, v *checkedLogin, proved []string) (string, error) {
+	if !a.eligible(v.who, v.me) {
 		return a.admin.refuseLogin(ctx, challenge, "login_required", "this sign-in is no longer current")
 	}
-	return a.admin.acceptLogin(ctx, challenge, subject, a.remember(me), proved)
+	return a.admin.acceptLogin(ctx, challenge, v.who.String(), a.remember(v.me), proved)
 }
 
 // remember bounds the issuer's remembered decision, in whole seconds.

@@ -27,12 +27,12 @@ const gitHubSecret = "the-github-secret"
 // serveGitHub is contoso's deployment with a GitHub connection, as a
 // deployment writes one: the issuer that is GitHub's, and a reference to the
 // secret GitHub wants at its token endpoint.
-func serveGitHub(t *testing.T, enrol arrives.Enrol) (*idptest.GitHub, *deployment) {
+func serveGitHub(t *testing.T, enrol arrives.Enrol, prepare ...func(*deployment, *login.Config)) (*idptest.GitHub, *deployment) {
 	t.Helper()
 	x := require.New(t)
 
 	g := idptest.NewGitHub(t, "login-app", gitHubSecret)
-	d := serveAs(t, login.Skip, func(c *login.Config) {
+	d := serveFor(t, login.Skip, func(c *login.Config) {
 		c.Enrol = enrol
 		c.GitHub = g.URL
 		c.Secret = func(ref string) (string, error) {
@@ -42,7 +42,7 @@ func serveGitHub(t *testing.T, enrol arrives.Enrol) (*idptest.GitHub, *deploymen
 
 			return "", errors.New("no such secret")
 		}
-	})
+	}, nil, prepare...)
 
 	tn, err := d.s.Ungated.Tenant().Get(t.Context(), rstr.TenantGetRequest_builder{
 		Ref: rstr.TenantRef_builder{Alias: proto.String("contoso")}.Build(),

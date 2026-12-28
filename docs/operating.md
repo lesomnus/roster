@@ -1512,6 +1512,104 @@ above.
 Beside the process is where it belongs: an `initContainer` in Kubernetes, a line
 before `ExecStart` on a box. `deploy/` is that, as manifests.
 
+### Granting and withdrawing client access
+
+For [the wiki and reports example](login.md#who-may-sign-in-to-a-hydra-client),
+start with the provisioned Login App in `acme` and two existing holders.
+Copy the tenant UUID into `login.admission`. Check the holder IDs before
+granting anything. The resulting bindings follow the holders across renames.
+
+```sh
+roster --as admin tenant get -o name @acme
+ERIN_ID=$(roster --as admin holder get -o name @acme/erin)
+echo "$ERIN_ID"
+roster --as admin holder get -o name @acme/kim
+```
+
+Grant Erin the wiki directly. Grant Kim reports through a group owned by
+the same app. Save the IDs of the binding and membership for removal.
+
+```sh
+roster --as admin role add @acme/wiki-login \
+  '{"app":"@acme/login-app","methods":["/login.Wiki/SignIn"]}'
+wiki_binding=$(roster --as admin binding add -o name \
+  '{"role":"@acme/wiki-login","holder":"@acme/erin"}')
+
+roster --as admin role add @acme/reports-login \
+  '{"app":"@acme/login-app","methods":["/login.Reports/SignIn"]}'
+roster --as admin group add @acme/report-readers '{"app":"@acme/login-app"}'
+roster --as admin binding add '{"role":"@acme/reports-login","group":"@acme/report-readers"}'
+kim_membership=$(roster --as admin group-membership add -o name \
+  '{"group":"@acme/report-readers","holder":"@acme/kim"}')
+
+roster --as admin holder reaches @acme/erin '{"app":"@acme/login-app"}'
+roster --as admin holder reaches @acme/kim '{"app":"@acme/login-app"}'
+```
+
+Check `everywhere` for exactly the intended grants. A site binding is
+insufficient. Audit wildcard roles and limit who can grant roles or
+[manage the group](usage/permissions.md#its-managers). Adding a member
+can give them sign-in to every client the group's roles allow.
+
+**Roll out the same policy** to `roster serve` (including where it handles
+the first `Host`), `roster login provision` and every `roster login serve`.
+Run provisioning again and restart with the new key, or restart the
+single process that provisions its own key. Provisioning adds
+`/roster.HolderService/Reaches` to the nominee's role only in tenants
+with mapped clients. The deployment key stays unchanged in scope.
+Check provisioning warnings about unknown tenants or holders. You can
+stage a policy before those rows exist. A known holder in the wrong
+tenant stops provisioning before key rotation. Run `roster login doctor`
+where it can open the database and verify the UUIDs at cutover, since a
+missing ID leaves someone unrestricted. If a tenant lost its last Host
+when you changed policy, provision again after restoring a Host. Adding
+a Host preserves an existing nomination and the role it already holds.
+
+For a [manual installation](login.md#a-door-for-some-tenants-only), use
+its nominated holder for roles and groups. Check its method list with
+`roster login methods --tenants --tenant-id 01a2e9bd-98c3-87b2-8901-972bf2053115`,
+substituting the tenant UUID.
+Try each person at both clients, including a second sign-in with the same
+browser. Check each decision in the Login App log.
+
+**To withdraw access**, remove the binding or membership and check
+`holder reaches` again for other grants.
+
+```sh
+roster --as admin binding erase "$wiki_binding"
+roster --as admin group-membership erase "$kim_membership"
+```
+
+The Login App rechecks grants on each holder event and asks Hydra to
+revoke consent for each mapped client now denied. A permission change
+can arrive as `SYNC_REASON_REACH` or together with another holder change.
+Each instance queues up to 1,024 checks and makes up to three attempts,
+reading grants again on every retry. A missed event, full queue, restart
+or exhausted retries can leave grants live. Configuration changes alone
+send no event.
+
+For a rollout or a missed withdrawal, repeat the cleanup for each affected
+holder and client, including any client removed from the file. From the
+private admin network, set `HYDRA_ADMIN` to the Hydra admin origin.
+Use Erin's original holder UUID to [revoke her wiki consent](https://www.ory.com/docs/network/hydra/reference/api/revoke-o-auth-2-consent-sessions)
+while preserving her other clients' grants and Hydra login session.
+
+```sh
+status=$(curl --fail --show-error --silent --get --request DELETE \
+  --output /dev/null --write-out '%{http_code}' \
+  --data-urlencode "subject=${ERIN_ID:?}" --data-urlencode 'client=wiki-web' \
+  "${HYDRA_ADMIN%/}/admin/oauth2/auth/sessions/consent")
+printf 'Expected HTTP 204, received %s\n' "$status"
+test "$status" = 204
+```
+
+A refresh or another grant change can race revocation. Check the current
+grant and retry cleanup as needed. Set finite [access and refresh token
+lifetimes](https://www.ory.com/docs/hydra/guides/client-token-expiration).
+An offline JWT verifier may accept the token until expiry. End any session
+the app maintains itself. Where withdrawal must take effect immediately,
+check the subject's standing and current permission on each request.
+
 ### Which to run
 
 Five processes, when the blast radius is worth the pods: the account app and the

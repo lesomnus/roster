@@ -33,6 +33,7 @@ import (
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/login"
+	"github.com/lesomnus/roster/login/admission"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/front"
@@ -177,6 +178,12 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
+			// Check the policy before rotating the deployment's key, even
+			// where the Login App is served in another process.
+			door, err := loginDoor(c.Login)
+			if err != nil {
+				return err
+			}
 			out, _ := flg.Find[string](cl, "out")
 			if out == "" {
 				out = "/run/roster-login"
@@ -226,15 +233,9 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			if _, err := namedAt(ctx, c, s); err != nil {
 				return err
 			}
-
-			// What the role of the app's holder in each tenant allows, which is
-			// [LoginMethods] plus the one grant a policy asks for -- and not
-			// what the key is allowed as itself, which is [LoginResolving] and
-			// is `provisionKey`'s. `enrolling` and `domains` make people, and
-			// making people is wider than signing them in -- so it is granted
-			// only where a deployment wrote one of them down as `login.enrol`,
-			// and never by default.
-			methods := loginMethodsFor(c.Login.Enrol)
+			if err := checkAdmissionRows(ctx, s, c.Login.Admission, toStderr); err != nil {
+				return err
+			}
 
 			// The key first, because it is the half that needs no customer.
 			//
@@ -262,7 +263,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// To stderr rather than through `log`: this command stands up no
 			// telemetry, and what it says is read in `kubectl logs` of an init
 			// container.
-			n, err := nominate(ctx, s, methods, borrower)
+			n, err := nominate(ctx, s, door, borrower)
 			if err != nil {
 				return err
 			}
@@ -297,6 +298,9 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
+			if _, err := admission.Compile(c.Login.Admission); err != nil {
+				return err
+			}
 			at := c.Login.Hydra.Admin
 			if at == "" {
 				return errors.New("login.hydra.admin (--hydra): where hydra's admin API answers")
@@ -315,9 +319,8 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 				public = strings.Replace(at, ":4445", ":4444", 1)
 			}
 
-			// Which tenant a client's redirects resolve to, which is roster's
-			// answer and not Hydra's -- so this check needs the database and
-			// every other one here does not.
+			// Roster knows which tenant a client's redirects resolve to,
+			// which names callbacks use and who an admission policy covers.
 			//
 			// Local, through the server this process can open: `doctor` is a
 			// command run beside a deployment, the same place `init` and
@@ -331,9 +334,20 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			// callbacks a client should list, and which it lists at a name
 			// nobody has. Nil where roster cannot be reached, which is said.
 			var names []string
+			var admissionFindings []login.Finding
 			reached := false
 			if s, err := built(ctx, *c); err == nil {
 				defer s.Close()
+				warn := func(_ context.Context, _ bool, msg string) {
+					admissionFindings = append(admissionFindings, login.Finding{
+						Severity: login.Fragile,
+						What:     msg,
+						Costs:    "a stale identifier leaves the intended holder outside the admission policy",
+					})
+				}
+				if err := checkAdmissionRows(ctx, s, c.Login.Admission, warn); err != nil {
+					return err
+				}
 				if len(c.Login.Callbacks) > 0 {
 					after := ""
 					for {
@@ -371,6 +385,14 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 			if err != nil {
 				return err
 			}
+			if !reached && len(c.Login.Admission) > 0 {
+				found = append(found, login.Finding{
+					Severity: login.Fragile,
+					What:     "login.admission identifiers could not be checked against roster",
+					Costs:    "this run cannot tell whether the policy covers the intended holders",
+				})
+			}
+			found = append(found, admissionFindings...)
 			if len(c.Login.Callbacks) > 0 {
 				if reached {
 					more, err := login.DoctorCallbacks(ctx, at, nil, callbacksOf(c.Login.Callbacks), names)
@@ -412,8 +434,8 @@ func newCmdLoginDoctor(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 	}
 }
 
-// LoginMethods is what the Login App calls as itself in a tenant, and the whole
-// of it.
+// LoginMethods is what the Login App calls as itself in every tenant.
+// Enrolment and admission add what each policy needs ([loginDoor]).
 //
 // The password half is the flow: read what the tenant is called and whether it
 // takes passwords, check a secret and mint the delegation in one call
@@ -573,13 +595,14 @@ func loginResolvingFor(c cmd.LoginConfig) []string {
 	return vs
 }
 
-// LoginTenantMethods is what the nominee's role holds for a Login App told
+// LoginTenantMethods is the base role for a Login App told
 // which tenants it serves (`login.tenants`), under the enrolment policy
-// `enrol`: what a flow calls ([loginMethodsFor]), and the two calls the key
+// `enrol`: what a flow calls, and the two calls the key
 // otherwise makes as itself ([LoginResolving]), which such an app makes as the
-// nominee instead. Its key holds nothing of its own.
+// nominee instead. Its key holds nothing of its own. Admission may add a
+// further method in a particular tenant ([frontDoorOf.methodsIn]).
 func LoginTenantMethods(enrol string) []string {
-	return append(loginMethodsFor(enrol), LoginResolving...)
+	return append(policyMethods(LoginMethods, enrol), LoginResolving...)
 }
 
 // newCmdLoginMethods is `roster login methods`: the list a Login App's role in
@@ -593,6 +616,7 @@ func newCmdLoginMethods(c *cmd.Config) *xli.Command {
 
 		Flags: flg.Flags{
 			&flg.Switch{Name: "tenants", Brief: "for a door told which tenants it serves (login.tenants), whose role also holds what its key would otherwise ask as itself"},
+			&flg.String{Name: "tenant-id", Brief: "the tenant's identifier, required with login.admission to print just the grants needed there"},
 		},
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
@@ -601,11 +625,24 @@ func newCmdLoginMethods(c *cmd.Config) *xli.Command {
 			if _, err := arrives.ParseEnrol(c.Login.Enrol); err != nil {
 				return fmt.Errorf("login.enrol: %w", err)
 			}
-			vs := loginMethodsFor(c.Login.Enrol)
-			if tenants, _ := flg.Find[bool](cl, "tenants"); tenants {
-				vs = LoginTenantMethods(c.Login.Enrol)
+			door, err := loginDoor(c.Login)
+			if err != nil {
+				return err
 			}
-			for _, v := range vs {
+			var tenant pdid.Id
+			if v, _ := flg.Find[string](cl, "tenant-id"); v != "" {
+				var ok bool
+				tenant, ok = admission.ParseTenant(v)
+				if !ok {
+					return errors.New("--tenant-id: a tenant's identifier as roster prints it")
+				}
+			} else if len(c.Login.Admission) > 0 {
+				return errors.New("--tenant-id: login.admission makes the role depend on the tenant. Give its identifier")
+			}
+			if tenants, _ := flg.Find[bool](cl, "tenants"); tenants {
+				door.methods = LoginTenantMethods(c.Login.Enrol)
+			}
+			for _, v := range door.methodsIn(tenant) {
 				cl.Println(v)
 			}
 
@@ -675,15 +712,65 @@ func provisionDeploymentKey(ctx context.Context, s *cmd.Server, alias string, me
 	return token, who, nil
 }
 
-// loginMethodsFor is what the nominated holder's role allows: [LoginMethods],
-// plus the one grant a policy asks for. `enrolling` and `domains` make people,
+// loginDoor is what the nominated holder's role allows. [LoginMethods] and
+// the enrolment policy are common to every tenant, and [frontDoorOf.methodsIn]
+// adds what admission asks for in each. `enrolling` and `domains` make people,
 // and making people is wider than signing them in -- so it is granted only
 // where a deployment wrote one of them down as `login.enrol`, and never by
 // default. A tenant's own `config.enrol` narrows what the front door does and
 // grants nothing: it is read at the sign-in, and never widens the front
 // door's (`arrives.Tenanted`).
-func loginMethodsFor(enrol string) []string {
-	return policyMethods(LoginMethods, enrol)
+func loginDoor(c cmd.LoginConfig) (frontDoorOf, error) {
+	rules, err := admission.Compile(c.Admission)
+	if err != nil {
+		return frontDoorOf{}, err
+	}
+
+	return frontDoorOf{
+		alias:      provisioned,
+		methods:    policyMethods(LoginMethods, c.Enrol),
+		admission:  rules,
+		declaredBy: "config: login",
+	}, nil
+}
+
+// checkAdmissionRows checks a compiled policy's identifiers at the box,
+// before a provision rotates the key. A stale identifier leaves whoever it
+// was meant to name outside the policy. A provision can precede the resources
+// that create a row. A holder already in another tenant can never match, even
+// when the policy's tenant is still to be created.
+func checkAdmissionRows(ctx context.Context, s *cmd.Server, policies []admission.Policy, tell telling) error {
+	for i, p := range policies {
+		at, _ := admission.ParseTenant(p.Tenant)
+		_, err := s.Ungated.Tenant().Get(ctx, rstr.TenantGetRequest_builder{
+			Ref:    rstr.TenantRef_builder{Id: at.Bytes()}.Build(),
+			Select: rstr.TenantSelect_builder{}.Build(),
+		}.Build())
+		if status.Code(err) == codes.NotFound {
+			tell(ctx, true, fmt.Sprintf("login.admission[%d].tenant: no such tenant yet. Check the identifier before taking sign-ins", i))
+		} else if err != nil {
+			return fmt.Errorf("login.admission[%d].tenant: %w", i, err)
+		}
+		for j, value := range p.Holders {
+			id, _ := pdid.Parse(value)
+			who, err := s.Ungated.Holder().Get(ctx, rstr.HolderGetRequest_builder{
+				Ref:    rstr.HolderRef_builder{Id: id.Bytes()}.Build(),
+				Select: rstr.HolderSelect_builder{Tenant: rstr.TenantSelect_builder{}.Build()}.Build(),
+			}.Build())
+			if status.Code(err) == codes.NotFound {
+				tell(ctx, true, fmt.Sprintf("login.admission[%d].holders[%d]: no such holder yet. Check the identifier before taking sign-ins", i, j))
+				continue
+			}
+			if err != nil {
+				return fmt.Errorf("login.admission[%d].holders[%d]: %w", i, j, err)
+			}
+			if !bytes.Equal(who.GetTenant().GetId(), at.Bytes()) {
+				return fmt.Errorf("login.admission[%d].holders[%d]: this holder belongs to another tenant", i, j)
+			}
+		}
+	}
+
+	return nil
 }
 
 // policyMethods is a front door's own list and what its enrolment policy adds
@@ -730,15 +817,7 @@ func policyMethods(own []string, enrol string) []string {
 // own methods, so `server/core` holds a nomination to `mayWriteAWayIn`. This
 // goes through the unwalled server with no frame, which is the deployment's own
 // work and passes, and the holder it nominates is the one it just made.
-func nominate(ctx context.Context, s *cmd.Server, methods []string, borrower pdid.Id) (int, error) {
-	return nominateAs(ctx, s, provisioned, methods, borrower, "config: login")
-}
-
-// nominateAs is [nominate] for the roster-hosted app called `alias`: a holder of
-// that name in each tenant with a name, its role, one binding, and the
-// nomination for `borrower`. Each tenant's is [nominateIn], which a tenant's
-// first name also asks for, in the write that gives it (`cli/complete.go`).
-func nominateAs(ctx context.Context, s *cmd.Server, alias string, methods []string, borrower pdid.Id, declaredBy string) (int, error) {
+func nominate(ctx context.Context, s *cmd.Server, door frontDoorOf, borrower pdid.Id) (int, error) {
 	tenants, err := tenantsWithNames(ctx, s)
 	if err != nil {
 		return 0, err
@@ -746,7 +825,7 @@ func nominateAs(ctx context.Context, s *cmd.Server, alias string, methods []stri
 
 	n := 0
 	for _, t := range tenants {
-		in, err := nominateIn(ctx, s, t, alias, methods, borrower, declaredBy, toStderr)
+		in, err := nominateIn(ctx, s, t, door, borrower, toStderr)
 		if err != nil {
 			return n, err
 		}
@@ -777,16 +856,17 @@ func toLog(ctx context.Context, skipped bool, msg string) {
 	log.From(ctx).Log(ctx, level, msg)
 }
 
-// nominateIn is [nominateAs] in one tenant, `t`: the holder, the role, the
+// nominateIn is [nominate] in one tenant, `t`: the holder, the role, the
 // binding and the nomination, or the tenant skipped and said why. It answers
 // whether the app is nominated in it now.
-func nominateIn(ctx context.Context, s *cmd.Server, t pdid.Id, alias string, methods []string, borrower pdid.Id, declaredBy string, tell telling) (bool, error) {
+func nominateIn(ctx context.Context, s *cmd.Server, t pdid.Id, door frontDoorOf, borrower pdid.Id, tell telling) (bool, error) {
 	// Every row below is the configuration's: it is written because the
 	// deployment turned this front door on, and rewritten at every start. So
 	// each carries the label that makes it read-only to anybody reaching it
 	// through a port (`server/core/declared.go`) -- a tenant ending the Login
 	// App's nomination was everybody's sign-in stopping until the next deploy.
-	labels := map[string]string{cmd.Declared: declaredBy}
+	labels := map[string]string{cmd.Declared: door.declaredBy}
+	alias, methods := door.alias, door.methodsIn(t)
 
 	at := rstr.TenantRef_builder{Id: t.Bytes()}.Build()
 
@@ -1098,7 +1178,8 @@ func serveLogin(ctx context.Context, lc cmd.LoginConfig, key string) error {
 
 		// The tenants it serves, where the deployment said; every tenant that
 		// nominated the key otherwise.
-		Tenants: lc.Tenants,
+		Tenants:   lc.Tenants,
+		Admission: lc.Admission,
 
 		// Which names each client is served at, for its callbacks at the
 		// issuer.

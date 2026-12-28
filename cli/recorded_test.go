@@ -288,17 +288,18 @@ func TestEveryReadOfSomebodyAtTheBoxIsRecordedOrSaysWhy(t *testing.T) {
 
 	want := map[string]string{
 		// This package.
-		"whoIs":          "resolves the REF somebody typed to an identifier, including the erased; prints the identifier and nothing of the row",
-		"tenantOrHolder": "tells a tenant's alias from a person's, to an identifier; prints nothing of the row",
-		"whom":           "resolves the REF a vouch command names, and the operator's alias to hand to Credential.Issue; prints nothing of the row",
-		"holderNamed":    "the holder a front door is answered as, made or found by the alias the command chose; prints nothing of the row",
-		"labelled":       "reads a holder's labels to add the ones a provisioner or an install writes, for holderNamed and InstallApp; prints nothing of the row",
-		"holderFound":    "whether a tenant has a holder of the alias a provisioner chose, before it decides whose they are; reads an id and prints nothing of the row",
-		"holdingOf":      "counts what an app's holder already holds, for a refusal; prints counts and role names",
-		"appsOwn":        "reads the label that says whether a holder of an app's name is that app's own, before install decides whose it is; prints nothing of the row",
-		"somebodys":      "reads the labels of a holder of the alias a provisioner chose, to tell its own from the tenant's; prints the alias and the provisioner's own label",
-		"adoptScim":      shown,
-		"matched":        "gathers who a directory matched and roster has not linked, for adoptScim, which says whose it shows; prints nothing itself",
+		"whoIs":              "resolves the REF somebody typed to an identifier, including the erased; prints the identifier and nothing of the row",
+		"tenantOrHolder":     "tells a tenant's alias from a person's, to an identifier; prints nothing of the row",
+		"whom":               "resolves the REF a vouch command names, and the operator's alias to hand to Credential.Issue; prints nothing of the row",
+		"holderNamed":        "the holder a front door is answered as, made or found by the alias the command chose; prints nothing of the row",
+		"labelled":           "reads a holder's labels to add the ones a provisioner or an install writes, for holderNamed and InstallApp; prints nothing of the row",
+		"holderFound":        "whether a tenant has a holder of the alias a provisioner chose, before it decides whose they are; reads an id and prints nothing of the row",
+		"checkAdmissionRows": "checks a configured holder's tenant ID and reports only the policy index on a missing row or mismatch",
+		"holdingOf":          "counts what an app's holder already holds, for a refusal; prints counts and role names",
+		"appsOwn":            "reads the label that says whether a holder of an app's name is that app's own, before install decides whose it is; prints nothing of the row",
+		"somebodys":          "reads the labels of a holder of the alias a provisioner chose, to tell its own from the tenant's; prints the alias and the provisioner's own label",
+		"adoptScim":          shown,
+		"matched":            "gathers who a directory matched and roster has not linked, for adoptScim, which says whose it shows; prints nothing itself",
 
 		// The kinds that hold what somebody wrote about a person or about
 		// what is theirs (#280): a key's alias and description, a factor's

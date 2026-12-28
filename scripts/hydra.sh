@@ -273,8 +273,11 @@ docker compose exec -T -e "OPERATOR=${ROSTER_ROOT_USER:-admin}" roster sh -ec '
 			| roster --as "${OPERATOR}" host add - >/dev/null
 	done'
 docker compose up -d --no-deps account door page gate >/dev/null
+# The second Login App limits this person at this tenant. Both identifiers
+# come from the holder read above, and change on every run of the seed.
 # The two replicas depend on the issuer's network namespace.
-docker compose up -d door-issuer door-login door-first door-second door-services >/dev/null
+DOOR_TENANT_ID="${ids#*$'\n'}" DOOR_HOLDER_ID="${sub}" \
+	docker compose up -d door-issuer door-login door-first door-second door-services >/dev/null
 # The walk changes a role between requests. The customer fixture runs the
 # local CLI against this test database without an operator token on the wire.
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/door.sh \

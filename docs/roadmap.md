@@ -1271,6 +1271,7 @@ is not a request* -- which survives because the generated check sits in the
 | #837 | [repository security alerts](../SECURITY.md) | **done** — maintainers check the dependency graph, alert access and both CodeQL analyses. Renovate owns update PRs. The guide covers private triage and credential rotation. |
 | #865 | [service permissions at Door](relying-party.md#who-may-enter-each-service) | **done** — an optional host and path map selects the permission checked on each request. Browser sessions and scoped keys share the same entry check. |
 | #864 | [scheduled holder access](usage/ways-in.md#scheduling-holder-access) | **done** — optional inclusive start and exclusive end instants govern account use, apart from suspension. Versioned changes are audited. Sign-in, sessions, delegation, keys, LDAP and relying apps check the period. |
+| #863 | [who may sign in to a Hydra client](login.md#who-may-sign-in-to-a-hydra-client) | **done** — optional tenant or holder policies require a client permission at login and consent, even on a remembered visit. Direct and group grants apply. Grant changes trigger a best-effort revocation for each denied client. |
 
 ## Open, for whoever picks this up next
 

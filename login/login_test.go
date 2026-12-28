@@ -61,8 +61,9 @@ type hydra struct {
 	claims      map[string]any    // what `acceptConsentRequest` was told
 	accepted    int
 	rejected    bool
-	forgotten   []string // the subjects hydra was told to forget
-	ungranted   []string // the subjects whose every client's grant hydra was told to revoke
+	forgotten   []string     // the subjects hydra was told to forget
+	ungranted   []string     // the subjects whose every client's grant hydra was told to revoke
+	revoked     []url.Values // requests to revoke only one client's grant
 
 	// The third challenge. `rp` is whether a relying party started it, which
 	// is the field the app's one refusal reads; `leaving` is whose session at
@@ -86,6 +87,7 @@ type hydra struct {
 	granted    []string
 	refusal    string
 	refusals   map[string]int // challenge -> how often a consent was refused
+	grants     map[string]int // challenge -> how often a consent was accepted, even without claims
 
 	// What else a challenge's authorization request carried, which a real
 	// Hydra keeps in `request_url` with the rest of it.
@@ -151,6 +153,7 @@ func newHydra(t *testing.T) *hydra {
 		audience:   map[string][]string{},
 		registered: map[string][]string{},
 		refusals:   map[string]int{},
+		grants:     map[string]int{},
 		asking:     map[string]url.Values{},
 		scope:      map[string][]string{},
 
@@ -325,15 +328,16 @@ func newHydra(t *testing.T) *hydra {
 
 		w.WriteHeader(http.StatusNoContent)
 	})
-	// What a refresh token hangs off. Counted only with `all=true`, which is the
-	// one form that reaches every client: a sign-out everywhere revoking one
-	// client's grant would leave the rest refreshing.
+	// What a refresh token hangs off. Record revocation of a single client's
+	// grant separately from a sign-out everywhere (`all=true`).
 	m.HandleFunc("DELETE /admin/oauth2/auth/sessions/consent", func(w http.ResponseWriter, r *http.Request) {
+		h.mu.Lock()
 		if q := r.URL.Query(); q.Get("all") == "true" {
-			h.mu.Lock()
 			h.ungranted = append(h.ungranted, q.Get("subject"))
-			h.mu.Unlock()
+		} else {
+			h.revoked = append(h.revoked, q)
 		}
+		h.mu.Unlock()
 
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -361,6 +365,7 @@ func newHydra(t *testing.T) *hydra {
 
 		h.mu.Lock()
 		h.claims, h.granted = body.Session.IdToken, body.Audience
+		h.grants[r.URL.Query().Get("consent_challenge")]++
 		h.mu.Unlock()
 
 		writeJson(w, map[string]string{"redirect_to": "/done"})
@@ -736,7 +741,8 @@ func serveAs(t *testing.T, how login.Consent, with func(*login.Config)) *deploym
 // [cli.LoginTenantMethods] -- and holding a key that may call nothing as
 // itself. The tenants it is not installed in nominated only the app every
 // other test here is, whose key this one is not.
-func serveFor(t *testing.T, how login.Consent, with func(*login.Config), tenants []string) *deployment {
+// The prepare hooks run once the tenant and holder IDs are available.
+func serveFor(t *testing.T, how login.Consent, with func(*login.Config), tenants []string, prepare ...func(*deployment, *login.Config)) *deployment {
 	t.Helper()
 	x := require.New(t)
 	ctx := t.Context()
@@ -985,6 +991,9 @@ func serveFor(t *testing.T, how login.Consent, with func(*login.Config), tenants
 	x.NoError(err)
 	if with != nil {
 		with(&cfg)
+	}
+	for _, setup := range prepare {
+		setup(d, &cfg)
 	}
 
 	a, err := login.New(ctx, cfg)

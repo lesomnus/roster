@@ -17,6 +17,7 @@ import (
 	"github.com/lesomnus/roster/bearer"
 	"github.com/lesomnus/roster/door"
 	browserconfig "github.com/lesomnus/roster/internal/doorbrowser/config"
+	"github.com/lesomnus/roster/login/admission"
 	"github.com/lesomnus/roster/server/front"
 )
 
@@ -832,6 +833,12 @@ type LoginConfig struct {
 	// `docs/login.md`, *A door for some tenants only*, is how one is set up.
 	Tenants []string `yaml:"tenants"`
 
+	// Admission restricts sign-in to particular OAuth clients for a tenant
+	// or named holders in it. The tenant and holders are named by their
+	// identifiers. A covered holder must have the permission for the client
+	// and cannot sign in to an unlisted one. Omission leaves sign-in unchanged.
+	Admission []admission.Policy `yaml:"admission"`
+
 	// Callbacks is which of this deployment's names each OAuth client is
 	// served at, and the callbacks it has there: the Login App, which holds
 	// the issuer's admin address, adds them to the client's registration as a
@@ -1101,6 +1108,9 @@ func (c LoginConfig) Meant() error {
 		return err
 	}
 	if err := c.Limit.Address.meant("login"); err != nil {
+		return err
+	}
+	if _, err := admission.Compile(c.Admission); err != nil {
 		return err
 	}
 	seen := map[string]bool{}

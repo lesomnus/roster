@@ -367,7 +367,8 @@ addresses alone is reported broken (`TestACommandLinesLoopbackRedirectIsTheTenan
 `TestARegistrationIsAboutTheOneTenantItsNamesAre`,
 `TestDoctorCountsTenantsAsTheLoginAppDoes`).
 
-The consent hop **grants what the client asked for and draws nothing**, which is
+For [an admitted client](#who-may-sign-in-to-a-hydra-client), the consent hop
+**grants what the client asked for and draws nothing**, which is
 `consent: skip`, the default and a decision: every client this app can have was
 registered by the deployment for one of its own operators, and a screen for an app
 the operator wrote is a dialog people learn to click through. `consent: ask` draws
@@ -385,6 +386,9 @@ six"; `compose.yaml` runs the whole of it, Hydra included.
 
 The picture above is the shape. This is the wire: every redirect, every endpoint
 and every RPC, in order, for the two routes that reach a `Holder.id`.
+With [client admission](#who-may-sign-in-to-a-hydra-client), insert
+`HolderService/Reaches` as the Login App before each login or consent
+approval that requires a permission.
 
 Both are the Login App's, and both are the account app's -- the two front doors
 draw the same forms over `ts/lib/signin.tsx` and are the same relying party over
@@ -563,11 +567,15 @@ holding one refreshed on after a sign-out that only forgot the browser. An
 access token already issued is not reached -- a JWT verifies until it expires.
 roster does not know Hydra exists and this does not change that: the
 stream says what has stopped being good in roster's own vocabulary, to any app
-holding a credential, and turning that into a `DELETE` is the Login App's. What
-it also says -- that what somebody may call may have changed, `SYNC_REASON_REACH`
--- is no sign-out, and tells Hydra nothing (`TestWhatSomebodyMayCallIsNoSignOut`);
-nor is a tenant's names changing, `SYNC_REASON_NAMES`, which is about nobody and
-has the names read again for the callbacks at the issuer.
+holding a credential, and turning that into a `DELETE` is the Login App's.
+
+A change in permissions (`SYNC_REASON_REACH`) leaves the browser signed in
+(`TestWhatSomebodyMayCallIsNoSignOut`). With [client admission](#who-may-sign-in-to-a-hydra-client),
+the Login App also [rechecks grants for the affected holder](operating.md#granting-and-withdrawing-client-access)
+and asks Hydra to revoke consent for mapped clients that holder can no
+longer use (`TestAdmissionChangeRevokesOnlyTheLostClientGrant`). A change
+to a tenant's names (`SYNC_REASON_NAMES`) causes the Login App to read
+the names again for the issuer's callbacks.
 
 **What is promised of it, and what is not.** The stream replays nothing, so the
 promise has two halves: what an instance heard, and what none did.
@@ -662,6 +670,13 @@ Every pattern below is mounted by `App.Handler()` (`login/login.go`), except the
 four marked `frontdoor`, which are `Door.Handler()`'s and are the same four the
 account app serves. `login/contract_test.go` fails when this table and those two
 functions stop agreeing, in either direction.
+
+Where [client admission](#who-may-sign-in-to-a-hydra-client) denies a
+login or consent, the redirect carries Hydra's refusal. The page follows
+`redirect_to` as usual. A failed permission lookup returns HTTP 502
+(`TestAdmissionChecksEachClientOfARememberedSession`,
+`TestAdmissionChecksTheCurrentGrantAtConsent`,
+`TestAdmissionRequiresALiveGrantLookup`).
 
 | mounted as | what it promises a page | pinned by |
 | --- | --- | --- |
@@ -764,7 +779,7 @@ authorization endpoint, and what it does to a refresh token already issued is:
 | what changed | a refresh token already issued |
 | --- | --- |
 | they were suspended or erased, signed out everywhere, or their tenant closed | **ended**. The Login App hears it and has Hydra revoke every client's grant for them -- *signing somebody out in roster reaches Hydra*, above |
-| a group or a team was taken from them, or given; a group of theirs was erased | mints on, with the `groups` and `teams` of the last consent. roster says only that what they may call may have changed (`SYNC_REASON_REACH`), which is no sign-out and tells Hydra nothing |
+| a group or team membership changed, or a group was erased | refresh uses the previous `groups` and `teams` until the grant ends. If this removes [permission to sign in](#who-may-sign-in-to-a-hydra-client), the Login App tries to revoke that client's grant |
 | a group stopped being shown to the client; an address was proved, erased or moved; an account at a provider was linked to them or taken away; their alias or their name changed | mints on, with the old claims. Nothing tells the Login App |
 
 `amr` is not read from roster and is not in that table. It is what the login
@@ -825,6 +840,63 @@ when needed. A resource validating JWTs offline can continue accepting a
 token until its expiry. An app with an independent cookie must bound its
 session or check standing on use. Neither a shorter remember time nor
 signing out of the issuer alone ends a session held by that app.
+
+### Who may sign in to a Hydra client
+
+Erin may sign in to the wiki and Kim to reports. Both use the same Login
+App and the same directory. Give the two apps separate Hydra clients and
+add this to the Login App's file, using the UUID of their tenant.
+
+```yaml
+login:
+  admission:
+    - tenant: 01a2e9bd-98c3-87b2-8901-972bf2053115
+      clients:
+        - id: wiki-web
+          permission: /login.Wiki/SignIn
+        - id: reports-web
+          permission: /login.Reports/SignIn
+```
+
+Each `id` is the exact, case-sensitive client ID Hydra supplies with the
+challenge. Each `permission` names a concrete method in the Login App's
+roles. It needs no RPC implementation or extra OAuth scope.
+[Grant Erin the first permission and Kim the second](operating.md#granting-and-withdrawing-client-access).
+Until then, neither can sign in to either client.
+
+- **Omit `holders` to cover the whole tenant.** Everyone, including a new
+  enrollee, needs a grant. A client missing from the list is denied even
+  if Hydra has just registered it. An empty or omitted `clients` list
+  denies every client.
+- **To restrict selected people only**, add `holders` beside `tenant`, for
+  example `holders: [01a2e9bf-7556-8713-8902-a028c2fc3022]`. Only those
+  holder UUIDs need grants. Losing the last group leaves a person on the
+  list. Removing their UUID lifts the restriction. Use this form only with
+  [controlled enrolment](#putting-people-in-and-letting-them-arrive) and
+  pre-register each person. A new holder starts outside the list.
+  For example, with `invited` and [GitHub](operating.md#github), link the
+  numeric GitHub account ID to a holder first. Use the holder UUID here.
+- Use canonical UUIDs as roster prints them, one entry per tenant.
+  `holders: []` and `admission: []` fail at startup. Omitting
+  `login.admission` leaves sign-in unchanged, as does leaving a tenant out.
+
+Before approving login and again before granting consent, the Login App
+checks the selected holder's tenant-wide permissions (`everywhere`) with
+`HolderService/Reaches` as that tenant's nominee. This includes remembered
+logins, skipped consent and device flows. An unknown client or missing
+grant results in `access_denied`. A failed lookup stops the flow with
+HTTP 502. The decision log records `tenant`, `holder`, `client`, `stage`
+(`login` or `consent`) and `decision` (`allowed`, `denied` or `unavailable`).
+It omits group memberships.
+
+[Enrolment](#putting-people-in-and-letting-them-arrive) determines which
+holder an external identity can sign in as. A `GroupExposure` controls
+[which names a token carries](#a-relying-party-that-grants-on-groups).
+Admission controls new approvals at Hydra. Roster keys and independent
+app sessions keep their own rules. Where one proxy uses
+one client for several services, use [the door's per-request checks](relying-party.md#who-may-enter-each-service)
+to distinguish them. Each app still decides what the person can do inside
+it and [how to end an existing session](operating.md#granting-and-withdrawing-client-access).
 
 ### A relying party that grants on groups
 
@@ -2529,6 +2601,7 @@ holds nothing, and the role holds `WhoseHost` and `Watch` as well.
 | `/roster.FrontService/WhereFrom` | where the people at an address authenticate |
 | `/roster.MeService/Get` | somebody's own record, through a delegation |
 | `/roster.HolderService/Get` | who somebody still is -- a name for a screen, and the periodic recheck that ends a session after somebody leaves |
+| `/roster.HolderService/Reaches` | the Login App's own grants for a holder when [client admission](#who-may-sign-in-to-a-hydra-client) requires a permission |
 | `/roster.SyncService/Watch` | one stream, held open, that says when somebody's sessions stopped being good, so the recheck above is a fallback rather than the mechanism |
 | `/payday.TokenService/Introspect` | only if the app takes API tokens, or asks about a delegation it was given |
 
@@ -2598,6 +2671,13 @@ above). A tenant added to the list is heard from the next start.
 so under `enrolling` or `domains` the list carries `HolderService/Add` --
 `ROSTER_LOGIN_ENROL=domains roster login methods --tenants` where the box's own
 file says otherwise.
+
+With `login.admission`, add `--tenant-id` and the tenant UUID to every
+`roster login methods` invocation, including those with `--tenants`.
+Only tenants with client permissions configured need
+`/roster.HolderService/Reaches`. For this installation,
+[bind the sign-in roles](operating.md#granting-and-withdrawing-client-access)
+under the app `@guests/outside`.
 
 **Such a door holds the role it was installed with.** `roster login provision`
 rewrites the inside door's role at every start; `roster app install` leaves a

@@ -149,7 +149,9 @@ func TestAWindowCanEndWhileHydraSettlesAnEarlierSignOut(t *testing.T) {
 			a.outs.answered(t.Context(), due[0], nil)
 		}()
 
-		_, err := a.acceptLogin(t.Context(), "c1", me, nil)
+		v, err := a.checkLogin(t.Context(), &tenant{}, "client", me)
+		x.NoError(err)
+		_, err = a.acceptLogin(t.Context(), "c1", v, nil)
 		x.NoError(err)
 		x.Equal(now.Add(time.Second), time.Now())
 		x.Equal("/admin/oauth2/auth/requests/login/reject", seen.path)
