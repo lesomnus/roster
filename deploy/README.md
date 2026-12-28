@@ -198,7 +198,13 @@ commit. An overlay names roster's image by digest in its `images:` -- from a
 commit or a release to a digest is above -- or by a release's name, which does
 not move; and Hydra's and curl's the same way.
 
-**No `NetworkPolicy` is shipped.** Nothing here is a `NodePort`, a
+**The base includes no `NetworkPolicy`.** The opt-in
+[shared cluster example](../examples/shared-cluster/README.md) restricts the
+admin ports, sets the Login App's TLS origin and cookie together and shows the
+address and tenant budgets. Run `./scripts/check-shared-cluster.sh` from the
+repository root to check it offline.
+
+Nothing here is a `NodePort`, a
 `LoadBalancer` or an `Ingress`, so nothing is reached from outside the cluster
 unless an overlay routes it. Inside it, **every pod of the cluster reaches every
 port here unless the cluster says otherwise**: Hydra's admin port, where whoever

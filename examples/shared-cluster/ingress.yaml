@@ -1,0 +1,73 @@
+# Each cross-namespace peer must match BOTH selectors.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: roster-server
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: roster
+      app.kubernetes.io/component: server
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ protocol: TCP, port: 8071 }]
+      from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: roster-ops }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: roster-admin-gateway }
+    - ports: [{ protocol: TCP, port: 8091 }]
+      from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: roster-edge }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: login-gateway }
+    - ports: [{ protocol: TCP, port: 8080 }, { protocol: TCP, port: 8081 }]
+      from:
+        # The account app needs gRPC and the page's Connect calls.
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: roster-account }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: roster-apps }
+          podSelector:
+            matchLabels: { roster.example.test/data: "true" }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: roster-hydra
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: roster
+      app.kubernetes.io/component: hydra
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ protocol: TCP, port: 4445 }]
+      from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: roster
+              app.kubernetes.io/component: server
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: roster
+              app.kubernetes.io/component: hydra-clients
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: roster
+              app.kubernetes.io/component: hydra-clients-check
+    - ports: [{ protocol: TCP, port: 4444 }]
+      from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: roster
+              app.kubernetes.io/component: product
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: roster
+              app.kubernetes.io/component: hydra-clients-check
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: roster-edge }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: login-gateway }
