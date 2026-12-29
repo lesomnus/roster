@@ -64,6 +64,9 @@ func (s Core) Holder() app.HolderServiceServer { return coreHolder{s, s.Next().H
 
 // Only the holder's own validated choice writes this preference.
 func (s coreHolder) Patch(ctx context.Context, req *app.HolderPatchRequest) (*app.Holder, error) {
+	if req.HasProfilePending() {
+		return nil, status.Error(codes.InvalidArgument, "profile_pending is set by the server")
+	}
 	if req.HasProfileProvider() {
 		return nil, status.Error(codes.InvalidArgument, "profile_provider: use ProfileProviderService/Choose")
 	}

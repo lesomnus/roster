@@ -303,7 +303,7 @@ function Needs(props: { method: string }): React.ReactNode {
 	return <p className="none">this needs a role naming {props.method}</p>
 }
 
-function Profile(props: {
+type ProfileProps = {
 	own: Uint8Array
 	alias: string
 	providers: boolean
@@ -315,9 +315,21 @@ function Profile(props: {
 	// form, where the person whose edit would be written over can see it.
 	provisioned: string
 	may: (m: string) => boolean
-}): React.ReactNode {
-	const allowed = props.may('/roster.HolderService/Get') && props.may('/roster.HolderService/Update')
-	const row = useQuery(HolderService.method.get, allowed ? { ref: ref(props.own) } : {})
+}
+
+function Profile(props: ProfileProps): React.ReactNode {
+	// A provider selection grants no right to read or write a holder.
+	// Only the existing holder permissions decide whether to open the editor.
+	const missing = ['/roster.HolderService/Get', '/roster.HolderService/Update'].find(method => !props.may(method))
+	return <Section className="account-section">
+		<SectionHeading title="you" />
+		<p><code>{props.alias}</code></p>
+		{missing ? <Needs method={missing} /> : <RosterProfile {...props} />}
+	</Section>
+}
+
+function RosterProfile(props: ProfileProps): React.ReactNode {
+	const row = useQuery(HolderService.method.get, { ref: ref(props.own) })
 	const update = useCall(HolderService.method.update)
 	const [error, setError] = useState<string | null>(null)
 	const [saveButton, setSaveButton] = useState<HTMLButtonElement | null>(null)
@@ -341,17 +353,16 @@ function Profile(props: {
 	const timeZone = draft.time_zone ?? (row.state === 'ok' ? row.data?.profile?.timeZone : undefined) ?? ''
 
 	return (
-		<Section className="account-section">
-			<SectionHeading title="you" />
-			{props.providers && <p className="note">These are your original Roster values. Choose what others see in Profile providers.</p>}
-			<p>
-				<code>{props.alias}</code>
-			</p>
-			{!allowed && <Needs method="/roster.HolderService/Update" />}
-			{allowed && row.state === 'ok' && row.data !== undefined && <Picture Button={Button} holder={row.data} may={props.may} />}
-			{allowed && row.state === 'ok' && row.data !== undefined && <Banner Button={Button} holder={row.data} may={props.may} />}
-			{allowed && row.state === 'ok' && row.data !== undefined && (
-				<Form columns={2}
+		<>
+			{props.providers && <>
+				<h3>Original Roster profile</h3>
+				<p className="note">Changes here update Roster only. A value supplied by Slack or GitHub stays the same until you change it there.</p>
+			</>}
+			{row.state === 'error' && <p role="alert" className="bad">Could not load your Roster profile.</p>}
+			{row.state === 'ok' && row.data !== undefined && <Picture Button={Button} holder={row.data} may={props.may} />}
+			{row.state === 'ok' && row.data !== undefined && <Banner Button={Button} holder={row.data} may={props.may} />}
+			{row.state === 'ok' && row.data !== undefined && (
+				<Form columns={2} aria-label={props.providers ? 'Original Roster profile' : undefined}
 					className="profile"
 					onSubmit={(e) => {
 						e.preventDefault()
@@ -406,15 +417,15 @@ function Profile(props: {
 					</Button>
 				</Form>
 			)}
-			{allowed && row.state === 'ok' && row.data !== undefined && <Organisation profile={row.data.profile} />}
-			{allowed && props.provisioned !== '' && (
+			{row.state === 'ok' && row.data !== undefined && <Organisation profile={row.data.profile} />}
+			{props.provisioned !== '' && (
 				<p className="note directory">
 					your organisation's directory says some of this too. What it says of you — a name, a language — is
 					written over what is here the next time it says it
 				</p>
 			)}
 			<ErrorPopover anchor={saveButton} message={error} onDismiss={() => setError(null)} />
-		</Section>
+		</>
 	)
 }
 

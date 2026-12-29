@@ -32,19 +32,19 @@ func TestSlackKeepsTheWorkspaceAndSubject(t *testing.T) {
 		x.Equal("Bearer workspace-credential", req.Header.Get("Authorization"))
 		return answer(200, result), nil
 	})}
-	read := func(personal bool) (*observation, error) {
-		return slack(t.Context(), c, "workspace-credential", anchor, previous, personal)
+	read := func() (*observation, error) {
+		return slack(t.Context(), c, "workspace-credential", anchor, previous)
 	}
 	result = user
-	ob, err := read(true)
+	ob, err := read()
 	x.NoError(err)
 	x.Equal("Kim", ob.values.GetDisplayName())
 	x.Equal("Asia/Seoul", ob.values.GetTimeZone())
 	x.Equal("ko-KR", ob.values.GetLocale())
-	x.Empty(ob.values.GetTitle())
+	x.Equal("Manager", ob.values.GetTitle())
 	x.Equal("https://avatars.slack-edge.com/portrait.png", ob.values.GetPicture())
 	result = strings.NewReplacer(" Kim ", "", "avatars.slack-edge.com", "localhost").Replace(user)
-	ob, err = read(false)
+	ob, err = read()
 	x.NoError(err)
 	x.Equal("Kim Lee", ob.values.GetDisplayName())
 	x.Equal("Manager", ob.values.GetTitle())
@@ -58,7 +58,7 @@ func TestSlackKeepsTheWorkspaceAndSubject(t *testing.T) {
 		`{"ok":false,"error":"token_revoked"}`,
 	} {
 		result = body
-		ob, err = read(false)
+		ob, err = read()
 		x.NoError(err)
 		x.Nil(ob)
 	}
@@ -66,7 +66,7 @@ func TestSlackKeepsTheWorkspaceAndSubject(t *testing.T) {
 		`{"ok":false,"error":"missing_scope"}`, `{"ok":true,"user":{}}`, `{"unexpected":true}`, `broken`,
 	} {
 		result = body
-		ob, err = read(false)
+		ob, err = read()
 		x.ErrorIs(err, errProvider)
 		x.Nil(ob)
 	}
@@ -126,7 +126,7 @@ func TestLookupFailuresAreRedacted(t *testing.T) {
 	c := &http.Client{Transport: transport(func(req *http.Request) (*http.Response, error) {
 		return nil, errors.New(req.Header.Get("Authorization") + " " + req.URL.String())
 	})}
-	_, err := slack(t.Context(), c, "private-credential", rstr.Email_builder{Address: "person@example.org"}.Build(), nil, false)
+	_, err := slack(t.Context(), c, "private-credential", rstr.Email_builder{Address: "person@example.org"}.Build(), nil)
 	x.ErrorIs(err, errProvider)
 	x.NotContains(err.Error(), "private-credential")
 	x.NotContains(err.Error(), "person")

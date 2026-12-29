@@ -214,7 +214,7 @@ func serve(t *testing.T, enrol account.Enrol, with ...func(*account.Config)) *de
 		role, err := s.Ungated.Role().Add(ctx, rstr.RoleAddRequest_builder{
 			Tenant: at, Alias: "front-door",
 			Methods: append(append([]string{}, account.Calls...),
-				rstr.HolderService_Add_FullMethodName, rstr.HolderService_Fill_FullMethodName),
+				rstr.HolderService_Add_FullMethodName),
 		}.Build())
 		x.NoError(err)
 		_, err = s.Ungated.Binding().Add(ctx, rstr.BindingAddRequest_builder{
@@ -631,51 +631,50 @@ func TestAStrangerIsEnrolledWhereTheDeploymentSaysSo(t *testing.T) {
 	}
 }
 
-// TestTheProfileIsFilledWhereTheTenantSaysSo is a tenant's `fill`: the
-// account app's sign-in through a provider gives the profile what the provider
-// said, where it has nothing, as the Login App's does.
-func TestTheProfileIsFilledWhereTheTenantSaysSo(t *testing.T) {
-	signIn := func(t *testing.T, d *deployment, fill bool) *rstr.Holder {
+// The account front door uses the same holder marker across connections.
+// Clearing both fields is an edit that later sign-ins must preserve.
+func TestAccountInitializesTheProfileOnlyOnceAcrossConnections(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	d := serve(t, account.Invited())
+	h := d.ungated.Holder()
+	ref := rstr.HolderRef_builder{Id: d.erin}.Build()
+	signIn := func(connection string) *rstr.Holder {
 		t.Helper()
-		_, err := d.ungated.Tenant().Patch(t.Context(), rstr.TenantPatchRequest_builder{
-			Ref: rstr.TenantRef_builder{Id: d.contoso.Bytes()}.Build(),
-			Config: rstr.TenantConfig_builder{
-				Profile: rstr.TenantProfile_builder{Fill: fill}.Build(),
-			}.Build(),
-			DateUpdatedForce: proto.Bool(true),
-		}.Build())
-		require.NoError(t, err)
-
-		d.idp.Subject = "3001"
-		d.idp.Claims = map[string]any{"name": "Erin Hart"}
-		d.idp.UserInfo = map[string]any{"picture": d.idp.URL + "/photo"}
-		var b bytes.Buffer
-		require.NoError(t, png.Encode(&b, image.NewGray(image.Rect(0, 0, 100, 100))))
-		d.idp.Photo = b.Bytes()
-
-		code, body := d.browser(t, "contoso.test").do(t, http.MethodGet, "/login?connection=example", "", nil)
-		require.Equal(t, http.StatusOK, code, body)
-
-		v, err := d.ungated.Holder().Get(t.Context(), rstr.HolderGetRequest_builder{
-			Ref: rstr.HolderRef_builder{Id: d.erin}.Build(),
-		}.Build())
-		require.NoError(t, err)
-
+		code, body := d.browser(t, "contoso.test").do(t, http.MethodGet, "/login?connection="+connection, "", nil)
+		x.Equal(http.StatusOK, code, body)
+		v, err := h.Get(ctx, rstr.HolderGetRequest_builder{Ref: ref}.Build())
+		x.NoError(err)
 		return v
 	}
 
-	t.Run("filled", func(t *testing.T) {
-		x := require.New(t)
-		v := signIn(t, serve(t, account.Invited()), true)
-		x.Equal("Erin Hart", v.GetProfile().GetDisplayName())
-		x.NotEmpty(v.GetPortrait().GetVariants(), "no picture is kept")
-	})
-	t.Run("and not, where it does not", func(t *testing.T) {
-		x := require.New(t)
-		v := signIn(t, serve(t, account.Invited()), false)
-		x.Empty(v.GetProfile().GetDisplayName())
-		x.Empty(v.GetPortrait().GetVariants())
-	})
+	d.idp.Subject = "3001"
+	d.idp.Claims = map[string]any{}
+	d.idp.UserInfo = map[string]any{"name": "Erin Hart", "picture": d.idp.URL + "/photo"}
+	var b bytes.Buffer
+	x.NoError(png.Encode(&b, image.NewGray(image.Rect(0, 0, 100, 100))))
+	d.idp.Photo = b.Bytes()
+	v := signIn("example")
+	x.Equal("Erin Hart", v.GetProfile().GetDisplayName())
+	x.NotEmpty(v.GetPortrait().GetVariants())
+	x.EqualValues(1, d.idp.Photos.Load())
+
+	v, err := h.Portray(ctx, rstr.HolderPortrayRequest_builder{Ref: ref, DateUpdated: v.GetDateUpdated()}.Build())
+	x.NoError(err)
+	_, err = h.Update(ctx, rstr.HolderUpdateRequest_builder{
+		Ref: ref, DateUpdated: v.GetDateUpdated(), Profile: &rstr.Profile{},
+	}.Build())
+	x.NoError(err)
+	_, err = d.ungated.Identity().Add(ctx, rstr.IdentityAddRequest_builder{
+		Holder: ref, Provider: "other", Subject: "3002",
+	}.Build())
+	x.NoError(err)
+	d.idp.Subject = "3002"
+	d.idp.Claims = map[string]any{"name": "Another name", "picture": d.idp.URL + "/photo"}
+	v = signIn("other")
+	x.Empty(v.GetProfile().GetDisplayName())
+	x.Empty(v.GetPortrait().GetVariants())
+	x.EqualValues(1, d.idp.Photos.Load())
 }
 
 // TestSomebodyRecoversTheirAccountByMail is the recovery flow: a link mailed to

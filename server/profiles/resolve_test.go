@@ -27,9 +27,13 @@ func person() *rstr.Holder {
 }
 
 func provider(h *rstr.Holder, kind string, owner *rstr.Holder) *rstr.ProfileProvider {
+	spec := rstr.ProfileProviderSpec_builder{Kind: kind}
+	if kind == "slack" && owner == nil {
+		spec.SlackSecretRef = "env:WORK_SLACK"
+	}
 	return rstr.ProfileProvider_builder{
 		Id: pdid.New(33).Bytes(), Tenant: h.GetTenant(), Owner: owner,
-		Spec: rstr.ProfileProviderSpec_builder{Kind: kind}.Build(),
+		Spec: spec.Build(),
 	}.Build()
 }
 

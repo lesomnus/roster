@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/tenant.proto.
  */
 export const file_roster_payday_tenant: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAi8QEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgSFQoNc2Vjb25kX2ZhY3RvchgHIAEoCBIWCg5yZWNvdmVyeV9jb2RlcxgIIAEoCBIVCg1yZWNvdmVyeV9saW5rGAkgAygJIpABCg1UZW5hbnRQcm9maWxlEgwKBGZpbGwYASABKAgSGAoQc2xhY2tfc2VjcmV0X3JlZhgCIAEoCRIYChBkZWZhdWx0X3Byb3ZpZGVyGAMgASgJEhYKDnBlcnNvbmFsX3R5cGVzGAQgAygJEiUKCGVuZm9yY2VkGAUgAygLMhMucm9zdGVyLlByb2ZpbGVSdWxlIi8KC1Byb2ZpbGVSdWxlEg0KBWZpZWxkGAEgASgJEhEKCXByb3ZpZGVycxgCIAMoCSqWAQoLVGVuYW50RW5yb2wSHAoYVEVOQU5UX0VOUk9MX1VOU1BFQ0lGSUVEEAASGAoUVEVOQU5UX0VOUk9MX0lOVklURUQQARIZChVURU5BTlRfRU5ST0xfRVhQRUNURUQQAhIYChRURU5BTlRfRU5ST0xfRE9NQUlOUxADEhoKFlRFTkFOVF9FTlJPTF9FTlJPTExJTkcQBEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAi8QEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgSFQoNc2Vjb25kX2ZhY3RvchgHIAEoCBIWCg5yZWNvdmVyeV9jb2RlcxgIIAEoCBIVCg1yZWNvdmVyeV9saW5rGAkgAygJIowBCg1UZW5hbnRQcm9maWxlEhgKEGRlZmF1bHRfcHJvdmlkZXIYAyABKAkSFgoOcGVyc29uYWxfdHlwZXMYBCADKAkSJQoIZW5mb3JjZWQYBSADKAsyEy5yb3N0ZXIuUHJvZmlsZVJ1bGVKBAgBEAJKBAgCEANSBGZpbGxSEHNsYWNrX3NlY3JldF9yZWYiLwoLUHJvZmlsZVJ1bGUSDQoFZmllbGQYASABKAkSEQoJcHJvdmlkZXJzGAIgAygJKpYBCgtUZW5hbnRFbnJvbBIcChhURU5BTlRfRU5ST0xfVU5TUEVDSUZJRUQQABIYChRURU5BTlRfRU5ST0xfSU5WSVRFRBABEhkKFVRFTkFOVF9FTlJPTF9FWFBFQ1RFRBACEhgKFFRFTkFOVF9FTlJPTF9ET01BSU5TEAMSGgoWVEVOQU5UX0VOUk9MX0VOUk9MTElORxAEQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Tenant is the wall an app is divided by.
@@ -277,19 +277,7 @@ export type TenantConfig = Message<"roster.TenantConfig"> & {
   frontDoor: string;
 
   /**
-   * How a sign-in fills what this tenant's people's profiles lack, and from
-   * where.
-   *
-   * # Why it is the tenant's
-   *
-   * Because tenants differ on both halves. One wants nothing copied out of its
-   * directory; one keeps its people's pictures in Entra, where Teams puts
-   * them; one keeps them in Slack, whatever its directory has. A setting of
-   * the front door would be one answer for every tenant it fronts.
-   *
-   * It is a fact roster acts on, which is what this message is for: the front
-   * doors read it at every sign-in through a provider, and `HolderService.Fill`
-   * is what they write with.
+   * Display sources and the types of personal definitions allowed here.
    *
    * @generated from field: roster.TenantProfile profile = 3;
    */
@@ -532,46 +520,11 @@ export const TenantConfigSchema: GenMessage<TenantConfig> = /*@__PURE__*/
   messageDesc(file_roster_payday_tenant, 1);
 
 /**
- * TenantProfile selects display data for the tenant. The older fill
- * settings control copying at sign-in independently of provider selection.
- *
- * Blanks only, once, by `HolderService.Fill`'s rule: what a person or an
- * administrator wrote stays, and emptying a field is how somebody asks for the
- * source's again at their next sign-in. Nothing watches a source afterwards.
+ * TenantProfile controls display choices independently of sign-in.
  *
  * @generated from message roster.TenantProfile
  */
 export type TenantProfile = Message<"roster.TenantProfile"> & {
-  /**
-   * Whether a sign-in through a provider fills the blanks at all. Unset is no:
-   * copying what a directory holds about people into another store is a
-   * decision, and a tenant that has never said has not taken it.
-   *
-   * @generated from field: bool fill = 1;
-   */
-  fill: boolean;
-
-  /**
-   * A Slack workspace to fill from instead of the directory the person signed
-   * in through: where the deployment keeps a bot token holding `users:read`
-   * and `users:read.email`, in `Connection.secret_ref`'s words -- `env:NAME`.
-   * Empty is the directory: its token's claims, and its userinfo.
-   *
-   * # Written by the deployment and by nobody else
-   *
-   * A reference names one of the **deployment's** secrets, and the front door
-   * sends what it names to Slack as a bearer token. A tenant's administrator
-   * who could write it could point it at any secret the front door holds --
-   * another tenant's, the front door's own key. So `server/core` refuses a
-   * new one from anybody narrower than the deployment: the file a deployment
-   * declares its tenants in, the CLI on its database, and an operator at the
-   * admin port. A tenant's administrator may keep it or take it away, which
-   * hands nothing to anybody.
-   *
-   * @generated from field: string slack_secret_ref = 2;
-   */
-  slackSecretRef: string;
-
   /**
    * Omitted or "roster" keeps the stored profile. Otherwise a stable
    * identifier of a shared ProfileProvider in this tenant.

@@ -53,7 +53,7 @@ func TestWhatAnIssuerHandedOverIsSentToNoOther(t *testing.T) {
 	row := func(s *scattered) *rstr.Connection {
 		return rstr.Connection_builder{Name: "example", Issuer: byName(s.URL), ClientId: "app"}.Build()
 	}
-	r := &roster{connection: row(first), profile: rstr.TenantProfile_builder{Fill: true}.Build()}
+	r := &roster{connection: row(first)}
 	p := New(r, nil)
 	p.PrivateHosts = localhost(t)
 
@@ -82,6 +82,7 @@ func TestWhatAnIssuerHandedOverIsSentToNoOther(t *testing.T) {
 	x.Zero(sent.Load(), "the first issuer's token was sent to the second one's userinfo")
 
 	// And where the row stayed, the fill is the first issuer's as it was.
-	r.connection = row(first)
-	x.NoError(p.Fill(ctx, pdid.New(2), who))
+	other := New(&roster{connection: row(first)}, nil)
+	other.PrivateHosts = localhost(t)
+	x.NoError(other.Fill(ctx, pdid.New(2), who))
 }

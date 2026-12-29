@@ -12,7 +12,7 @@ package rstr
 // LabelDeclaredConfig is the label a tenant a file declares carries beside
 // [LabelDeclared], and its value is the keys of `config` the declaring entry
 // says, as the file writes them under `config:`, comma-separated: `password`,
-// `password,profile.slack`, or empty where it says none. Written by what
+// `password,profile.default_provider`, or empty where it says none. Written by what
 // applies the file, every time, so that it follows the file.
 //
 // A tenant's `config` is the one declared field a file can leave out without

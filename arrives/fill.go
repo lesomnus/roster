@@ -15,7 +15,6 @@ import (
 	"golang.org/x/oauth2"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/pdid"
 
@@ -33,13 +32,6 @@ import (
 // and a refresh token in a database, which is a credential to the directory
 // held for the sake of a photograph. So the front door that has the token
 // reads the picture, and roster keeps it (`Holder.portrait`).
-//
-// # Why only the blanks
-//
-// `HolderService.Fill` is the reason, and the grant. A directory fills in what
-// nobody has said, and what somebody has said stays: a name they corrected, a
-// picture they chose. Somebody who wants the directory's again empties the
-// field, and their next sign-in fills it.
 
 // fillTimeout bounds the whole of [Providers.Fill], which runs inside somebody's
 // sign-in.
@@ -53,96 +45,96 @@ const maxPicture = 2 << 20
 // maxPictureURL is the longest `profile.picture` roster keeps.
 const maxPictureURL = 2048
 
-// Fill gives somebody's profile what their tenant says to fill it with, where
-// it has nothing (`TenantProfile`): nothing at all for a tenant that did not
-// say `fill`; the provider's word -- the token's `name` as their display name,
-// and their picture -- by default; and Slack's for a tenant that names a
-// workspace (`slack.go`).
-//
-// Asked at every sign-in through a provider, so the tenant's decision is read
-// where it is made, and taking effect is the next sign-in rather than the
-// front door's next restart. Then two calls to roster at most, and usually
-// one that writes nothing: the first fills the name and answers whether they
-// are pictureless, which is the one thing worth knowing before asking a
-// directory for a photograph.
-//
-// It never decides a sign-in. What it answers is for the app to log: the
-// person is signed in either way, and their next sign-in tries again.
+// Fill initializes the local display name and picture after the holder's
+// first successful external sign-in. The marker is shared by all connections.
+// Even an empty result finishes initialization, so clearing a field later is
+// permanent. A failure here never decides authentication.
 func (p *Providers) Fill(ctx context.Context, holder pdid.Id, who Caller) error {
 	ctx, cancel := context.WithTimeout(ctx, fillTimeout)
 	defer cancel()
 
-	t, err := p.roster.Tenant().Get(ctx, rstr.TenantGetRequest_builder{
-		Ref:    rstr.TenantRef_builder{Id: who.Tenant.Bytes()}.Build(),
-		Select: rstr.TenantSelect_builder{Config: proto.Bool(true)}.Build(),
-	}.Build())
-	if err != nil {
+	ref := rstr.HolderRef_builder{Id: holder.Bytes()}.Build()
+	missing, err := p.roster.Holder().Fill(ctx, rstr.HolderFillRequest_builder{Ref: ref, CheckOnly: true}.Build())
+	if err != nil || missing.GetInitialized() {
 		return err
 	}
-	how := t.GetConfig().GetProfile()
-	if !how.GetFill() {
+	req := rstr.HolderFillRequest_builder{Ref: ref}
+	if missing.GetNameless() {
+		req.DisplayName = strings.TrimSpace(who.Name)
+	}
+
+	// Leave room for the final write even when the directory never answers.
+	deadline, _ := ctx.Deadline()
+	reserve := min(time.Second, time.Until(deadline)/4)
+	read, stop := context.WithDeadline(ctx, deadline.Add(-reserve))
+	missed := p.initial(read, who, missing, &req)
+	stop()
+	_, err = p.roster.Holder().Fill(ctx, req.Build())
+	if len(req.Image) > 0 && (status.Code(err) == codes.InvalidArgument || status.Code(err) == codes.FailedPrecondition) {
+		// A rejected image must not cost the name or a usable public URL.
+		req.Image = nil
+		_, err = p.roster.Holder().Fill(ctx, req.Build())
+	}
+	if req.Picture != "" && status.Code(err) == codes.InvalidArgument {
+		req.Picture = ""
+		_, err = p.roster.Holder().Fill(ctx, req.Build())
+	}
+
+	return errors.Join(err, missed)
+}
+
+func (p *Providers) initial(ctx context.Context, who Caller, missing *rstr.HolderFillResponse, req *rstr.HolderFillRequest_builder) error {
+	needName := missing.GetNameless() && req.DisplayName == "" && who.token != nil
+	needPicture := missing.GetPictureless() && (who.Picture != "" || who.token != nil)
+	if !needName && !needPicture {
 		return nil
 	}
-
-	ref := rstr.HolderRef_builder{Id: holder.Bytes()}.Build()
-	if at := how.GetSlackSecretRef(); at != "" {
-		// The deployment's secret, named by the deployment (`server/core`
-		// refuses a tenant writing one), and read the way a connection's is.
-		if p.secret == nil {
-			return errors.New("slack: this front door was given no way to read a secret reference")
-		}
-		token, err := p.secret(at)
-		if err != nil {
-			return fmt.Errorf("slack: %w", err)
-		}
-
-		return p.fillFromSlack(ctx, ref, token, who)
-	}
-
-	res, err := p.roster.Holder().Fill(ctx, rstr.HolderFillRequest_builder{Ref: ref, DisplayName: who.Name}.Build())
-	if err != nil || !res.GetPictureless() {
-		return err
-	}
-
 	c, v, err := p.discover(ctx, who.Tenant, who.Provider)
 	if err != nil {
 		return err
 	}
 	if c.GetIssuer() != who.issuer {
-		// The row is read again here, and may have moved while they were
-		// signing in. The token is the issuer's that handed it over.
+		// The row may have moved while the person was signing in.
 		return fmt.Errorf("connection %s was moved to another issuer during this sign-in, and the first one's token is not sent to the second", who.Provider)
 	}
-	var img []byte
-	var where string
 	if api := p.gitHub(c.GetIssuer()); api != "" {
-		// GitHub said where in the answer the sign-in already read, and
-		// there is no userinfo to ask: its API is the provider's own host.
-		if who.Picture != "" {
-			img, where, err = p.pictureAt(ctx, who.Picture, api, who.token)
+		// GitHub supplied the name and avatar in the original exchange.
+		if needPicture && who.Picture != "" {
+			req.Image, req.Picture, err = p.pictureAt(ctx, who.Picture, api, who.token)
 		}
-	} else {
-		img, where, err = p.picture(ctx, v, who)
-	}
-	if err != nil || (len(img) == 0 && where == "") {
 		return err
 	}
-	_, err = p.roster.Holder().Fill(ctx, rstr.HolderFillRequest_builder{Ref: ref, Picture: where, Image: img}.Build())
-	if status.Code(err) == codes.InvalidArgument && where != "" {
-		// An image roster will not keep, from somewhere a browser fetches as
-		// it is: the URL alone is still their picture.
-		_, err = p.roster.Holder().Fill(ctx, rstr.HolderFillRequest_builder{Ref: ref, Picture: where}.Build())
-	}
 
-	return err
+	return p.openIDProfile(ctx, v, who, needName, needPicture, req)
 }
 
-// picture is somebody's picture, and where it is when a browser can fetch it
-// there too.
-//
-// Where comes from the token's `picture`, and from userinfo when the token
-// said nothing -- which is Entra's way. A picture a person does not have is
-// nothing and no error.
+// openIDProfile asks userinfo at most once for fields missing from the ID
+// token. A missing or refused userinfo response cannot discard a token claim.
+func (p *Providers) openIDProfile(ctx context.Context, v *oidc.Provider, who Caller, name, picture bool, req *rstr.HolderFillRequest_builder) error {
+	var missed error
+	if name || picture && who.Picture == "" {
+		info, err := p.userinfo(ctx, v, who)
+		if err != nil {
+			missed = err
+		} else {
+			if name {
+				req.DisplayName = strings.TrimSpace(info.Name)
+			}
+			if who.Picture == "" {
+				who.Picture = info.Picture
+			}
+		}
+	}
+	if !picture || who.Picture == "" {
+		return missed
+	}
+	var err error
+	req.Image, req.Picture, err = p.pictureAt(ctx, who.Picture, v.UserInfoEndpoint(), who.token)
+	return errors.Join(err, missed)
+}
+
+// pictureAt reads the image and returns a URL only when a browser can
+// fetch it directly. A provider can require its own token on its API host.
 //
 // # Where the token goes
 //
@@ -154,21 +146,6 @@ func (p *Providers) Fill(ctx context.Context, holder pdid.Id, who Caller) error 
 // what its author cannot. The provider's own API is held to an address on the
 // internet too, or to one the deployment named (`dial.go`): where a provider
 // is, is a row's word, and a row is a tenant's to write.
-func (p *Providers) picture(ctx context.Context, v *oidc.Provider, who Caller) ([]byte, string, error) {
-	var err error
-	at := who.Picture
-	if at == "" {
-		if at, err = p.userinfo(ctx, v, who); err != nil || at == "" {
-			return nil, "", err
-		}
-	}
-
-	return p.pictureAt(ctx, at, v.UserInfoEndpoint(), who.token)
-}
-
-// pictureAt is the picture at a URL, fetched with the token when it is on the
-// host of the provider's own API, `api`, and otherwise as [Providers.picture]
-// says.
 func (p *Providers) pictureAt(ctx context.Context, at, api string, tok *oauth2.Token) ([]byte, string, error) {
 	u, err := url.Parse(at)
 	if err != nil || u.Host == "" {
@@ -195,33 +172,32 @@ func (p *Providers) pictureAt(ctx context.Context, at, api string, tok *oauth2.T
 	return img, at, nil
 }
 
-// userinfo is the `picture` the provider's userinfo answers with, asked with
-// the token the sign-in was handed.
-func (p *Providers) userinfo(ctx context.Context, v *oidc.Provider, who Caller) (string, error) {
+type profileClaims struct {
+	Name    string `json:"name"`
+	Picture string `json:"picture"`
+}
+
+func (p *Providers) userinfo(ctx context.Context, v *oidc.Provider, who Caller) (profileClaims, error) {
 	if v.UserInfoEndpoint() == "" || who.token == nil {
-		return "", nil
+		return profileClaims{}, nil
 	}
 
 	info, err := v.UserInfo(p.through(ctx), oauth2.StaticTokenSource(who.token))
 	if err != nil {
-		return "", fmt.Errorf("userinfo: %w", said(err))
+		return profileClaims{}, fmt.Errorf("userinfo: %w", said(err))
 	}
 
-	// OpenID Connect Core 5.3.2: an answer about anybody but the token's
-	// subject is not used. A provider that answered with somebody else has
-	// a defect, and the picture of the wrong person is what it would cost.
+	// OpenID Connect Core 5.3.2 binds the response to the ID token's sub,
+	// including when roster identifies this account by a different claim.
 	if info.Subject != who.tokenSub() {
-		return "", errors.New("userinfo: answered about somebody other than who signed in")
+		return profileClaims{}, errors.New("userinfo: answered about somebody other than who signed in")
 	}
 
-	var claims struct {
-		Picture string `json:"picture"`
-	}
+	var claims profileClaims
 	if err := info.Claims(&claims); err != nil {
-		return "", fmt.Errorf("userinfo: %w", err)
+		return profileClaims{}, fmt.Errorf("userinfo: %w", err)
 	}
-
-	return claims.Picture, nil
+	return claims, nil
 }
 
 // own is whether a URL is on the provider's own API, which is where its

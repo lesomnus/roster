@@ -1,10 +1,8 @@
 package cmd_test
 
 import (
-	"context"
 	"testing"
 
-	"github.com/lesomnus/z"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -12,82 +10,43 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 )
 
-// TestASlackReferenceIsTheDeploymentsToWrite: a tenant says whether its
-// profiles are filled, and the deployment says which of its secrets a Slack
-// fill sends to Slack. A tenant's administrator who could write the reference
-// could point the front door at any secret it holds -- another tenant's, its
-// own key -- so a new one is refused to them, and keeping or taking away the
-// one there is not.
+// The deployment writes the Slack integration. An administrator can use
+// its provider ID in a policy but cannot redirect it to another credential.
 func TestASlackReferenceIsTheDeploymentsToWrite(t *testing.T) {
-	b, ctx := build(t)
-	admin := b.as(ctx, b.ContosoUser, b.Contoso)
-	at := app.TenantRef_builder{Id: b.Contoso.Bytes()}.Build()
-
-	// The tenant's administrator writes through the wall, and the deployment
-	// -- the file, the CLI on the database -- through the server that has none.
-	write := func(as context.Context, p *app.TenantProfile) error {
-		t.Helper()
-		v, err := b.Ungated.Tenant().Get(ctx, app.TenantGetRequest_builder{Ref: at}.Build())
-		require.NoError(t, err)
-		s := b.Walled
-		if as == ctx {
-			s = b.Ungated
+	x := require.New(t)
+	u := profileUsersAt(t)
+	ctx := t.Context()
+	add := func(ref string) *app.ProfileProviderAddRequest {
+		return app.ProfileProviderAddRequest_builder{
+			Tenant: u.tenant, Alias: "work", Name: "Office",
+			Spec: app.ProfileProviderSpec_builder{Kind: "slack", SlackSecretRef: ref}.Build(),
+		}.Build()
+	}
+	for _, ref := range []string{"", "plain-value", "file:/tmp/slack", "env:bad key", "env:1bad"} {
+		_, err := u.Ungated.ProfileProvider().Add(ctx, add(ref))
+		x.Equal(codes.InvalidArgument, status.Code(err))
+		if ref != "" {
+			x.NotContains(err.Error(), ref)
 		}
-		_, err = s.Tenant().Update(as, app.TenantUpdateRequest_builder{
-			Ref:         at,
-			DateUpdated: v.GetDateUpdated(),
-			Config:      app.TenantConfig_builder{Profile: p}.Build(),
-		}.Build())
-
-		return err
 	}
-	profile := func() *app.TenantProfile {
-		t.Helper()
-		v, err := b.Ungated.Tenant().Get(ctx, app.TenantGetRequest_builder{
-			Ref: at, Select: app.TenantSelect_builder{Config: z.Ptr(true)}.Build(),
-		}.Build())
-		require.NoError(t, err)
-
-		return v.GetConfig().GetProfile()
-	}
-
-	t.Run("the tenant says whether", func(t *testing.T) {
-		x := require.New(t)
-		x.NoError(write(admin, app.TenantProfile_builder{Fill: true}.Build()))
-		x.True(profile().GetFill())
-	})
-
-	t.Run("and not which secret", func(t *testing.T) {
-		x := require.New(t)
-		err := write(admin, app.TenantProfile_builder{Fill: true, SlackSecretRef: "env:ROSTER_LOGIN_DEPLOYMENT_KEY"}.Build())
-		x.Equal(codes.PermissionDenied, status.Code(err), "%v", err)
-		x.Empty(profile().GetSlackSecretRef())
-	})
-
-	t.Run("which the deployment does", func(t *testing.T) {
-		x := require.New(t)
-		x.NoError(write(ctx, app.TenantProfile_builder{Fill: true, SlackSecretRef: "env:CONTOSO_SLACK"}.Build()))
-		x.Equal("env:CONTOSO_SLACK", profile().GetSlackSecretRef())
-	})
-
-	// A form saving the settings sends the reference back as it read it, and
-	// that is not a new one.
-	t.Run("and the tenant may keep it, or take it away, and not change it", func(t *testing.T) {
-		x := require.New(t)
-		x.NoError(write(admin, app.TenantProfile_builder{Fill: false, SlackSecretRef: "env:CONTOSO_SLACK"}.Build()))
-		x.Equal("env:CONTOSO_SLACK", profile().GetSlackSecretRef())
-
-		err := write(admin, app.TenantProfile_builder{SlackSecretRef: "env:SOMEBODY_ELSES"}.Build())
-		x.Equal(codes.PermissionDenied, status.Code(err), "%v", err)
-
-		x.NoError(write(admin, app.TenantProfile_builder{}.Build()))
-		x.Empty(profile().GetSlackSecretRef())
-	})
-
-	// A reference, and not the token: a token written here would be a secret
-	// in a row everybody who may read the tenant can read.
-	t.Run("and it is a reference", func(t *testing.T) {
-		err := write(ctx, app.TenantProfile_builder{Fill: true, SlackSecretRef: "xoxb-1234-the-token"}.Build())
-		require.Equal(t, codes.InvalidArgument, status.Code(err), "%v", err)
-	})
+	req := add("env:WORK_SLACK")
+	_, err := u.providers.Add(u.admin, req)
+	x.Equal(codes.PermissionDenied, status.Code(err))
+	work, err := u.Ungated.ProfileProvider().Add(ctx, req)
+	x.NoError(err)
+	id := mustId(t, work.GetId()).String()
+	x.NoError(u.policy(t, app.TenantProfile_builder{DefaultProvider: id}.Build()))
+	_, err = u.providers.Update(u.admin, app.ProfileProviderUpdateRequest_builder{
+		Ref: work.Ref(), DateUpdated: work.GetDateUpdated(), Spec: add("env:OTHER_SLACK").GetSpec(),
+	}.Build())
+	x.Equal(codes.PermissionDenied, status.Code(err))
+	stored, err := u.Ungated.ProfileProvider().Get(ctx, work.Pick())
+	x.NoError(err)
+	x.Equal("env:WORK_SLACK", stored.GetSpec().GetSlackSecretRef())
+	x.NoError(u.choose(u.alice, id))
+	mine := u.mine(t, u.alice)
+	x.Equal(id, mine.GetSelected())
+	x.Equal(id, mine.GetEffective().GetProvider())
+	x.Len(mine.GetProviders(), 1)
+	x.Empty(mine.GetProviders()[0].GetSpec().GetSlackSecretRef())
 }

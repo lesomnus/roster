@@ -11,7 +11,7 @@ import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { ChoiceField } from '#lib/presentation.js'
 import { ProfileImage, providerPicture } from '#lib/profile-image.js'
 import { usePortrait } from '#lib/picture.js'
-import { fields, kinds, personal, ProviderManager, sourceName, Sources, type FieldName } from '#lib/profile-provider-fields.js'
+import { fields, kinds, personal, ProviderManager, sharedSlack, slackAvailable, sourceName, Sources, type FieldName } from '#lib/profile-provider-fields.js'
 import { ref, said, uuid, type May } from '#lib/tenant/parts.js'
 
 const methods = ProfileProviderService.method
@@ -95,9 +95,12 @@ export function PersonalProfiles({ id, may }: { id: Uint8Array; may: May }) {
 	</Section>
 	if (!data) return null
 	const busy = choose.state === 'pending' || save.state === 'pending' || erase.state === 'pending'
-	const types = data.policy?.personalTypes.filter(type => Object.hasOwn(kinds, type)) ?? []
+	const allowed = data.policy?.personalTypes.filter(type => Object.hasOwn(kinds, type)) ?? []
+	const noWorkspace = allowed.includes('slack') && !data.providers.some(sharedSlack)
+	const types = allowed.filter(type => type !== 'slack' || !noWorkspace)
 	const enforced = data.policy?.enforced ?? []
-	const available = data.providers.filter(p => !personal(p) || types.includes(p.spec?.kind ?? ''))
+	const available = data.providers.filter(p => !personal(p) ||
+		(types.includes(p.spec?.kind ?? '') && slackAvailable(p, data.providers)))
 	const missing = !!selected && selected !== 'roster' && !available.some(p => uuid(p.id) === selected)
 	const apply = async (provider: string) => {
 		setError(undefined)
@@ -117,7 +120,7 @@ export function PersonalProfiles({ id, may }: { id: Uint8Array; may: May }) {
 	return <Section className="profile-providers" aria-label="My profile providers">
 		<div className="provider-preview">
 			<SectionHeading title="Profile providers" />
-			<p className="note">Preview what others see. Your original Roster profile stays available to edit.</p>
+			<p className="note">Choose which profile others see. Switching profiles keeps the original Roster values.</p>
 			<ChoiceField label="Profile to display" value={selected} disabled={busy} onChange={e => {
 				select(e.currentTarget.value)
 				setNotice('')
@@ -129,6 +132,8 @@ export function PersonalProfiles({ id, may }: { id: Uint8Array; may: May }) {
 			</ChoiceField>
 			{changed && <p role="status" className="note">Preview only. Your saved choice is {data.selected
 				? sourceName(data.providers, data.selected) : 'the tenant default'}.</p>}
+			<h4>{changed ? 'Profile preview' : 'Displayed profile'} · Read-only</h4>
+			<p className="note">Each field shows its source. Change a value at that source. Enforced fields follow your organisation’s policy.</p>
 			{lookup.state === 'error' ? <p role="alert" className="bad">Could not preview this provider.</p>
 				: lookup.data?.effective
 					? <Preview profile={lookup.data.effective} providers={lookup.data.providers}
@@ -143,6 +148,7 @@ export function PersonalProfiles({ id, may }: { id: Uint8Array; may: May }) {
 			{notice && <p role="status" className="note">{notice}</p>}
 			{error && <p role="alert" className="bad">{error}</p>}
 		</div>
+		{noWorkspace && <p className="note">Personal Slack profiles will be available once your organisation sets up a shared Slack provider.</p>}
 		<ProviderManager providers={data.providers} types={types} enforced={enforced} own add edit
 			erase={async row => {
 				await erase.call({ id: row.id })

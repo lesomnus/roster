@@ -101,6 +101,7 @@ type Holder struct {
 	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	xxx_hidden_Profile           *Profile               `protobuf:"bytes,9,opt,name=profile"`
 	xxx_hidden_ProfileProvider   string                 `protobuf:"bytes,28,opt,name=profile_provider,json=profileProvider"`
+	xxx_hidden_ProfilePending    bool                   `protobuf:"varint,29,opt,name=profile_pending,json=profilePending"`
 	xxx_hidden_Data              *anypb.Any             `protobuf:"bytes,10,opt,name=data"`
 	xxx_hidden_DateInvalidated   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_invalidated,json=dateInvalidated"`
 	xxx_hidden_DateDisabled      *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_disabled,json=dateDisabled"`
@@ -216,6 +217,13 @@ func (x *Holder) GetProfileProvider() string {
 		return x.xxx_hidden_ProfileProvider
 	}
 	return ""
+}
+
+func (x *Holder) GetProfilePending() bool {
+	if x != nil {
+		return x.xxx_hidden_ProfilePending
+	}
+	return false
 }
 
 func (x *Holder) GetData() *anypb.Any {
@@ -340,6 +348,10 @@ func (x *Holder) SetProfile(v *Profile) {
 
 func (x *Holder) SetProfileProvider(v string) {
 	x.xxx_hidden_ProfileProvider = v
+}
+
+func (x *Holder) SetProfilePending(v bool) {
+	x.xxx_hidden_ProfilePending = v
 }
 
 func (x *Holder) SetData(v *anypb.Any) {
@@ -575,6 +587,9 @@ type Holder_builder struct {
 	// A display preference, kept apart from values edited by SCIM or the
 	// person. Empty follows the tenant, "roster" selects the local profile.
 	ProfileProvider string
+	// The first external sign-in may initialize blank local profile fields.
+	// Only creation sets this flag. Older holders keep the database default.
+	ProfilePending bool
 	// Whatever the app that put it here keeps about this holder, and roster does
 	// not read it.
 	//
@@ -895,6 +910,7 @@ func (b0 Holder_builder) Build() *Holder {
 	x.xxx_hidden_DateCreated = b.DateCreated
 	x.xxx_hidden_Profile = b.Profile
 	x.xxx_hidden_ProfileProvider = b.ProfileProvider
+	x.xxx_hidden_ProfilePending = b.ProfilePending
 	x.xxx_hidden_Data = b.Data
 	x.xxx_hidden_DateInvalidated = b.DateInvalidated
 	x.xxx_hidden_DateDisabled = b.DateDisabled
@@ -1291,7 +1307,7 @@ var File_roster_payday_holder_proto protoreflect.FileDescriptor
 
 const file_roster_payday_holder_proto_rawDesc = "" +
 	"\n" +
-	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x12payday/image.proto\x1a\x1aroster/payday/tenant.proto\"\xb6\r\n" +
+	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x12payday/image.proto\x1a\x1aroster/payday/tenant.proto\"\xf5\r\n" +
 	"\x06Holder\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x0e.roster.TenantB\x06\xf2\x82\x16\x02@\x01R\x06tenant\x12\x1c\n" +
@@ -1304,7 +1320,8 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"dateErased\x12H\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated\x121\n" +
 	"\aprofile\x18\t \x01(\v2\x0f.roster.ProfileB\x06\xaa\xc1\x16\x02\x18\x01R\aprofile\x12:\n" +
-	"\x10profile_provider\x18\x1c \x01(\tB\x0f\xea\x82\x16\x03\x82\x01\x00\xaa\xc1\x16\x04\x10\x01\x18\x01R\x0fprofileProvider\x120\n" +
+	"\x10profile_provider\x18\x1c \x01(\tB\x0f\xea\x82\x16\x03\x82\x01\x00\xaa\xc1\x16\x04\x10\x01\x18\x01R\x0fprofileProvider\x12=\n" +
+	"\x0fprofile_pending\x18\x1d \x01(\bB\x14\xea\x82\x16\b\x82\x01\x05false\xaa\xc1\x16\x04\x10\x01\x18\x01R\x0eprofilePending\x120\n" +
 	"\x04data\x18\n" +
 	" \x01(\v2\x14.google.protobuf.AnyB\x06\xaa\xc1\x16\x02\x18\x01R\x04data\x12M\n" +
 	"\x10date_invalidated\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\x0fdateInvalidated\x12G\n" +

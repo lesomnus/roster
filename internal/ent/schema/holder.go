@@ -42,6 +42,9 @@ func (Holder) Fields() []ent.Field {
 		field.String("profile_provider").
 			Optional().
 			Default(""),
+		field.Bool("profile_pending").
+			Optional().
+			Default(false),
 		field.Json("data", &anypb.Any{}).ValueScanner(entpb.ValueScanner[*anypb.Any]{}).
 			Optional(),
 		field.Time("date_invalidated").

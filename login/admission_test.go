@@ -81,6 +81,29 @@ func (d *deployment) admitToWiki(t *testing.T) (*rstr.GroupMembershipRef, *rstr.
 	return rstr.GroupMembershipRef_builder{Id: member.GetId()}.Build(), rstr.BindingRef_builder{Id: lookup.GetId()}.Build()
 }
 
+// An external account can be recognized before the client is allowed.
+func TestRefusedLoginLeavesProfileInitializationForTheFirstSuccess(t *testing.T) {
+	x := require.New(t)
+	g, d := serveGitHub(t, arrives.Invited(), restrictErin(t))
+	d.identity(t, "github", "583231")
+	d.admitToWiki(t)
+	ref := rstr.HolderRef_builder{Id: d.who["contoso"].Bytes()}.Build()
+	name := func() string {
+		v, err := d.s.Ungated.Holder().Get(t.Context(), rstr.HolderGetRequest_builder{Ref: ref}.Build())
+		x.NoError(err)
+		return v.GetProfile().GetDisplayName()
+	}
+	d.hydra.raiseWith("refused", "contoso-mobile", "openid")
+	back := d.through(t, d.browser(t), "refused", "github")
+	x.Equal("/refused", back.Header.Get("Location"))
+	x.Empty(name())
+	g.User["name"] = "The first accepted name"
+	d.hydra.raiseWith("accepted", "contoso-web", "openid")
+	d.through(t, d.browser(t), "accepted", "github")
+	x.Equal(d.who["contoso"].String(), d.hydra.acceptedAs("accepted"))
+	x.Equal("The first accepted name", name())
+}
+
 // One browser signs in once. Registration at Hydra and a remembered login
 // still leave two decisions to make for two clients, even with openid alone.
 func TestAdmissionChecksEachClientOfARememberedSession(t *testing.T) {

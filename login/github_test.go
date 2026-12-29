@@ -73,7 +73,6 @@ func serveGitHub(t *testing.T, enrol arrives.Enrol, prepare ...func(*deployment,
 func TestSomebodyArrivesThroughGitHub(t *testing.T) {
 	x := require.New(t)
 	g, d := serveGitHub(t, arrives.Enrolling())
-	d.profile(t, rstr.TenantProfile_builder{Fill: true}.Build())
 	g.Avatar = face(t, 200)
 
 	d.hydra.raise("c1", "contoso-web")

@@ -69,16 +69,19 @@ func (a *App) answerLogin(w http.ResponseWriter, r *http.Request, o *tenant, cha
 	if err != nil {
 		return "", err
 	}
-	return a.acceptLogin(ctx, challenge, v, proved)
+	to, _, err := a.acceptLogin(ctx, challenge, v, proved)
+	return to, err
 }
 
 // acceptLogin is the last step every sign-in takes. The checks can take
 // seconds. Check the window again and only then calculate the time left.
-func (a *App) acceptLogin(ctx context.Context, challenge string, v *checkedLogin, proved []string) (string, error) {
+func (a *App) acceptLogin(ctx context.Context, challenge string, v *checkedLogin, proved []string) (string, bool, error) {
 	if !a.eligible(v.who, v.me) {
-		return a.admin.refuseLogin(ctx, challenge, "login_required", "this sign-in is no longer current")
+		to, err := a.admin.refuseLogin(ctx, challenge, "login_required", "this sign-in is no longer current")
+		return to, false, err
 	}
-	return a.admin.acceptLogin(ctx, challenge, v.who.String(), a.remember(v.me), proved)
+	to, err := a.admin.acceptLogin(ctx, challenge, v.who.String(), a.remember(v.me), proved)
+	return to, err == nil, err
 }
 
 // remember bounds the issuer's remembered decision, in whole seconds.

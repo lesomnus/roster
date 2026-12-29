@@ -363,6 +363,7 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 		SetLabels(map[string]string{}).
 		ClearProfile().
 		SetProfileProvider("").
+		SetProfilePending(false).
 		ClearData().
 		ClearPortrait().
 		ClearBanner().

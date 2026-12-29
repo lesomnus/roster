@@ -22,7 +22,6 @@ resources:
     alias: studio
     config:
       profile:
-        fill: true
         default_provider: 018f9a75-0000-8000-8021-000000000002
         personal_types: [github, composed]
         enforced:
@@ -65,12 +64,11 @@ func TestDeclaredProfileProvidersAndPolicy(t *testing.T) {
 	x.Equal(plan.Added, written.Added)
 	tn := tenantOf(t, ctx, b, "studio")
 	cfg := tn.GetConfig().GetProfile()
-	x.True(cfg.GetFill())
 	x.Equal(rs[2].Id, cfg.GetDefaultProvider())
 	x.Equal([]string{"github", "composed"}, cfg.GetPersonalTypes())
 	x.Len(cfg.GetEnforced(), 1)
 	x.Equal("department", cfg.GetEnforced()[0].GetField())
-	x.Equal("profile.fill,profile.default_provider,profile.personal_types,profile.enforced", tn.GetLabels()[cmd.DeclaredConfig])
+	x.Equal("profile.default_provider,profile.personal_types,profile.enforced", tn.GetLabels()[cmd.DeclaredConfig])
 	get := func(id string) *app.ProfileProvider {
 		t.Helper()
 		got, err := b.Ungated.ProfileProvider().Get(ctx, app.ProfileProviderGetRequest_builder{
@@ -94,18 +92,57 @@ func TestDeclaredProfileProvidersAndPolicy(t *testing.T) {
 
 	// A changed definition keeps its ID. Settings explicitly emptied are
 	// cleared and a setting no longer in the file retains its value.
-	edited := strings.NewReplacer("name: Display", "name: Studio", "[github, composed]", "[]", "default_provider: "+rs[2].Id, "default_provider: roster", "fill: true", "").Replace(sharedProfiles)
+	edited := strings.NewReplacer("name: Display", "name: Studio", "[github, composed]", "[]", "default_provider: "+rs[2].Id, "default_provider: roster",
+		"        enforced:\n          - field: department\n            providers: [roster]\n", "").Replace(sharedProfiles)
 	edit := rowsApplied(t, ctx, b, edited)
 	x.Equal([]string{"@studio", "@studio/display"}, edit.Changed)
 	x.Equal([]string{"name"}, edit.Rows[2].Fields)
 	x.Equal("Studio", get(rs[2].Id).GetName())
 	cfg = tenantOf(t, ctx, b, "studio").GetConfig().GetProfile()
-	x.True(cfg.GetFill())
+	x.Len(cfg.GetEnforced(), 1)
+	x.Equal("department", cfg.GetEnforced()[0].GetField())
 	x.Empty(cfg.GetPersonalTypes())
 	x.Equal("roster", cfg.GetDefaultProvider())
 	rs[1].Id = pdid.New(pd.ProfileProviderDomain).String()
 	_, err = cmd.ApplyResources(ctx, b.Server, rs, false)
 	x.ErrorContains(err, "different profile provider UUID")
+}
+
+// Read the whole input before applying its first tenant. Both the old
+// tenant setting and an invalid provider may contain sensitive text.
+func TestRetiredProfileSettingsStopTheWholeResourceFile(t *testing.T) {
+	good := declare(t, "resources:\n  - kind: Tenant\n    alias: earlier\n")
+	for _, key := range []string{"fill", "slack", "slack_secret_ref"} {
+		t.Run(key, func(t *testing.T) {
+			bad := declare(t, "resources:\n  - kind: Tenant\n    alias: later\n    config:\n      profile:\n        "+key+": private-example-value\n")
+			rs, err := cmd.ReadResources(append(good, bad...))
+			require.Nil(t, rs)
+			require.ErrorContains(t, err, bad[0]+":6:9: resources[0].config.profile."+key)
+			for _, want := range []string{"ProfileProvider", "spec.slack_secret_ref", "env:NAME", "config.profile.default_provider"} {
+				require.ErrorContains(t, err, want)
+			}
+			require.NotContains(t, err.Error(), "private-example-value")
+		})
+	}
+	_, err := cmd.ReadResources(declare(t, "resources:\n  - kind: Tenant\n    alias: acme\n    config:\n      profile:\n        slack: private-example-value\n        slack: duplicate\n"))
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "private-example-value")
+}
+
+func TestSharedSlackResourceRequiresDeploymentReferenceBeforeWriting(t *testing.T) {
+	b := readBed(t)
+	ctx := t.Context()
+	before := rowsTrail(t, ctx, b)
+	rows := []cmd.Resource{
+		{Kind: "Tenant", Alias: "earlier"},
+		{Kind: "ProfileProvider", Tenant: "earlier", Alias: "office", Spec: &cmd.ProfileSpec{Kind: "slack"}},
+	}
+	for _, dry := range []bool{true, false} {
+		_, err := cmd.ApplyResources(ctx, b.Server, rows, dry)
+		require.ErrorContains(t, err, "slack_secret_ref")
+		require.ErrorContains(t, err, "env:NAME")
+		require.Equal(t, before, rowsTrail(t, ctx, b))
+	}
 }
 
 func TestProfileResourceKeysAreCheckedBeforeProvisioning(t *testing.T) {
@@ -114,6 +151,8 @@ func TestProfileResourceKeysAreCheckedBeforeProvisioning(t *testing.T) {
 		{"field: display_name", "fields: display_name", "spec.rules[0].fields"},
 		{"name: Office", "owner: alice", "owner"},
 		{"env:STUDIO_SLACK", "private-example-value", "slack_secret_ref"},
+		{", slack_secret_ref: 'env:STUDIO_SLACK'", "", "slack_secret_ref"},
+		{"slack_secret_ref: 'env:STUDIO_SLACK'", "slack_provider: private-example-value", "spec.slack_provider"},
 		{"018f9a75-0000-8000-8021-000000000001", "018f9a75-0000-8000-8001-000000000001", "profile provider UUID"},
 		{"base: roster", "base: office", "UUID"},
 		{"alias: display", "alias: office", "two entries"},
@@ -130,6 +169,26 @@ func TestProfileResourceKeysAreCheckedBeforeProvisioning(t *testing.T) {
 	}
 }
 
+func TestInitialProfileCLI(t *testing.T) {
+	c := seeded(t)
+	ref := "@contoso/kim"
+	_, err := entities(t, c, "holder", "add", ref)
+	require.NoError(t, err)
+	fill := func(request string) map[string]bool {
+		t.Helper()
+		out, err := entities(t, c, "holder", "fill", "-o", "json", ref, request)
+		require.NoError(t, err)
+		var reply map[string]bool
+		require.NoError(t, json.Unmarshal([]byte(out), &reply))
+		return reply
+	}
+	check := `{"check_only":true}`
+	require.True(t, fill(check)["nameless"])
+	require.True(t, fill(check)["pictureless"])
+	require.True(t, fill(`{"display_name":"Kim"}`)["initialized"])
+	require.True(t, fill(check)["initialized"])
+}
+
 func TestSharedProfileCLI(t *testing.T) {
 	c := seeded(t)
 	run := func(args ...string) string {
@@ -139,7 +198,7 @@ func TestSharedProfileCLI(t *testing.T) {
 		return out
 	}
 	ref := "@contoso/work"
-	run("profile-provider", "add", ref, `{"name":"Work","spec":{"kind":"slack"}}`)
+	run("profile-provider", "add", ref, `{"name":"Work","spec":{"kind":"slack","slack_secret_ref":"env:STUDIO_SLACK"}}`)
 	read := func() map[string]any {
 		t.Helper()
 		var row map[string]any

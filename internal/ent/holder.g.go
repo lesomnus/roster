@@ -32,6 +32,7 @@ func (e *Holder) Proto() *rstr.Holder {
 		x.SetProfile(e.Profile)
 	}
 	x.SetProfileProvider(e.ProfileProvider)
+	x.SetProfilePending(e.ProfilePending)
 	if e.Data != nil {
 		x.SetData(e.Data)
 	}

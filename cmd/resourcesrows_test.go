@@ -156,7 +156,7 @@ resources:
     config:
       password: false
       front_door: https://account.newco.example
-      profile: { fill: true }
+      profile: { default_provider: roster }
       leave: true
   - kind: Tenant
     alias: plain

@@ -152,6 +152,26 @@ func (_u *HolderUpdate) ClearProfileProvider() *HolderUpdate {
 	return _u
 }
 
+// SetProfilePending sets the "profile_pending" field.
+func (_u *HolderUpdate) SetProfilePending(v bool) *HolderUpdate {
+	_u.mutation.SetProfilePending(v)
+	return _u
+}
+
+// SetNillableProfilePending sets the "profile_pending" field if the given value is not nil.
+func (_u *HolderUpdate) SetNillableProfilePending(v *bool) *HolderUpdate {
+	if v != nil {
+		_u.SetProfilePending(*v)
+	}
+	return _u
+}
+
+// ClearProfilePending clears the value of the "profile_pending" field.
+func (_u *HolderUpdate) ClearProfilePending() *HolderUpdate {
+	_u.mutation.ClearProfilePending()
+	return _u
+}
+
 // SetData sets the "data" field.
 func (_u *HolderUpdate) SetData(v *anypb.Any) *HolderUpdate {
 	_u.mutation.SetData(v)
@@ -477,6 +497,15 @@ func (_u *HolderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.ProfileProviderCleared() {
 		_spec.ClearField(entholder.FieldProfileProvider, field.TypeString)
 	}
+	if value, ok := _u.mutation.ProfilePending(); ok {
+		_spec.SetField(entholder.FieldProfilePending, field.TypeBool, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldProfilePending); ok {
+		_spec.SetField(entholder.FieldProfilePending, field.TypeBool, e)
+	}
+	if _u.mutation.ProfilePendingCleared() {
+		_spec.ClearField(entholder.FieldProfilePending, field.TypeBool)
+	}
 	if value, ok := _u.mutation.Data(); ok {
 		vv, err := entholder.ValueScanner.Data.Value(value)
 		if err != nil {
@@ -736,6 +765,26 @@ func (_u *HolderUpdateOne) SetNillableProfileProvider(v *string) *HolderUpdateOn
 // ClearProfileProvider clears the value of the "profile_provider" field.
 func (_u *HolderUpdateOne) ClearProfileProvider() *HolderUpdateOne {
 	_u.mutation.ClearProfileProvider()
+	return _u
+}
+
+// SetProfilePending sets the "profile_pending" field.
+func (_u *HolderUpdateOne) SetProfilePending(v bool) *HolderUpdateOne {
+	_u.mutation.SetProfilePending(v)
+	return _u
+}
+
+// SetNillableProfilePending sets the "profile_pending" field if the given value is not nil.
+func (_u *HolderUpdateOne) SetNillableProfilePending(v *bool) *HolderUpdateOne {
+	if v != nil {
+		_u.SetProfilePending(*v)
+	}
+	return _u
+}
+
+// ClearProfilePending clears the value of the "profile_pending" field.
+func (_u *HolderUpdateOne) ClearProfilePending() *HolderUpdateOne {
+	_u.mutation.ClearProfilePending()
 	return _u
 }
 
@@ -1093,6 +1142,15 @@ func (_u *HolderUpdateOne) sqlSave(ctx context.Context) (_node *Holder, err erro
 	}
 	if _u.mutation.ProfileProviderCleared() {
 		_spec.ClearField(entholder.FieldProfileProvider, field.TypeString)
+	}
+	if value, ok := _u.mutation.ProfilePending(); ok {
+		_spec.SetField(entholder.FieldProfilePending, field.TypeBool, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldProfilePending); ok {
+		_spec.SetField(entholder.FieldProfilePending, field.TypeBool, e)
+	}
+	if _u.mutation.ProfilePendingCleared() {
+		_spec.ClearField(entholder.FieldProfilePending, field.TypeBool)
 	}
 	if value, ok := _u.mutation.Data(); ok {
 		vv, err := entholder.ValueScanner.Data.Value(value)

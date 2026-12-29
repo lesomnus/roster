@@ -8,7 +8,7 @@ import type { ProfileProvider } from '#gen/app/profile_provider_pb.js'
 import type { TenantProfile } from '#gen/roster/payday/tenant_pb.js'
 import { useAccessList } from '#lib/list-pages.js'
 import { ChoiceField } from '#lib/presentation.js'
-import { FieldSources, kinds, personal, ProviderManager, Sources, type Rule } from '#lib/profile-provider-fields.js'
+import { FieldSources, kinds, personal, ProviderManager, sharedSlack, Sources, type Rule } from '#lib/profile-provider-fields.js'
 import { by, ref, uuid, type May } from './parts.js'
 
 type Policy = { defaultProvider: string; personalTypes: string[]; enforced: Rule[] }
@@ -69,10 +69,16 @@ function Directory(props: Props) {
 						refresh()
 					} : undefined}
 					save={async (row, input) => {
-						if (row) await update.call({ ref: ref(row.id), dateUpdated: row.dateUpdated, name: input.name, spec: input.spec })
+						if (row) await update.call({
+							ref: ref(row.id), dateUpdated: row.dateUpdated, name: input.name,
+							// A name change leaves the deployment-managed Slack reference alone.
+							...(!sharedSlack(row) && { spec: input.spec }),
+						})
 						else await add.call({ tenant: ref(props.tenant), ...input })
 						refresh()
 					}} />
+				{props.may('/roster.ProfileProviderService/Add') &&
+					<p className="note">Ask a deployment operator to register a shared Slack provider for each workspace.</p>}
 				<ProfilePolicy {...props} providers={providers} />
 			</>}
 	</>
@@ -92,6 +98,7 @@ function ProfilePolicy({ profile, providers, may, files, save }: Props & { provi
 		setDraft(d => ({ ...d, ...change }))
 	}
 	const allowed = may('/roster.TenantService/Update')
+	const hasSlack = providers.some(sharedSlack)
 	const locked = (key: string) => pending || !allowed || files('profile') || files('profile.' + key)
 	const dirty = Object.keys(draft).length > 0
 	return <div className="provider-policy">
@@ -106,11 +113,13 @@ function ProfilePolicy({ profile, providers, may, files, save }: Props & { provi
 			<legend>Allowed personal providers</legend>
 			{Object.entries(kinds).map(([kind, name]) => <label key={kind}>
 				<input type="checkbox" checked={current.personalTypes.includes(kind)}
+					disabled={kind === 'slack' && !hasSlack && !current.personalTypes.includes('slack')}
 					onChange={e => edit({ personalTypes: e.currentTarget.checked
 						? [...current.personalTypes, kind] : current.personalTypes.filter(k => k !== kind) })} />
 				{name}
 			</label>)}
 		</fieldset>
+		{!hasSlack && <p className="note">Personal Slack profiles require a shared Slack provider.</p>}
 		<fieldset className="provider-compose" disabled={locked('enforced')}>
 			<legend>Enforced fields</legend>
 			<p className="note">These fields always use the first available source in order, then the original Roster value.</p>

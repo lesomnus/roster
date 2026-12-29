@@ -106,7 +106,7 @@ func (b *built) erasableRows(t *testing.T, ctx context.Context, tenant, site pdi
 	}.Build())
 	made("Connection", c.GetId(), err)
 	provider, err := b.Ungated.ProfileProvider().Add(ctx, app.ProfileProviderAddRequest_builder{
-		Tenant: at, Alias: "erasable-" + sfx, Name: "Office", Spec: app.ProfileProviderSpec_builder{Kind: "slack"}.Build(),
+		Tenant: at, Alias: "erasable-" + sfx, Name: "Office", Spec: app.ProfileProviderSpec_builder{Kind: "github"}.Build(),
 	}.Build())
 	made("ProfileProvider", provider.GetId(), err)
 	h, err := b.Ungated.Host().Add(ctx, app.HostAddRequest_builder{Tenant: at, Name: sfx + ".erasable.example"}.Build())

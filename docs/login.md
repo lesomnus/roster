@@ -535,16 +535,16 @@ sequenceDiagram
     R-->>L: NotFound
     L->>R: HolderService.Add (Enrol), then IdentityService.Add
   end
-  opt the tenant's config.profile.fill
-    L->>R: HolderService.Fill {display_name}
-    R-->>L: {pictureless}
-    opt pictureless
-      L->>E: userinfo, and the picture, with the token
-      L->>R: HolderService.Fill {picture, image}
-    end
-  end
   L->>R: VouchService.Accept {provider, subject}
   R-->>L: {holder, delegation}
+  L->>R: HolderService.Fill {check_only}
+  R-->>L: {initialized, nameless, pictureless}
+  opt first external sign-in
+    opt missing fields
+      L->>E: userinfo or picture as needed
+    end
+    L->>R: HolderService.Fill {display_name, picture, image}
+  end
   L->>H: PUT …/requests/login/accept {subject: Holder.id}
   L-->>B: 303 → Hydra, and on to consent as above
 ```
@@ -560,7 +560,7 @@ sequenceDiagram
 | the client secret | `secret_ref`, or `ConnectionService.Reveal` | what the exchange is sent, where the provider wants one. A reference of the deployment's (`env:NAME`) is read here from the door's own environment. `roster:kept` is a secret the connection keeps, sealed under `vouch.keys`, which a tenant's administrator or a portal sent, and it is asked for **at the exchange and not before**, for the issuer the trip began at: a connection moved under a sign-in is not answered, so the issuer it left is never sent the secret given for another. Kept nowhere by this app, and in no log. A door whose role does not name `Reveal` -- one provisioned before it was there -- fails the sign-in and says so in its log: `roster login provision` again, or see `roster login methods`. `TestAConnectionsKeptSecretIsSentToItsIssuerAtEachSignIn` |
 | the exchange | the provider's own | the Login App is the relying party, exactly as the account app is. Where the connection's row says the provider is, which is asked only at an address on the internet, and only over `https`, unless the deployment named the host (`login.private_hosts`; [operating.md](operating.md) § *Where a provider is asked*) -- and the issuer the row names now, with no restart when it moves |
 | who may sign in | `login.enrol`, the tenant's `config.enrol`, `FrontService.WhereFrom`, `HolderService.SignsIn` | `invited` admits only somebody already linked; `expected` admits somebody an operator entered, matched by the **address** on their row; `domains` admits a stranger too where the tenant's own directory vouches for them -- their address verified, at a mail domain of the tenant that names the connection they arrived through (`WhereFrom`), on an account that is not a personal one at Google (no `hd`); `enrolling` admits any stranger, named by their address where the directory says it is verified and by a name nobody chose where it does not. **The front door's is the ceiling, and a tenant's narrows it**: what applies is the narrower of `login.enrol` and the tenant's `config.enrol`, read at the sign-in, and a tenant that says nothing gets the front door's. An address matches only when it is **proved**, or is an **invitation** -- written by somebody other than the person (`Email.entered_by`), vouched for by no directory, about somebody with no identity, credential or key yet, which `SignsIn` says. An address somebody wrote onto their own account, or a directory handed over unchecked, matches nobody: it would hand whoever arrived verified at that mailbox to the account that claimed it first. **Somebody matched who holds more than this app is not linked by it**: the first link is a way in written by the app, which writes none for anybody who holds what its own role does not -- so somebody entered and given a role is answered `403`, *an administrator of your organisation has to link it for you*, until one does, or links them ahead where the connection's subject is one an administrator knows (§ *Putting people in, and letting them arrive*). **Somebody erased is neither signed in nor made again**, under any of the four: their account and the address they proved are theirs until they are forgotten, and arriving by either they are answered `403`, *this account was deleted here*, until they are brought back or let go (the same section). **An address whose people sign in through another connection counts for nothing**, where the tenant says `config.routed_only`: verified at a mail domain of the tenant that names a connection other than the one they arrived through, it matches no invitation and enrols nobody, and somebody nobody has linked is answered `403`, *people with an address at … sign in here through … only*; nor does a personal Google account (no `hd`) verified at a mail domain that names the connection it arrived through, which is answered `403` whether or not it is linked (§ *A domain's people, through their domain's connection only*). `domains` and `enrolling` need `HolderService.Add`, which `roster login provision` puts on the nominated holder's role and never on the key |
-| what the profile lacks | the tenant's `config.profile` | `fill` gives the profile what its source says where it has **nothing**: a display name, and a picture for somebody with none. The source is the provider -- the token's `name` and `picture`, else userinfo's, the picture fetched with the token from the provider's own API (Entra's needs `User.Read` among the connection's scopes, consented for the directory first) -- or, where the deployment named the tenant's Slack workspace, Slack's real name and the picture the person chose, found by their address where the directory says it is verified. [operating.md](operating.md) § *A picture from the directory*. Only blanks, through `HolderService.Fill`, which writes nothing over a value and reads nothing back. Never a reason to refuse the sign-in |
+| initial profile | `HolderService.Fill` | Once per new holder after a successful external sign-in. Only blank local fields receive the name and picture. The result never determines access. See [initial values](operating.md#a-picture-from-the-directory) and [display providers](profile-providers.md). |
 | the sign-in | `VouchService.Accept` | the claim this app verified, exchanged for a delegation. Not `Verify`: there is no password here to check. Where the tenant says `config.routed_only`, a domain's person through a connection that is not theirs is refused, `FailedPrecondition`, and answered `403` with a sentence naming the connection they sign in through (§ *A domain's people, through their domain's connection only*); any other refusal here is this app failing, `502`, somebody suspended among them |
 | the session | `Door.Accept` | minted here for the same reason the password path has one -- the consent hop reads the person **as them** to fill the claims |
 | the accept | `PUT …/login/accept` | the `Holder.id`. The same string a password would have produced for the same person, which is what makes Monday-Entra and Saturday-password one `sub` |
@@ -2647,11 +2647,10 @@ portal owns the person -- and no `Holder` writes, since a product does not own t
 people it serves. Nor `HolderService/Add`, which only `enrol: enrolling` or
 `enrol: domains` adds -- to the role `roster login provision` binds to the Login
 App's holder in each tenant, never to its key -- which is what makes it a
-deliberate extra rather than a default. `HolderService/Fill` is the other way
-round, held always: whether to fill is each tenant's to say (`config.profile`),
-and it writes only blanks. So is `FrontService/WhereFrom` on that role, for the
-same reason: whether a tenant's own domains let its people in is each tenant's
-to say (`config.enrol`).
+deliberate extra rather than a default. The login role always includes
+`HolderService/Fill` for one-time initialization of empty profile fields.
+It also includes `FrontService/WhereFrom` to read each tenant's enrolment
+decision (`config.enrol`).
 
 ### A door for some tenants only
 

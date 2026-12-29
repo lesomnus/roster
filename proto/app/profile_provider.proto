@@ -53,6 +53,9 @@ message ProfileProviderSpec {
   repeated ProfileRule rules = 3;
   string slack_secret_ref = 4;
   string connection = 5;
+  // A personal Slack source names a shared Slack provider in the tenant.
+  // Only the shared definition may carry a deployment reference.
+  string slack_provider = 6;
 }
 
 // Only presentation fields can be selected.

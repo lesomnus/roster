@@ -26826,6 +26826,10 @@ func (s gateHolder) admit(ctx context.Context, req *rstr.HolderAddRequest) (*rst
 		return nil, pderr.Invalidf("profile_provider", "is established by this deployment and not asserted by a request")
 	}
 
+	if req.HasProfilePending() {
+		return nil, pderr.Invalidf("profile_pending", "is established by this deployment and not asserted by a request")
+	}
+
 	if req.GetDirectoryStanding() != 0 {
 		return nil, pderr.Invalidf("directory_standing", "is established by this deployment and not asserted by a request")
 	}
@@ -31082,7 +31086,7 @@ var (
 		[]protoreflect.FieldNumber{})
 	describedHolder = describe((*rstr.Holder)(nil),
 		[]protoreflect.FieldNumber{},
-		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 28, 10, 17, 18, 19, 24, 25})
+		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 28, 29, 10, 17, 18, 19, 24, 25})
 	describedHost = describe((*rstr.Host)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{})
@@ -39145,6 +39149,7 @@ func init() {
 				fs.ByNumber(7),
 				fs.ByNumber(9),
 				fs.ByNumber(28),
+				fs.ByNumber(29),
 				fs.ByNumber(10),
 				fs.ByNumber(17),
 				fs.ByNumber(18),
@@ -40398,6 +40403,7 @@ func resourceProjector(db *ent.Client, scope bare.Scope, guard resource.Guard, r
 				{Number: 14, Name: entHolder.FieldDateErased, Type: 65, Nullable: true, Key: 0},
 				{Number: 15, Name: entHolder.FieldDateCreated, Type: 65, Nullable: false, Key: 0},
 				{Number: 28, Name: entHolder.FieldProfileProvider, Type: 9, Nullable: false, Key: 0},
+				{Number: 29, Name: entHolder.FieldProfilePending, Type: 8, Nullable: false, Key: 0},
 				{Number: 11, Name: entHolder.FieldDateInvalidated, Type: 65, Nullable: true, Key: 0},
 				{Number: 12, Name: entHolder.FieldDateDisabled, Type: 65, Nullable: true, Key: 0},
 				{Number: 26, Name: entHolder.FieldDateStarted, Type: 65, Nullable: true, Key: 0},

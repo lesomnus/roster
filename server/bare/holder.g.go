@@ -189,6 +189,11 @@ func (st HolderServiceServer) create(ctx context.Context, req *rstr.HolderAddReq
 	} else {
 		q.SetProfileProvider("")
 	}
+	if req.HasProfilePending() {
+		q.SetProfilePending(req.GetProfilePending())
+	} else {
+		q.SetProfilePending(false)
+	}
 	if req.HasData() {
 		q.SetData(req.GetData())
 	}
@@ -376,6 +381,9 @@ func HolderSelectedFields(m *rstr.HolderSelect) []string {
 	if m.GetProfileProvider() {
 		vs = append(vs, entHolder.FieldProfileProvider)
 	}
+	if m.GetProfilePending() {
+		vs = append(vs, entHolder.FieldProfilePending)
+	}
 	if m.GetData() {
 		vs = append(vs, entHolder.FieldData)
 	}
@@ -499,7 +507,7 @@ func HolderGetKey(ctx context.Context, db *ent.Client, ref *rstr.HolderRef) (uui
 var holderOrmEntity = ormpatch.MustEntityOf(rstr.File_roster_payday_holder_proto, "Holder")
 
 var holderPatchColumns = entpatch.Columns{
-	1: entHolder.FieldId, 2: entHolder.TenantColumn, 4: entHolder.FieldAlias, 5: entHolder.FieldName, 6: entHolder.FieldDesc, 7: entHolder.FieldLabels, 13: entHolder.FieldDateUpdated, 14: entHolder.FieldDateErased, 15: entHolder.FieldDateCreated, 9: entHolder.FieldProfile, 28: entHolder.FieldProfileProvider, 10: entHolder.FieldData, 11: entHolder.FieldDateInvalidated, 12: entHolder.FieldDateDisabled, 26: entHolder.FieldDateStarted, 27: entHolder.FieldDateExpired, 20: entHolder.FieldDirectoryStanding, 17: entHolder.FieldDirectorySubject, 18: entHolder.FieldDirectoryAddress, 19: entHolder.FieldDirectoryName, 24: entHolder.FieldPortrait, 25: entHolder.FieldBanner}
+	1: entHolder.FieldId, 2: entHolder.TenantColumn, 4: entHolder.FieldAlias, 5: entHolder.FieldName, 6: entHolder.FieldDesc, 7: entHolder.FieldLabels, 13: entHolder.FieldDateUpdated, 14: entHolder.FieldDateErased, 15: entHolder.FieldDateCreated, 9: entHolder.FieldProfile, 28: entHolder.FieldProfileProvider, 29: entHolder.FieldProfilePending, 10: entHolder.FieldData, 11: entHolder.FieldDateInvalidated, 12: entHolder.FieldDateDisabled, 26: entHolder.FieldDateStarted, 27: entHolder.FieldDateExpired, 20: entHolder.FieldDirectoryStanding, 17: entHolder.FieldDirectorySubject, 18: entHolder.FieldDirectoryAddress, 19: entHolder.FieldDirectoryName, 24: entHolder.FieldPortrait, 25: entHolder.FieldBanner}
 
 func (s HolderServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.HolderRef) (uuid.UUID, error) {
 	if ref.HasId() {

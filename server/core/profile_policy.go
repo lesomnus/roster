@@ -11,8 +11,7 @@ import (
 )
 
 // A policy update and an edit to its graph take the same tenant lock.
-// Replacing the workspace or disabling a personal integration also
-// retires observations made while the previous policy was in effect.
+// Disabling a personal integration retires its earlier observations.
 func (s coreTenant) patchSettings(ctx context.Context, old *app.Tenant, req *app.TenantPatchRequest) (*app.Tenant, error) {
 	if !req.HasConfig() || proto.Equal(old.GetConfig().GetProfile(), req.GetConfig().GetProfile()) {
 		return s.TenantServiceServer.Patch(ctx, req)
@@ -21,9 +20,6 @@ func (s coreTenant) patchSettings(ctx context.Context, old *app.Tenant, req *app
 	err := s.only(ctx, old.GetId(), func(next app.Server, _ dialect.Driver) error {
 		t, err := next.Tenant().Get(ctx, old.Pick())
 		if err != nil {
-			return err
-		}
-		if err := s.maySlack(ctx, t.GetConfig(), req.GetConfig()); err != nil {
 			return err
 		}
 		c, err := catalogFor(ctx, next, t, nil)
@@ -45,11 +41,10 @@ func (s coreTenant) patchSettings(ctx context.Context, old *app.Tenant, req *app
 
 func retireProfileSources(ctx context.Context, next app.Server, t *app.Tenant, policy *app.TenantProfile) error {
 	was := t.GetConfig().GetProfile()
-	switched := policy.GetSlackSecretRef() != was.GetSlackSecretRef()
 	disabled := func(kind string) bool {
 		return slices.Contains(was.GetPersonalTypes(), kind) && !slices.Contains(policy.GetPersonalTypes(), kind)
 	}
-	if !switched && !slices.ContainsFunc(was.GetPersonalTypes(), disabled) {
+	if !slices.ContainsFunc(was.GetPersonalTypes(), disabled) {
 		return nil
 	}
 	ctx = context.WithValue(ctx, profileReadKey{}, profileRead{cleanup: true})
@@ -63,7 +58,7 @@ func retireProfileSources(ctx context.Context, next app.Server, t *app.Tenant, p
 		}
 		for _, p := range page.GetItems() {
 			spec := p.GetSpec()
-			if p.HasOwner() && disabled(spec.GetKind()) || switched && spec.GetKind() == "slack" && spec.GetSlackSecretRef() == "" {
+			if p.HasOwner() && disabled(spec.GetKind()) {
 				if err := eraseProviderSources(ctx, next, p.Ref()); err != nil {
 					return err
 				}

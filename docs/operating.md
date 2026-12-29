@@ -1705,7 +1705,7 @@ resources:
     config:                              # how the tenant signs in; see below
       password: false                    # everybody arrives through a directory
       front_door: https://account.contoso.example
-      profile: { fill: true }            # a sign-in fills a blank name and picture
+      profile: { default_provider: roster }  # use the local profile
       leave: false                       # whether people may delete their own account
       enrol: domains                     # who a sign-in makes a person of, under the front door's enrol
       routed_only: false                 # whether a domain's people sign in through its connection only
@@ -2148,7 +2148,7 @@ in, so the connection names that directory's issuer, which is the third row.
   would hand that user whichever account carries it -- the mistake known as
   nOAuth. So with no `xms_edov` every address from Microsoft is kept
   unverified: `expected` finds nobody through it by address, `domains` makes
-  nobody by it, `enrolling` names nobody by it, and a tenant's Slack is asked about nobody by it. Microsoft's
+  nobody by it, and `enrolling` names nobody by it. Microsoft's
   manifest reference says a registration for personal accounts as well as
   directories cannot use optional claims; where that holds, nothing a `common`
   connection hands over is verified, and people are found by their subject.
@@ -2550,37 +2550,20 @@ back is the copy of both databases taken before the upgrade.
 
 ### A picture from the directory
 
-To keep a picture or name up to date after sign-in, use
-[profile providers](profile-providers.md). The setting below only fills
-empty local fields.
+The first successful external sign-in for a new holder can supply a display
+name and picture for the [original Roster profile](profile-providers.md).
+Each field must be empty. An uploaded portrait and a picture URL both count
+as an existing picture. The front door checks whether initialization is
+pending before fetching anything extra. It submits the available fields
+together through `HolderService.Fill`. An empty result also completes
+initialization. No other connection gets a second turn, even if the holder
+later clears the name or picture. A provider lookup failure does not deny a
+sign-in. Holders already present when upgrading are left as they were.
 
-A tenant may have a sign-in fill what its people's profiles lack: a display
-name, and a picture, which roster keeps at the two sizes a screen draws
-(`portrait`, [entity.md](entity.md); § *Pictures*). It is the **tenant's** setting,
-`config.profile`, because tenants differ on it -- one wants nothing copied out of
-its directory, one keeps its pictures in Entra, where Teams puts them, one
-keeps them in Slack:
-
-```yaml
-  - kind: Tenant
-    alias: contoso
-    config:
-      profile:
-        fill: true                       # unset is no
-        slack: env:CONTOSO_SLACK_TOKEN   # optional; see below
-```
-
-Or the checkbox in either console's tenant settings, for a tenant no file
-declares. Only blanks, once: what a person or an administrator wrote stays,
-nothing watches a source afterwards, and emptying a field is how somebody asks
-for the source's again at their next sign-in. The front doors read the setting
-at each sign-in through a provider and write with `HolderService.Fill`, which
-their roles hold whatever a tenant says -- it writes only blanks and reads
-nothing back.
-
-Without `slack`, the source is the directory the person signed in through, and
-what the connection needs for the picture depends on where that directory keeps
-one:
+The external connection supplies the initial values. Keeping a picture
+current afterwards is a separate choice, described in
+[profile providers](profile-providers.md). For the initial import, what the
+connection needs depends on where the provider keeps the picture.
 
 | directory | where the picture is | what the connection needs |
 | --- | --- | --- |
@@ -2603,8 +2586,7 @@ the largest image there is costs up to 94 MiB for half a second or so, as twenty
 kibibytes of progressive JPEG, turned and cropped, its original kept and its
 variants encoded as WebP (which is about 5 MiB of that, for the 512). So a process renders **two at once**, and a call
 beyond those waits its turn for as long as the call lasts; one that ends waiting
-is answered as a call that ran out of time is, and the next sign-in, or the next
-try, sends the image again. About 190 MiB is the most pictures take of a process,
+is answered as a call that ran out of time is. About 190 MiB is the most pictures take of a process,
 whoever sends what.
 
 **Entra: the consent before the scope.** A scope added to a connection is asked
@@ -2624,55 +2606,10 @@ So, in this order:
    ask nobody, somebody new included.
 2. Then `scopes: [email, profile, User.Read]` on the connection.
 
-`fill` with the scope still unchanged is safe either way: the name is filled,
-and a picture Graph refuses is a warning in the log naming `User.Read`, with the
-next sign-in trying again.
-
-**From Slack, where people keep theirs.** A directory has whatever was typed
-when the account was made; Slack has the photograph its owner chose. With
-`slack`, the tenant is filled from its workspace and its directory is asked for
-nothing: at a sign-in whose profile has a blank, the front door asks Slack who
-it has under the address the person signed in with (`users.lookupByEmail`), and
-fills the blank with their **real name** and the **picture they chose** --
-Slack's placeholder is nobody's picture and is left out. A person with nothing
-blank costs Slack nothing; somebody Slack does not have, or has deactivated, is
-left as they were.
-
-**Only by an address the directory says is verified** -- `email_verified`, or
-Microsoft's `xms_edov` (§ *Any Microsoft account*). One it does not vouch for
-is one the person typed, and looking them up by it would give them the name
-and the photograph of whoever that address belongs to; such a sign-in is
-filled with nothing, and the blanks wait for one that carries a checked
-address. A tenant that signs in through Entra and fills from Slack therefore
-needs `xms_edov` in its tokens.
-
-`slack` is a reference, in a `Connection.secret_ref`'s words: where the
-deployment keeps the token -- `env:NAME`, in the front door's environment --
-and not the token. And it is **the deployment's to write**: what it names is
-one of the deployment's secrets, which the front door sends to Slack, so roster
-refuses a new one from a tenant's own administrator, who may keep it or take it
-away. The file declaring the tenant is where it is written, or an operator at
-the admin port. A connection's `secret_ref` is held to the same rule, and so is
-moving the issuer of a connection that has one: a reference is the deployment
-naming its own secret, and the issuer is where that secret is sent.
-
-The token is a Slack app's, installed in that workspace with two bot scopes
-and nothing else:
-
-```yaml
-# The app's manifest, at api.slack.com/apps -> Create New App -> From a manifest.
-display_information:
-  name: roster
-oauth_config:
-  scopes:
-    bot: [users:read, users:read.email]
-```
-
-*Install to Workspace* hands over the *Bot User OAuth Token* (`xoxb-…`), which
-goes in the front door's environment under the name `slack` names. It reads
-everybody's profile in the workspace, address included, so it is kept like any
-other secret; a token short of a scope is a warning at the sign-in naming the
-one it lacks.
+If Graph refuses the picture, Roster can still keep the initial name.
+To update a photograph later, upload it to the original Roster profile or
+select a [synced source](profile-sync.md). The [upgrade steps](profile-providers.md#upgrading)
+cover installations that used the previous tenant settings.
 
 ### Declared rows
 

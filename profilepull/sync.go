@@ -38,13 +38,15 @@ func newWorker(conn grpc.ClientConnInterface, domain string, secret func(string)
 }
 
 type worker struct {
-	conn    grpc.ClientConnInterface
-	client  *http.Client
-	secret  func(string) (string, error)
-	domain  string
-	tenant  *rstr.Tenant
-	limited map[string]bool
-	report  Report
+	conn          grpc.ClientConnInterface
+	client        *http.Client
+	secret        func(string) (string, error)
+	domain        string
+	tenant        *rstr.Tenant
+	limited       map[string]bool
+	shared        map[string]*rstr.ProfileProvider
+	slackReadings map[pair]slackReading
+	report        Report
 }
 
 var (
@@ -65,11 +67,14 @@ func (w *worker) open(ctx context.Context, tenant string) error {
 	}
 	w.tenant = v
 	w.limited = make(map[string]bool)
+	w.slackReadings = make(map[pair]slackReading)
 	return nil
 }
 
 func selectedProvider() *rstr.ProfileProviderSelect {
-	return rstr.ProfileProviderSelect_builder{Tenant: &rstr.TenantSelect{}, Owner: &rstr.HolderSelect{}, Spec: proto.Bool(true)}.Build()
+	return rstr.ProfileProviderSelect_builder{
+		Tenant: &rstr.TenantSelect{}, Owner: &rstr.HolderSelect{}, Spec: proto.Bool(true), DateErased: proto.Bool(true),
+	}.Build()
 }
 
 func selectedHolder() *rstr.HolderSelect {
@@ -83,6 +88,7 @@ func (w *worker) run(ctx context.Context, tenant string) (Report, error) {
 	}
 	v := w.tenant
 	at := v.Ref()
+	w.shared = make(map[string]*rstr.ProfileProvider)
 	var shared []*rstr.ProfileProvider
 	owned := map[string][]*rstr.ProfileProvider{}
 	for after := ""; ; {
@@ -98,12 +104,16 @@ func (w *worker) run(ctx context.Context, tenant string) (Report, error) {
 			if !bytes.Equal(p.GetTenant().GetId(), v.GetId()) || len(p.GetId()) == 0 {
 				return w.report, errRead
 			}
+			if p.GetDateErased() != nil {
+				continue
+			}
 			switch p.GetSpec().GetKind() {
 			case "slack", "github":
 				if p.HasOwner() {
 					key := string(p.GetOwner().GetId())
 					owned[key] = append(owned[key], p)
 				} else {
+					w.shared[string(p.GetId())] = p
 					shared = append(shared, p)
 				}
 			}
@@ -139,6 +149,7 @@ func (w *worker) run(ctx context.Context, tenant string) (Report, error) {
 			return w.report, err
 		}
 		for _, h := range page.GetItems() {
+			clear(w.slackReadings)
 			for _, p := range append(slices.Clip(shared), owned[string(h.GetId())]...) {
 				if ctx.Err() != nil {
 					return w.report, ctx.Err()
@@ -163,10 +174,13 @@ func (w *worker) run(ctx context.Context, tenant string) (Report, error) {
 // a new association. The worker still checks the original address and reads
 // the current member from Slack.
 func SyncSlackMember(ctx context.Context, conn grpc.ClientConnInterface, tenant, domain, workspace, subject string, secret func(string) (string, error)) (Report, error) {
-	if workspace == "" || subject == "" {
+	return newWorker(conn, domain, secret).member(ctx, tenant, workspace, subject)
+}
+
+func (w *worker) member(ctx context.Context, tenant, workspace, subject string) (Report, error) {
+	if !teamID.MatchString(workspace) || !memberID.MatchString(subject) {
 		return Report{}, errors.New("profile sync: Slack workspace and member are required")
 	}
-	w := newWorker(conn, domain, secret)
 	if err := w.open(ctx, tenant); err != nil {
 		return Report{}, err
 	}
@@ -267,7 +281,7 @@ func (w *worker) refresh(ctx context.Context, h *rstr.Holder, p *rstr.ProfilePro
 func (w *worker) fetch(ctx context.Context, h *rstr.Holder, p *rstr.ProfileProvider, prev *rstr.ProfileSource) (*observation, error) {
 	spec := p.GetSpec()
 	policy := w.tenant.GetConfig().GetProfile()
-	if h.NoPerson() || h.AccessState(time.Now()) != "active" || p.HasOwner() && !slices.Contains(policy.GetPersonalTypes(), spec.GetKind()) {
+	if p.GetDateErased() != nil || h.NoPerson() || h.AccessState(time.Now()) != "active" || p.HasOwner() && !slices.Contains(policy.GetPersonalTypes(), spec.GetKind()) {
 		return nil, nil
 	}
 	if prev != nil && len(prev.GetAnchorId()) == 0 {
@@ -275,32 +289,7 @@ func (w *worker) fetch(ctx context.Context, h *rstr.Holder, p *rstr.ProfileProvi
 	}
 	switch spec.GetKind() {
 	case "slack":
-		ref := spec.GetSlackSecretRef()
-		if p.HasOwner() && ref != "" {
-			return nil, errProvider
-		}
-		if ref == "" {
-			ref = policy.GetSlackSecretRef()
-		}
-		if ref == "" {
-			return nil, nil
-		}
-		mail, err := w.email(ctx, h, prev.GetAnchorId())
-		if err != nil || mail == nil {
-			return nil, err
-		}
-		if w.limited[ref] || !strings.HasPrefix(ref, "env:") || w.secret == nil {
-			return nil, errProvider
-		}
-		token, err := w.secret(ref)
-		if err != nil {
-			return nil, errProvider
-		}
-		ob, err := slack(ctx, w.client, token, mail, prev, p.HasOwner())
-		if errors.Is(err, errLimited) {
-			w.limited[ref] = true
-		}
-		return ob, err
+		return w.slackProfile(ctx, h, p, prev)
 	case "github":
 		name := spec.GetConnection()
 		if name == "" {

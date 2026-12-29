@@ -91,6 +91,11 @@ func ProfileProvider(v string) predicate.Holder {
 	return predicate.Holder(sql.FieldEQ(FieldProfileProvider, v))
 }
 
+// ProfilePending applies equality check predicate on the "profile_pending" field. It's identical to ProfilePendingEQ.
+func ProfilePending(v bool) predicate.Holder {
+	return predicate.Holder(sql.FieldEQ(FieldProfilePending, v))
+}
+
 // DateInvalidated applies equality check predicate on the "date_invalidated" field. It's identical to DateInvalidatedEQ.
 func DateInvalidated(v time.Time) predicate.Holder {
 	return predicate.Holder(sql.FieldEQ(FieldDateInvalidated, v))
@@ -564,6 +569,26 @@ func ProfileProviderEqualFold(v string) predicate.Holder {
 // ProfileProviderContainsFold applies the ContainsFold predicate on the "profile_provider" field.
 func ProfileProviderContainsFold(v string) predicate.Holder {
 	return predicate.Holder(sql.FieldContainsFold(FieldProfileProvider, v))
+}
+
+// ProfilePendingEQ applies the EQ predicate on the "profile_pending" field.
+func ProfilePendingEQ(v bool) predicate.Holder {
+	return predicate.Holder(sql.FieldEQ(FieldProfilePending, v))
+}
+
+// ProfilePendingNEQ applies the NEQ predicate on the "profile_pending" field.
+func ProfilePendingNEQ(v bool) predicate.Holder {
+	return predicate.Holder(sql.FieldNEQ(FieldProfilePending, v))
+}
+
+// ProfilePendingIsNil applies the IsNil predicate on the "profile_pending" field.
+func ProfilePendingIsNil() predicate.Holder {
+	return predicate.Holder(sql.FieldIsNull(FieldProfilePending))
+}
+
+// ProfilePendingNotNil applies the NotNil predicate on the "profile_pending" field.
+func ProfilePendingNotNil() predicate.Holder {
+	return predicate.Holder(sql.FieldNotNull(FieldProfilePending))
 }
 
 // DataIsNil applies the IsNil predicate on the "data" field.

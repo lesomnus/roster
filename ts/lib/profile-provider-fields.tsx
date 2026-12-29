@@ -15,11 +15,15 @@ export type Rule = { field: string; providers: string[] }
 export type ProviderInput = {
 	name: string
 	alias: string
-	spec: { kind: string; base: string; rules: Rule[]; connection: string; slackSecretRef: string }
+	spec: { kind: string; base: string; rules: Rule[]; connection: string; slackProvider?: string }
 }
 
 export const title = (p: ProfileProvider) => p.name || p.alias
 export const personal = (p: ProfileProvider) => p.owner !== undefined
+export const sharedSlack = (p: ProfileProvider) => !personal(p) && p.spec?.kind === 'slack'
+export const slackAvailable = (p: ProfileProvider, providers: ProfileProvider[]) =>
+	!personal(p) || p.spec?.kind !== 'slack' ||
+	providers.some(shared => sharedSlack(shared) && uuid(shared.id) === p.spec?.slackProvider)
 export const kindName = (kind: string) => kinds[kind as keyof typeof kinds] ?? kind
 export const sourceName = (providers: ProfileProvider[], id: string) => {
 	if (id === 'roster' || !id) return 'Roster'
@@ -101,12 +105,16 @@ function ProviderForm({ row, providers, types, own, enforced, save, cancel }: {
 	const [rules, setRules] = useState<Rule[]>(row?.spec?.rules ?? [])
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string>()
+	const workspaces = providers.filter(sharedSlack)
+	const [workspace, setWorkspace] = useState(row?.spec?.slackProvider ?? '')
+	const needsWorkspace = own && kind === 'slack'
+	const ready = !needsWorkspace || workspaces.some(p => uuid(p.id) === workspace)
 	const choices = providers.filter(p => (!row || uuid(p.id) !== uuid(row.id)) &&
-		(!personal(p) || types.includes(p.spec?.kind ?? '')))
+		(!personal(p) || types.includes(p.spec?.kind ?? '')) && slackAvailable(p, providers))
 	return <Form columns={1} className="provider-editor" aria-label={own ? 'Personal provider' : 'Shared provider'}
 		onSubmit={event => {
 			event.preventDefault()
-			if (busy) return
+			if (busy || !ready) return
 			const form = new FormData(event.currentTarget)
 			const text = (name: string) => String(form.get(name) ?? '').trim()
 			setBusy(true)
@@ -117,9 +125,7 @@ function ProviderForm({ row, providers, types, own, enforced, save, cancel }: {
 				spec: {
 					kind, base: text('base'), rules: kind === 'composed' ? rules : [],
 					connection: own && kind === 'github' ? row?.spec?.connection ?? '' : text('connection'),
-					// The deployment alone provisions credentials. Preserve an existing
-					// reference without presenting a field for choosing another one.
-					slackSecretRef: !own && kind === 'slack' ? row?.spec?.slackSecretRef ?? '' : '',
+					...(needsWorkspace && { slackProvider: workspace }),
 				},
 			}).catch(e => setError(said(e))).finally(() => setBusy(false))
 		}}>
@@ -128,10 +134,19 @@ function ProviderForm({ row, providers, types, own, enforced, save, cancel }: {
 		<ChoiceField label="Provider type" value={kind} disabled={busy || !!row} onChange={e => setKind(e.currentTarget.value)}>
 			{types.map(k => <option key={k} value={k}>{kindName(k)}</option>)}
 		</ChoiceField>
-		{kind === 'slack' && <p className="note">Uses the workspace configured by your organisation and a verified email address.</p>}
+		{needsWorkspace && <>
+			<ChoiceField label="Shared Slack provider" value={workspace} required disabled={busy}
+				onChange={e => setWorkspace(e.currentTarget.value)}>
+				<option value="" disabled>Choose a shared workspace</option>
+				{workspace && !ready && <option value={workspace} disabled>Unavailable workspace</option>}
+				<Sources providers={workspaces} omit={['roster']} />
+			</ChoiceField>
+			<p className="note">Uses your verified email address to read your profile in this workspace. Edit those values in Slack.</p>
+		</>}
+		{kind === 'slack' && !own && <p className="note">You can rename this provider here. A deployment operator manages its Slack workspace.</p>}
 		{kind === 'github' && <>
 			<p className="note">Reads the profile of an existing linked GitHub account. Your sign-in methods stay unchanged.</p>
-			{!own && <Field label="GitHub connection alias" name="connection" defaultValue={row?.spec?.connection ?? ''} placeholder="github" disabled={busy} />}
+			{!own && <Field label="GitHub identity provider alias" name="connection" defaultValue={row?.spec?.connection ?? ''} placeholder="github" disabled={busy} />}
 		</>}
 		{kind === 'composed' && <fieldset className="provider-compose" disabled={busy}>
 			<ChoiceField label="Base profile" name="base" defaultValue={row?.spec?.base ?? (own ? 'default' : 'roster')}>
@@ -145,7 +160,7 @@ function ProviderForm({ row, providers, types, own, enforced, save, cancel }: {
 		</fieldset>}
 		{error && <p role="alert" className="bad">{error}</p>}
 		<div className="provider-actions">
-			<Button type="submit" disabled={busy}>Save provider</Button>
+			<Button type="submit" disabled={busy || !ready}>Save provider</Button>
 			<Button type="button" disabled={busy} onClick={cancel}>Cancel</Button>
 		</div>
 	</Form>
@@ -169,24 +184,30 @@ export function ProviderManager({ providers, types, own = false, enforced = [], 
 	const [error, setError] = useState<string>()
 	const [note, setNote] = useState('')
 	const rows = providers.filter(p => personal(p) === own)
+	// Only the deployment can register a shared Slack workspace. A personal
+	// definition picks an existing shared one without reading its credentials.
+	const creatable = types.filter(kind => kind !== 'slack' || (own && providers.some(sharedSlack)))
 	const reset = () => { setEditing(undefined); setRemoving(undefined); setError(undefined); setNote('') }
-	if (!rows.length && (!add || types.length === 0)) return null
+	if (!rows.length && (!add || !creatable.length)) return null
 	return <div className="provider-manager">
 		<h4>{own ? 'Personal providers' : 'Shared providers'}</h4>
 		{rows.map(row => {
 			const declared = !!row.labels['roster.declared']
 			const kind = row.spec?.kind ?? ''
 			return <div className="provider-row" key={uuid(row.id)}>
-				<div><strong>{title(row)}</strong><small>{kindName(kind)}{declared && ' · Managed by configuration'}</small></div>
+				<div><strong>{title(row)}</strong><small>{kindName(kind)}
+					{own && kind === 'slack' && ' · ' + (slackAvailable(row, providers)
+						? sourceName(providers, row.spec?.slackProvider ?? '') : 'Workspace unavailable')}
+					{declared && ' · Managed by configuration'}</small></div>
 				{!declared && edit && types.includes(kind) && <Button type="button" disabled={!!editing || !!removing}
 					aria-label={`Edit ${title(row)}`} onClick={() => { reset(); setEditing(row) }}>Edit</Button>}
 				{!declared && erase && <Button type="button" disabled={!!editing || !!removing}
 					aria-label={`Delete ${title(row)}`} onClick={() => { reset(); setRemoving(row) }}>Delete</Button>}
 			</div>
 		})}
-		{!editing && !removing && add && types.length > 0 && <Button type="button"
+		{!editing && !removing && add && creatable.length > 0 && <Button type="button"
 			onClick={() => { reset(); setEditing('new') }}>Add {own ? 'personal' : 'shared'} provider</Button>}
-		{editing && <ProviderForm row={editing === 'new' ? undefined : editing} providers={providers} types={types}
+		{editing && <ProviderForm row={editing === 'new' ? undefined : editing} providers={providers} types={editing === 'new' ? creatable : types}
 			own={own} enforced={enforced} cancel={reset} save={async value => {
 				await save(editing === 'new' ? undefined : editing, value)
 				reset()

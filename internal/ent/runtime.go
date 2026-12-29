@@ -54,14 +54,18 @@ func init() {
 	holderDescProfileProvider := holderFields[9].Descriptor()
 	// entholder.DefaultProfileProvider holds the default value on creation for the profile_provider field.
 	entholder.DefaultProfileProvider = holderDescProfileProvider.Default.(string)
+	// holderDescProfilePending is the schema descriptor for profile_pending field.
+	holderDescProfilePending := holderFields[10].Descriptor()
+	// entholder.DefaultProfilePending holds the default value on creation for the profile_pending field.
+	entholder.DefaultProfilePending = holderDescProfilePending.Default.(bool)
 	// holderDescData is the schema descriptor for data field.
-	holderDescData := holderFields[10].Descriptor()
+	holderDescData := holderFields[11].Descriptor()
 	entholder.ValueScanner.Data = holderDescData.ValueScanner.(field.TypeValueScanner[*anypb.Any])
 	// holderDescPortrait is the schema descriptor for portrait field.
-	holderDescPortrait := holderFields[19].Descriptor()
+	holderDescPortrait := holderFields[20].Descriptor()
 	entholder.ValueScanner.Portrait = holderDescPortrait.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
 	// holderDescBanner is the schema descriptor for banner field.
-	holderDescBanner := holderFields[20].Descriptor()
+	holderDescBanner := holderFields[21].Descriptor()
 	entholder.ValueScanner.Banner = holderDescBanner.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
 	linkFields := schema.Link{}.Fields()
 	_ = linkFields

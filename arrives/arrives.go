@@ -109,8 +109,8 @@ type Caller struct {
 
 	// Picture is the token's `picture` claim: where the provider says a
 	// picture of them is, when it said so in the token. Entra never does; its
-	// userinfo does, and [Providers.Fill] reads that only when a picture is
-	// wanted. GitHub's is the account's `avatar_url`.
+	// userinfo does, and [Providers.Fill] uses it for a blank portrait.
+	// GitHub supplies the account's `avatar_url`.
 	Picture string
 
 	// Authenticated is when the provider says it authenticated them: the
@@ -648,11 +648,6 @@ type Providers struct {
 	// address on the internet, and only over `https` (`dial.go`).
 	PrivateHosts PrivateHosts
 
-	// SlackAPI is where Slack's Web API is, for a tenant whose profiles are
-	// filled from Slack (`TenantProfile.slack_secret_ref`). Empty is Slack's
-	// own; a test, or a deployment on another Slack, names its own.
-	SlackAPI string
-
 	// GitHub is the issuer a connection names to be GitHub's sign-in rather
 	// than an OpenID provider's (`github.go`). Empty is github.com's own,
 	// `https://github.com`; a test, or a deployment on GitHub Enterprise
@@ -680,7 +675,7 @@ func New(c rstr.Client, secret func(ref string) (string, error)) *Providers {
 	p := &Providers{roster: c, secret: secret, anywhere: publicClient(public)}
 
 	// Asked of `p` at each connection, so what a deployment names after this
-	// -- as it names its GitHub or its Slack -- is what is read.
+	// -- as it names its GitHub -- is what is read.
 	p.own = ownClient(p.reaches, p.inTheClear)
 
 	return p

@@ -26,9 +26,11 @@ type Catalog struct {
 const local = "roster"
 
 var (
-	errReference = errors.New("profile provider must name an available source by UUID or roster")
-	errScope     = errors.New("profile data belongs to another tenant or holder")
-	secretRef    = regexp.MustCompile(`^env:[A-Za-z_][A-Za-z0-9_]*$`)
+	errReference     = errors.New("profile provider must name an available source by UUID or roster")
+	errScope         = errors.New("profile data belongs to another tenant or holder")
+	errSlackSecret   = errors.New("a shared Slack provider requires slack_secret_ref in env:NAME form")
+	errSlackProvider = errors.New("a personal Slack provider requires slack_provider naming a shared Slack provider in this tenant")
+	secretRef        = regexp.MustCompile(`^env:[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
 func id(v []byte) string {
@@ -46,8 +48,49 @@ func organization(field string) bool {
 // An inactive personal definition can stay stored when the tenant removes
 // a kind. A write to that definition must also check the owner's choice.
 func (c Catalog) Validate() error {
-	_, err := c.graph(nil, true)
-	return err
+	g, err := c.graph(nil, true)
+	if err != nil {
+		return err
+	}
+	for _, p := range g.providers {
+		if err := g.slackBinding(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ValidateEdit checks one write against the whole graph. Pass nil when
+// removing a definition. An unrelated Slack definition left disconnected
+// by an upgrade or retirement can remain until its owner repairs it.
+func (c Catalog) ValidateEdit(edited *rstr.ProfileProvider) error {
+	g, err := c.graph(nil, true)
+	if err != nil || edited == nil {
+		return err
+	}
+	if err := g.slackBinding(edited); err != nil {
+		return err
+	}
+	return checkSpec(edited.GetSpec(), edited.HasOwner(), g.fallback, func(ref string) error {
+		if !g.available(ref, edited.GetOwner().GetId()) {
+			return errReference
+		}
+		return nil
+	})
+}
+
+// ValidatePolicy refuses new references to a disconnected integration.
+func (c Catalog) ValidatePolicy() error {
+	g, err := c.graph(nil, true)
+	if err != nil {
+		return err
+	}
+	return CheckPolicy(c.Policy, func(ref string) error {
+		if !g.available(ref, nil) {
+			return errReference
+		}
+		return nil
+	})
 }
 
 // ValidateChoice checks a preview or a new selection. The empty string
@@ -64,12 +107,40 @@ type graph struct {
 	fallback  string
 }
 
+// A personal Slack provider uses the shared definition for its connection
+// only. Each holder still gets a distinct observation tied to their own
+// verified address. Only canonical UUIDs are keys of this tenant's graph.
+func (g *graph) slackBinding(p *rstr.ProfileProvider) error {
+	spec := p.GetSpec()
+	if spec.GetKind() != "slack" {
+		return nil
+	}
+	if !p.HasOwner() {
+		if !SharedSlack(p) {
+			return errSlackSecret
+		}
+		return nil
+	}
+	if !SharedSlack(g.providers[spec.GetSlackProvider()]) {
+		return errSlackProvider
+	}
+	return nil
+}
+
+// SharedSlack reports whether this is a live Slack integration with its own
+// deployment reference. Callers must also check the tenant and provider ID.
+func SharedSlack(p *rstr.ProfileProvider) bool {
+	s := p.GetSpec()
+	return !p.HasOwner() && p.GetDateErased() == nil && s.GetKind() == "slack" && s.GetSlackProvider() == "" &&
+		len(s.GetSlackSecretRef()) <= 256 && secretRef.MatchString(s.GetSlackSecretRef())
+}
+
 func (g *graph) available(ref string, holder []byte) bool {
 	if ref == local {
 		return true
 	}
 	p := g.providers[ref]
-	return p != nil && (p.GetOwner() == nil ||
+	return p != nil && g.slackBinding(p) == nil && (p.GetOwner() == nil ||
 		bytes.Equal(p.GetOwner().GetId(), holder) && slices.Contains(g.personal, p.GetSpec().GetKind()))
 }
 
@@ -166,7 +237,7 @@ func (c Catalog) graph(tenant []byte, writing bool) (*graph, error) {
 	if err := CheckPolicy(c.Policy, func(ref string) error { return visit(ref, nil) }); err != nil {
 		return nil, err
 	}
-	if g.fallback != local && g.providers[g.fallback] == nil {
+	if !g.available(g.fallback, nil) {
 		g.fallback = local
 	}
 	for key, p := range g.providers {
@@ -205,6 +276,9 @@ func CheckPolicy(policy *rstr.TenantProfile, visit func(string) error) error {
 // visit validates each explicit reference, including the built-in "roster".
 // Use [Catalog.Validate] on the complete graph before applying a plan.
 func CheckSharedSpec(s *rstr.ProfileProviderSpec, visit func(string) error) error {
+	if s.GetKind() == "slack" && s.GetSlackSecretRef() == "" {
+		return errSlackSecret
+	}
 	return checkSpec(s, false, "", visit)
 }
 
@@ -214,6 +288,9 @@ func checkSpec(s *rstr.ProfileProviderSpec, private bool, fallback string, visit
 	}
 	if ref := s.GetSlackSecretRef(); ref != "" && (private || s.GetKind() != "slack" || len(ref) > 256 || !secretRef.MatchString(ref)) {
 		return errors.New("slack_secret_ref requires a shared Slack provider and an env:NAME reference")
+	}
+	if s.GetSlackProvider() != "" && (!private || s.GetKind() != "slack") {
+		return errors.New("only a personal Slack definition can specify slack_provider")
 	}
 	if connection := s.GetConnection(); connection != "" {
 		name, err := slug.ParseAlias(connection)

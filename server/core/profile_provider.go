@@ -149,6 +149,11 @@ func (s coreProfileProvider) changeDefinition(ctx context.Context, next app.Serv
 		if err := eraseProviderSources(ctx, next, p.Ref()); err != nil {
 			return nil, err
 		}
+		if !p.HasOwner() && old.GetSpec().GetKind() == "slack" {
+			if err := updatePersonalReferences(ctx, next, t, old, p); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return out, nil
 }
@@ -169,9 +174,6 @@ func (s coreProfileProvider) checkDefinition(ctx context.Context, next app.Serve
 		if !slices.Contains(c.Policy.GetPersonalTypes(), spec.GetKind()) {
 			return status.Error(codes.PermissionDenied, "this tenant does not allow this kind of personal provider")
 		}
-		if spec.GetKind() == "slack" && c.Policy.GetSlackSecretRef() == "" {
-			return status.Error(codes.FailedPrecondition, "the tenant has no Slack integration")
-		}
 		if spec.GetKind() == "github" && spec.GetConnection() != "" && spec.GetConnection() != "github" {
 			return pderr.Invalidf("spec.connection", "a personal GitHub profile uses the github connection")
 		}
@@ -180,11 +182,14 @@ func (s coreProfileProvider) checkDefinition(ctx context.Context, next app.Serve
 		c.Providers = slices.DeleteFunc(c.Providers, func(v *app.ProfileProvider) bool { return bytes.Equal(v.GetId(), old.GetId()) })
 	}
 	c.Providers = append(c.Providers, p)
-	return validCatalog(c, "spec")
+	if err := c.ValidateEdit(p); err != nil {
+		return pderr.Invalidf("spec", "%s", err)
+	}
+	return nil
 }
 
 func validCatalog(c profiles.Catalog, field string) error {
-	if err := c.Validate(); err != nil {
+	if err := c.ValidatePolicy(); err != nil {
 		return pderr.Invalidf(field, "%s", err)
 	}
 	return nil

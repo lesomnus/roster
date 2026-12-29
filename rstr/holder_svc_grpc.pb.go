@@ -273,29 +273,11 @@ type HolderServiceClient interface {
 	// "who has this mailbox" has one answer and a fragment of one is a way to
 	// enumerate them.
 	Search(ctx context.Context, in *HolderSearchRequest, opts ...grpc.CallOption) (*HolderSearchResponse, error)
-	// Fill writes what a provider said about somebody into what their profile
-	// does not have yet, and nothing else: a display name where there is none,
-	// and a picture for somebody who has none.
-	//
-	// # Why it is not Update
-	//
-	// `Disable`'s reason, and here it is the whole point. The front door that
-	// signs somebody in through a directory is the one part of a deployment
-	// holding what that directory says about them, and `Update` would let it
-	// replace anybody's profile with whatever a directory claims. This is the
-	// grant that cannot. It writes nothing over a value somebody chose, so a
-	// name a person corrected stays corrected and a picture they picked stays
-	// theirs -- and taking a value away is how somebody asks for the
-	// directory's again, at their next sign-in.
-	//
-	// # Why it answers so little
-	//
-	// Which blanks are left, and not the row: a grant that filled blanks and
-	// answered with what it filled would be `Get` under another name,
-	// tenant-wide. Two bits are what a front door needs to decide whether to
-	// ask anybody at all -- a directory for a photograph, a workspace for a
-	// name -- which is a request it should not make at every sign-in for an
-	// answer nobody will keep.
+	// Fill initializes blank display name and picture fields at a holder's
+	// first external sign-in. A completed attempt, even with no usable fields,
+	// prevents every connection from filling them again. A read-only check
+	// lets the caller skip remote requests once the holder is initialized.
+	// The front door never receives the contents of the profile.
 	Fill(ctx context.Context, in *HolderFillRequest, opts ...grpc.CallOption) (*HolderFillResponse, error)
 	// Portray keeps an image as somebody's picture, or takes their picture
 	// away.
@@ -1077,29 +1059,11 @@ type HolderServiceServer interface {
 	// "who has this mailbox" has one answer and a fragment of one is a way to
 	// enumerate them.
 	Search(context.Context, *HolderSearchRequest) (*HolderSearchResponse, error)
-	// Fill writes what a provider said about somebody into what their profile
-	// does not have yet, and nothing else: a display name where there is none,
-	// and a picture for somebody who has none.
-	//
-	// # Why it is not Update
-	//
-	// `Disable`'s reason, and here it is the whole point. The front door that
-	// signs somebody in through a directory is the one part of a deployment
-	// holding what that directory says about them, and `Update` would let it
-	// replace anybody's profile with whatever a directory claims. This is the
-	// grant that cannot. It writes nothing over a value somebody chose, so a
-	// name a person corrected stays corrected and a picture they picked stays
-	// theirs -- and taking a value away is how somebody asks for the
-	// directory's again, at their next sign-in.
-	//
-	// # Why it answers so little
-	//
-	// Which blanks are left, and not the row: a grant that filled blanks and
-	// answered with what it filled would be `Get` under another name,
-	// tenant-wide. Two bits are what a front door needs to decide whether to
-	// ask anybody at all -- a directory for a photograph, a workspace for a
-	// name -- which is a request it should not make at every sign-in for an
-	// answer nobody will keep.
+	// Fill initializes blank display name and picture fields at a holder's
+	// first external sign-in. A completed attempt, even with no usable fields,
+	// prevents every connection from filling them again. A read-only check
+	// lets the caller skip remote requests once the holder is initialized.
+	// The front door never receives the contents of the profile.
 	Fill(context.Context, *HolderFillRequest) (*HolderFillResponse, error)
 	// Portray keeps an image as somebody's picture, or takes their picture
 	// away.
