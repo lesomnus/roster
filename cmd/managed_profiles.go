@@ -25,7 +25,7 @@ func (s *Server) EnsureSCIMProviders(ctx context.Context) error {
 }
 
 // EnsureSCIMProvider makes the one existing connection ready for issuance
-// of a SCIM key, even when the console has not started since the upgrade.
+// of a SCIM key, even before the first server start after an upgrade.
 func (s *Server) EnsureSCIMProvider(ctx context.Context, c *app.Connection) error {
 	return s.profileManager().EnsureSCIMProvider(bare.TrustAdmission(ctx), c)
 }
