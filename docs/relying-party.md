@@ -426,8 +426,9 @@ sequenceDiagram
   P-->>B: 200
 ```
 
-A key and a cookie of one person are one identity to the page: both headers say
-their `sub`.
+In this rig the proxy uses `sub` for its email claim too. The page sees the
+same holder UUID for a key and a cookie. A site that needs a work address
+can [choose the identity headers](#identity-headers-for-the-application).
 
 ### Installing it, and who may have a key
 
@@ -453,6 +454,10 @@ gives it a tenant key on that holder and omits `door.tenant`
 ([installing an app](apps.md#installing-one-roster-app-install)).
 Either key goes to `door.key` as a `${file:…}` value
 ([operating.md](operating.md) § *One process, or six*).
+
+These three permissions cover the identifier and the optional alias.
+Only a door that sends a verified address needs the
+[additional email read](operating.md#moving-an-application-that-uses-email).
 
 The account front door that `door.account` names has to offer a terminal's
 sign-in, `account.terminal`, which is off unless it is said: that is where a key
@@ -570,8 +575,8 @@ dot segments or encoded separators. Keep the
 [header replacement rules below](#what-the-proxy-is-told).
 A delegated sign-in proxy must return exactly one `X-Auth-Request-User`
 containing the holder's canonical UUID. With service checks enabled the
-door supplies identity headers from `door.headers` just as it does for a
-key. Check any app that relies on the proxy's extra headers, such as groups,
+door builds the service's identity headers just as it does for a key.
+Check any app that relies on the proxy's extra headers, such as groups,
 before switching.
 
 **Keys and revocation.** A key must still be unexpired and cover the actual
@@ -593,6 +598,91 @@ A caller needing authentication gets a
 `403` without another login. Failure to check the grant or to identify the
 holder in a successful proxy response gets a `503`. The door logs the
 service ID and HTTP status for each decision.
+
+### Identity headers for the application
+
+By default the door puts the holder UUID in both `X-Auth-Request-User`
+and `X-Auth-Request-Email` for a key or a built-in OIDC session. A
+delegated browser session keeps the sign-in proxy's response when there
+are no service rules and no profile fields (`alias` or `verified_email`).
+An ID-only mapping leaves that behaviour unchanged. The proxy may already
+be sending an address. Check what the app receives before turning on
+service rules.
+
+Here the wiki needs only a stable identifier. The tracker also looks up
+administrators by work address and displays the holder's alias. Both
+services use the same door and sign-in proxy.
+
+```yaml
+door:
+  addr: :4181
+  connect: https://roster.example.com
+  key: ${file:/run/roster-door/door.key}
+  tenant: acme
+  app: door
+  account: https://account.example.com
+  browser:
+    auth: http://oauth2-proxy:4180/oauth2/auth
+    sign_in: https://auth.example.com/oauth2/start?rd={url}
+  headers:
+    X-Auth-Request-User: id
+  services:
+    - id: wiki
+      hosts: [wiki.example.com, docs.example.com]
+      permission: /door.Wiki/Enter
+    - id: tracker
+      hosts: [tracker.example.com]
+      permission: /door.Tracker/Enter
+      headers:
+        X-Auth-Request-User: id
+        X-Auth-Request-Email: verified_email
+        X-Auth-Request-Preferred-Username: alias
+      email:
+        domain: office.example
+```
+
+A service that omits `headers` and `email` inherits both from the door.
+A service's `headers` replaces the entire mapping and email policy.
+Repeat `X-Auth-Request-User: id` in an override to keep the UUID.
+An empty service mapping (`headers: {}`) sends no identity fields.
+On a dedicated door you can put the tracker's `headers` and `email`
+directly under `door` and omit `services`. Enabling a service list denies
+every unmatched route.
+
+| Value | What the application receives |
+| --- | --- |
+| `id` | The holder's UUID, the same `sub` after a rename. Use it with the tenant to identify an account. |
+| `alias` | The current alias for display only. The door omits this header when no alias is available. |
+| `verified_email` | Exactly one verified address of this holder in the configured domain. An address is required for entry. |
+
+Only `id` can supply `X-Auth-Request-User`. For `X-Auth-Request-Email`
+choose `verified_email` or keep the default `id`. Mapping `alias` to
+either name fails at startup.
+
+Every mapping that uses `verified_email` needs an `email.domain` at that
+same level. The door refuses an email policy without a corresponding
+header at startup. Write a lowercase domain. Only an exact match counts, so
+`office.example` excludes `eu.office.example`. The door checks addresses
+across all pages for the holder in the correct tenant and considers only
+current rows with `date_verified`. The door returns `403` if no address
+matches or if several do. It never substitutes the identifier, alias or
+an address from a request, token or proxy.
+
+After key scope and any service permission checks, the door looks up the
+requested profile fields on every request. Scoped keys, built-in OIDC and
+delegated sign-in use the same roster data. With profile fields enabled,
+the sign-in proxy must return exactly one `X-Auth-Request-User` containing
+the canonical holder UUID, even on a door without service rules. If the
+proxy's successful response fails that check or the lookup fails, the
+door returns `503` without identity headers.
+
+The next lookup reflects verification, address removal and alias changes.
+An ID-only mapping adds no profile reads. The existing key and account
+caches keep their own lifetimes.
+
+Follow the [email migration checks](operating.md#moving-an-application-that-uses-email)
+before switching an existing app. Configure the proxy to replace or
+remove every trusted header, including the optional alias.
 
 ### What the proxy is told
 
@@ -639,6 +729,10 @@ list has what a sign-in proxy may say and an app may read, whether or not this
 one says it: `X-Auth-Request-Groups` left out, a client that wrote `admins` in it
 was read by the page. `Authorization` is in it so that a key goes no further than
 the door.
+
+Keep `X-Auth-Request-Preferred-Username` in this list even when the holder
+has no alias. Traefik then removes any value the caller supplied. Include
+custom names from every service's `headers` in the replacement list too.
 
 **`aliasHeadersStrategy: delete`** is for the names no list has. A client's
 `X-Auth-Request_User`, `X_Auth-Request-Email`, `X_Forwarded_User` and

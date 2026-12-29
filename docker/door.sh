@@ -176,12 +176,14 @@ step "the key, at ${wiki}" "${got}, as ${sub}"
 #    the identity headers: they are not in the proxy's list, and never arrive.
 ask "${WIKI}/" -H "${bearer}" \
 	-H 'X-Auth-Request-User: somebody-else' -H 'X-Auth-Request-Groups: admins' \
+	-H 'X-Auth-Request-Preferred-Username: somebody-else' -H 'X-Auth-Request-Email: somebody-else' \
 	-H 'X-Forwarded-User: somebody-else' \
 	-H 'X_Auth_Request_Email: somebody-else' -H 'X-Auth-Request_User: somebody-else' \
 	-H 'X_Forwarded_User: somebody-else' -H 'X.Auth.Request.User: somebody-else'
 [ "${got}" = "200" ] || die "the key with a client's own identity headers did not pass (${got})"
 [ "$(saw x-auth-request-user)" = "${sub}" ] || die "a client said who it is, and the app behind was told so: $(saw x-auth-request-user)"
-for name in X-Auth-Request-Groups X-Forwarded-User X_Auth_Request_Email X-Auth-Request_User X_Forwarded_User X.Auth.Request.User; do
+[ "$(saw x-auth-request-email)" = "${sub}" ] || die "the original key path lost its identifier"
+for name in X-Auth-Request-Groups X-Auth-Request-Preferred-Username X-Forwarded-User X_Auth_Request_Email X-Auth-Request_User X_Forwarded_User X.Auth.Request.User; do
 	[ -z "$(saw "${name}")" ] || die "a client's ${name} reached the app behind: $(saw "${name}")"
 done
 grep -q 'somebody-else\|admins' "${page}" && die "what a client wrote reached the app behind: $(cat "${page}")"
@@ -257,29 +259,90 @@ if [ "${DOOR_OIDC:-}" = 1 ]; then
 	role="@${tenant}/wiki-entry"
 	as_operator() { roster --as "${SEED_OPERATOR:-admin}" "$@" >/dev/null; }
 	entry_denied() {
-		[ "${got}" = 403 ] && [ -z "$(answered location)" ] && [ -z "$(answered x-auth-request-user)" ] \
+		[ "${got}" = 403 ] && [ -z "$(answered location)$(answered x-auth-request-user)$(answered x-auth-request-email)$(answered x-auth-request-preferred-username)" ] \
 			|| die "$1 expected a denial with no redirect or identity, got ${got}"
 	}
 	entry_allowed() {
 		[ "${got}" = 200 ] && [ "$(saw x-auth-request-user)" = "${sub}" ] \
 			|| die "$1 expected the signed-in holder, got ${got}"
 	}
+	# Without service rules or profile settings the delegated browser
+	# keeps the proxy's own headers. It may already send an alias.
+	ask "${NOTES}/" -b "${jar}"
+	entry_allowed "the original delegated route"
+	original_email=$(saw x-auth-request-email)
+	original_alias=$(saw x-auth-request-preferred-username)
 	ask "${WIKI}/controlled" -b "${jar}"
 	entry_denied "before the grant"
+	# Give Door only the additional read used by the opt-in policies.
+	# The regular HTTP routes still send the identifier in both headers.
+	as_operator role widen "@${tenant}/door-app" '{"methods":["/roster.EmailService/List"]}'
 	as_operator role add "${role}" "$(printf '{"app":{"slug":{"alias":"door","tenant":{"alias":"%s"}}},"methods":["/door.Wiki/Enter"]}' "${tenant}")"
 	printf '{"role":{"slug":{"alias":"wiki-entry","tenant":{"alias":"%s"}}},"holder":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}}}' \
 		"${tenant}" "${SEED_USER}" "${tenant}" | as_operator binding add -
-	ask "${WIKI}/controlled/page?view=1" -b "${jar}"
-	entry_allowed "the shared cookie at wiki"
-	ask "${NOTES}/" -b "${jar}"
+	# A user with two matching rows and a checked address on a subdomain.
+	# Prove the addresses through the same API a front door uses. Only
+	# the fixture can issue and confirm these links.
+	work=owner@staff.example
+	other=owner@lab.staff.example
+	second=another@staff.example
+	mailbox() {
+		printf '{"holder":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}},"address":"%s"}' "${SEED_USER}" "${tenant}" "$1"
+	}
+	add_mail() { mailbox "$1" | roster --as "${SEED_OPERATOR:-admin}" email add -o name -; }
+	work_id=$(add_mail "${work}")
+	other_id=$(add_mail "${other}")
+	second_id=$(add_mail "${second}")
+	proof=$(roster --as "${SEED_OPERATOR:-admin}" key add --tenant "${tenant}" --holder "${SEED_USER}" --name door-proof \
+		--expires 2m --allow /roster.EmailService/Claim,/roster.EmailService/Confirm 2>"${own}")
+	proof_id=$(sed -n 's/^key \([^ ]*\) for .*/\1/p' "${own}")
+	[ -n "${proof_id}" ] || die "no key identifier for the mailbox fixture"
+	mail_rpc() {
+		curl -fsS ${DIAL} -H "Authorization: Bearer ${proof}" -H 'Content-Type: application/json' \
+			-H 'Connect-Protocol-Version: 1' --data-binary @- "http://roster:8080/roster.EmailService/$1"
+	}
+	verify_mail() (
+		link=$(printf '{"ref":{"address":%s}}' "$(mailbox "$1")" | mail_rpc Claim | json token)
+		[ -n "${link}" ] || die "mailbox confirmation link missing"
+		printf '{"token":"%s"}' "${link}" | mail_rpc Confirm >/dev/null
+	)
+	profile_ask() {
+		ask "$@" -H 'X-Auth-Request-User: wrong' -H 'X-Auth-Request-Email: wrong' \
+			-H 'X-Auth-Request-Preferred-Username: wrong' -H 'X-Auth-Request-Groups: wrong'
+	}
+	profile_allowed() {
+		entry_allowed "$1"
+		# The app uses the work address for existing owners and administrators.
+		[ "$(saw x-auth-request-email)" = "${work}" ] || die "$1 did not identify the existing owner"
+		[ "$(saw x-auth-request-preferred-username)" = "${SEED_USER}" ] || die "$1 did not supply the alias"
+		[ -z "$(saw x-auth-request-groups)" ] || die "$1 supplied an unconfigured identity header"
+	}
+	verify_mail "${other}"
+	profile_ask "${WIKI}/controlled" -b "${jar}"
+	entry_denied "only a subdomain address proved"
+	verify_mail "${work}"
+	profile_ask "${WIKI}/controlled/page?view=1" -b "${jar}"
+	profile_allowed "the shared cookie at wiki"
+	profile_ask "${NOTES}/" -b "${jar}"
 	entry_allowed "the same browser through the original proxy at notes"
+	[ "$(saw x-auth-request-email)" = "${original_email}" ] && [ "$(saw x-auth-request-preferred-username)" = "${original_alias}" ] \
+		|| die "the original delegated route changed its identity headers"
 	ask "${NOTES}/controlled" -b "${jar}" -H "X-Forwarded-Host: ${wiki}"
 	entry_denied "the same cookie at notes"
 	ask "${WIKI}/controlled-more" -b "${jar}" -H 'X-Forwarded-Uri: /controlled'
 	entry_denied "a different path segment"
-	ask "${WIKI}/controlled" -H "${bearer}"
-	entry_allowed "the scoped key at wiki"
+	profile_ask "${WIKI}/controlled" -H "${bearer}"
+	profile_allowed "the scoped key at wiki"
 	[ -z "$(saw authorization)" ] || die "the page received the key"
+	verify_mail "${second}"
+	as_operator key revoke "${proof_id}"
+	unset proof
+	profile_ask "${WIKI}/controlled" -H "${bearer}"
+	entry_denied "two matching verified addresses"
+	as_operator email erase "${second_id}"
+	profile_ask "${WIKI}/controlled" -H "${bearer}"
+	profile_allowed "one address remains"
+	step "  verified address and alias" "one match required, both credentials agree"
 	as_operator role narrow "${role}" '{"methods":["/door.Wiki/Enter"]}'
 	ask "${WIKI}/controlled" -b "${jar}"
 	entry_denied "the same cookie after grant removal"
@@ -311,8 +374,8 @@ site_flow() (
 	[ "$(answered www-authenticate)" = Bearer ] || die "${id} did not ask for a bearer key"
 
 	if [ "${id}" = wiki ]; then
-		ask --insecure "${site}/" -H "${bearer}"
-		[ "${got}" = 200 ] && [ "$(saw x-auth-request-user)" = "${sub}" ] || die "wiki refused the key without a cookie"
+		profile_ask --insecure "${site}/" -H "${bearer}"
+		profile_allowed "the wiki key without a cookie"
 		[ -z "$(saw authorization)" ] || die "wiki received a scoped key"
 	fi
 
@@ -389,8 +452,8 @@ site_flow() (
 	esac
 	grep -i '^set-cookie: __Host-roster_door=' "${head}" | grep -i '; Secure' | grep -qi '; HttpOnly' \
 		|| die "${id} did not set a secure HttpOnly session cookie"
-	got=$(browse -o "${page}" -w '%{http_code}' "${site}${path}" -H 'X-Auth-Request-User: wrong')
-	[ "${got}" = 200 ] && [ "$(saw x-auth-request-user)" = "${sub}" ] || die "${id} cookie and key disagree (${got})"
+	profile_ask --insecure "${site}${path}" -b "${jar}"
+	profile_allowed "the ${id} OIDC session"
 	[ -z "$(saw cookie)" ] || die "${id} received the sign-in cookie"
 
 	# The app keeps its own credentials. A refused scoped key is never
@@ -495,6 +558,9 @@ if [ "${DOOR_OIDC:-}" = 1 ]; then
 	site_flow wiki
 	site_flow notes
 	withdraw_access
+	as_operator email erase "${work_id}"
+	as_operator email erase "${other_id}"
+	as_operator role narrow "@${tenant}/door-app" '{"methods":["/roster.EmailService/List"]}'
 fi
 
 # 10. The key ended by its person, by the account page's own calls, and refused

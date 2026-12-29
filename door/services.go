@@ -24,6 +24,11 @@ type Service struct {
 	Path       string   `yaml:"path"`
 	App        string   `yaml:"app"`
 	Permission string   `yaml:"permission"`
+
+	// Headers replaces the deployment's identity mapping for this
+	// service. Omit both fields to inherit the deployment's policy.
+	Headers map[string]string `yaml:"headers"`
+	Email   *EmailPolicy      `yaml:"email"`
 }
 
 // routes indexes the configured services by host, then by path.

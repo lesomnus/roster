@@ -23,6 +23,7 @@ import (
 	"github.com/lesomnus/roster/bearer"
 	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/door"
 	app "github.com/lesomnus/roster/rstr"
 )
 
@@ -109,9 +110,77 @@ func TestTheDoorsBlockIsReadFromTheFileAndFromVariables(t *testing.T) {
 		x := require.New(t)
 		_, out, err := rosterSays(t, doorBlock("/nowhere/door.key"), "config", "env")
 		x.NoError(err)
-		for _, name := range []string{"ADDR", "CONNECT", "KEY", "TENANT", "APP", "ACCOUNT", "LIFE", "HEADERS", "BROWSER_AUTH", "BROWSER_SIGN_IN"} {
+		for _, name := range []string{"ADDR", "CONNECT", "KEY", "TENANT", "APP", "ACCOUNT", "LIFE", "HEADERS", "EMAIL_DOMAIN", "SERVICES", "BROWSER_AUTH", "BROWSER_SIGN_IN"} {
 			x.Contains(strings.Fields(out), "ROSTER_DOOR_"+name)
 		}
+	})
+}
+
+// Omission inherits both fields. An override replaces both, so the public
+// page can ask for an identifier alone without receiving an address.
+func TestDoorHeaderPoliciesFromTheFileAndEnvironment(t *testing.T) {
+	const base = `door:
+  addr: :4181
+  connect: http://roster:8080
+  key: rk_example
+  tenant: acme
+  app: door
+  account: https://account.example.com
+`
+	const policy = `  headers: {X-User: id, X-Email: verified_email, X-Name: alias}
+  email: {domain: example.com}
+  services:
+    - id: wiki
+      hosts: [wiki.example.com]
+      permission: /door.Wiki/Enter
+    - id: page
+      hosts: [page.example.com]
+      permission: /door.Page/Enter
+      headers: {X-User: id}
+    - id: lab
+      hosts: [lab.example.com]
+      permission: /door.Lab/Enter
+      headers: {X-User: id, X-Work: verified_email}
+      email: {domain: lab.example.com}
+    - id: status
+      hosts: [status.example.com]
+      permission: /door.Status/Enter
+      headers: {}
+`
+	check := func(t *testing.T, file string) {
+		t.Helper()
+		x := require.New(t)
+		c, out, err := rosterSays(t, file, "config")
+		x.NoError(err)
+		x.NotContains(out, "rk_example")
+		x.Contains(out, "verified_email")
+		x.NoError(c.Meant())
+		_, err = c.Door.Build(nil)
+		x.NoError(err)
+		x.Equal(map[string]string{"X-User": "id", "X-Email": "verified_email", "X-Name": "alias"}, c.Door.Headers)
+		x.Equal(&door.EmailPolicy{Domain: "example.com"}, c.Door.Email)
+		x.Len(c.Door.Services, 4)
+		wiki, page, lab := c.Door.Services[0], c.Door.Services[1], c.Door.Services[2]
+		x.Nil(wiki.Headers)
+		x.Nil(wiki.Email)
+		x.Equal(map[string]string{"X-User": "id"}, page.Headers)
+		x.Nil(page.Email)
+		x.Equal(map[string]string{"X-User": "id", "X-Work": "verified_email"}, lab.Headers)
+		x.Equal(&door.EmailPolicy{Domain: "lab.example.com"}, lab.Email)
+		x.Equal(map[string]string{}, c.Door.Services[3].Headers, "an explicit empty mapping must not inherit")
+		x.Nil(c.Door.Services[3].Email)
+	}
+	t.Run("file", func(t *testing.T) { check(t, base+policy) })
+	t.Run("variables", func(t *testing.T) {
+		t.Setenv("ROSTER_DOOR_HEADERS", "X-User=id,X-Email=verified_email,X-Name=alias")
+		t.Setenv("ROSTER_DOOR_EMAIL_DOMAIN", "example.com")
+		t.Setenv("ROSTER_DOOR_SERVICES", `[
+			{"id":"wiki","hosts":["wiki.example.com"],"permission":"/door.Wiki/Enter"},
+			{"id":"page","hosts":["page.example.com"],"permission":"/door.Page/Enter","headers":{"X-User":"id"}},
+			{"id":"lab","hosts":["lab.example.com"],"permission":"/door.Lab/Enter","headers":{"X-User":"id","X-Work":"verified_email"},"email":{"domain":"lab.example.com"}},
+			{"id":"status","hosts":["status.example.com"],"permission":"/door.Status/Enter","headers":{}}
+		]`)
+		check(t, base)
 	})
 }
 
@@ -163,7 +232,17 @@ func TestADoorsBlockThatMakesNoDoorIsRefusedInItsOwnWords(t *testing.T) {
 		{"a life under a minute", func(c *cmd.DoorConfig) { c.Life = time.Second }, []string{"door.life"}},
 		{"a header that is none", func(c *cmd.DoorConfig) { c.Headers = map[string]string{"X Who": "id"} }, []string{"door.headers", "X Who"}},
 		{"Authorization", func(c *cmd.DoorConfig) { c.Headers = map[string]string{"authorization": "id"} }, []string{"door.headers", "Authorization"}},
-		{"a word there is not", func(c *cmd.DoorConfig) { c.Headers = map[string]string{"X-Who": "alias"} }, []string{"door.headers.X-Who", `"alias"`, "there is one: id"}},
+		{"a word there is not", func(c *cmd.DoorConfig) { c.Headers = map[string]string{"X-Who": "alais"} }, []string{"door.headers", "X-Who", `"alais"`, "alias", "verified_email"}},
+		{"missing email policy", func(c *cmd.DoorConfig) {
+			c.Headers = map[string]string{"X-User": "id", "X-Email": "verified_email"}
+		}, []string{"door.email"}},
+		{"unused email policy", func(c *cmd.DoorConfig) {
+			c.Email = &door.EmailPolicy{Domain: "example.com"}
+		}, []string{"door.email"}},
+		{"noncanonical domain", func(c *cmd.DoorConfig) {
+			c.Headers = map[string]string{"X-User": "id", "X-Email": "verified_email"}
+			c.Email = &door.EmailPolicy{Domain: "Example.com"}
+		}, []string{"door.email.domain"}},
 		{"a sign-in proxy that is no URL", func(c *cmd.DoorConfig) { c.Browser.Auth = "oauth2-proxy" }, []string{"door.browser.auth"}},
 		{"a roster with a password", func(c *cmd.DoorConfig) { c.Connect = "http://kim:hunter2@roster:8080" }, []string{"door.connect", "carries a credential"}},
 		{"a roster with a user", func(c *cmd.DoorConfig) { c.Connect = "http://hunter2@roster:8080" }, []string{"door.connect", "carries a credential"}},

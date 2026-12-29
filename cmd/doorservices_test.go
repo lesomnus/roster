@@ -111,3 +111,37 @@ func TestDoorServicesOmittedOrInvalid(t *testing.T) {
 	x.NoError(err)
 	x.ErrorContains(c.Meant(), "door.services")
 }
+
+// A service inherits the whole policy or supplies its own. In particular,
+// it cannot silently select an address using the deployment's domain.
+func TestDoorServiceRefusesAPartialHeaderPolicy(t *testing.T) {
+	work := &door.EmailPolicy{Domain: "example.com"}
+	headers := map[string]string{"X-User": "id", "X-Email": "verified_email"}
+	for _, tc := range []struct {
+		name    string
+		headers map[string]string
+		email   *door.EmailPolicy
+	}{
+		{"email alone", nil, work},
+		{"no service domain", headers, nil},
+		{"unused domain", map[string]string{"X-User": "id"}, work},
+		{"invalid domain", headers, &door.EmailPolicy{Domain: "Example.com"}},
+		{"unknown word", map[string]string{"X-User": "alais"}, nil},
+		{"reserved cookie", map[string]string{"Cookie": "id"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := require.New(t)
+			c := aDoorBlock(t)
+			c.Headers, c.Email = headers, work
+			c.Services = []door.Service{{
+				ID: "wiki", Hosts: []string{"wiki.example.com"}, Permission: "/door.Wiki/Enter",
+				Headers: tc.headers, Email: tc.email,
+			}}
+			err := c.Meant()
+			x.ErrorContains(err, "door.services")
+			x.ErrorContains(err, "wiki")
+			_, err = c.Build(nil)
+			x.ErrorContains(err, "door.services")
+		})
+	}
+}

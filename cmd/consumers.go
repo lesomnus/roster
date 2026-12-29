@@ -549,11 +549,13 @@ type DoorConfig struct {
 	// ([door.Life]).
 	Life time.Duration `yaml:"life"`
 
-	// Headers is what the app behind is told of the person, a word by the
-	// header's name. The one word is `id`, their identifier. Unsaid is the
-	// sign-in proxy's two, `X-Auth-Request-User` and `X-Auth-Request-Email`,
-	// both `id`.
+	// Headers maps each header to id, alias or verified_email. By default
+	// X-Auth-Request-User and X-Auth-Request-Email both carry the holder ID.
 	Headers map[string]string `yaml:"headers"`
+
+	// Email selects the domain for verified_email. A service inherits
+	// headers and email together or replaces both with its own policy.
+	Email *door.EmailPolicy `yaml:"email"`
 
 	// Services restricts entry by host and path for both keys and browsers.
 	// Omit it to keep the app responsible for all access decisions.
@@ -652,19 +654,16 @@ func (c DoorConfig) build(log *slog.Logger, open func(*bearer.Callers) (map[stri
 		return nil, err
 	}
 
-	// Nil is the default, so what is unsaid stays nil.
-	var headers map[string]door.Says
-	if c.Headers != nil {
-		headers = map[string]door.Says{}
+	headers, err := door.ParseHeaders(c.Headers)
+	if err != nil {
+		return nil, doorWorded(err)
 	}
-	for name, word := range c.Headers {
+	// Validation precedes opening the sites, so door.New cannot yet
+	// see which cookies those sites need.
+	for name := range headers {
 		if len(b.Sites) > 0 && (strings.EqualFold(name, "Cookie") || strings.EqualFold(name, "Set-Cookie")) {
 			return nil, fmt.Errorf("door.headers: %s is reserved for browser sessions", name)
 		}
-		if word != doorId {
-			return nil, fmt.Errorf("door.headers.%s: %q is no word the door has for the person. there is one: %s, their identifier", name, word, doorId)
-		}
-		headers[name] = door.Identifier
 	}
 
 	args := door.Config{
@@ -673,6 +672,7 @@ func (c DoorConfig) build(log *slog.Logger, open func(*bearer.Callers) (map[stri
 		Account:  c.Account,
 		Life:     c.Life,
 		Headers:  headers,
+		Email:    c.Email,
 		Services: c.Services,
 		Browser:  door.Browser{Auth: b.Auth, SignIn: b.SignIn},
 		Log:      log,
@@ -706,9 +706,6 @@ func (c DoorConfig) build(log *slog.Logger, open func(*bearer.Callers) (map[stri
 	return d, nil
 }
 
-// doorId is [door.Identifier] as `door.headers` writes it.
-const doorId = "id"
-
 // doorKeys is the block's name for each field `door.New` and `bearer.New`
 // refuse, with the flag beside it where there is one.
 var doorKeys = map[string]string{
@@ -719,6 +716,8 @@ var doorKeys = map[string]string{
 	"Account":       "door.account (--account)",
 	"Life":          "door.life",
 	"Headers":       "door.headers",
+	"Email":         "door.email",
+	"Email.Domain":  "door.email.domain",
 	"Services":      "door.services",
 	"Browser.Auth":  "door.browser.auth",
 	"Browser.Sites": "door.browser.sites",

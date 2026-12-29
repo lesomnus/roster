@@ -63,17 +63,18 @@ import (
 	"github.com/lesomnus/roster/rstr/wire"
 )
 
-// Methods is what an app's role at roster holds for everything here: whose a
+// Methods is what an app's role at roster holds for authentication: whose a
 // key is (`TokenService/Introspect`, which is payday's, so `/roster.*/*` does
 // not name it), what somebody may call (`HolderService/Reaches`), and whether
-// they are in good standing (`HolderService/Get`, asked by [Callers.Subject]
-// alone). The `--allow` of `roster app install`.
+// they are in good standing (`HolderService/Get`). [Callers.Profile] with
+// an email domain needs `/roster.EmailService/List` in addition.
 var Methods = []string{introspect, reaches, get}
 
 const (
 	introspect = "/payday.TokenService/Introspect"
 	reaches    = "/roster.HolderService/Reaches"
 	get        = "/roster.HolderService/Get"
+	listEmails = "/roster.EmailService/List"
 )
 
 const (

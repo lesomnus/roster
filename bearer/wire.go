@@ -69,15 +69,16 @@ type (
 		Id []byte `json:"id"`
 	}
 
-	// roster.HolderSelect. Nothing declared personal, so that asking is no row
-	// of roster's access record (`standing.Accounts.StandingOf`).
+	// roster.HolderSelect. Only Profile can ask for the personal alias.
+	// The ordinary standing check still reads no personal fields.
 	holderSelect struct {
-		Tenant          tenantSelect `json:"tenant"`
-		DateInvalidated bool         `json:"dateInvalidated"`
-		DateDisabled    bool         `json:"dateDisabled"`
-		DateStarted     bool         `json:"dateStarted"`
-		DateExpired     bool         `json:"dateExpired"`
-		DateErased      bool         `json:"dateErased"`
+		Tenant          tenantSelect `json:"tenant,omitzero"`
+		Alias           bool         `json:"alias,omitempty"`
+		DateInvalidated bool         `json:"dateInvalidated,omitempty"`
+		DateDisabled    bool         `json:"dateDisabled,omitempty"`
+		DateStarted     bool         `json:"dateStarted,omitempty"`
+		DateExpired     bool         `json:"dateExpired,omitempty"`
+		DateErased      bool         `json:"dateErased,omitempty"`
 	}
 
 	// roster.TenantSelect
@@ -87,6 +88,8 @@ type (
 
 	// roster.Holder
 	holder struct {
+		Id              []byte    `json:"id"`
+		Alias           string    `json:"alias"`
 		Tenant          tenant    `json:"tenant"`
 		DateInvalidated time.Time `json:"dateInvalidated"`
 		DateDisabled    time.Time `json:"dateDisabled"`
@@ -99,6 +102,43 @@ type (
 	tenant struct {
 		Id         []byte    `json:"id"`
 		DateClosed time.Time `json:"dateClosed"`
+	}
+
+	// roster.EmailListRequest
+	emailListRequest struct {
+		Filters []emailFilter `json:"filters"`
+		Size    int32         `json:"size"`
+		After   string        `json:"after,omitempty"`
+		Select  emailSelect   `json:"select"`
+	}
+
+	// roster.EmailFilter
+	emailFilter struct {
+		Holder holderRef `json:"holder"`
+	}
+
+	// roster.EmailSelect
+	emailSelect struct {
+		Holder       holderSelect `json:"holder"`
+		TenantId     bool         `json:"tenantId"`
+		Address      bool         `json:"address"`
+		DateVerified bool         `json:"dateVerified"`
+		DateErased   bool         `json:"dateErased"`
+	}
+
+	// roster.EmailListResponse
+	emailListResponse struct {
+		Items []email `json:"items"`
+		Next  string  `json:"next"`
+	}
+
+	// roster.Email
+	email struct {
+		Holder       holder    `json:"holder"`
+		TenantId     []byte    `json:"tenantId"`
+		Address      string    `json:"address"`
+		DateVerified time.Time `json:"dateVerified"`
+		DateErased   time.Time `json:"dateErased"`
 	}
 )
 
@@ -117,8 +157,7 @@ func (v standing) active(now time.Time) bool {
 // wait is [Wait], which a test makes short.
 var wait = Wait
 
-// maxBody is the most of an answer that is read: one longer than this is not
-// one of these three.
+// maxBody bounds each answer, including one page of a holder's addresses.
 const maxBody = 1 << 20
 
 // roster is roster's HTTP listener, and the app there.
@@ -174,10 +213,16 @@ func (r roster) reaches(ctx context.Context, holder, app string) (reachesRespons
 }
 
 func (r roster) standing(ctx context.Context, id []byte) (standing, error) {
-	v, err := call[holder](ctx, r, get, getRequest{
+	v, err := r.account(ctx, id, false)
+	return v.standing(), err
+}
+
+func (r roster) account(ctx context.Context, id []byte, wantAlias bool) (holder, error) {
+	return call[holder](ctx, r, get, getRequest{
 		Ref: holderRef{Id: id},
 		Select: holderSelect{
 			Tenant:          tenantSelect{DateClosed: true},
+			Alias:           wantAlias,
 			DateInvalidated: true,
 			DateDisabled:    true,
 			DateStarted:     true,
@@ -185,7 +230,9 @@ func (r roster) standing(ctx context.Context, id []byte) (standing, error) {
 			DateErased:      true,
 		},
 	})
+}
 
+func (v holder) standing() standing {
 	return standing{
 		tenant:      formatId(v.Tenant.Id),
 		invalidated: v.DateInvalidated,
@@ -194,7 +241,7 @@ func (r roster) standing(ctx context.Context, id []byte) (standing, error) {
 		expired:     v.DateExpired,
 		erased:      v.DateErased,
 		closed:      v.Tenant.DateClosed,
-	}, err
+	}
 }
 
 // call is one unary call in Connect's JSON: the request as the body, and an
