@@ -70,7 +70,12 @@ func TestAWriteAsksAgainWhichConnectionProvisions(t *testing.T) {
 	}
 
 	h := d.holder(t, erinId)
-	x.NotEqual("Erin Written After", h.GetProfile().GetDisplayName())
+	x.Empty(h.GetProfile().GetDisplayName())
+	// A cached connection cannot continue reading the old profile once
+	// roster withdraws its provisioning role.
+	code, got, _ := d.call(t, d.key, http.MethodGet, scim.Base+"/Users/"+erinId, nil)
+	x.Equal(http.StatusConflict, code, "%v", got)
+	x.NotContains(got, "displayName")
 	x.Empty(d.numbersOf(t, erinId))
 	code, g = d.group(t, http.MethodGet, "/"+gid, nil)
 	x.Equal(http.StatusOK, code, "%v", g)

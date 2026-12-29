@@ -56,6 +56,10 @@ message ProfileProviderSpec {
   // A personal Slack source names a shared Slack provider in the tenant.
   // Only the shared definition may carry a deployment reference.
   string slack_provider = 6;
+  // Only connection lifecycle operations may set this flag. Managed
+  // SCIM providers reference their provisioning connection by UUID in
+  // connection, and remain addressable when provisioning is disabled.
+  bool scim_inactive = 7;
 }
 
 // Only presentation fields can be selected.

@@ -30,6 +30,10 @@ service ProfileProviderService {
   rpc SaveMine(ProfileProviderSaveMineRequest) returns (ProfileProvider);
   rpc EraseMine(ProfileProviderEraseMineRequest) returns (google.protobuf.Empty);
   rpc Resolve(ProfileProviderResolveRequest) returns (EffectiveProfile);
+  // A provisioning client reads only its directory's own observation.
+  rpc ReadDirectory(ProfileProviderReadDirectoryRequest) returns (ProfileProviderReadDirectoryResponse);
+  // Apply an explicit set of fields to the active directory observation.
+  rpc WriteDirectory(ProfileProviderWriteDirectoryRequest) returns (google.protobuf.Empty);
 }
 
 message ProfileProviderAddRequest {
@@ -206,4 +210,29 @@ message ProfileProviderEraseMineRequest {
 
 message ProfileProviderResolveRequest {
   HolderRef holder = 1;
+}
+
+message ProfileProviderReadDirectoryRequest {
+  HolderRef holder = 1;
+  bytes connection = 2 [
+    features.field_presence = IMPLICIT,
+    (orm.field) = {type: TYPE_UUID}
+  ];
+}
+
+message ProfileProviderReadDirectoryResponse {
+  ProfileValues values = 1;
+  google.protobuf.Timestamp date_updated = 2;
+}
+
+message ProfileProviderWriteDirectoryRequest {
+  HolderRef holder = 1;
+  bytes connection = 2 [
+    features.field_presence = IMPLICIT,
+    (orm.field) = {type: TYPE_UUID}
+  ];
+  ProfileValues values = 3;
+  // Names from ProfileValues. An empty value for a named field clears it.
+  // Omitted fields are preserved. Portraits are outside the SCIM mapping.
+  repeated string fields = 4;
 }

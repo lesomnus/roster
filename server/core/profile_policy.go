@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/lesomnus/payday/pderr"
 	"github.com/protobuf-orm/ent/dialect"
 	"google.golang.org/protobuf/proto"
 
@@ -27,8 +28,8 @@ func (s coreTenant) patchSettings(ctx context.Context, old *app.Tenant, req *app
 			return err
 		}
 		c.Policy = req.GetConfig().GetProfile()
-		if err := validCatalog(c, "config.profile"); err != nil {
-			return err
+		if err := c.ValidatePolicyChange(t.GetConfig().GetProfile()); err != nil {
+			return pderr.Invalidf("config.profile", "%s", err)
 		}
 		if err := retireProfileSources(ctx, next, t, c.Policy); err != nil {
 			return err

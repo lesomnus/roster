@@ -126,7 +126,8 @@ type Resource struct {
 	Id string `yaml:"id"`
 
 	// Connection: whether the tenant's directory provisions its people
-	// through it (`docs/scim.md`). One connection a tenant at most.
+	// through it (`docs/scim.md`). Only the active provisioning connection
+	// supplies a managed SCIM profile provider for the tenant.
 	Provisions bool `yaml:"provisions"`
 
 	// MailDomain: which of the tenant's connections an address at this domain

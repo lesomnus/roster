@@ -30,6 +30,7 @@ var (
 	errScope         = errors.New("profile data belongs to another tenant or holder")
 	errSlackSecret   = errors.New("a shared Slack provider requires slack_secret_ref in env:NAME form")
 	errSlackProvider = errors.New("a personal Slack provider requires slack_provider naming a shared Slack provider in this tenant")
+	errManagedSCIM   = errors.New("SCIM profile providers are managed by provisioning connections")
 	secretRef        = regexp.MustCompile(`^env:[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
@@ -64,6 +65,15 @@ func (c Catalog) Validate() error {
 // removing a definition. An unrelated Slack definition left disconnected
 // by an upgrade or retirement can remain until its owner repairs it.
 func (c Catalog) ValidateEdit(edited *rstr.ProfileProvider) error {
+	return c.ValidateProviderChange(nil, edited)
+}
+
+// ValidateProviderChange keeps existing references to an inactive SCIM
+// connection in their original fields. They can resume when it is enabled.
+func (c Catalog) ValidateProviderChange(was, edited *rstr.ProfileProvider) error {
+	if was.GetSpec().GetKind() == "scim" || edited.GetSpec().GetKind() == "scim" {
+		return errManagedSCIM
+	}
 	g, err := c.graph(nil, true)
 	if err != nil || edited == nil {
 		return err
@@ -71,26 +81,23 @@ func (c Catalog) ValidateEdit(edited *rstr.ProfileProvider) error {
 	if err := g.slackBinding(edited); err != nil {
 		return err
 	}
-	return checkSpec(edited.GetSpec(), edited.HasOwner(), g.fallback, func(ref string) error {
-		if !g.available(ref, edited.GetOwner().GetId()) {
-			return errReference
-		}
-		return nil
-	})
+	return checkSpec(edited.GetSpec(), edited.HasOwner(), g.fallback,
+		g.allowed(edited.GetOwner().GetId(), was.GetSpec().GetBase(), was.GetSpec().GetRules()))
 }
 
 // ValidatePolicy refuses new references to a disconnected integration.
 func (c Catalog) ValidatePolicy() error {
+	return c.ValidatePolicyChange(nil)
+}
+
+// ValidatePolicyChange permits an unchanged default or enforced input
+// pointing at a paused provisioning connection. A new input must be live.
+func (c Catalog) ValidatePolicyChange(was *rstr.TenantProfile) error {
 	g, err := c.graph(nil, true)
 	if err != nil {
 		return err
 	}
-	return CheckPolicy(c.Policy, func(ref string) error {
-		if !g.available(ref, nil) {
-			return errReference
-		}
-		return nil
-	})
+	return checkPolicy(c.Policy, g.allowed(nil, was.GetDefaultProvider(), was.GetEnforced()))
 }
 
 // ValidateChoice checks a preview or a new selection. The empty string
@@ -131,8 +138,24 @@ func (g *graph) slackBinding(p *rstr.ProfileProvider) error {
 // deployment reference. Callers must also check the tenant and provider ID.
 func SharedSlack(p *rstr.ProfileProvider) bool {
 	s := p.GetSpec()
-	return !p.HasOwner() && p.GetDateErased() == nil && s.GetKind() == "slack" && s.GetSlackProvider() == "" &&
+	return !p.HasOwner() && p.GetDateErased() == nil && !s.GetScimInactive() && s.GetKind() == "slack" && s.GetSlackProvider() == "" &&
 		len(s.GetSlackSecretRef()) <= 256 && secretRef.MatchString(s.GetSlackSecretRef())
+}
+
+// ActiveSCIM is a live shared definition tied to an immutable connection
+// ID. The server separately checks the tenant and the underlying connection.
+func ActiveSCIM(p *rstr.ProfileProvider) bool {
+	s := p.GetSpec()
+	return !p.HasOwner() && p.GetDateErased() == nil && !s.GetScimInactive() && scimSpec(s)
+}
+
+func scimSpec(s *rstr.ProfileProviderSpec) bool {
+	if s.GetKind() != "scim" || s.GetSlackSecretRef() != "" || s.GetSlackProvider() != "" ||
+		s.GetBase() != "" || len(s.GetRules()) != 0 {
+		return false
+	}
+	k, err := uuid.Parse(s.GetConnection())
+	return err == nil && k != uuid.Nil() && k.String() == s.GetConnection()
 }
 
 func (g *graph) available(ref string, holder []byte) bool {
@@ -140,8 +163,31 @@ func (g *graph) available(ref string, holder []byte) bool {
 		return true
 	}
 	p := g.providers[ref]
-	return p != nil && g.slackBinding(p) == nil && (p.GetOwner() == nil ||
+	return p != nil && !p.GetSpec().GetScimInactive() && g.slackBinding(p) == nil && (p.GetOwner() == nil ||
 		bytes.Equal(p.GetOwner().GetId(), holder) && slices.Contains(g.personal, p.GetSpec().GetKind()))
+}
+
+// The empty field denotes the base of a composition or the tenant default.
+// A retained input must not authorize a new use in a different field.
+type visitInput func(field, ref string) error
+
+func (g *graph) allowed(holder []byte, base string, rules []*rstr.ProfileRule) visitInput {
+	return func(field, ref string) error {
+		if g.available(ref, holder) {
+			return nil
+		}
+		if g.providers[ref].GetSpec().GetScimInactive() {
+			if field == "" && base == ref {
+				return nil
+			}
+			for _, r := range rules {
+				if r.GetField() == field && slices.Contains(r.GetProviders(), ref) {
+					return nil
+				}
+			}
+		}
+		return errReference
+	}
 }
 
 func (c Catalog) selection(h *rstr.Holder, choice string, stored bool) (*graph, string, error) {
@@ -225,7 +271,7 @@ func (c Catalog) graph(tenant []byte, writing bool) (*graph, error) {
 			return nil
 		}
 		done[key] = false
-		if err := checkSpec(p.GetSpec(), private != nil, g.fallback, func(ref string) error {
+		if err := checkSpec(p.GetSpec(), private != nil, g.fallback, func(_, ref string) error {
 			return visit(ref, private)
 		}); err != nil {
 			return err
@@ -251,6 +297,10 @@ func (c Catalog) graph(tenant []byte, writing bool) (*graph, error) {
 // CheckPolicy checks a tenant's allowed personal types and enforced rules.
 // visit checks each explicit default or rule input against the shared providers.
 func CheckPolicy(policy *rstr.TenantProfile, visit func(string) error) error {
+	return checkPolicy(policy, func(_, ref string) error { return visit(ref) })
+}
+
+func checkPolicy(policy *rstr.TenantProfile, visit visitInput) error {
 	for i, kind := range policy.GetPersonalTypes() {
 		switch kind {
 		case "slack", "github", "composed":
@@ -262,7 +312,7 @@ func CheckPolicy(policy *rstr.TenantProfile, visit func(string) error) error {
 		}
 	}
 	if ref := policy.GetDefaultProvider(); ref != "" {
-		if err := visit(ref); err != nil {
+		if err := visit("", ref); err != nil {
 			return fmt.Errorf("default_provider: %w", err)
 		}
 	}
@@ -276,13 +326,25 @@ func CheckPolicy(policy *rstr.TenantProfile, visit func(string) error) error {
 // visit validates each explicit reference, including the built-in "roster".
 // Use [Catalog.Validate] on the complete graph before applying a plan.
 func CheckSharedSpec(s *rstr.ProfileProviderSpec, visit func(string) error) error {
+	if s.GetKind() == "scim" {
+		return errManagedSCIM
+	}
 	if s.GetKind() == "slack" && s.GetSlackSecretRef() == "" {
 		return errSlackSecret
 	}
-	return checkSpec(s, false, "", visit)
+	return checkSpec(s, false, "", func(_, ref string) error { return visit(ref) })
 }
 
-func checkSpec(s *rstr.ProfileProviderSpec, private bool, fallback string, visit func(string) error) error {
+func checkSpec(s *rstr.ProfileProviderSpec, private bool, fallback string, visit visitInput) error {
+	if s.GetKind() == "scim" {
+		if private || !scimSpec(s) {
+			return errors.New("a SCIM profile provider must be shared and name only a connection by canonical UUID")
+		}
+		return nil
+	}
+	if s.GetScimInactive() {
+		return errManagedSCIM
+	}
 	if s.GetKind() != "composed" && (s.GetBase() != "" || len(s.GetRules()) != 0) {
 		return errors.New("only composed providers can declare a base or rules")
 	}
@@ -306,7 +368,7 @@ func checkSpec(s *rstr.ProfileProviderSpec, private bool, fallback string, visit
 			if base == "default" && private {
 				base = fallback
 			}
-			if err := visit(base); err != nil {
+			if err := visit("", base); err != nil {
 				return err
 			}
 		}
@@ -316,7 +378,7 @@ func checkSpec(s *rstr.ProfileProviderSpec, private bool, fallback string, visit
 	}
 }
 
-func checkRules(rules []*rstr.ProfileRule, private bool, visit func(string) error) error {
+func checkRules(rules []*rstr.ProfileRule, private bool, visit visitInput) error {
 	seen := map[string]bool{}
 	for _, rule := range rules {
 		field := rule.GetField()
@@ -336,7 +398,7 @@ func checkRules(rules []*rstr.ProfileRule, private bool, visit func(string) erro
 				return fmt.Errorf("%s lists a provider twice", field)
 			}
 			refs[ref] = true
-			if err := visit(ref); err != nil {
+			if err := visit(field, ref); err != nil {
 				return fmt.Errorf("%s: %w", field, err)
 			}
 		}

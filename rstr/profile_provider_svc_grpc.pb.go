@@ -20,17 +20,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ProfileProviderService_Add_FullMethodName       = "/roster.ProfileProviderService/Add"
-	ProfileProviderService_Get_FullMethodName       = "/roster.ProfileProviderService/Get"
-	ProfileProviderService_Patch_FullMethodName     = "/roster.ProfileProviderService/Patch"
-	ProfileProviderService_Erase_FullMethodName     = "/roster.ProfileProviderService/Erase"
-	ProfileProviderService_List_FullMethodName      = "/roster.ProfileProviderService/List"
-	ProfileProviderService_Update_FullMethodName    = "/roster.ProfileProviderService/Update"
-	ProfileProviderService_Mine_FullMethodName      = "/roster.ProfileProviderService/Mine"
-	ProfileProviderService_Choose_FullMethodName    = "/roster.ProfileProviderService/Choose"
-	ProfileProviderService_SaveMine_FullMethodName  = "/roster.ProfileProviderService/SaveMine"
-	ProfileProviderService_EraseMine_FullMethodName = "/roster.ProfileProviderService/EraseMine"
-	ProfileProviderService_Resolve_FullMethodName   = "/roster.ProfileProviderService/Resolve"
+	ProfileProviderService_Add_FullMethodName            = "/roster.ProfileProviderService/Add"
+	ProfileProviderService_Get_FullMethodName            = "/roster.ProfileProviderService/Get"
+	ProfileProviderService_Patch_FullMethodName          = "/roster.ProfileProviderService/Patch"
+	ProfileProviderService_Erase_FullMethodName          = "/roster.ProfileProviderService/Erase"
+	ProfileProviderService_List_FullMethodName           = "/roster.ProfileProviderService/List"
+	ProfileProviderService_Update_FullMethodName         = "/roster.ProfileProviderService/Update"
+	ProfileProviderService_Mine_FullMethodName           = "/roster.ProfileProviderService/Mine"
+	ProfileProviderService_Choose_FullMethodName         = "/roster.ProfileProviderService/Choose"
+	ProfileProviderService_SaveMine_FullMethodName       = "/roster.ProfileProviderService/SaveMine"
+	ProfileProviderService_EraseMine_FullMethodName      = "/roster.ProfileProviderService/EraseMine"
+	ProfileProviderService_Resolve_FullMethodName        = "/roster.ProfileProviderService/Resolve"
+	ProfileProviderService_ReadDirectory_FullMethodName  = "/roster.ProfileProviderService/ReadDirectory"
+	ProfileProviderService_WriteDirectory_FullMethodName = "/roster.ProfileProviderService/WriteDirectory"
 )
 
 // ProfileProviderServiceClient is the client API for ProfileProviderService service.
@@ -55,6 +57,10 @@ type ProfileProviderServiceClient interface {
 	SaveMine(ctx context.Context, in *ProfileProviderSaveMineRequest, opts ...grpc.CallOption) (*ProfileProvider, error)
 	EraseMine(ctx context.Context, in *ProfileProviderEraseMineRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	Resolve(ctx context.Context, in *ProfileProviderResolveRequest, opts ...grpc.CallOption) (*EffectiveProfile, error)
+	// A provisioning client reads only its directory's own observation.
+	ReadDirectory(ctx context.Context, in *ProfileProviderReadDirectoryRequest, opts ...grpc.CallOption) (*ProfileProviderReadDirectoryResponse, error)
+	// Apply an explicit set of fields to the active directory observation.
+	WriteDirectory(ctx context.Context, in *ProfileProviderWriteDirectoryRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type profileProviderServiceClient struct {
@@ -175,6 +181,26 @@ func (c *profileProviderServiceClient) Resolve(ctx context.Context, in *ProfileP
 	return out, nil
 }
 
+func (c *profileProviderServiceClient) ReadDirectory(ctx context.Context, in *ProfileProviderReadDirectoryRequest, opts ...grpc.CallOption) (*ProfileProviderReadDirectoryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProfileProviderReadDirectoryResponse)
+	err := c.cc.Invoke(ctx, ProfileProviderService_ReadDirectory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *profileProviderServiceClient) WriteDirectory(ctx context.Context, in *ProfileProviderWriteDirectoryRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, ProfileProviderService_WriteDirectory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProfileProviderServiceServer is the server API for ProfileProviderService service.
 // All implementations must embed UnimplementedProfileProviderServiceServer
 // for forward compatibility.
@@ -197,6 +223,10 @@ type ProfileProviderServiceServer interface {
 	SaveMine(context.Context, *ProfileProviderSaveMineRequest) (*ProfileProvider, error)
 	EraseMine(context.Context, *ProfileProviderEraseMineRequest) (*emptypb.Empty, error)
 	Resolve(context.Context, *ProfileProviderResolveRequest) (*EffectiveProfile, error)
+	// A provisioning client reads only its directory's own observation.
+	ReadDirectory(context.Context, *ProfileProviderReadDirectoryRequest) (*ProfileProviderReadDirectoryResponse, error)
+	// Apply an explicit set of fields to the active directory observation.
+	WriteDirectory(context.Context, *ProfileProviderWriteDirectoryRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedProfileProviderServiceServer()
 }
 
@@ -239,6 +269,12 @@ func (UnimplementedProfileProviderServiceServer) EraseMine(context.Context, *Pro
 }
 func (UnimplementedProfileProviderServiceServer) Resolve(context.Context, *ProfileProviderResolveRequest) (*EffectiveProfile, error) {
 	return nil, status.Error(codes.Unimplemented, "method Resolve not implemented")
+}
+func (UnimplementedProfileProviderServiceServer) ReadDirectory(context.Context, *ProfileProviderReadDirectoryRequest) (*ProfileProviderReadDirectoryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReadDirectory not implemented")
+}
+func (UnimplementedProfileProviderServiceServer) WriteDirectory(context.Context, *ProfileProviderWriteDirectoryRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method WriteDirectory not implemented")
 }
 func (UnimplementedProfileProviderServiceServer) mustEmbedUnimplementedProfileProviderServiceServer() {
 }
@@ -460,6 +496,42 @@ func _ProfileProviderService_Resolve_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProfileProviderService_ReadDirectory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProfileProviderReadDirectoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProfileProviderServiceServer).ReadDirectory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProfileProviderService_ReadDirectory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProfileProviderServiceServer).ReadDirectory(ctx, req.(*ProfileProviderReadDirectoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ProfileProviderService_WriteDirectory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ProfileProviderWriteDirectoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProfileProviderServiceServer).WriteDirectory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProfileProviderService_WriteDirectory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProfileProviderServiceServer).WriteDirectory(ctx, req.(*ProfileProviderWriteDirectoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProfileProviderService_ServiceDesc is the grpc.ServiceDesc for ProfileProviderService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -510,6 +582,14 @@ var ProfileProviderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Resolve",
 			Handler:    _ProfileProviderService_Resolve_Handler,
+		},
+		{
+			MethodName: "ReadDirectory",
+			Handler:    _ProfileProviderService_ReadDirectory_Handler,
+		},
+		{
+			MethodName: "WriteDirectory",
+			Handler:    _ProfileProviderService_WriteDirectory_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -455,28 +455,12 @@ func (s *Server) createUser(ctx context.Context, w http.ResponseWriter, r *http.
 		}
 	}
 
-	profile := rstr.Profile_builder{}
-	if v := u.called(); v != nil {
-		profile.DisplayName = *v
-	}
-	if u.department != nil {
-		profile.Department = *u.department
-	}
-	if u.title != nil {
-		profile.Title = *u.title
-	}
-	if u.employeeNo != nil {
-		profile.EmployeeNo = *u.employeeNo
-	}
-	if u.locale != nil {
-		profile.Locale = *u.locale
-	}
-	if u.timeZone != nil {
-		profile.TimeZone = *u.timeZone
-	}
-	name := ""
-	if v := u.called(); v != nil {
-		name = *v
+	// Provision commits the directory observation alongside the holder,
+	// account and address. Leave the holder's own name and profile alone.
+	v, _ := u.directoryProfile()
+	profile := rstr.Profile_builder{
+		DisplayName: v.GetDisplayName(), Department: v.GetDepartment(), Title: v.GetTitle(),
+		EmployeeNo: v.GetEmployeeNo(), Locale: v.GetLocale(), TimeZone: v.GetTimeZone(),
 	}
 
 	alias := address
@@ -484,13 +468,13 @@ func (s *Server) createUser(ctx context.Context, w http.ResponseWriter, r *http.
 		alias = u.userName
 	}
 	h, err := s.roster.Holder().Provision(ctx, rstr.HolderProvisionRequest_builder{
-		Tenant:   rstr.TenantRef_builder{Id: t.tenant}.Build(),
-		Alias:    arrives.AliasOf(alias),
-		Name:     name,
-		Profile:  profile.Build(),
-		Provider: t.provider,
-		Subject:  u.externalId,
-		Address:  address,
+		Tenant:     rstr.TenantRef_builder{Id: t.tenant}.Build(),
+		Alias:      arrives.AliasOf(alias),
+		Connection: t.connection,
+		Profile:    profile.Build(),
+		Provider:   t.provider,
+		Subject:    u.externalId,
+		Address:    address,
 	}.Build())
 	if err != nil {
 		return err
@@ -592,11 +576,8 @@ func (s *Server) patchUser(ctx context.Context, w http.ResponseWriter, r *http.R
 
 // change writes [changes] to somebody and answers with them as they are now.
 //
-// The profile is read and written whole, under the version read, because
-// that is how `Holder.Update` takes it -- with the picture carried through
-// untouched, since a different one would take their portrait away. A version
-// that moved in between is read again, a few times, rather than handed to the
-// directory as a failure it would retry anyway.
+// The directory writes only the fields supplied. The server merges them
+// into this connection's snapshot without changing the editable profile.
 //
 // # The word that somebody left goes first
 //
@@ -630,9 +611,12 @@ func (s *Server) change(ctx context.Context, w http.ResponseWriter, r *http.Requ
 		return err
 	}
 
-	if c.profiled() {
+	if values, fields := c.directoryProfile(); len(fields) != 0 {
+		req := rstr.ProfileProviderWriteDirectoryRequest_builder{
+			Holder: ref, Connection: t.connection, Values: values, Fields: fields,
+		}.Build()
 		for try := 0; ; try++ {
-			err := s.reprofile(ctx, ref, c)
+			_, err := s.roster.ProfileProvider().WriteDirectory(ctx, req)
 			if err == nil {
 				break
 			}
@@ -671,52 +655,6 @@ func (s *Server) change(ctx context.Context, w http.ResponseWriter, r *http.Requ
 	answer(w, http.StatusOK, u)
 
 	return nil
-}
-
-// reprofile is one read and one write of somebody's profile.
-func (s *Server) reprofile(ctx context.Context, ref *rstr.HolderRef, c *changes) error {
-	h, err := s.roster.Holder().Get(ctx, rstr.HolderGetRequest_builder{
-		Ref:    ref,
-		Select: rstr.HolderSelect_builder{Profile: proto.Bool(true), DateUpdated: proto.Bool(true)}.Build(),
-	}.Build())
-	if err != nil {
-		return err
-	}
-
-	was := h.GetProfile()
-	now := proto.Clone(was).(*rstr.Profile)
-	if now == nil {
-		now = &rstr.Profile{}
-	}
-	if v := c.called(); v != nil {
-		now.SetDisplayName(*v)
-	}
-	if c.department != nil {
-		now.SetDepartment(*c.department)
-	}
-	if c.title != nil {
-		now.SetTitle(*c.title)
-	}
-	if c.employeeNo != nil {
-		now.SetEmployeeNo(*c.employeeNo)
-	}
-	if c.locale != nil {
-		now.SetLocale(*c.locale)
-	}
-	if c.timeZone != nil {
-		now.SetTimeZone(*c.timeZone)
-	}
-	if proto.Equal(was, now) {
-		return nil
-	}
-
-	_, err = s.roster.Holder().Update(ctx, rstr.HolderUpdateRequest_builder{
-		Ref:         ref,
-		DateUpdated: h.GetDateUpdated(),
-		Profile:     now,
-	}.Build())
-
-	return err
 }
 
 // deleteUser is the directory saying somebody is gone. They are suspended and

@@ -40,6 +40,9 @@ func (s coreProfileProvider) Erase(ctx context.Context, ref *app.ProfileProvider
 }
 
 func removeDefinition(ctx context.Context, next app.Server, t *app.Tenant, p *app.ProfileProvider) (*app.ProfileProviderEraseResponse, error) {
+	if p.GetSpec().GetKind() == "scim" {
+		return nil, managedSCIM
+	}
 	c, err := catalogFor(ctx, next, t, p.GetOwner().GetId())
 	if err != nil {
 		return nil, err

@@ -288,6 +288,7 @@ type ProfileProviderSpec struct {
 	xxx_hidden_SlackSecretRef string                 `protobuf:"bytes,4,opt,name=slack_secret_ref,json=slackSecretRef"`
 	xxx_hidden_Connection     string                 `protobuf:"bytes,5,opt,name=connection"`
 	xxx_hidden_SlackProvider  string                 `protobuf:"bytes,6,opt,name=slack_provider,json=slackProvider"`
+	xxx_hidden_ScimInactive   bool                   `protobuf:"varint,7,opt,name=scim_inactive,json=scimInactive"`
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
@@ -361,6 +362,13 @@ func (x *ProfileProviderSpec) GetSlackProvider() string {
 	return ""
 }
 
+func (x *ProfileProviderSpec) GetScimInactive() bool {
+	if x != nil {
+		return x.xxx_hidden_ScimInactive
+	}
+	return false
+}
+
 func (x *ProfileProviderSpec) SetKind(v string) {
 	x.xxx_hidden_Kind = v
 }
@@ -385,6 +393,10 @@ func (x *ProfileProviderSpec) SetSlackProvider(v string) {
 	x.xxx_hidden_SlackProvider = v
 }
 
+func (x *ProfileProviderSpec) SetScimInactive(v bool) {
+	x.xxx_hidden_ScimInactive = v
+}
+
 type ProfileProviderSpec_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -396,6 +408,10 @@ type ProfileProviderSpec_builder struct {
 	// A personal Slack source names a shared Slack provider in the tenant.
 	// Only the shared definition may carry a deployment reference.
 	SlackProvider string
+	// Only connection lifecycle operations may set this flag. Managed
+	// SCIM providers reference their provisioning connection by UUID in
+	// connection, and remain addressable when provisioning is disabled.
+	ScimInactive bool
 }
 
 func (b0 ProfileProviderSpec_builder) Build() *ProfileProviderSpec {
@@ -408,6 +424,7 @@ func (b0 ProfileProviderSpec_builder) Build() *ProfileProviderSpec {
 	x.xxx_hidden_SlackSecretRef = b.SlackSecretRef
 	x.xxx_hidden_Connection = b.Connection
 	x.xxx_hidden_SlackProvider = b.SlackProvider
+	x.xxx_hidden_ScimInactive = b.ScimInactive
 	return m0
 }
 
@@ -684,7 +701,7 @@ const file_app_profile_provider_proto_rawDesc = "" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref\x1a\b\n" +
 	"\x06tenant\x1a\a\n" +
-	"\x05owner \x14(d\"\xd9\x01\n" +
+	"\x05owner \x14(d\"\xfe\x01\n" +
 	"\x13ProfileProviderSpec\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04base\x18\x02 \x01(\tR\x04base\x12)\n" +
@@ -693,7 +710,8 @@ const file_app_profile_provider_proto_rawDesc = "" +
 	"\n" +
 	"connection\x18\x05 \x01(\tR\n" +
 	"connection\x12%\n" +
-	"\x0eslack_provider\x18\x06 \x01(\tR\rslackProvider\"\xd8\x01\n" +
+	"\x0eslack_provider\x18\x06 \x01(\tR\rslackProvider\x12#\n" +
+	"\rscim_inactive\x18\a \x01(\bR\fscimInactive\"\xd8\x01\n" +
 	"\rProfileValues\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x18\n" +
 	"\apicture\x18\x02 \x01(\tR\apicture\x12\x1b\n" +

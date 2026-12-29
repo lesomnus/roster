@@ -11,7 +11,7 @@ import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import { ChoiceField } from '#lib/presentation.js'
 import { ProfileImage, providerPicture } from '#lib/profile-image.js'
 import { usePortrait } from '#lib/picture.js'
-import { fields, kinds, personal, ProviderManager, sharedSlack, slackAvailable, sourceName, Sources, type FieldName } from '#lib/profile-provider-fields.js'
+import { fields, kinds, personal, ProviderManager, sharedSlack, slackAvailable, sourceName, Sources, unavailable, type FieldName } from '#lib/profile-provider-fields.js'
 import { ref, said, uuid, type May } from '#lib/tenant/parts.js'
 
 const methods = ProfileProviderService.method
@@ -69,9 +69,12 @@ export function PersonalProfiles({ id, may }: { id: Uint8Array; may: May }) {
 	const fallback = data?.policy?.defaultProvider || 'roster'
 	const selected = draft ?? data?.selected ?? ''
 	const changed = !!data && selected !== data.selected
-	// An empty preview asks for the saved profile. To preview a reset,
-	// resolve the current tenant default explicitly, then save the empty ID.
-	const lookup = useQuery(methods.mine, { preview: changed ? selected || fallback : '' })
+	// Empty reads the saved profile. Let the server resolve the tenant
+	// default and its fallbacks, including an inactive directory.
+	const preview = selected || fallback
+	const lookup = useQuery(methods.mine, {
+		preview: !changed ? '' : !selected || unavailable(data.providers, selected) ? 'default' : selected,
+	})
 	// Account edits may replace a local fallback while this preview is open.
 	// Observe an already loaded holder. Mine itself needs no directory grant.
 	const updated = useRow<Holder>('roster.Holder', id)?.dateUpdated
@@ -102,6 +105,7 @@ export function PersonalProfiles({ id, may }: { id: Uint8Array; may: May }) {
 	const available = data.providers.filter(p => !personal(p) ||
 		(types.includes(p.spec?.kind ?? '') && slackAvailable(p, data.providers)))
 	const missing = !!selected && selected !== 'roster' && !available.some(p => uuid(p.id) === selected)
+	const blocked = unavailable(available, selected)
 	const apply = async (provider: string) => {
 		setError(undefined)
 		setNotice('')
@@ -130,6 +134,7 @@ export function PersonalProfiles({ id, may }: { id: Uint8Array; may: May }) {
 				{missing && <option value={selected} disabled>Unavailable provider</option>}
 				<Sources providers={available} />
 			</ChoiceField>
+			{unavailable(available, preview) && <p className="note">This source is unavailable. The preview shows fallback values.</p>}
 			{changed && <p role="status" className="note">Preview only. Your saved choice is {data.selected
 				? sourceName(data.providers, data.selected) : 'the tenant default'}.</p>}
 			<h4>{changed ? 'Profile preview' : 'Displayed profile'} · Read-only</h4>
@@ -141,7 +146,7 @@ export function PersonalProfiles({ id, may }: { id: Uint8Array; may: May }) {
 					: <p role="status" className="note">Loading preview…</p>}
 			<div className="provider-actions">
 				<Button type="button" onClick={() => void apply(selected)}
-					disabled={!changed || busy || missing || lookup.state !== 'ok'}>Use this profile</Button>
+					disabled={!changed || busy || blocked || lookup.state !== 'ok'}>Use this profile</Button>
 				<Button type="button" disabled={busy || !data.selected} onClick={() => void apply('')}>Reset to tenant default</Button>
 				{changed && <Button type="button" disabled={busy} onClick={() => { select(undefined); setError(undefined) }}>Cancel preview</Button>}
 			</div>

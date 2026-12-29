@@ -24,7 +24,7 @@ const (
 )
 
 // One last successful observation per holder and provider. The anchor is
-// the verified address or identity row that established the association.
+// the verified address, linked identity or provisioning connection.
 type ProfileSource struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id          []byte                 `protobuf:"bytes,1,opt,name=id"`

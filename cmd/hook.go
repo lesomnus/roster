@@ -257,6 +257,7 @@ var hookReads = []string{
 	app.HolderService_Consents_FullMethodName,
 	app.MeService_Get_FullMethodName,
 	app.ProfileProviderService_Mine_FullMethodName,
+	app.ProfileProviderService_ReadDirectory_FullMethodName,
 	app.ProfileProviderService_Resolve_FullMethodName,
 	"/payday.TokenService/Introspect",
 }

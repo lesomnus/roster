@@ -338,9 +338,9 @@ fields survive card writes rather than being reset by the shared query update.
 The photo area uploads the original file through `Holder.Portray`, using the
 same 2 MiB limit as the settings picker; it also offers removal. Native HTML
 images can display remote URLs without drawing them into a canvas texture.
-Write controls follow the corresponding Update/Portray permissions, and edits
-to a directory-managed profile retain the ownership rule in the input's accessible
-description and the settings' visible notice.
+Write controls follow Update/Portray permissions. The original Roster profile
+stays editable when a directory supplies the displayed values. The preview
+names the source of each field.
 Offscreen card controls are inert, so tabbing through settings cannot focus a
 hidden card. The same face becomes a static usable card if WebGL is unavailable
 or its context is lost. The account settings follow the scene in normal document

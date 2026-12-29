@@ -41,7 +41,8 @@ func (b *built) directory(t *testing.T, ctx context.Context) context.Context {
 		app.HolderService_Activate_FullMethodName,
 		app.HolderService_Tell_FullMethodName,
 		app.HolderService_Get_FullMethodName,
-		app.HolderService_Update_FullMethodName,
+		app.ProfileProviderService_ReadDirectory_FullMethodName,
+		app.ProfileProviderService_WriteDirectory_FullMethodName,
 	)
 	_, err = b.Ungated.Binding().Add(ctx, app.BindingAddRequest_builder{
 		Role:   app.RoleRef_builder{Id: role.Bytes()}.Build(),
@@ -79,9 +80,20 @@ func TestADirectoryMakesPeopleAndOnlyNewOnes(t *testing.T) {
 		h, err := b.provision(as, "erin", erinOid, "erin@contoso.example")
 		x.NoError(err)
 		x.Equal("erin", h.GetAlias())
+		x.Empty(h.GetName())
+		x.Nil(h.GetProfile())
 
 		id := mustId(t, h.GetId())
 		x.Equal(erinOid, idOfHolder(t, b, ctx, id).GetSubject())
+		c, err := b.Ungated.Connection().Get(ctx, app.ConnectionGetByAt(app.TenantById(b.Contoso.Bytes()), "entra"))
+		x.NoError(err)
+		row, err := b.Walled.ProfileProvider().ReadDirectory(as, app.ProfileProviderReadDirectoryRequest_builder{
+			Holder: h.Ref(), Connection: c.GetId(),
+		}.Build())
+		x.NoError(err)
+		x.Equal("Somebody erin", row.GetValues().GetDisplayName())
+		x.Equal("R&D", row.GetValues().GetDepartment())
+		x.NotNil(row.GetDateUpdated())
 
 		e, err := b.Ungated.Email().Get(ctx, app.EmailGetRequest_builder{
 			Ref: app.EmailRef_builder{At: app.EmailRefByAt_builder{

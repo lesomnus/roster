@@ -7305,16 +7305,17 @@ func (b0 HolderOriginalResponse_builder) Build() *HolderOriginalResponse {
 }
 
 type HolderProvisionRequest struct {
-	state               protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Tenant   *TenantRef             `protobuf:"bytes,1,opt,name=tenant"`
-	xxx_hidden_Alias    string                 `protobuf:"bytes,2,opt,name=alias"`
-	xxx_hidden_Name     string                 `protobuf:"bytes,3,opt,name=name"`
-	xxx_hidden_Profile  *Profile               `protobuf:"bytes,4,opt,name=profile"`
-	xxx_hidden_Provider string                 `protobuf:"bytes,5,opt,name=provider"`
-	xxx_hidden_Subject  string                 `protobuf:"bytes,6,opt,name=subject"`
-	xxx_hidden_Address  string                 `protobuf:"bytes,7,opt,name=address"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Tenant     *TenantRef             `protobuf:"bytes,1,opt,name=tenant"`
+	xxx_hidden_Alias      string                 `protobuf:"bytes,2,opt,name=alias"`
+	xxx_hidden_Name       string                 `protobuf:"bytes,3,opt,name=name"`
+	xxx_hidden_Profile    *Profile               `protobuf:"bytes,4,opt,name=profile"`
+	xxx_hidden_Provider   string                 `protobuf:"bytes,5,opt,name=provider"`
+	xxx_hidden_Subject    string                 `protobuf:"bytes,6,opt,name=subject"`
+	xxx_hidden_Address    string                 `protobuf:"bytes,7,opt,name=address"`
+	xxx_hidden_Connection []byte                 `protobuf:"bytes,8,opt,name=connection"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *HolderProvisionRequest) Reset() {
@@ -7391,6 +7392,13 @@ func (x *HolderProvisionRequest) GetAddress() string {
 	return ""
 }
 
+func (x *HolderProvisionRequest) GetConnection() []byte {
+	if x != nil {
+		return x.xxx_hidden_Connection
+	}
+	return nil
+}
+
 func (x *HolderProvisionRequest) SetTenant(v *TenantRef) {
 	x.xxx_hidden_Tenant = v
 }
@@ -7417,6 +7425,13 @@ func (x *HolderProvisionRequest) SetSubject(v string) {
 
 func (x *HolderProvisionRequest) SetAddress(v string) {
 	x.xxx_hidden_Address = v
+}
+
+func (x *HolderProvisionRequest) SetConnection(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Connection = v
 }
 
 func (x *HolderProvisionRequest) HasTenant() bool {
@@ -7447,7 +7462,9 @@ type HolderProvisionRequest_builder struct {
 	Tenant *TenantRef
 	// What roster calls them. Taken already, a suffix is added, as a sign-in
 	// that enrols somebody adds one.
-	Alias   string
+	Alias string
+	// Directory display fields belong to the managed SCIM provider.
+	// The name is used when profile.display_name is absent.
 	Name    string
 	Profile *Profile
 	// Which connection, by name, and what it calls them: the identity a
@@ -7457,6 +7474,8 @@ type HolderProvisionRequest_builder struct {
 	Subject  string
 	// Their address, lowercased and trimmed, written unverified. Empty is none.
 	Address string
+	// The immutable provisioning connection observed by the caller.
+	Connection []byte
 }
 
 func (b0 HolderProvisionRequest_builder) Build() *HolderProvisionRequest {
@@ -7470,6 +7489,7 @@ func (b0 HolderProvisionRequest_builder) Build() *HolderProvisionRequest {
 	x.xxx_hidden_Provider = b.Provider
 	x.xxx_hidden_Subject = b.Subject
 	x.xxx_hidden_Address = b.Address
+	x.xxx_hidden_Connection = b.Connection
 	return m0
 }
 
@@ -8422,7 +8442,7 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"media_type\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\tmediaType\x12\x1d\n" +
 	"\x06digest\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06digest\x12\x1b\n" +
 	"\x05width\x18\x04 \x01(\rB\x05\xaa\x01\x02\b\x02R\x05width\x12\x1d\n" +
-	"\x06height\x18\x05 \x01(\rB\x05\xaa\x01\x02\b\x02R\x06height\"\x8b\x02\n" +
+	"\x06height\x18\x05 \x01(\rB\x05\xaa\x01\x02\b\x02R\x06height\"\xb8\x02\n" +
 	"\x16HolderProvisionRequest\x12)\n" +
 	"\x06tenant\x18\x01 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12\x1b\n" +
 	"\x05alias\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x19\n" +
@@ -8430,7 +8450,10 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\aprofile\x18\x04 \x01(\v2\x0f.roster.ProfileR\aprofile\x12!\n" +
 	"\bprovider\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\bprovider\x12\x1f\n" +
 	"\asubject\x18\x06 \x01(\tB\x05\xaa\x01\x02\b\x02R\asubject\x12\x1f\n" +
-	"\aaddress\x18\a \x01(\tB\x05\xaa\x01\x02\b\x02R\aaddress\"\x9e\x01\n" +
+	"\aaddress\x18\a \x01(\tB\x05\xaa\x01\x02\b\x02R\aaddress\x12+\n" +
+	"\n" +
+	"connection\x18\b \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\n" +
+	"connection\"\x9e\x01\n" +
 	"\x17HolderDeactivateRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x1f\n" +

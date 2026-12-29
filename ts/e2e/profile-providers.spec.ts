@@ -196,3 +196,132 @@ test('a personal Slack profile picks a shared workspace by ID and keeps the Rost
 	await button(policy, 'Confirm deletion').click()
 	await expect(button(policy, 'Delete Office workspace')).toHaveCount(0)
 })
+
+test('SCIM follows the provisioning connection and keeps references while inactive', async ({ page, browser }) => {
+	test.setTimeout(90_000)
+	await signIn(page, operator, process.env['E2E_OPS_USER'] ?? 'admin', process.env['E2E_OPS_PASSWORD']!)
+	await expect(page.locator('nav .who')).toBeVisible()
+	// The provider is created by provisioning, never by the profile form.
+	const connection = async (method: string, data: object) => {
+		const result = await page.request.post(new URL(`/roster.ConnectionService/${method}`, operator).href, {
+			headers: { 'Connect-Protocol-Version': '1' }, data,
+		})
+		expect(result.ok(), await result.text()).toBe(true)
+		return result.json()
+	}
+	let directory = await connection('Add', {
+		tenant: { alias: 'contoso' }, name: 'profile-scim',
+		issuer: 'https://directory.example.test', clientId: 'e2e', provisions: true,
+	})
+	const policy = page.getByRole('region', { name: 'Tenant profile providers' })
+	const open = async () => {
+		await page.goto(new URL('/tenant/@contoso', operator).href)
+		await button(policy, 'Manage providers').click()
+	}
+	const enable = async (provisions: boolean) => {
+		directory = await connection('Update', {
+			ref: { id: directory.id }, dateUpdated: directory.dateUpdated, provisions,
+		})
+		await open()
+	}
+	await open()
+	const name = 'SCIM · profile-scim'
+	const adminChoice = field(policy, 'Default provider')
+	const option = adminChoice.locator('option', { hasText: name })
+	await expect(option).toBeEnabled()
+	const source = (await option.getAttribute('value'))!
+	expect(source).toBeTruthy()
+	await expect(button(policy, 'Edit ' + name)).toHaveCount(0)
+	await expect(button(policy, 'Delete ' + name)).toHaveCount(0)
+	await expect(policy.getByRole('checkbox', { name: 'SCIM' })).toHaveCount(0)
+
+	await button(policy, 'Add shared provider').click()
+	const form = policy.getByRole('form', { name: 'Shared provider' })
+	await expect(field(form, 'Provider type').locator('option[value=scim]')).toHaveCount(0)
+	await field(form, 'Provider name').fill('Directory mix')
+	await field(form, 'Provider alias').fill('directory-mix')
+	await field(form, 'Provider type').selectOption('composed')
+	await field(form, 'Base profile').selectOption(source)
+	await field(form, 'Add field').selectOption('display_name')
+	await field(form, 'Display name source 1').selectOption(source)
+	await button(form, 'Save provider').click()
+	await expect(button(policy, 'Edit Directory mix')).toBeVisible()
+	await adminChoice.selectOption(source)
+	const composed = policy.getByRole('checkbox', { name: 'Composed', exact: true })
+	await composed.check()
+	const organisation = { department: 'Department', title: 'Title', employee_no: 'Employee number' }
+	for (const [key, label] of Object.entries(organisation)) {
+		await field(policy, 'Add field').selectOption(key)
+		await field(policy, label + ' source 1').selectOption(source)
+	}
+	const savePolicy = async () => {
+		await button(policy, 'Save profile policy').click()
+		await expect(policy.getByText('Profile policy saved.')).toBeVisible()
+	}
+	await savePolicy()
+
+	const member = await browser.newPage()
+	await signIn(member, tenant, 'grace', process.env['E2E_GRACE_PASSWORD']!)
+	const own = mine(member)
+	const choice = field(own, 'Profile to display')
+	await button(own, 'Add personal provider').click()
+	await expect(field(own, 'Provider type').locator('option[value=scim]')).toHaveCount(0)
+	await field(own, 'Provider name').fill('Personal mix')
+	await field(own, 'Base profile').selectOption(source)
+	await button(own, 'Save provider').click()
+	await expect(button(own, 'Edit Personal mix')).toBeVisible()
+	await choice.selectOption(source)
+	await button(own, 'Use this profile').click()
+	await expect(own.getByText('Profile selected.')).toBeVisible()
+	await expect(own.getByLabel('Profile preview').getByText(/Enforced/)).toHaveCount(3)
+
+	await enable(false)
+	await expect(option).toBeDisabled()
+	await expect(option).toContainText('Unavailable')
+	await expect(adminChoice).toHaveValue(source)
+	await expect(field(policy, 'Department source 1')).toHaveValue(source)
+	await button(policy, 'Edit Directory mix').click()
+	await expect(field(form, 'Base profile').locator('option:checked')).toBeDisabled()
+	await field(form, 'Provider name').fill('Saved mix')
+	await button(form, 'Save provider').click()
+	await expect(button(policy, 'Edit Saved mix')).toBeVisible()
+	// Keep the disabled sources when an unrelated setting changes.
+	const github = policy.getByRole('checkbox', { name: 'GitHub', exact: true })
+	await github.check()
+	await savePolicy()
+	await member.reload()
+	await expect(choice).toHaveValue('')
+	await expect(choice.locator(`option[value="${source}"]`)).toHaveCount(0)
+	await expect(choice.locator('option:checked')).toContainText('Unavailable')
+	await expect(own.getByText(/preview shows fallback values/)).toBeVisible()
+	await button(own, 'Edit Personal mix').click()
+	await expect(field(own, 'Base profile')).toHaveValue(source)
+	await expect(field(own, 'Base profile').locator('option:checked')).toBeDisabled()
+	await button(own, 'Cancel').click()
+
+	await enable(true)
+	await expect(option).toBeEnabled()
+	await expect(option).toHaveAttribute('value', source)
+	await expect(adminChoice).toHaveValue(source)
+	await button(policy, 'Edit Saved mix').click()
+	await expect(field(form, 'Base profile')).toHaveValue(source)
+	await expect(field(form, 'Display name source 1')).toHaveValue(source)
+	await button(form, 'Cancel').click()
+	await member.reload()
+	await expect(choice).toHaveValue(source)
+	await button(own, 'Reset to tenant default').click()
+	await expect(choice).toHaveValue('')
+	await button(own, 'Delete Personal mix').click()
+	await button(own, 'Confirm deletion').click()
+	await expect(button(own, 'Delete Personal mix')).toHaveCount(0)
+	await member.close()
+	await github.uncheck()
+	await composed.uncheck()
+	await adminChoice.selectOption('roster')
+	for (const label of Object.values(organisation)) await button(policy, `Remove ${label} source 1`).click()
+	await savePolicy()
+	await button(policy, 'Delete Saved mix').click()
+	await button(policy, 'Confirm deletion').click()
+	await expect(button(policy, 'Delete Saved mix')).toHaveCount(0)
+	await connection('Erase', { id: directory.id })
+})

@@ -209,6 +209,9 @@ func NewCmdEntities(c *cmd.Config) xli.Commands {
 	}
 
 	overlays(t)
+	if err := t.Add("profile-provider/scim", newCmdScimProfile(t)); err != nil {
+		panic(err)
+	}
 	if err := t.Add("profile-provider/resolve", profileRPC(t, "Resolve", "preview the effective profile of a holder and where its fields came from", pdcmd.Arg("holder"))); err != nil {
 		panic(err)
 	}
@@ -380,7 +383,7 @@ func overlays(t *pdcmd.Tree) {
 	// to write -- and it is a line that has to be written, or the method is
 	// one a console can reach and a terminal cannot (D58).
 	for _, v := range []struct{ path, method, brief string }{
-		{"holder/update", "roster.HolderService.Update", "replace somebody's profile, whole"},
+		{"holder/update", "roster.HolderService.Update", "replace the holder's local profile while keeping directory observations separate"},
 		{"holder/realias", "roster.HolderService.Realias", "change what somebody is written as; the old alias comes free"},
 		{"holder/schedule", "roster.HolderService.Schedule", "replace or clear a holder's access window under the version read"},
 		{"holder/disable", "roster.HolderService.Disable", "refuse somebody everywhere, now"},

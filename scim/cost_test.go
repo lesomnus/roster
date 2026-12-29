@@ -141,7 +141,8 @@ func TestWhatAnUnfilteredListCosts(t *testing.T) {
 	ids := make([]string, 0, crowd)
 	for i := range crowd {
 		h, err := d.s.Ungated.Holder().Provision(ctx, rstr.HolderProvisionRequest_builder{
-			Tenant: at, Alias: fmt.Sprintf("c%05d", i), Name: fmt.Sprintf("Crowd %05d", i),
+			Tenant: at, Alias: fmt.Sprintf("c%05d", i), Connection: d.connection,
+			Profile:  rstr.Profile_builder{DisplayName: fmt.Sprintf("Crowd %05d", i)}.Build(),
 			Provider: "entra", Subject: guid(t), Address: fmt.Sprintf("c%05d@contoso.example", i),
 		}.Build())
 		x.NoError(err)
@@ -188,16 +189,21 @@ func TestWhatAnUnfilteredListCosts(t *testing.T) {
 	x.EqualValues(crowd, got["totalResults"])
 	bound.LessOrEqual(sum(n), crowd+crowd/10, "one call a person, and the pages of their accounts")
 	bound.Equal(n["HolderService/Get"], crowd)
+	bound.Zero(n["ProfileProviderService/ReadDirectory"])
 	bound.Zero(rows["HolderService/Get"], "and asking of a person is no row of the access record")
 	bound.Equal(sum(rows), rows["IdentityService/List"], "the rows are the pages of accounts at the connection, a row a page as before")
 
 	got, n, rows = ask("a page of ten", http.MethodGet, scim.Base+"/Users?count=10", nil)
 	x.Len(got["Resources"], 10)
+	bound.Equal(10, n["ProfileProviderService/ReadDirectory"])
+	bound.Equal(10, rows["ProfileProviderService/ReadDirectory"], "the directory profile is a recorded read")
 	bound.LessOrEqual(sum(n), crowd+10+10*6)
 	bound.LessOrEqual(sum(rows), 10*4+crowd/10, "rows for the ten it shows, and none a person for the count")
 
 	got, n, rows = ask("a page of a hundred", http.MethodGet, scim.Base+"/Users?count=100", nil)
 	x.Len(got["Resources"], 100)
+	bound.Equal(100, n["ProfileProviderService/ReadDirectory"])
+	bound.Equal(100, rows["ProfileProviderService/ReadDirectory"])
 	x.EqualValues(crowd, got["totalResults"])
 	bound.LessOrEqual(sum(n), crowd+10+100*6)
 	bound.LessOrEqual(sum(rows), 100*4+crowd/10)
@@ -217,6 +223,7 @@ func TestWhatAnUnfilteredListCosts(t *testing.T) {
 
 	got, n, rows = ask("a group of twenty-one, with its members", http.MethodGet, scim.Base+"/Groups/"+gid, nil)
 	x.Len(got["members"], 21)
+	bound.Zero(n["ProfileProviderService/ReadDirectory"])
 	bound.LessOrEqual(sum(n), 21+6)
 	bound.Zero(sum(rows), "who is in a group is read with nothing personal")
 }

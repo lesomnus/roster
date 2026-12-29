@@ -9,6 +9,7 @@ import (
 
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/z"
+	"github.com/protobuf-orm/ent/dialect"
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/pd"
@@ -222,27 +223,38 @@ func (s coreConnection) Erase(ctx context.Context, req *app.ConnectionRef) (*app
 	if err := s.stoodOn(ctx, got); err != nil {
 		return nil, err
 	}
-	if got.GetSecretRef() != app.SecretKept {
-		return s.ConnectionServiceServer.Erase(ctx, req)
-	}
-
-	// A secret the connection keeps goes before the row does, in the same
-	// transaction: nothing brings an erased connection back, so a sealed
-	// secret left on its row would be kept for nobody -- in every backup, for as
-	// long as the key that sealed it is.
+	// Erase the kept secret, the connection and its active observations
+	// together. Leave the managed definition inactive for policies that
+	// still refer to it. Re-read under the same lock that changes the mark.
 	var out *app.ConnectionEraseResponse
-	err = s.atomically(ctx, "erase a connection and the secret it keeps", func(next app.Server) error {
-		_, err := versioned(next.Connection().Patch(ctx, app.ConnectionPatchRequest_builder{
-			Ref:         app.ConnectionRef_builder{Id: got.GetId()}.Build(),
-			SecretRef:   z.Ptr(""),
-			Secret:      []byte{},
-			DateUpdated: got.GetDateUpdated(),
-		}.Build()))
+	err = s.only(ctx, got.GetTenant().GetId(), func(next app.Server, tx dialect.Driver) error {
+		current, err := next.Connection().Get(ctx, got.Pick())
+		if status.Code(err) == codes.NotFound {
+			out = &app.ConnectionEraseResponse{}
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		out, err = next.Connection().Erase(ctx, app.ConnectionRef_builder{Id: got.GetId()}.Build())
-
+		if err := s.mayWriteDeclared(ctx, "ref", current.GetLabels()); err != nil {
+			return err
+		}
+		if current.GetSecretRef() == app.SecretKept {
+			if tx == nil {
+				return status.Error(codes.Unimplemented, "this server cannot atomically remove the connection and its secret")
+			}
+			_, err = versioned(next.Connection().Patch(ctx, app.ConnectionPatchRequest_builder{
+				Ref: current.Ref(), SecretRef: z.Ptr(""), Secret: []byte{}, DateUpdated: current.GetDateUpdated(),
+			}.Build()))
+			if err != nil {
+				return err
+			}
+		}
+		out, err = next.Connection().Erase(ctx, current.Ref())
+		if err != nil || !out.GetErased() || !current.GetProvisions() {
+			return err
+		}
+		_, err = setSCIMProvider(ctx, next, current, false, true)
 		return err
 	})
 	if err != nil {

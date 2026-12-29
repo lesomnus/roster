@@ -46,7 +46,7 @@ of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 | [`TenantService/Install`](#tenantserviceinstall) | *may bring an app up* | any app the deployment declares, in any tenant, and the people it names given the app's methods |
 | [`ConnectionService/Reveal`](#connectionservicereveal) | *may finish a sign-in through a directory* | the client secret of every connection a tenant keeps one for |
 | [A key that mints keys](#a-key-that-mints-keys) | a key that lists one method | everything its holder holds |
-| [A directory's key](#a-directorys-key) | a sync job | makes people, writes anybody's profile, reads everybody's addresses and accounts, and suspends the last administrator |
+| [A directory's key](#a-directorys-key) | a sync job | makes people, writes directory profile values, reads everybody's addresses and accounts, and suspends the last administrator |
 | [The `self-service` role](#the-self-service-role) | a role nobody is bound | on for everybody the moment a method is in it |
 
 ## Becoming somebody
@@ -605,9 +605,9 @@ It makes only new people, writes no way into anybody already here, and lifts
 only a suspension it made ([scim.md](../scim.md)). It reaches more than the
 people it makes and signs in, and that is decided:
 
-- It writes the profile of anybody of the tenant no file declares, an
-  administrator's among them, and who they report to
-  (`TestADirectorysKeyWritesTheProfileOfAnybodyNoFileDeclares`).
+- It updates the managed directory profile and reporting relationships.
+  The standard role leaves the original profile intact
+  (`TestADirectorysKeyWritesOnlyTheDirectoryProfile`).
 - It makes groups, manages the ones its holder made, puts anybody of the tenant
   in them, and erases them with what was bound to them
   (`TestADirectorysKeyPutsAnybodyOfTheTenantInTheGroupsItMakes`).
@@ -618,7 +618,7 @@ people it makes and signs in, and that is decided:
   manages it (`TestTheDirectoryIsWhoeverHoldsItsVerbs`).
 
 What it can do with those is enough to matter: whoever holds it can lock a
-tenant out, and rename its administrator.
+tenant out and change an administrator's displayed name where the tenant uses SCIM for it.
 
 ## What everybody holds
 

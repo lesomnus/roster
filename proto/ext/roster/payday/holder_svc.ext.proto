@@ -503,6 +503,8 @@ message HolderProvisionRequest {
   // What roster calls them. Taken already, a suffix is added, as a sign-in
   // that enrols somebody adds one.
   string alias = 2 [features.field_presence = IMPLICIT];
+  // Directory display fields belong to the managed SCIM provider.
+  // The name is used when profile.display_name is absent.
   string name = 3 [features.field_presence = IMPLICIT];
   Profile profile = 4;
 
@@ -514,6 +516,8 @@ message HolderProvisionRequest {
 
   // Their address, lowercased and trimmed, written unverified. Empty is none.
   string address = 7 [features.field_presence = IMPLICIT];
+  // The immutable provisioning connection observed by the caller.
+  bytes connection = 8 [features.field_presence = IMPLICIT, (orm.field) = {type: TYPE_UUID}];
 }
 
 message HolderDeactivateRequest {

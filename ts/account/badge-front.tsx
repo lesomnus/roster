@@ -68,7 +68,7 @@ export function BadgeFront({ identity, holder, localPhoto, mayUpdate, mayPortray
 			.then(() => setNote({ ok: true, text: image.length === 0 ? 'Photo removed' : 'Photo updated' })).catch(fail)
 	}
 	const name: ReactNode = editing ? (
-		<input ref={input} aria-label="Employee ID display name" aria-description={provisioned !== '' ? 'Your directory may overwrite this change.' : undefined} value={draft} disabled={pending}
+		<input ref={input} aria-label="Employee ID display name" aria-description={provisioned !== '' ? 'This edits your Roster name. Your directory profile stays unchanged.' : undefined} value={draft} disabled={pending}
 			onChange={e => setDraft(e.currentTarget.value)} onBlur={e => save(e.currentTarget.value)}
 			onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }} onKeyDown={e => {
 				if (e.nativeEvent.isComposing || composing.current) return

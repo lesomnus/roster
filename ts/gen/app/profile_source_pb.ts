@@ -23,7 +23,7 @@ export const file_app_profile_source: GenFile = /*@__PURE__*/
 
 /**
  * One last successful observation per holder and provider. The anchor is
- * the verified address or identity row that established the association.
+ * the verified address, linked identity or provisioning connection.
  *
  * @generated from message roster.ProfileSource
  */

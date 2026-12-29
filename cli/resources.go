@@ -40,7 +40,8 @@ func newCmdResourcesApply(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command
 	return &xli.Command{
 		Name:  "apply",
 		Brief: "apply declared rows or preview their changes with --dry-run",
-		Synop: "Shared Slack sources use a separate ProfileProvider row. Put the deployment's env:NAME reference in spec.slack_secret_ref and the provider UUID in the tenant's config.profile.default_provider.",
+		Synop: "A connection with provisions set to true manages its own SCIM profile provider. " +
+			"Shared Slack sources use a separate ProfileProvider row. Put the deployment's env:NAME reference in spec.slack_secret_ref and the provider UUID in the tenant's config.profile.default_provider.",
 
 		Flags: flg.Flags{
 			// `resources:` itself, given at the shell: the files replace the

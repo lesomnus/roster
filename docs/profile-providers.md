@@ -1,8 +1,7 @@
 # Profile providers
 
-Each tenant can decide which display fields come from Roster, Slack or
-GitHub. The built-in `roster` source reads the existing holder and portrait.
-With no configuration it remains the only choice. Names, accounts, permissions
+Each tenant can choose display fields from Roster, Slack, GitHub or SCIM. The built-in `roster` source reads the existing holder and portrait.
+It remains the default until a display policy or the holder chooses another source. Names, accounts, permissions
 and pictures continue to work without a worker, a Slack workspace or a network
 connection to any external directory.
 
@@ -25,7 +24,7 @@ Use the original Roster form to edit stored values with the usual permissions.
 External values in the preview are read-only. Edit them at the indicated
 source. For example, if a composition shows a Slack picture and a Roster
 display name, editing the local picture changes the fallback. The display
-name changes immediately. A directory can still overwrite fields it manages.
+name changes immediately. SCIM edits its separate observation.
 
 ## Sources and choices
 
@@ -46,8 +45,44 @@ person's private provider, or in a cycle are refused.
 The tenant's enforced fields take precedence over every personal selection.
 If all their configured sources are empty, the original local value is used.
 Only a tenant policy or the local directory can supply title, department
-and employee number. SCIM continues to manage the fields it writes.
+and employee number. The tenant can choose SCIM to supply these fields.
 An uploaded local portrait counts as present even without a picture URL.
+
+## SCIM
+
+Enable provisioning on a connection and Roster creates its own shared
+`scim` provider. The tenant can have one provisioning connection at a time.
+There is no SCIM provider to declare or refresh by hand. The managed
+definition follows the immutable connection ID, so an alias reused for
+another directory never inherits the earlier observations.
+
+The directory pushes the display name, department, title, employee number,
+language and time zone. A partial update preserves omitted values. Explicit
+removal clears only that field in the SCIM source. The original local
+profile and the active display selection stay as they were. Directory
+changes to identities, groups, managers and employment status use the
+[existing provisioning rules](scim.md).
+
+Select the managed provider in **Profile providers** or get its UUID with
+`roster profile-provider scim @studio`. Use the returned **provider ID** as
+the source of a rule. For example, choose SCIM for department, title and
+employee number in the tenant's enforced fields. A holder can then choose
+Slack for the picture and Roster for the display name. Preview shows the
+origin of each displayed value. Selecting a personal composition does not
+change the tenant's rules.
+
+Disabling provisioning retires the directory observations. Existing
+references to the inactive source use their fallback. Re-enabling the
+same connection reuses the provider ID and needs fresh directory data.
+
+### Existing provisioning connections
+
+Startup creates any missing managed provider for an active connection.
+Values stored in Roster before the upgrade remain local. Reissue the
+directory's key and trigger a full sync to populate the new source.
+See [switching an existing directory](scim.md#switching-an-existing-directory-to-managed-profiles)
+for the permission change. Select the new provider as the tenant default
+or in a field rule if its values should be displayed.
 
 ## Refresh
 
@@ -61,8 +96,8 @@ Slack for a picture or name.
 
 This [resource file](operating.md#declared-rows) selects a Slack display name
 and picture where available. Erin may choose a different personal picture.
-The department and employee number always come from the local record,
-including any values supplied by SCIM.
+The department and employee number always come from the local record in
+this example. A tenant using SCIM can choose its directory for these fields.
 
 Save the following as a separate `resources.yaml`. The main deployment
 configuration takes file paths in its `resources` list.
@@ -175,8 +210,8 @@ with the personal provider UUID to remove it.
   can contain the resolved name, picture URL, time zone and locale.
   Already issued tokens retain their original claims.
 - `ProfileProvider` and `ProfileSource` are Payday entities. A source
-  belongs to one holder and one provider. Only the deployment worker
-  manages observations. Provider changes leave the original Holder
+  belongs to one holder and one provider. The deployment worker manages Slack and GitHub
+  observations. The provisioning client writes its own SCIM values. Provider changes leave the original Holder
   profile and portrait available even when a remote value is cleared.
 
 ## Upgrading

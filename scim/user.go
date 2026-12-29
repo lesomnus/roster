@@ -29,11 +29,9 @@ const directoryDeleted = rstr.DirectoryStanding_DIRECTORY_STANDING_DELETED
 //
 // # Why absent is not cleared
 //
-// The directory owns what it sends. A tenant that keeps names in another place
-// -- Slack, say -- drops `displayName` from its directory's mapping, and a
-// replace that cleared what it did not mention would wipe those names at
-// every cycle. So an attribute is written when it is sent and left otherwise,
-// and taking a value away is a `remove`.
+// A directory may stop sending an attribute when its mappings change.
+// Keep the last supplied value until the directory replaces it or sends
+// an explicit remove.
 type changes struct {
 	// What they are called. `displayName` is that; `name.formatted` is that
 	// too where a directory says no `displayName`, and is not a second name
@@ -94,9 +92,26 @@ func (c *changes) name() string {
 	return ""
 }
 
-func (c *changes) profiled() bool {
-	return c.called() != nil || c.department != nil || c.title != nil || c.employeeNo != nil || c.locale != nil ||
-		c.timeZone != nil
+// directoryProfile carries both the values and the attributes the
+// directory spoke for. An empty value is a removal only if named.
+func (c *changes) directoryProfile() (*rstr.ProfileValues, []string) {
+	var fields []string
+	sent := func(field string, v *string) string {
+		if v == nil {
+			return ""
+		}
+		fields = append(fields, field)
+		return *v
+	}
+	values := rstr.ProfileValues_builder{
+		DisplayName: sent("display_name", c.called()),
+		Department:  sent("department", c.department),
+		Title:       sent("title", c.title),
+		EmployeeNo:  sent("employee_no", c.employeeNo),
+		Locale:      sent("locale", c.locale),
+		TimeZone:    sent("time_zone", c.timeZone),
+	}.Build()
+	return values, fields
 }
 
 // called is what a write says somebody is called: its `displayName`, or its
@@ -104,9 +119,9 @@ func (c *changes) profiled() bool {
 //
 // # One name, and which
 //
-// roster keeps one thing a person is called. A directory may say two -- Entra
-// maps `displayName` and builds `name.formatted` out of a given name and a
-// surname -- and they need not agree. Both were read into one value in the
+// The directory snapshot has one display name. Entra maps `displayName`
+// and builds `name.formatted` out of a given name and a surname. The two
+// need not agree. Both were read into one value in the
 // order a JSON object happened to be walked, so which of the two somebody
 // ended up called was not the same from one request to the next.
 // `displayName` is the one a directory means by it, and wins.
@@ -618,9 +633,7 @@ func (s *Server) read(ctx context.Context, t *tenancy, id []byte) (*person, erro
 		Ref: rstr.HolderRef_builder{Id: id}.Build(),
 		Select: rstr.HolderSelect_builder{
 			Alias:             proto.Bool(true),
-			Name:              proto.Bool(true),
 			Labels:            proto.Bool(true),
-			Profile:           proto.Bool(true),
 			DateDisabled:      proto.Bool(true),
 			DirectoryStanding: proto.Bool(true),
 			DirectorySubject:  proto.Bool(true),
@@ -702,14 +715,15 @@ func parseId(v string) ([]byte, bool) {
 }
 
 // user is a person as SCIM writes one.
-func (p *person) user() map[string]any {
+func (p *person) user(directory *rstr.ProfileProviderReadDirectoryResponse) map[string]any {
 	h := p.holder
+	profile := directory.GetValues()
+	modified := h.GetDateUpdated().AsTime()
+	if at := directory.GetDateUpdated(); at != nil && at.AsTime().After(modified) {
+		modified = at.AsTime()
+	}
 	id := idOf(h.GetId())
 
-	name := h.GetProfile().GetDisplayName()
-	if name == "" {
-		name = h.GetName()
-	}
 	// Their addresses, led by the one the directory last said where that is
 	// none of theirs here: it is answered with what it said, while the address
 	// a link is mailed to stays where the person or an operator put it.
@@ -742,24 +756,24 @@ func (p *person) user() map[string]any {
 		"meta": map[string]any{
 			"resourceType": "User",
 			"created":      stamp(h.GetDateCreated().AsTime()),
-			"lastModified": stamp(h.GetDateUpdated().AsTime()),
+			"lastModified": stamp(modified),
 			"location":     Base + "/Users/" + id,
 		},
 	}
 	if v := p.externalId(); v != "" {
 		u["externalId"] = v
 	}
-	if name != "" {
+	if name := profile.GetDisplayName(); name != "" {
 		u["displayName"] = name
 		u["name"] = map[string]any{"formatted": name}
 	}
-	if v := h.GetProfile().GetTitle(); v != "" {
+	if v := profile.GetTitle(); v != "" {
 		u["title"] = v
 	}
-	if v := h.GetProfile().GetLocale(); v != "" {
+	if v := profile.GetLocale(); v != "" {
 		u["preferredLanguage"] = v
 	}
-	if v := h.GetProfile().GetTimeZone(); v != "" {
+	if v := profile.GetTimeZone(); v != "" {
 		u["timezone"] = v
 	}
 	if len(emails) > 0 {
@@ -780,10 +794,10 @@ func (p *person) user() map[string]any {
 	}
 
 	ent := map[string]any{}
-	if v := h.GetProfile().GetDepartment(); v != "" {
+	if v := profile.GetDepartment(); v != "" {
 		ent["department"] = v
 	}
-	if v := h.GetProfile().GetEmployeeNo(); v != "" {
+	if v := profile.GetEmployeeNo(); v != "" {
 		ent["employeeNumber"] = v
 	}
 	if len(ent) > 0 {
