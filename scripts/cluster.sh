@@ -1322,7 +1322,7 @@ spec:
     spec:
       containers:
         - name: nginx
-          image: nginxinc/nginx-unprivileged:1.27-alpine
+          image: nginxinc/nginx-unprivileged:1.31-alpine
           ports:
             - { name: https, containerPort: 8443 }
           readinessProbe:
