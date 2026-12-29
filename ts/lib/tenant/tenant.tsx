@@ -375,11 +375,11 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 				ref: ref(row.id), dateUpdated: row.dateUpdated,
 				config: settled(row.config, fields, key => !fields.has(key) || files(key)),
 			}))} />
+		{providers}
 		{!mayWrite && <p className="none">This requires /roster.TenantService/Update.</p>}
 		<SectionGroup columns={3} collapseAt={400} role="region" aria-label="Configuration" className="tenant-policy-cards">
 			{password}{secondFactor}{recoveryCodes}{recoveryLink}{fill}{leave}{routedOnly}
 		</SectionGroup>
-		{providers}
 		<ErrorPopover anchor={errorAnchor} message={bad} onDismiss={() => setBad(null)} />
 	</SectionColumn>
 }
