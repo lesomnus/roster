@@ -59,8 +59,8 @@ func (d *deployment) called(t *testing.T, who pdid.Id, name string) {
 //
 // A holder carries three things that look like one (`holder_svc.ext.proto`):
 // the alias; `name`, which is set when the row is added and which nothing may
-// change; and the profile's display name, which is what `Update` writes, what a
-// tenant's profile setting fills and what a directory sets. `Me.Get` answered
+// change; and the profile display name, set on initial sign-in or by later
+// edits and directory updates. `Me.Get` answered
 // the second, so everything that renames somebody wrote where no token read:
 // after an `Update` to "Erin Kim" the claim was still "Erin of contoso", and
 // somebody added with no name had no `name` at all however their profile was

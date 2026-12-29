@@ -200,10 +200,8 @@ func TestAFrontDoorsKeysAreMadeWhereTheyAreUsed(t *testing.T) {
 		x.Equal(codes.PermissionDenied, status.Code(err), "the grant outlived the setting")
 	})
 
-	// Whether to fill is each tenant's to say (`TenantProfile`), and this app
-	// fronts all of them, so the method that fills -- blanks only, nothing read
-	// back -- is the app's whatever the enrolment policy.
-	t.Run("and it may fill a blank, whatever the policy", func(t *testing.T) {
+	// First external sign-in can initialize a profile under every enrolment policy.
+	t.Run("the account app can initialize an empty profile", func(t *testing.T) {
 		x := require.New(t)
 		somebody := rstr.HolderRef_builder{Slug: rstr.HolderRefBySlug_builder{
 			Tenant: rstr.TenantRef_builder{Id: contoso}.Build(), Alias: z.Ptr("somebody"),
@@ -214,7 +212,7 @@ func TestAFrontDoorsKeysAreMadeWhereTheyAreUsed(t *testing.T) {
 		_, err = rstr.NewHolderServiceClient(conn).Fill(in(made, "contoso"), rstr.HolderFillRequest_builder{
 			Ref: somebody, DisplayName: "Somebody",
 		}.Build())
-		x.NoError(err, "the account app cannot fill what its tenants say to fill")
+		x.NoError(err, "the account app cannot initialize a profile")
 	})
 
 	t.Run("and into a file, for a process of its own to read", func(t *testing.T) {

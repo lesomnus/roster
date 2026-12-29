@@ -45,15 +45,11 @@ func removeDefinition(ctx context.Context, next app.Server, t *app.Tenant, p *ap
 		return nil, err
 	}
 	c.Providers = slices.DeleteFunc(c.Providers, func(v *app.ProfileProvider) bool { return bytes.Equal(v.GetId(), p.GetId()) })
-	if err := c.Validate(); err != nil {
+	if err := c.ValidateEdit(nil); err != nil {
 		return nil, status.Error(codes.FailedPrecondition, "the profile provider is still used by the policy or another definition")
 	}
 	if !p.HasOwner() {
-		id, err := pdid.From(p.GetId())
-		if err != nil {
-			return nil, err
-		}
-		if err := removePersonalReferences(ctx, next, t, id.String()); err != nil {
+		if err := updatePersonalReferences(ctx, next, t, p, nil); err != nil {
 			return nil, err
 		}
 	}
@@ -63,10 +59,15 @@ func removeDefinition(ctx context.Context, next app.Server, t *app.Tenant, p *ap
 	return next.ProfileProvider().Erase(ctx, p.Ref())
 }
 
-// A person's composition cannot pin a shared definition forever. Remove
-// only the retired reference, retaining the order of all other sources.
-// An inherited base that is gone follows the tenant default again.
-func removePersonalReferences(ctx context.Context, next app.Server, t *app.Tenant, retired string) error {
+// A change of workspace retires its personal observations too. If the
+// shared integration goes away, the owner may reconnect the definition
+// explicitly or remove it. A composition keeps its other sources in order.
+func updatePersonalReferences(ctx context.Context, next app.Server, t *app.Tenant, old, replacement *app.ProfileProvider) error {
+	k, err := pdid.From(old.GetId())
+	if err != nil {
+		return err
+	}
+	ref := k.String()
 	ctx = context.WithValue(ctx, profileReadKey{}, profileRead{cleanup: true})
 	q := app.ProfileProviderListRequest_builder{
 		Filters: []*app.ProfileProviderFilter{app.ProfileProviderFilter_builder{Tenant: t.Ref()}.Build()}, Size: 100,
@@ -77,18 +78,33 @@ func removePersonalReferences(ctx context.Context, next app.Server, t *app.Tenan
 			return err
 		}
 		for _, p := range page.GetItems() {
-			if !p.HasOwner() || p.GetSpec().GetKind() != "composed" {
+			if !p.HasOwner() {
 				continue
 			}
-			spec := proto.CloneOf(p.GetSpec())
-			if spec.GetBase() == retired {
-				spec.SetBase("default")
-			}
-			spec.SetRules(slices.DeleteFunc(spec.GetRules(), func(rule *app.ProfileRule) bool {
-				rule.SetProviders(slices.DeleteFunc(rule.GetProviders(), func(v string) bool { return v == retired }))
-				return len(rule.GetProviders()) == 0
-			}))
-			if proto.Equal(spec, p.GetSpec()) {
+			spec := p.GetSpec()
+			switch {
+			case spec.GetKind() == "slack" && spec.GetSlackProvider() == ref:
+				if err := eraseProviderSources(ctx, next, p.Ref()); err != nil {
+					return err
+				}
+				if replacement.GetSpec().GetKind() == "slack" {
+					continue
+				}
+				spec = proto.CloneOf(spec)
+				spec.SetSlackProvider("")
+			case replacement == nil && spec.GetKind() == "composed":
+				spec = proto.CloneOf(spec)
+				if spec.GetBase() == ref {
+					spec.SetBase("default")
+				}
+				spec.SetRules(slices.DeleteFunc(spec.GetRules(), func(rule *app.ProfileRule) bool {
+					rule.SetProviders(slices.DeleteFunc(rule.GetProviders(), func(v string) bool { return v == ref }))
+					return len(rule.GetProviders()) == 0
+				}))
+				if proto.Equal(spec, p.GetSpec()) {
+					continue
+				}
+			default:
 				continue
 			}
 			_, err = next.ProfileProvider().Patch(ctx, app.ProfileProviderPatchRequest_builder{

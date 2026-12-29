@@ -175,8 +175,7 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 			}
 			const field = new FormData()
 			field.set(name, value)
-			const key = name === 'fill' ? 'profile.fill' : name
-			const config = settled(row.config, field, (k) => k !== key || files(k))
+			const config = settled(row.config, field, (k) => k !== name || files(k))
 			return update.call({ ...request, config })
 		})
 		if (!saved && (anchor instanceof HTMLInputElement || anchor instanceof HTMLTextAreaElement) && anchor.value === value) {
@@ -284,10 +283,6 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 		label="people with an address at one of this tenant's mail domains that names a connection sign in through that connection only"
 		title={ofFile('routed_only')} disabled={files('routed_only') || (props.overview && !mayWrite)}
 		icon="domain" caption="Enforce domain SSO" description="Require SSO via the provider assigned to each mail domain." save={savePolicy} />
-	const fill = <PolicyToggle name="fill" defaultChecked={t.config?.profile?.fill ?? false}
-		label={`a sign-in fills a blank name and picture, from ${t.config?.profile?.slackSecretRef ? 'Slack' : 'the directory'}`}
-		title={ofFile('profile.fill')} disabled={files('profile.fill') || (props.overview && !mayWrite)}
-		icon="profile" caption="Profile autofill" description={`Fill missing names and pictures from ${t.config?.profile?.slackSecretRef ? 'Slack' : 'the directory'} at sign-in.`} save={savePolicy} />
 	const leave = <PolicyToggle name="leave" label="people here may delete their own account" defaultChecked={t.config?.leave ?? false}
 		title={ofFile('leave')} disabled={files('leave') || (props.overview && !mayWrite)}
 		icon="delete" caption="Account deletion" description="Allow holders to delete their own accounts." save={savePolicy} />
@@ -300,7 +295,7 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 		title={ofFile('front_door')}
 	/>
 	const policy = <>
-		{password}{frontDoor}{fill}{leave}
+		{password}{frontDoor}{leave}
 		<label title={ofFile('enrol')}>
 			who a sign-in through a directory lets in{' '}
 			<select name="enrol" defaultValue={String(t.config?.enrol ?? TenantEnrol.UNSPECIFIED)} disabled={files('enrol') || (props.overview && !mayWrite)}>
@@ -378,7 +373,7 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 		{providers}
 		{!mayWrite && <p className="none">This requires /roster.TenantService/Update.</p>}
 		<SectionGroup columns={3} collapseAt={400} role="region" aria-label="Configuration" className="tenant-policy-cards">
-			{password}{secondFactor}{recoveryCodes}{recoveryLink}{fill}{leave}{routedOnly}
+			{password}{secondFactor}{recoveryCodes}{recoveryLink}{leave}{routedOnly}
 		</SectionGroup>
 		<ErrorPopover anchor={errorAnchor} message={bad} onDismiss={() => setBad(null)} />
 	</SectionColumn>
@@ -467,7 +462,6 @@ const policyIcons = {
 	totp: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2 M9 11h.01 M12 11h.01 M15 11h.01 M11 18h2',
 	webauthn: 'M9 3h6v6H9z M7 9h10v8a5 5 0 0 1-10 0z M12 14v2',
 	recovery: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1 M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
-	profile: 'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 20a8 6 0 0 1 11-5.6 M18 14v6m-3-3h6',
 	delete: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
 }
 
@@ -525,10 +519,8 @@ const recoveryLinkKinds = [
  * from the fields it draws, so a setting it did not draw was erased by every
  * save -- one added to `TenantConfig` after the form was written, or one this
  * build of the page does not know. So it starts from the stored message and
- * changes only what it draws. What a file says goes back as it was read, and
- * so does the Slack reference: it names one of the deployment's secrets, and
- * roster refuses a new one from anybody but the deployment
- * (`tenant.ext.proto`).
+ * changes only what it draws. File-managed settings and the separately
+ * edited profile policy go back as read.
  */
 function settled(was: TenantConfig | undefined, f: FormData, files: (key: string) => boolean): TenantConfig {
 	const out = was === undefined ? create(TenantConfigSchema) : clone(TenantConfigSchema, was)
@@ -538,10 +530,6 @@ function settled(was: TenantConfig | undefined, f: FormData, files: (key: string
 	// it, the row's goes back, unset included: unset is a value of its own.
 	if (!files('password')) out.password = f.get('password') === 'on'
 	if (!files('front_door')) out.frontDoor = String(f.get('front_door') ?? '').trim()
-	if (!files('profile.fill')) {
-		out.profile = out.profile ?? create(TenantProfileSchema)
-		out.profile.fill = f.get('fill') === 'on'
-	}
 	if (!files('leave')) out.leave = f.get('leave') === 'on'
 	if (!files('enrol')) out.enrol = enrolOf(f.get('enrol'), out.enrol)
 	if (!files('routed_only')) out.routedOnly = f.get('routed_only') === 'on'

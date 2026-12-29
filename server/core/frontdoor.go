@@ -1,7 +1,6 @@
 package core
 
 import (
-	"context"
 	"net/url"
 	"slices"
 	"strings"
@@ -30,9 +29,8 @@ import (
 // parses one way for the page and another for the mint is exactly the drift a
 // rule on the write prevents.
 
-// configOf is the settings as they are written: the front door trimmed to its
-// origin, or refused, the profile's Slack reference held to being one, and who
-// a sign-in may make a person of held to a level this build knows.
+// configOf checks the enrolment level, recovery options and front door
+// origin before writing the settings.
 func configOf(c *app.TenantConfig) (*app.TenantConfig, error) {
 	// A number no name is written as is stored as a number, and read by
 	// every front door as no level at all; refused rather than kept as a
@@ -41,12 +39,6 @@ func configOf(c *app.TenantConfig) (*app.TenantConfig, error) {
 		return nil, pderr.Invalidf("config.enrol",
 			"one of invited, expected, domains and enrolling, or unset for the front door's own")
 	}
-	if ref := c.GetProfile().GetSlackSecretRef(); ref != "" &&
-		(len(ref) > 256 || strings.TrimSpace(ref) != ref || !strings.Contains(ref, ":")) {
-		return nil, pderr.Invalidf("config.profile.slack_secret_ref",
-			"a reference to where the deployment keeps the token -- `env:NAME` -- and not the token")
-	}
-
 	if err := recoveryLinkOf(c); err != nil {
 		return nil, err
 	}
@@ -63,21 +55,6 @@ func configOf(c *app.TenantConfig) (*app.TenantConfig, error) {
 	out.SetFrontDoor(at)
 
 	return out, nil
-}
-
-// maySlack refuses a new Slack reference from anybody narrower than the
-// deployment, which `tenant.ext.proto` argues for: what it names is one of the
-// deployment's secrets, and the front door hands it to Slack. Keeping the one
-// already written, and taking it away, hand nothing to anybody, so a tenant's
-// administrator saving their settings with it unchanged is not refused.
-func (s Core) maySlack(ctx context.Context, was, now *app.TenantConfig) error {
-	ref := now.GetProfile().GetSlackSecretRef()
-	if ref == "" || ref == was.GetProfile().GetSlackSecretRef() || s.deployment(ctx) {
-		return nil
-	}
-
-	return status.Error(codes.PermissionDenied,
-		"config.profile.slack_secret_ref: names one of the deployment's secrets, which the deployment writes; a tenant may keep it or take it away")
 }
 
 // mayHoldFactors refuses a tenant's `second_factor` or `recovery_codes` turned

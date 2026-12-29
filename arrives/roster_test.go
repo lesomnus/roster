@@ -16,8 +16,7 @@ import (
 )
 
 // roster is as much of roster as this package asks, answered from memory: one
-// connection, one tenant's profile setting, and what was written about one
-// person.
+// connection and what was written about one person.
 //
 // The front doors' own tests ask a real one (`account/`, `login/`), and that
 // is where a rule about rows is held. This is for what is decided here before
@@ -30,8 +29,10 @@ type roster struct {
 	// connection is the one row `Connection.Get` answers with, whoever asks.
 	connection *rstr.Connection
 
-	// profile is what the tenant says about filling its people's profiles.
-	profile *rstr.TenantProfile
+	// The profile initialization marker belongs to the holder.
+	initialized bool
+	fills       []*rstr.HolderFillRequest
+	rejectImage bool
 
 	// added is every `Holder.Add`, and filled what `Holder.Fill` has written:
 	// a name and a picture, each once, as roster keeps them.
@@ -64,9 +65,7 @@ type tenants struct {
 }
 
 func (c tenants) Get(context.Context, *rstr.TenantGetRequest, ...grpc.CallOption) (*rstr.Tenant, error) {
-	return rstr.Tenant_builder{
-		Config: rstr.TenantConfig_builder{Profile: c.r.profile}.Build(),
-	}.Build(), nil
+	return &rstr.Tenant{}, nil
 }
 
 type holders struct {
@@ -80,16 +79,25 @@ func (c holders) Add(_ context.Context, in *rstr.HolderAddRequest, _ ...grpc.Cal
 	return rstr.Holder_builder{Id: pdid.New(2).Bytes(), Alias: in.GetAlias()}.Build(), nil
 }
 
-// Fill writes a blank and nothing else, and answers what is still blank.
+// Fill checks or consumes the one initialization of this holder.
 func (c holders) Fill(_ context.Context, in *rstr.HolderFillRequest, _ ...grpc.CallOption) (*rstr.HolderFillResponse, error) {
-	if c.r.name == "" {
-		c.r.name = in.GetDisplayName()
+	r := c.r
+	r.fills = append(r.fills, in)
+	if !in.GetCheckOnly() && !r.initialized {
+		if r.rejectImage && len(in.GetImage()) != 0 {
+			return nil, status.Error(codes.InvalidArgument, "invalid image")
+		}
+		if r.name == "" {
+			r.name = in.GetDisplayName()
+		}
+		if len(in.GetImage()) > 0 || in.GetPicture() != "" {
+			r.picture = true
+		}
+		r.initialized = true
 	}
-	if len(in.GetImage()) > 0 || in.GetPicture() != "" {
-		c.r.picture = true
-	}
-
-	return rstr.HolderFillResponse_builder{Nameless: c.r.name == "", Pictureless: !c.r.picture}.Build(), nil
+	return rstr.HolderFillResponse_builder{
+		Initialized: r.initialized, Nameless: r.name == "", Pictureless: !r.picture,
+	}.Build(), nil
 }
 
 // emails is a tenant nobody was entered into ahead of their arrival.

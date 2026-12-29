@@ -172,7 +172,6 @@ func TestAProviderATenantNamedIsAskedFromOutside(t *testing.T) {
 	relying := func(issuer string, hosts PrivateHosts) *Providers {
 		p := New(&roster{
 			connection: rstr.Connection_builder{Name: "example", Issuer: issuer, ClientId: "app"}.Build(),
-			profile:    rstr.TenantProfile_builder{Fill: true}.Build(),
 		}, nil)
 		p.PrivateHosts = hosts
 

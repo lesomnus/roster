@@ -232,29 +232,11 @@ service HolderService {
   // "who has this mailbox" has one answer and a fragment of one is a way to
   // enumerate them.
   rpc Search(HolderSearchRequest) returns (HolderSearchResponse);
-  // Fill writes what a provider said about somebody into what their profile
-  // does not have yet, and nothing else: a display name where there is none,
-  // and a picture for somebody who has none.
-  //
-  // # Why it is not Update
-  //
-  // `Disable`'s reason, and here it is the whole point. The front door that
-  // signs somebody in through a directory is the one part of a deployment
-  // holding what that directory says about them, and `Update` would let it
-  // replace anybody's profile with whatever a directory claims. This is the
-  // grant that cannot. It writes nothing over a value somebody chose, so a
-  // name a person corrected stays corrected and a picture they picked stays
-  // theirs -- and taking a value away is how somebody asks for the
-  // directory's again, at their next sign-in.
-  //
-  // # Why it answers so little
-  //
-  // Which blanks are left, and not the row: a grant that filled blanks and
-  // answered with what it filled would be `Get` under another name,
-  // tenant-wide. Two bits are what a front door needs to decide whether to
-  // ask anybody at all -- a directory for a photograph, a workspace for a
-  // name -- which is a request it should not make at every sign-in for an
-  // answer nobody will keep.
+  // Fill initializes blank display name and picture fields at a holder's
+  // first external sign-in. A completed attempt, even with no usable fields,
+  // prevents every connection from filling them again. A read-only check
+  // lets the caller skip remote requests once the holder is initialized.
+  // The front door never receives the contents of the profile.
   rpc Fill(HolderFillRequest) returns (HolderFillResponse);
   // Portray keeps an image as somebody's picture, or takes their picture
   // away.
@@ -516,6 +498,7 @@ message HolderAddRequest {
   google.protobuf.Timestamp date_created = 15;
   Profile profile = 9;
   string profile_provider = 28;
+  bool profile_pending = 29;
   google.protobuf.Any data = 10;
   google.protobuf.Timestamp date_invalidated = 11;
   google.protobuf.Timestamp date_disabled = 12;
@@ -576,6 +559,7 @@ message HolderSelect {
   bool date_created = 15;
   bool profile = 9;
   bool profile_provider = 28;
+  bool profile_pending = 29;
   bool data = 10;
   bool date_invalidated = 11;
   bool date_disabled = 12;
@@ -616,6 +600,7 @@ message HolderPatchRequest {
   // outright: setting both this and profile clears.
   bool profile_null = 19;
   string profile_provider = 56;
+  bool profile_pending = 58;
   google.protobuf.Any data = 20;
   // Clear data instead of writing it.
   // It takes a field of its own because an unset value already means
@@ -1033,6 +1018,9 @@ message HolderSearchResponse {
 message HolderFillRequest {
   HolderRef ref = 1;
 
+  // Check whether initialization is needed without consuming it.
+  bool check_only = 2 [features.field_presence = IMPLICIT];
+
   // What the provider calls them, for a profile with no display name.
   string display_name = 8 [features.field_presence = IMPLICIT];
 
@@ -1050,13 +1038,10 @@ message HolderFillRequest {
 }
 
 message HolderFillResponse {
-  // They have no picture after this call -- no `profile.picture` and no
-  // portrait -- so an image handed over now would be kept.
+  // Only a pending profile may receive any of these fields.
   bool pictureless = 1 [features.field_presence = IMPLICIT];
-
-  // They have no display name after this call, so a name handed over now
-  // would be kept.
   bool nameless = 2 [features.field_presence = IMPLICIT];
+  bool initialized = 3 [features.field_presence = IMPLICIT];
 }
 
 message HolderPortrayRequest {

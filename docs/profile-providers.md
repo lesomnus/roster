@@ -12,9 +12,25 @@ holder between groups, or grant access. The stable identifier remains the
 holder UUID. The account page and user console show the effective values and
 the source of each field. A product can ask for the same view over the API.
 
+## Original profile and first sign-in
+
+A connection authenticates a person. On the first successful external
+sign-in for a newly created holder, it can also supply a display name and
+[picture](operating.md#a-picture-from-the-directory) for empty local fields.
+The Login App and the account app share one initialization state per holder.
+Even an empty result completes the attempt. Clearing a field later or
+signing in with a second connection leaves the original intact.
+
+Use the original Roster form to edit stored values with the usual permissions.
+External values in the preview are read-only. Edit them at the indicated
+source. For example, if a composition shows a Slack picture and a Roster
+display name, editing the local picture changes the fallback. The display
+name changes immediately. A directory can still overwrite fields it manages.
+
 ## Sources and choices
 
-A tenant administrator creates shared providers and sets the tenant default.
+A deployment operator sets up Slack workspaces. A tenant administrator
+can also create shared GitHub and composed providers and set the default.
 A holder can follow that default, choose the built-in profile, or select a
 shared or personal provider. The tenant lists the kinds allowed for personal
 definitions in `personal_types`. An empty list disables personal definitions.
@@ -36,11 +52,10 @@ An uploaded local portrait counts as present even without a picture URL.
 ## Refresh
 
 A provider reading Slack or GitHub uses a snapshot refreshed by
-[the operator's sync command](profile-sync.md). Profile reads and sign-in
-use local data. A confirmed missing value permits a fallback. A temporary
-outage retains the last successful observation. A deployment can keep
-the [existing fill-on-sign-in setting](operating.md#a-picture-from-the-directory)
-independently. That setting still fills blank local values.
+[the operator's sync command](profile-sync.md). Resolving a display profile
+reads local data. A confirmed missing value permits a fallback. A temporary
+outage retains the last successful observation. A sign-in never queries
+Slack for a picture or name.
 
 ## Example tenant
 
@@ -59,7 +74,7 @@ resources:
     config:
       profile:
         default_provider: 018f9a75-0000-8000-8021-000000000002
-        personal_types: [github, composed]
+        personal_types: [slack, github, composed]
         enforced:
           - field: department
             providers: [roster]
@@ -88,15 +103,15 @@ resources:
           providers: [018f9a75-0000-8000-8021-000000000001, roster]
 ```
 
-These are example provider IDs. Use distinct stable IDs across the
-deployment. You can also create providers through the tenant settings
-or the CLI and use their returned IDs. In a declaration list the tenant,
-then its sources, then compositions referencing those sources. Once they
-exist the tenant can select them. Fields declared by the deployment stay
-under its control. Only a deployment operator can introduce the reference
-to a Slack credential. Share a workspace with personal Slack providers
-by configuring the tenant's `config.profile.slack` and allowing `slack`
-in `personal_types`.
+Use distinct provider IDs across the deployment. In the file, list the
+tenant, its sources and then the compositions that reference them. Fields
+declared by the deployment stay under its control. The operator supplies
+the Slack app reference on each shared Slack provider.
+
+When a tenant permits personal Slack definitions, a holder selects an
+available shared workspace in the editor. A private definition records the
+shared provider UUID in `spec.slack_provider`. It cannot supply a deployment
+credential. A person may also select the shared provider directly.
 
 On an initialized deployment, review the plan before applying the file.
 
@@ -131,6 +146,7 @@ the corresponding personal RPCs.
 
 ```sh
 roster me profile get -o json
+roster me profile save -o json '{"name":"My workspace","spec":{"kind":"slack","slackProvider":"018f9a75-0000-8000-8021-000000000001"}}'
 roster me profile save -o json '{"name":"My GitHub","spec":{"kind":"github"}}'
 roster me profile preview -o json roster
 roster me profile choose "roster"
@@ -162,3 +178,41 @@ with the personal provider UUID to remove it.
   belongs to one holder and one provider. Only the deployment worker
   manages observations. Provider changes leave the original Holder
   profile and portrait available even when a remote value is cleared.
+
+## Upgrading
+
+The old `config.profile.fill` and `config.profile.slack` settings have
+been retired. Old resource files containing them fail validation before
+application. The previous sign-in setting could refill blanks on later
+visits. Initialization is now automatic and limited to **new holders**.
+Every holder present at upgrade is treated as initialized, including any
+pre-created accounts that have never signed in. Existing local data stays
+in place. Roster cannot reliably distinguish a copied value from one a
+person entered.
+
+1. Back up the database, files and declarations together. Record the old
+   Slack environment variable reference before changing tenant settings.
+   Pause refresh jobs and stop old writers, including the front doors.
+2. Remove both retired keys. When Slack was used only for copying at login,
+   no replacement is required. Keep the existing default and enforced rules.
+   Adding a shared Slack source and running sync can send verified addresses
+   for the whole tenant to Slack. Review that scope before enabling it.
+3. For a shared Slack provider that previously inherited the tenant setting,
+   keep its ID and alias. Move the same `env:NAME` reference to
+   `spec.slack_secret_ref` on that provider as in the example above.
+   For a provider managed through the CLI, update its definition as the
+   deployment operator. Personal definitions with no workspace must be
+   rebound by their owner to a shared provider. Roster never guesses which
+   workspace to use. Until connected, affected fields use their fallbacks.
+4. Migrate the schema using the new binary before a declaration dry run.
+   With `db.migrate` enabled, applying a separate file containing
+   `resources: []` with `roster resources apply --file empty.yaml`
+   prepares the schema. Review the dry run, apply the corrected file
+   and compare resolved profiles before restarting synchronization.
+5. For rollback, restore the matching backup and declarations with the
+   previous binaries. Keep the workers paused until the settings agree.
+
+To rehearse the change in an isolated SQLite deployment, run
+`./scripts/profile-upgrade.sh BEFORE NOW`. Each directory needs a
+`roster` binary. The earlier version must already support profile providers.
+The rehearsal uses a dummy environment reference and makes no Slack calls.

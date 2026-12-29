@@ -14,7 +14,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
 
+	"github.com/lesomnus/payday/pdid"
+
 	"github.com/lesomnus/roster/internal/idptest"
+	"github.com/lesomnus/roster/rstr"
 )
 
 // What a `picture` claim may point this process at. The claim is a URL
@@ -93,6 +96,11 @@ func TestAPictureIsReadTheWayItsProviderServesIt(t *testing.T) {
 
 	token := &oauth2.Token{AccessToken: idptest.AccessToken, TokenType: "Bearer"}
 	p := onThisMachine(t, nil)
+	picture := func(p *Providers, who Caller) ([]byte, string, error) {
+		var req rstr.HolderFillRequest_builder
+		err := p.openIDProfile(ctx, v, who, false, true, &req)
+		return req.Image, req.Picture, err
+	}
 
 	// No `picture` in the token, a URL to one in userinfo, and the picture
 	// fetched with the token -- which is why that URL is not kept.
@@ -101,7 +109,7 @@ func TestAPictureIsReadTheWayItsProviderServesIt(t *testing.T) {
 		idp.UserInfo = map[string]any{"picture": idp.URL + "/photo"}
 		idp.Photo = photo(t)
 
-		img, where, err := p.picture(ctx, v, Caller{Subject: idp.Subject, token: token})
+		img, where, err := picture(p, Caller{Subject: idp.Subject, token: token})
 		x.NoError(err)
 		x.Equal(idp.Photo, img)
 		x.Empty(where, "a URL only a token can fetch was kept for browsers")
@@ -111,7 +119,7 @@ func TestAPictureIsReadTheWayItsProviderServesIt(t *testing.T) {
 		x := require.New(t)
 		idp.Photo = nil
 
-		img, where, err := p.picture(ctx, v, Caller{Subject: idp.Subject, token: token})
+		img, where, err := picture(p, Caller{Subject: idp.Subject, token: token})
 		x.NoError(err)
 		x.Nil(img)
 		x.Empty(where)
@@ -119,12 +127,12 @@ func TestAPictureIsReadTheWayItsProviderServesIt(t *testing.T) {
 
 	// OpenID Connect Core 5.3.2: userinfo about somebody else is not used.
 	t.Run("and userinfo about somebody else is not believed", func(t *testing.T) {
-		_, _, err := p.picture(ctx, v, Caller{Subject: "somebody-else", token: token})
+		_, _, err := picture(p, Caller{Subject: "somebody-else", token: token})
 		require.ErrorContains(t, err, "somebody other than who signed in")
 	})
 
 	t.Run("and a token refused for its own picture says which scope", func(t *testing.T) {
-		_, _, err := p.picture(ctx, v, Caller{
+		_, _, err := picture(p, Caller{
 			Subject: idp.Subject, Picture: idp.URL + "/photo",
 			token: &oauth2.Token{AccessToken: "not-that-one", TokenType: "Bearer"},
 		})
@@ -148,16 +156,114 @@ func TestAPictureIsReadTheWayItsProviderServesIt(t *testing.T) {
 		p := onThisMachine(t, nil)
 		p.anywhere = s.Client()
 
-		got, where, err := p.picture(ctx, v, Caller{Subject: idp.Subject, Picture: s.URL + "/erin.png", token: token})
+		got, where, err := picture(p, Caller{Subject: idp.Subject, Picture: s.URL + "/erin.png", token: token})
 		x.NoError(err)
 		x.Equal(img, got)
 		x.Equal(s.URL+"/erin.png", where)
 
 		// Not over https is not fetched, since no page served over https
 		// would load it either.
-		got, where, err = p.picture(ctx, v, Caller{Subject: idp.Subject, Picture: "http://example.com/erin.png", token: token})
+		got, where, err = picture(p, Caller{Subject: idp.Subject, Picture: "http://example.com/erin.png", token: token})
 		x.NoError(err)
 		x.Nil(got)
 		x.Empty(where)
+	})
+}
+
+// The holder owns one initialization across connections. The preflight
+// reads only the blank flags and the marker, before any directory requests.
+func TestFillReadsOnlyTheFieldsStillMissingOnFirstSignIn(t *testing.T) {
+	ctx := t.Context()
+	uid := pdid.New(2)
+	idp := idptest.New(t, "app")
+	idp.Subject = "kim"
+	idp.Photo = photo(t)
+	idp.UserInfo = map[string]any{"name": "Kim", "picture": idp.URL + "/photo"}
+	row := rstr.Connection_builder{Name: "directory", Issuer: idp.URL, ClientId: "app"}.Build()
+	who := Caller{
+		Tenant: pdid.New(1), Provider: "directory", Subject: idp.Subject, issuer: idp.URL,
+		token: &oauth2.Token{AccessToken: idptest.AccessToken, TokenType: "Bearer"},
+	}
+
+	t.Run("initialized holder skips discovery even when blank", func(t *testing.T) {
+		r := &roster{initialized: true} // There is deliberately no connection to discover.
+		x := require.New(t)
+		x.NoError(onThisMachine(t, r).Fill(ctx, uid, who))
+		x.Len(r.fills, 1)
+		x.True(r.fills[0].GetCheckOnly())
+		x.Empty(r.name)
+		x.False(r.picture)
+	})
+	t.Run("a complete local profile needs no provider request", func(t *testing.T) {
+		r := &roster{name: "Chosen", picture: true}
+		x := require.New(t)
+		x.NoError(onThisMachine(t, r).Fill(ctx, uid, who))
+		x.True(r.initialized)
+		x.Len(r.fills, 2)
+		x.True(r.fills[0].GetCheckOnly())
+		x.False(r.fills[1].GetCheckOnly())
+		x.Empty(r.fills[1].GetDisplayName())
+		x.Empty(r.fills[1].GetImage())
+	})
+	t.Run("userinfo supplies only a missing name", func(t *testing.T) {
+		r := &roster{connection: row, picture: true}
+		x := require.New(t)
+		before := idp.Photos.Load()
+		x.NoError(onThisMachine(t, r).Fill(ctx, uid, who))
+		x.Equal("Kim", r.name)
+		x.Equal(before, idp.Photos.Load())
+		x.Empty(r.fills[1].GetImage())
+	})
+	t.Run("a chosen name is never sent for replacement", func(t *testing.T) {
+		r := &roster{connection: row, name: "Chosen"}
+		x := require.New(t)
+		x.NoError(onThisMachine(t, r).Fill(ctx, uid, who))
+		x.Equal("Chosen", r.name)
+		x.True(r.picture)
+		x.Empty(r.fills[1].GetDisplayName())
+		x.Equal(idp.Photo, r.fills[1].GetImage())
+	})
+	t.Run("one final write with both fields", func(t *testing.T) {
+		r := &roster{connection: row}
+		x := require.New(t)
+		in := who
+		in.Name = "From claims"
+		x.NoError(onThisMachine(t, r).Fill(ctx, uid, in))
+		x.Len(r.fills, 2)
+		x.True(r.fills[0].GetCheckOnly())
+		x.Empty(r.fills[0].GetDisplayName())
+		x.Empty(r.fills[0].GetImage())
+		x.False(r.fills[1].GetCheckOnly())
+		x.Equal(in.Name, r.fills[1].GetDisplayName())
+		x.Equal(idp.Photo, r.fills[1].GetImage())
+		x.Empty(r.fills[1].GetPicture())
+	})
+	t.Run("bad image leaves the name and finishes the attempt", func(t *testing.T) {
+		r := &roster{connection: row, rejectImage: true}
+		p := onThisMachine(t, r)
+		x := require.New(t)
+		x.NoError(p.Fill(ctx, uid, who))
+		x.Len(r.fills, 3)
+		x.NotEmpty(r.fills[1].GetImage())
+		x.Empty(r.fills[2].GetImage())
+		x.Equal("Kim", r.name)
+		x.False(r.picture)
+		x.True(r.initialized)
+		r.connection = nil
+		x.NoError(p.Fill(ctx, uid, who))
+		x.Len(r.fills, 4)
+		x.True(r.fills[3].GetCheckOnly())
+	})
+	t.Run("wrong userinfo contributes neither field", func(t *testing.T) {
+		r := &roster{connection: row}
+		x := require.New(t)
+		in := who
+		in.Subject = "someone-else"
+		before := idp.Photos.Load()
+		x.ErrorContains(onThisMachine(t, r).Fill(ctx, uid, in), "somebody other than who signed in")
+		x.Equal(before, idp.Photos.Load())
+		x.Empty(r.name)
+		x.False(r.picture)
+		x.True(r.initialized)
 	})
 }

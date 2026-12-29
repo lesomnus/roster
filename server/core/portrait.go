@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/lesomnus/otx/log"
@@ -99,6 +100,9 @@ func (s coreHolder) Add(ctx context.Context, req *app.HolderAddRequest) (*app.Ho
 // -- a directory's `Provision` -- which is asked about itself where it
 // arrives, and not about `Add`.
 func (s coreHolder) add(ctx context.Context, req *app.HolderAddRequest) (*app.Holder, error) {
+	if req.HasProfilePending() {
+		return nil, status.Error(codes.InvalidArgument, "profile_pending is set by the server")
+	}
 	if req.HasProfileProvider() {
 		return nil, status.Error(codes.InvalidArgument, "profile_provider: use ProfileProviderService/Choose")
 	}
@@ -109,33 +113,29 @@ func (s coreHolder) add(ctx context.Context, req *app.HolderAddRequest) (*app.Ho
 		return nil, status.Errorf(codes.InvalidArgument, "profile.picture: %s", err)
 	}
 
-	return s.HolderServiceServer.Add(ctx, req)
+	q := proto.CloneOf(req)
+	labels := q.GetLabels()
+	q.SetProfilePending(labels[app.LabelDeclared] == "" && labels[app.LabelApp] == "")
+	return s.HolderServiceServer.Add(ctx, q)
 }
 
-// Fill writes the blanks, and only the blanks; `holder_svc.ext.proto` says why
-// it is a method of its own.
-//
-// The row is read and written under the version that read saw, so a person
-// saving their profile in between is not overwritten by a sign-in: the write is
-// refused, and the next sign-in finds the blank filled or not.
-//
-// # What counts as having a picture
-//
-// Either form. Somebody whose profile names a picture URL has chosen one, even
-// with no portrait -- a URL somebody typed is not fetched, so it never has one
-// -- and a portrait made from their directory would be a second picture, of
-// somebody they may not want to be shown as. So a picture is filled for
-// somebody with **neither**, and both halves of it at once: the URL the
-// provider gave, when a browser can fetch it, and the portrait its image makes.
+// Fill is the only write a front door needs for an initial display profile.
+// The flag and any blanks we can fill are written with one version check.
+// Deleted fields stay deleted, even if the holder uses a different connection.
+// A URL and an uploaded portrait both count as an existing picture.
 func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.HolderFillResponse, error) {
 	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(),
 		Select: app.HolderSelect_builder{
-			Tenant:      app.TenantSelect_builder{}.Build(),
-			Labels:      z.Ptr(true),
-			Profile:     z.Ptr(true),
-			Portrait:    z.Ptr(true),
-			DateUpdated: z.Ptr(true),
+			Tenant:         app.TenantSelect_builder{}.Build(),
+			Labels:         z.Ptr(true),
+			ProfilePending: z.Ptr(true),
+			DateDisabled:   z.Ptr(true),
+			DateStarted:    z.Ptr(true),
+			DateExpired:    z.Ptr(true),
+			Profile:        z.Ptr(true),
+			Portrait:       z.Ptr(true),
+			DateUpdated:    z.Ptr(true),
 		}.Build(),
 	}.Build())
 	if err != nil {
@@ -145,21 +145,33 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 		return nil, err
 	}
 
+	if !v.GetProfilePending() || v.NoPerson() || v.HasDateDisabled() || !v.InWindow(time.Now()) {
+		return app.HolderFillResponse_builder{Initialized: true}.Build(), nil
+	}
+
+	pictureless := v.GetProfile().GetPicture() == "" && !portrayed(v)
+	if req.GetCheckOnly() {
+		return app.HolderFillResponse_builder{
+			Nameless:    v.GetProfile().GetDisplayName() == "",
+			Pictureless: pictureless,
+		}.Build(), nil
+	}
+
 	p := &app.Profile{}
 	if v.HasProfile() {
 		p = proto.Clone(v.GetProfile()).(*app.Profile)
 	}
-	patch := app.HolderPatchRequest_builder{Ref: req.GetRef(), DateUpdated: v.GetDateUpdated()}
-	wrote := false
+	patch := app.HolderPatchRequest_builder{
+		Ref: v.Ref(), DateUpdated: v.GetDateUpdated(), ProfilePending: z.Ptr(false),
+	}
 	var edit *edited
 
 	if name := strings.TrimSpace(req.GetDisplayName()); name != "" && p.GetDisplayName() == "" &&
 		utf8.RuneCountInString(name) <= maxDisplayName {
 		p.SetDisplayName(name)
-		wrote = true
+		patch.Profile = p
 	}
 
-	pictureless := p.GetPicture() == "" && !portrayed(v)
 	if pictureless {
 		// Checked before anything is written, so a refusal writes no half: a
 		// name filled and a picture refused would be a call that did
@@ -181,32 +193,26 @@ func (s coreHolder) Fill(ctx context.Context, req *app.HolderFillRequest) (*app.
 			}
 			edit = e
 			patch.Portrait = e.image
-			pictureless = false
-			wrote = true
 		}
 		if where != "" {
 			p.SetPicture(where)
-			pictureless = false
-			wrote = true
+			patch.Profile = p
 		}
 	}
 
-	if wrote {
-		patch.Profile = p
-		if _, err := s.HolderServiceServer.Patch(ctx, patch.Build()); err != nil {
-			if edit != nil {
-				s.unwritten(ctx, v, ofPortrait, edit.claimed...)
-			}
-			return nil, err
-		}
-		// Written only for somebody with no picture, so nothing is let go
-		// today; asked all the same, as every write of a portrait is.
+	if _, err := s.HolderServiceServer.Patch(ctx, patch.Build()); err != nil {
 		if edit != nil {
-			s.letGo(ctx, v, ofPortrait, portraitOf(v), filesOf(edit.image)...)
+			s.unwritten(ctx, v, ofPortrait, edit.claimed...)
 		}
+		return nil, err
+	}
+	// Written only for somebody with no picture, so nothing is let go
+	// today; asked all the same, as every write of a portrait is.
+	if edit != nil {
+		s.letGo(ctx, v, ofPortrait, portraitOf(v), filesOf(edit.image)...)
 	}
 
-	return app.HolderFillResponse_builder{Pictureless: pictureless, Nameless: p.GetDisplayName() == ""}.Build(), nil
+	return app.HolderFillResponse_builder{Initialized: true}.Build(), nil
 }
 
 // Portray keeps an image as somebody's picture, rendered, renders a new crop

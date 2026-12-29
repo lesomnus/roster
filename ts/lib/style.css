@@ -791,6 +791,7 @@ dialog.sign-in-method-dialog {
 .tenant-policy-limit { display: block; padding: 8px 12px; color: var(--ui-muted); font: 12px/16px var(--ui-font-sans); white-space: normal; }
 .tenant-policy-cards { grid-auto-rows: 1fr; }
 .tenant-policy-cards > .tenant-policy-card { min-block-size: 148px; padding: 0; }
+.tenant-policy-cards:not([data-stacked]) > .tenant-policy-card:nth-child(3n+2):last-child { grid-column: span 2; }
 .tenant-policy-card:has(button:enabled):hover { background: var(--ui-shade-40); }
 .tenant-policy-switch {
  display: grid;

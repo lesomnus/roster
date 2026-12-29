@@ -705,19 +705,7 @@ type TenantConfig_builder struct {
 	// an invitation (`HolderService.Invite`) writes the line itself, this origin
 	// and the account app's route: `<front_door>/invited?at=<tenant id>&token=<token>`.
 	FrontDoor string
-	// How a sign-in fills what this tenant's people's profiles lack, and from
-	// where.
-	//
-	// # Why it is the tenant's
-	//
-	// Because tenants differ on both halves. One wants nothing copied out of its
-	// directory; one keeps its people's pictures in Entra, where Teams puts
-	// them; one keeps them in Slack, whatever its directory has. A setting of
-	// the front door would be one answer for every tenant it fronts.
-	//
-	// It is a fact roster acts on, which is what this message is for: the front
-	// doors read it at every sign-in through a provider, and `HolderService.Fill`
-	// is what they write with.
+	// Display sources and the types of personal definitions allowed here.
 	Profile *TenantProfile
 	// Whether this tenant's people may delete their own account
 	// (`MeService.Leave`): their holder erased as `HolderService.Erase` erases
@@ -938,16 +926,9 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	return m0
 }
 
-// TenantProfile selects display data for the tenant. The older fill
-// settings control copying at sign-in independently of provider selection.
-//
-// Blanks only, once, by `HolderService.Fill`'s rule: what a person or an
-// administrator wrote stays, and emptying a field is how somebody asks for the
-// source's again at their next sign-in. Nothing watches a source afterwards.
+// TenantProfile controls display choices independently of sign-in.
 type TenantProfile struct {
 	state                      protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Fill            bool                   `protobuf:"varint,1,opt,name=fill"`
-	xxx_hidden_SlackSecretRef  string                 `protobuf:"bytes,2,opt,name=slack_secret_ref,json=slackSecretRef"`
 	xxx_hidden_DefaultProvider string                 `protobuf:"bytes,3,opt,name=default_provider,json=defaultProvider"`
 	xxx_hidden_PersonalTypes   []string               `protobuf:"bytes,4,rep,name=personal_types,json=personalTypes"`
 	xxx_hidden_Enforced        *[]*ProfileRule        `protobuf:"bytes,5,rep,name=enforced"`
@@ -980,20 +961,6 @@ func (x *TenantProfile) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *TenantProfile) GetFill() bool {
-	if x != nil {
-		return x.xxx_hidden_Fill
-	}
-	return false
-}
-
-func (x *TenantProfile) GetSlackSecretRef() string {
-	if x != nil {
-		return x.xxx_hidden_SlackSecretRef
-	}
-	return ""
-}
-
 func (x *TenantProfile) GetDefaultProvider() string {
 	if x != nil {
 		return x.xxx_hidden_DefaultProvider
@@ -1017,14 +984,6 @@ func (x *TenantProfile) GetEnforced() []*ProfileRule {
 	return nil
 }
 
-func (x *TenantProfile) SetFill(v bool) {
-	x.xxx_hidden_Fill = v
-}
-
-func (x *TenantProfile) SetSlackSecretRef(v string) {
-	x.xxx_hidden_SlackSecretRef = v
-}
-
 func (x *TenantProfile) SetDefaultProvider(v string) {
 	x.xxx_hidden_DefaultProvider = v
 }
@@ -1040,26 +999,6 @@ func (x *TenantProfile) SetEnforced(v []*ProfileRule) {
 type TenantProfile_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// Whether a sign-in through a provider fills the blanks at all. Unset is no:
-	// copying what a directory holds about people into another store is a
-	// decision, and a tenant that has never said has not taken it.
-	Fill bool
-	// A Slack workspace to fill from instead of the directory the person signed
-	// in through: where the deployment keeps a bot token holding `users:read`
-	// and `users:read.email`, in `Connection.secret_ref`'s words -- `env:NAME`.
-	// Empty is the directory: its token's claims, and its userinfo.
-	//
-	// # Written by the deployment and by nobody else
-	//
-	// A reference names one of the **deployment's** secrets, and the front door
-	// sends what it names to Slack as a bearer token. A tenant's administrator
-	// who could write it could point it at any secret the front door holds --
-	// another tenant's, the front door's own key. So `server/core` refuses a
-	// new one from anybody narrower than the deployment: the file a deployment
-	// declares its tenants in, the CLI on its database, and an operator at the
-	// admin port. A tenant's administrator may keep it or take it away, which
-	// hands nothing to anybody.
-	SlackSecretRef string
 	// Omitted or "roster" keeps the stored profile. Otherwise a stable
 	// identifier of a shared ProfileProvider in this tenant.
 	DefaultProvider string
@@ -1073,8 +1012,6 @@ func (b0 TenantProfile_builder) Build() *TenantProfile {
 	m0 := &TenantProfile{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_Fill = b.Fill
-	x.xxx_hidden_SlackSecretRef = b.SlackSecretRef
 	x.xxx_hidden_DefaultProvider = b.DefaultProvider
 	x.xxx_hidden_PersonalTypes = b.PersonalTypes
 	x.xxx_hidden_Enforced = &b.Enforced
@@ -1198,13 +1135,11 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"routedOnly\x12#\n" +
 	"\rsecond_factor\x18\a \x01(\bR\fsecondFactor\x12%\n" +
 	"\x0erecovery_codes\x18\b \x01(\bR\rrecoveryCodes\x12#\n" +
-	"\rrecovery_link\x18\t \x03(\tR\frecoveryLink\"\xd0\x01\n" +
-	"\rTenantProfile\x12\x12\n" +
-	"\x04fill\x18\x01 \x01(\bR\x04fill\x12(\n" +
-	"\x10slack_secret_ref\x18\x02 \x01(\tR\x0eslackSecretRef\x12)\n" +
+	"\rrecovery_link\x18\t \x03(\tR\frecoveryLink\"\xb6\x01\n" +
+	"\rTenantProfile\x12)\n" +
 	"\x10default_provider\x18\x03 \x01(\tR\x0fdefaultProvider\x12%\n" +
 	"\x0epersonal_types\x18\x04 \x03(\tR\rpersonalTypes\x12/\n" +
-	"\benforced\x18\x05 \x03(\v2\x13.roster.ProfileRuleR\benforced\"A\n" +
+	"\benforced\x18\x05 \x03(\v2\x13.roster.ProfileRuleR\benforcedJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\x04fillR\x10slack_secret_ref\"A\n" +
 	"\vProfileRule\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x1c\n" +
 	"\tproviders\x18\x02 \x03(\tR\tproviders*\x96\x01\n" +

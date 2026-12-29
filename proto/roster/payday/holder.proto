@@ -247,6 +247,15 @@ message Holder {
       personal: true
     }
   ];
+  // The first external sign-in may initialize blank local profile fields.
+  // Only creation sets this flag. Older holders keep the database default.
+  bool profile_pending = 29 [
+    (orm.field) = {default: "false"},
+    (payday.field) = {
+      stamped: true
+      personal: true
+    }
+  ];
   // Whatever the app that put it here keeps about this holder, and roster does
   // not read it.
   //

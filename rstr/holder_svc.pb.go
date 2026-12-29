@@ -131,6 +131,7 @@ type HolderAddRequest struct {
 	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	xxx_hidden_Profile           *Profile               `protobuf:"bytes,9,opt,name=profile"`
 	xxx_hidden_ProfileProvider   *string                `protobuf:"bytes,28,opt,name=profile_provider,json=profileProvider"`
+	xxx_hidden_ProfilePending    bool                   `protobuf:"varint,29,opt,name=profile_pending,json=profilePending"`
 	xxx_hidden_Data              *anypb.Any             `protobuf:"bytes,10,opt,name=data"`
 	xxx_hidden_DateInvalidated   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_invalidated,json=dateInvalidated"`
 	xxx_hidden_DateDisabled      *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_disabled,json=dateDisabled"`
@@ -239,6 +240,13 @@ func (x *HolderAddRequest) GetProfileProvider() string {
 	return ""
 }
 
+func (x *HolderAddRequest) GetProfilePending() bool {
+	if x != nil {
+		return x.xxx_hidden_ProfilePending
+	}
+	return false
+}
+
 func (x *HolderAddRequest) GetData() *anypb.Any {
 	if x != nil {
 		return x.xxx_hidden_Data
@@ -330,7 +338,7 @@ func (x *HolderAddRequest) SetId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 21)
 }
 
 func (x *HolderAddRequest) SetTenant(v *TenantRef) {
@@ -363,7 +371,12 @@ func (x *HolderAddRequest) SetProfile(v *Profile) {
 
 func (x *HolderAddRequest) SetProfileProvider(v string) {
 	x.xxx_hidden_ProfileProvider = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 21)
+}
+
+func (x *HolderAddRequest) SetProfilePending(v bool) {
+	x.xxx_hidden_ProfilePending = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 21)
 }
 
 func (x *HolderAddRequest) SetData(v *anypb.Any) {
@@ -392,17 +405,17 @@ func (x *HolderAddRequest) SetDirectoryStanding(v DirectoryStanding) {
 
 func (x *HolderAddRequest) SetDirectorySubject(v string) {
 	x.xxx_hidden_DirectorySubject = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 21)
 }
 
 func (x *HolderAddRequest) SetDirectoryAddress(v string) {
 	x.xxx_hidden_DirectoryAddress = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 21)
 }
 
 func (x *HolderAddRequest) SetDirectoryName(v string) {
 	x.xxx_hidden_DirectoryName = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 21)
 }
 
 func (x *HolderAddRequest) SetPortrait(v *pdpb.EditableImage) {
@@ -448,6 +461,13 @@ func (x *HolderAddRequest) HasProfileProvider() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
+func (x *HolderAddRequest) HasProfilePending() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
 func (x *HolderAddRequest) HasData() bool {
 	if x == nil {
 		return false
@@ -487,21 +507,21 @@ func (x *HolderAddRequest) HasDirectorySubject() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
 }
 
 func (x *HolderAddRequest) HasDirectoryAddress() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 17)
 }
 
 func (x *HolderAddRequest) HasDirectoryName() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 17)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 18)
 }
 
 func (x *HolderAddRequest) HasPortrait() bool {
@@ -540,6 +560,11 @@ func (x *HolderAddRequest) ClearProfileProvider() {
 	x.xxx_hidden_ProfileProvider = nil
 }
 
+func (x *HolderAddRequest) ClearProfilePending() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_ProfilePending = false
+}
+
 func (x *HolderAddRequest) ClearData() {
 	x.xxx_hidden_Data = nil
 }
@@ -561,17 +586,17 @@ func (x *HolderAddRequest) ClearDateExpired() {
 }
 
 func (x *HolderAddRequest) ClearDirectorySubject() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
 	x.xxx_hidden_DirectorySubject = nil
 }
 
 func (x *HolderAddRequest) ClearDirectoryAddress() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 17)
 	x.xxx_hidden_DirectoryAddress = nil
 }
 
 func (x *HolderAddRequest) ClearDirectoryName() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 17)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 18)
 	x.xxx_hidden_DirectoryName = nil
 }
 
@@ -595,6 +620,7 @@ type HolderAddRequest_builder struct {
 	DateCreated       *timestamppb.Timestamp
 	Profile           *Profile
 	ProfileProvider   *string
+	ProfilePending    *bool
 	Data              *anypb.Any
 	DateInvalidated   *timestamppb.Timestamp
 	DateDisabled      *timestamppb.Timestamp
@@ -613,7 +639,7 @@ func (b0 HolderAddRequest_builder) Build() *HolderAddRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 21)
 		x.xxx_hidden_Id = b.Id
 	}
 	x.xxx_hidden_Tenant = b.Tenant
@@ -624,8 +650,12 @@ func (b0 HolderAddRequest_builder) Build() *HolderAddRequest {
 	x.xxx_hidden_DateCreated = b.DateCreated
 	x.xxx_hidden_Profile = b.Profile
 	if b.ProfileProvider != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 21)
 		x.xxx_hidden_ProfileProvider = b.ProfileProvider
+	}
+	if b.ProfilePending != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 21)
+		x.xxx_hidden_ProfilePending = *b.ProfilePending
 	}
 	x.xxx_hidden_Data = b.Data
 	x.xxx_hidden_DateInvalidated = b.DateInvalidated
@@ -634,15 +664,15 @@ func (b0 HolderAddRequest_builder) Build() *HolderAddRequest {
 	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DirectoryStanding = b.DirectoryStanding
 	if b.DirectorySubject != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 21)
 		x.xxx_hidden_DirectorySubject = b.DirectorySubject
 	}
 	if b.DirectoryAddress != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 21)
 		x.xxx_hidden_DirectoryAddress = b.DirectoryAddress
 	}
 	if b.DirectoryName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 21)
 		x.xxx_hidden_DirectoryName = b.DirectoryName
 	}
 	x.xxx_hidden_Portrait = b.Portrait
@@ -1470,6 +1500,7 @@ type HolderSelect struct {
 	xxx_hidden_DateCreated       bool                   `protobuf:"varint,15,opt,name=date_created,json=dateCreated"`
 	xxx_hidden_Profile           bool                   `protobuf:"varint,9,opt,name=profile"`
 	xxx_hidden_ProfileProvider   bool                   `protobuf:"varint,28,opt,name=profile_provider,json=profileProvider"`
+	xxx_hidden_ProfilePending    bool                   `protobuf:"varint,29,opt,name=profile_pending,json=profilePending"`
 	xxx_hidden_Data              bool                   `protobuf:"varint,10,opt,name=data"`
 	xxx_hidden_DateInvalidated   bool                   `protobuf:"varint,11,opt,name=date_invalidated,json=dateInvalidated"`
 	xxx_hidden_DateDisabled      bool                   `protobuf:"varint,12,opt,name=date_disabled,json=dateDisabled"`
@@ -1589,6 +1620,13 @@ func (x *HolderSelect) GetProfileProvider() bool {
 	return false
 }
 
+func (x *HolderSelect) GetProfilePending() bool {
+	if x != nil {
+		return x.xxx_hidden_ProfilePending
+	}
+	return false
+}
+
 func (x *HolderSelect) GetData() bool {
 	if x != nil {
 		return x.xxx_hidden_Data
@@ -1668,7 +1706,7 @@ func (x *HolderSelect) GetBanner() bool {
 
 func (x *HolderSelect) SetAll(v bool) {
 	x.xxx_hidden_All = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 23)
 }
 
 func (x *HolderSelect) SetTenant(v *TenantSelect) {
@@ -1677,102 +1715,107 @@ func (x *HolderSelect) SetTenant(v *TenantSelect) {
 
 func (x *HolderSelect) SetAlias(v bool) {
 	x.xxx_hidden_Alias = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 23)
 }
 
 func (x *HolderSelect) SetName(v bool) {
 	x.xxx_hidden_Name = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 23)
 }
 
 func (x *HolderSelect) SetDesc(v bool) {
 	x.xxx_hidden_Desc = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 23)
 }
 
 func (x *HolderSelect) SetLabels(v bool) {
 	x.xxx_hidden_Labels = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 23)
 }
 
 func (x *HolderSelect) SetDateUpdated(v bool) {
 	x.xxx_hidden_DateUpdated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 23)
 }
 
 func (x *HolderSelect) SetDateErased(v bool) {
 	x.xxx_hidden_DateErased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 23)
 }
 
 func (x *HolderSelect) SetDateCreated(v bool) {
 	x.xxx_hidden_DateCreated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 23)
 }
 
 func (x *HolderSelect) SetProfile(v bool) {
 	x.xxx_hidden_Profile = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 23)
 }
 
 func (x *HolderSelect) SetProfileProvider(v bool) {
 	x.xxx_hidden_ProfileProvider = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 23)
+}
+
+func (x *HolderSelect) SetProfilePending(v bool) {
+	x.xxx_hidden_ProfilePending = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 23)
 }
 
 func (x *HolderSelect) SetData(v bool) {
 	x.xxx_hidden_Data = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 23)
 }
 
 func (x *HolderSelect) SetDateInvalidated(v bool) {
 	x.xxx_hidden_DateInvalidated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 23)
 }
 
 func (x *HolderSelect) SetDateDisabled(v bool) {
 	x.xxx_hidden_DateDisabled = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 23)
 }
 
 func (x *HolderSelect) SetDateStarted(v bool) {
 	x.xxx_hidden_DateStarted = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 23)
 }
 
 func (x *HolderSelect) SetDateExpired(v bool) {
 	x.xxx_hidden_DateExpired = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 23)
 }
 
 func (x *HolderSelect) SetDirectoryStanding(v bool) {
 	x.xxx_hidden_DirectoryStanding = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 23)
 }
 
 func (x *HolderSelect) SetDirectorySubject(v bool) {
 	x.xxx_hidden_DirectorySubject = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 23)
 }
 
 func (x *HolderSelect) SetDirectoryAddress(v bool) {
 	x.xxx_hidden_DirectoryAddress = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 23)
 }
 
 func (x *HolderSelect) SetDirectoryName(v bool) {
 	x.xxx_hidden_DirectoryName = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 20, 23)
 }
 
 func (x *HolderSelect) SetPortrait(v bool) {
 	x.xxx_hidden_Portrait = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 20, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 23)
 }
 
 func (x *HolderSelect) SetBanner(v bool) {
 	x.xxx_hidden_Banner = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 22)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 23)
 }
 
 func (x *HolderSelect) HasAll() bool {
@@ -1852,81 +1895,88 @@ func (x *HolderSelect) HasProfileProvider() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
 }
 
-func (x *HolderSelect) HasData() bool {
+func (x *HolderSelect) HasProfilePending() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
 }
 
-func (x *HolderSelect) HasDateInvalidated() bool {
+func (x *HolderSelect) HasData() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
 }
 
-func (x *HolderSelect) HasDateDisabled() bool {
+func (x *HolderSelect) HasDateInvalidated() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
 }
 
-func (x *HolderSelect) HasDateStarted() bool {
+func (x *HolderSelect) HasDateDisabled() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
 }
 
-func (x *HolderSelect) HasDateExpired() bool {
+func (x *HolderSelect) HasDateStarted() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
 }
 
-func (x *HolderSelect) HasDirectoryStanding() bool {
+func (x *HolderSelect) HasDateExpired() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
 }
 
-func (x *HolderSelect) HasDirectorySubject() bool {
+func (x *HolderSelect) HasDirectoryStanding() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 17)
 }
 
-func (x *HolderSelect) HasDirectoryAddress() bool {
+func (x *HolderSelect) HasDirectorySubject() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 18)
 }
 
-func (x *HolderSelect) HasDirectoryName() bool {
+func (x *HolderSelect) HasDirectoryAddress() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 19)
 }
 
-func (x *HolderSelect) HasPortrait() bool {
+func (x *HolderSelect) HasDirectoryName() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 20)
 }
 
-func (x *HolderSelect) HasBanner() bool {
+func (x *HolderSelect) HasPortrait() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 21)
+}
+
+func (x *HolderSelect) HasBanner() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 22)
 }
 
 func (x *HolderSelect) ClearAll() {
@@ -1983,58 +2033,63 @@ func (x *HolderSelect) ClearProfileProvider() {
 	x.xxx_hidden_ProfileProvider = false
 }
 
-func (x *HolderSelect) ClearData() {
+func (x *HolderSelect) ClearProfilePending() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	x.xxx_hidden_ProfilePending = false
+}
+
+func (x *HolderSelect) ClearData() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
 	x.xxx_hidden_Data = false
 }
 
 func (x *HolderSelect) ClearDateInvalidated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
 	x.xxx_hidden_DateInvalidated = false
 }
 
 func (x *HolderSelect) ClearDateDisabled() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
 	x.xxx_hidden_DateDisabled = false
 }
 
 func (x *HolderSelect) ClearDateStarted() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
 	x.xxx_hidden_DateStarted = false
 }
 
 func (x *HolderSelect) ClearDateExpired() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
 	x.xxx_hidden_DateExpired = false
 }
 
 func (x *HolderSelect) ClearDirectoryStanding() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 17)
 	x.xxx_hidden_DirectoryStanding = false
 }
 
 func (x *HolderSelect) ClearDirectorySubject() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 17)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 18)
 	x.xxx_hidden_DirectorySubject = false
 }
 
 func (x *HolderSelect) ClearDirectoryAddress() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 18)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 19)
 	x.xxx_hidden_DirectoryAddress = false
 }
 
 func (x *HolderSelect) ClearDirectoryName() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 19)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 20)
 	x.xxx_hidden_DirectoryName = false
 }
 
 func (x *HolderSelect) ClearPortrait() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 20)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 21)
 	x.xxx_hidden_Portrait = false
 }
 
 func (x *HolderSelect) ClearBanner() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 21)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 22)
 	x.xxx_hidden_Banner = false
 }
 
@@ -2052,6 +2107,7 @@ type HolderSelect_builder struct {
 	DateCreated       *bool
 	Profile           *bool
 	ProfileProvider   *bool
+	ProfilePending    *bool
 	Data              *bool
 	DateInvalidated   *bool
 	DateDisabled      *bool
@@ -2070,88 +2126,92 @@ func (b0 HolderSelect_builder) Build() *HolderSelect {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.All != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 23)
 		x.xxx_hidden_All = *b.All
 	}
 	x.xxx_hidden_Tenant = b.Tenant
 	if b.Alias != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 23)
 		x.xxx_hidden_Alias = *b.Alias
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 23)
 		x.xxx_hidden_Name = *b.Name
 	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 23)
 		x.xxx_hidden_Desc = *b.Desc
 	}
 	if b.Labels != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 23)
 		x.xxx_hidden_Labels = *b.Labels
 	}
 	if b.DateUpdated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 23)
 		x.xxx_hidden_DateUpdated = *b.DateUpdated
 	}
 	if b.DateErased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 23)
 		x.xxx_hidden_DateErased = *b.DateErased
 	}
 	if b.DateCreated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 23)
 		x.xxx_hidden_DateCreated = *b.DateCreated
 	}
 	if b.Profile != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 23)
 		x.xxx_hidden_Profile = *b.Profile
 	}
 	if b.ProfileProvider != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 23)
 		x.xxx_hidden_ProfileProvider = *b.ProfileProvider
 	}
+	if b.ProfilePending != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 23)
+		x.xxx_hidden_ProfilePending = *b.ProfilePending
+	}
 	if b.Data != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 23)
 		x.xxx_hidden_Data = *b.Data
 	}
 	if b.DateInvalidated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 23)
 		x.xxx_hidden_DateInvalidated = *b.DateInvalidated
 	}
 	if b.DateDisabled != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 23)
 		x.xxx_hidden_DateDisabled = *b.DateDisabled
 	}
 	if b.DateStarted != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 23)
 		x.xxx_hidden_DateStarted = *b.DateStarted
 	}
 	if b.DateExpired != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 23)
 		x.xxx_hidden_DateExpired = *b.DateExpired
 	}
 	if b.DirectoryStanding != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 23)
 		x.xxx_hidden_DirectoryStanding = *b.DirectoryStanding
 	}
 	if b.DirectorySubject != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 23)
 		x.xxx_hidden_DirectorySubject = *b.DirectorySubject
 	}
 	if b.DirectoryAddress != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 23)
 		x.xxx_hidden_DirectoryAddress = *b.DirectoryAddress
 	}
 	if b.DirectoryName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 20, 23)
 		x.xxx_hidden_DirectoryName = *b.DirectoryName
 	}
 	if b.Portrait != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 20, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 23)
 		x.xxx_hidden_Portrait = *b.Portrait
 	}
 	if b.Banner != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 22)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 23)
 		x.xxx_hidden_Banner = *b.Banner
 	}
 	return m0
@@ -2169,6 +2229,7 @@ type HolderPatchRequest struct {
 	xxx_hidden_Profile              *Profile               `protobuf:"bytes,18,opt,name=profile"`
 	xxx_hidden_ProfileNull          bool                   `protobuf:"varint,19,opt,name=profile_null,json=profileNull"`
 	xxx_hidden_ProfileProvider      *string                `protobuf:"bytes,56,opt,name=profile_provider,json=profileProvider"`
+	xxx_hidden_ProfilePending       bool                   `protobuf:"varint,58,opt,name=profile_pending,json=profilePending"`
 	xxx_hidden_Data                 *anypb.Any             `protobuf:"bytes,20,opt,name=data"`
 	xxx_hidden_DataNull             bool                   `protobuf:"varint,21,opt,name=data_null,json=dataNull"`
 	xxx_hidden_DateInvalidated      *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=date_invalidated,json=dateInvalidated"`
@@ -2303,6 +2364,13 @@ func (x *HolderPatchRequest) GetProfileProvider() string {
 	return ""
 }
 
+func (x *HolderPatchRequest) GetProfilePending() bool {
+	if x != nil {
+		return x.xxx_hidden_ProfilePending
+	}
+	return false
+}
+
 func (x *HolderPatchRequest) GetData() *anypb.Any {
 	if x != nil {
 		return x.xxx_hidden_Data
@@ -2375,7 +2443,7 @@ func (x *HolderPatchRequest) GetDateExpiredNull() bool {
 
 func (x *HolderPatchRequest) GetDirectoryStanding() DirectoryStanding {
 	if x != nil {
-		if protoimpl.X.Present(&(x.XXX_presence[0]), 20) {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 21) {
 			return x.xxx_hidden_DirectoryStanding
 		}
 	}
@@ -2467,17 +2535,17 @@ func (x *HolderPatchRequest) SetRef(v *HolderRef) {
 
 func (x *HolderPatchRequest) SetAlias(v string) {
 	x.xxx_hidden_Alias = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 32)
 }
 
 func (x *HolderPatchRequest) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 32)
 }
 
 func (x *HolderPatchRequest) SetDesc(v string) {
 	x.xxx_hidden_Desc = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 32)
 }
 
 func (x *HolderPatchRequest) SetLabels(v map[string]string) {
@@ -2490,7 +2558,7 @@ func (x *HolderPatchRequest) SetDateUpdated(v *timestamppb.Timestamp) {
 
 func (x *HolderPatchRequest) SetDateUpdatedForce(v bool) {
 	x.xxx_hidden_DateUpdatedForce = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 32)
 }
 
 func (x *HolderPatchRequest) SetProfile(v *Profile) {
@@ -2499,12 +2567,17 @@ func (x *HolderPatchRequest) SetProfile(v *Profile) {
 
 func (x *HolderPatchRequest) SetProfileNull(v bool) {
 	x.xxx_hidden_ProfileNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 32)
 }
 
 func (x *HolderPatchRequest) SetProfileProvider(v string) {
 	x.xxx_hidden_ProfileProvider = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 32)
+}
+
+func (x *HolderPatchRequest) SetProfilePending(v bool) {
+	x.xxx_hidden_ProfilePending = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 32)
 }
 
 func (x *HolderPatchRequest) SetData(v *anypb.Any) {
@@ -2513,7 +2586,7 @@ func (x *HolderPatchRequest) SetData(v *anypb.Any) {
 
 func (x *HolderPatchRequest) SetDataNull(v bool) {
 	x.xxx_hidden_DataNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 32)
 }
 
 func (x *HolderPatchRequest) SetDateInvalidated(v *timestamppb.Timestamp) {
@@ -2522,7 +2595,7 @@ func (x *HolderPatchRequest) SetDateInvalidated(v *timestamppb.Timestamp) {
 
 func (x *HolderPatchRequest) SetDateInvalidatedNull(v bool) {
 	x.xxx_hidden_DateInvalidatedNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 32)
 }
 
 func (x *HolderPatchRequest) SetDateDisabled(v *timestamppb.Timestamp) {
@@ -2531,7 +2604,7 @@ func (x *HolderPatchRequest) SetDateDisabled(v *timestamppb.Timestamp) {
 
 func (x *HolderPatchRequest) SetDateDisabledNull(v bool) {
 	x.xxx_hidden_DateDisabledNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 32)
 }
 
 func (x *HolderPatchRequest) SetDateStarted(v *timestamppb.Timestamp) {
@@ -2540,7 +2613,7 @@ func (x *HolderPatchRequest) SetDateStarted(v *timestamppb.Timestamp) {
 
 func (x *HolderPatchRequest) SetDateStartedNull(v bool) {
 	x.xxx_hidden_DateStartedNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 32)
 }
 
 func (x *HolderPatchRequest) SetDateExpired(v *timestamppb.Timestamp) {
@@ -2549,42 +2622,42 @@ func (x *HolderPatchRequest) SetDateExpired(v *timestamppb.Timestamp) {
 
 func (x *HolderPatchRequest) SetDateExpiredNull(v bool) {
 	x.xxx_hidden_DateExpiredNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 20, 32)
 }
 
 func (x *HolderPatchRequest) SetDirectoryStanding(v DirectoryStanding) {
 	x.xxx_hidden_DirectoryStanding = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 20, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 32)
 }
 
 func (x *HolderPatchRequest) SetDirectorySubject(v string) {
 	x.xxx_hidden_DirectorySubject = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 32)
 }
 
 func (x *HolderPatchRequest) SetDirectorySubjectNull(v bool) {
 	x.xxx_hidden_DirectorySubjectNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 23, 32)
 }
 
 func (x *HolderPatchRequest) SetDirectoryAddress(v string) {
 	x.xxx_hidden_DirectoryAddress = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 23, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 24, 32)
 }
 
 func (x *HolderPatchRequest) SetDirectoryAddressNull(v bool) {
 	x.xxx_hidden_DirectoryAddressNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 24, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 25, 32)
 }
 
 func (x *HolderPatchRequest) SetDirectoryName(v string) {
 	x.xxx_hidden_DirectoryName = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 25, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 26, 32)
 }
 
 func (x *HolderPatchRequest) SetDirectoryNameNull(v bool) {
 	x.xxx_hidden_DirectoryNameNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 26, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 27, 32)
 }
 
 func (x *HolderPatchRequest) SetPortrait(v *pdpb.EditableImage) {
@@ -2593,7 +2666,7 @@ func (x *HolderPatchRequest) SetPortrait(v *pdpb.EditableImage) {
 
 func (x *HolderPatchRequest) SetPortraitNull(v bool) {
 	x.xxx_hidden_PortraitNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 28, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 29, 32)
 }
 
 func (x *HolderPatchRequest) SetBanner(v *pdpb.EditableImage) {
@@ -2602,7 +2675,7 @@ func (x *HolderPatchRequest) SetBanner(v *pdpb.EditableImage) {
 
 func (x *HolderPatchRequest) SetBannerNull(v bool) {
 	x.xxx_hidden_BannerNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 30, 31)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 31, 32)
 }
 
 func (x *HolderPatchRequest) HasRef() bool {
@@ -2668,6 +2741,13 @@ func (x *HolderPatchRequest) HasProfileProvider() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
+func (x *HolderPatchRequest) HasProfilePending() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
 func (x *HolderPatchRequest) HasData() bool {
 	if x == nil {
 		return false
@@ -2679,7 +2759,7 @@ func (x *HolderPatchRequest) HasDataNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
 }
 
 func (x *HolderPatchRequest) HasDateInvalidated() bool {
@@ -2693,7 +2773,7 @@ func (x *HolderPatchRequest) HasDateInvalidatedNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
 }
 
 func (x *HolderPatchRequest) HasDateDisabled() bool {
@@ -2707,7 +2787,7 @@ func (x *HolderPatchRequest) HasDateDisabledNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
 }
 
 func (x *HolderPatchRequest) HasDateStarted() bool {
@@ -2721,7 +2801,7 @@ func (x *HolderPatchRequest) HasDateStartedNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 17)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 18)
 }
 
 func (x *HolderPatchRequest) HasDateExpired() bool {
@@ -2735,56 +2815,56 @@ func (x *HolderPatchRequest) HasDateExpiredNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 19)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 20)
 }
 
 func (x *HolderPatchRequest) HasDirectoryStanding() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 20)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 21)
 }
 
 func (x *HolderPatchRequest) HasDirectorySubject() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 21)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 22)
 }
 
 func (x *HolderPatchRequest) HasDirectorySubjectNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 22)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 23)
 }
 
 func (x *HolderPatchRequest) HasDirectoryAddress() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 23)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 24)
 }
 
 func (x *HolderPatchRequest) HasDirectoryAddressNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 24)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 25)
 }
 
 func (x *HolderPatchRequest) HasDirectoryName() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 25)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 26)
 }
 
 func (x *HolderPatchRequest) HasDirectoryNameNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 26)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 27)
 }
 
 func (x *HolderPatchRequest) HasPortrait() bool {
@@ -2798,7 +2878,7 @@ func (x *HolderPatchRequest) HasPortraitNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 28)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 29)
 }
 
 func (x *HolderPatchRequest) HasBanner() bool {
@@ -2812,7 +2892,7 @@ func (x *HolderPatchRequest) HasBannerNull() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 30)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 31)
 }
 
 func (x *HolderPatchRequest) ClearRef() {
@@ -2857,12 +2937,17 @@ func (x *HolderPatchRequest) ClearProfileProvider() {
 	x.xxx_hidden_ProfileProvider = nil
 }
 
+func (x *HolderPatchRequest) ClearProfilePending() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	x.xxx_hidden_ProfilePending = false
+}
+
 func (x *HolderPatchRequest) ClearData() {
 	x.xxx_hidden_Data = nil
 }
 
 func (x *HolderPatchRequest) ClearDataNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
 	x.xxx_hidden_DataNull = false
 }
 
@@ -2871,7 +2956,7 @@ func (x *HolderPatchRequest) ClearDateInvalidated() {
 }
 
 func (x *HolderPatchRequest) ClearDateInvalidatedNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
 	x.xxx_hidden_DateInvalidatedNull = false
 }
 
@@ -2880,7 +2965,7 @@ func (x *HolderPatchRequest) ClearDateDisabled() {
 }
 
 func (x *HolderPatchRequest) ClearDateDisabledNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
 	x.xxx_hidden_DateDisabledNull = false
 }
 
@@ -2889,7 +2974,7 @@ func (x *HolderPatchRequest) ClearDateStarted() {
 }
 
 func (x *HolderPatchRequest) ClearDateStartedNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 17)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 18)
 	x.xxx_hidden_DateStartedNull = false
 }
 
@@ -2898,42 +2983,42 @@ func (x *HolderPatchRequest) ClearDateExpired() {
 }
 
 func (x *HolderPatchRequest) ClearDateExpiredNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 19)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 20)
 	x.xxx_hidden_DateExpiredNull = false
 }
 
 func (x *HolderPatchRequest) ClearDirectoryStanding() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 20)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 21)
 	x.xxx_hidden_DirectoryStanding = DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED
 }
 
 func (x *HolderPatchRequest) ClearDirectorySubject() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 21)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 22)
 	x.xxx_hidden_DirectorySubject = nil
 }
 
 func (x *HolderPatchRequest) ClearDirectorySubjectNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 22)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 23)
 	x.xxx_hidden_DirectorySubjectNull = false
 }
 
 func (x *HolderPatchRequest) ClearDirectoryAddress() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 23)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 24)
 	x.xxx_hidden_DirectoryAddress = nil
 }
 
 func (x *HolderPatchRequest) ClearDirectoryAddressNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 24)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 25)
 	x.xxx_hidden_DirectoryAddressNull = false
 }
 
 func (x *HolderPatchRequest) ClearDirectoryName() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 25)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 26)
 	x.xxx_hidden_DirectoryName = nil
 }
 
 func (x *HolderPatchRequest) ClearDirectoryNameNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 26)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 27)
 	x.xxx_hidden_DirectoryNameNull = false
 }
 
@@ -2942,7 +3027,7 @@ func (x *HolderPatchRequest) ClearPortrait() {
 }
 
 func (x *HolderPatchRequest) ClearPortraitNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 28)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 29)
 	x.xxx_hidden_PortraitNull = false
 }
 
@@ -2951,7 +3036,7 @@ func (x *HolderPatchRequest) ClearBanner() {
 }
 
 func (x *HolderPatchRequest) ClearBannerNull() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 30)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 31)
 	x.xxx_hidden_BannerNull = false
 }
 
@@ -2984,6 +3069,7 @@ type HolderPatchRequest_builder struct {
 	// outright: setting both this and profile clears.
 	ProfileNull     *bool
 	ProfileProvider *string
+	ProfilePending  *bool
 	Data            *anypb.Any
 	// Clear data instead of writing it.
 	// It takes a field of its own because an unset value already means
@@ -3053,93 +3139,97 @@ func (b0 HolderPatchRequest_builder) Build() *HolderPatchRequest {
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
 	if b.Alias != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 32)
 		x.xxx_hidden_Alias = b.Alias
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 32)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 32)
 		x.xxx_hidden_Desc = b.Desc
 	}
 	x.xxx_hidden_Labels = b.Labels
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	if b.DateUpdatedForce != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 32)
 		x.xxx_hidden_DateUpdatedForce = *b.DateUpdatedForce
 	}
 	x.xxx_hidden_Profile = b.Profile
 	if b.ProfileNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 32)
 		x.xxx_hidden_ProfileNull = *b.ProfileNull
 	}
 	if b.ProfileProvider != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 32)
 		x.xxx_hidden_ProfileProvider = b.ProfileProvider
+	}
+	if b.ProfilePending != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 32)
+		x.xxx_hidden_ProfilePending = *b.ProfilePending
 	}
 	x.xxx_hidden_Data = b.Data
 	if b.DataNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 32)
 		x.xxx_hidden_DataNull = *b.DataNull
 	}
 	x.xxx_hidden_DateInvalidated = b.DateInvalidated
 	if b.DateInvalidatedNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 32)
 		x.xxx_hidden_DateInvalidatedNull = *b.DateInvalidatedNull
 	}
 	x.xxx_hidden_DateDisabled = b.DateDisabled
 	if b.DateDisabledNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 32)
 		x.xxx_hidden_DateDisabledNull = *b.DateDisabledNull
 	}
 	x.xxx_hidden_DateStarted = b.DateStarted
 	if b.DateStartedNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 32)
 		x.xxx_hidden_DateStartedNull = *b.DateStartedNull
 	}
 	x.xxx_hidden_DateExpired = b.DateExpired
 	if b.DateExpiredNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 20, 32)
 		x.xxx_hidden_DateExpiredNull = *b.DateExpiredNull
 	}
 	if b.DirectoryStanding != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 20, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 32)
 		x.xxx_hidden_DirectoryStanding = *b.DirectoryStanding
 	}
 	if b.DirectorySubject != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 32)
 		x.xxx_hidden_DirectorySubject = b.DirectorySubject
 	}
 	if b.DirectorySubjectNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 23, 32)
 		x.xxx_hidden_DirectorySubjectNull = *b.DirectorySubjectNull
 	}
 	if b.DirectoryAddress != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 23, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 24, 32)
 		x.xxx_hidden_DirectoryAddress = b.DirectoryAddress
 	}
 	if b.DirectoryAddressNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 24, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 25, 32)
 		x.xxx_hidden_DirectoryAddressNull = *b.DirectoryAddressNull
 	}
 	if b.DirectoryName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 25, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 26, 32)
 		x.xxx_hidden_DirectoryName = b.DirectoryName
 	}
 	if b.DirectoryNameNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 26, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 27, 32)
 		x.xxx_hidden_DirectoryNameNull = *b.DirectoryNameNull
 	}
 	x.xxx_hidden_Portrait = b.Portrait
 	if b.PortraitNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 28, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 29, 32)
 		x.xxx_hidden_PortraitNull = *b.PortraitNull
 	}
 	x.xxx_hidden_Banner = b.Banner
 	if b.BannerNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 30, 31)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 31, 32)
 		x.xxx_hidden_BannerNull = *b.BannerNull
 	}
 	return m0
@@ -6122,6 +6212,7 @@ func (b0 HolderSearchResponse_builder) Build() *HolderSearchResponse {
 type HolderFillRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_CheckOnly   bool                   `protobuf:"varint,2,opt,name=check_only,json=checkOnly"`
 	xxx_hidden_DisplayName string                 `protobuf:"bytes,8,opt,name=display_name,json=displayName"`
 	xxx_hidden_Picture     string                 `protobuf:"bytes,9,opt,name=picture"`
 	xxx_hidden_Image       []byte                 `protobuf:"bytes,10,opt,name=image"`
@@ -6161,6 +6252,13 @@ func (x *HolderFillRequest) GetRef() *HolderRef {
 	return nil
 }
 
+func (x *HolderFillRequest) GetCheckOnly() bool {
+	if x != nil {
+		return x.xxx_hidden_CheckOnly
+	}
+	return false
+}
+
 func (x *HolderFillRequest) GetDisplayName() string {
 	if x != nil {
 		return x.xxx_hidden_DisplayName
@@ -6184,6 +6282,10 @@ func (x *HolderFillRequest) GetImage() []byte {
 
 func (x *HolderFillRequest) SetRef(v *HolderRef) {
 	x.xxx_hidden_Ref = v
+}
+
+func (x *HolderFillRequest) SetCheckOnly(v bool) {
+	x.xxx_hidden_CheckOnly = v
 }
 
 func (x *HolderFillRequest) SetDisplayName(v string) {
@@ -6216,6 +6318,8 @@ type HolderFillRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Ref *HolderRef
+	// Check whether initialization is needed without consuming it.
+	CheckOnly bool
 	// What the provider calls them, for a profile with no display name.
 	DisplayName string
 	// Where the provider keeps their picture, when that is somewhere a browser
@@ -6235,6 +6339,7 @@ func (b0 HolderFillRequest_builder) Build() *HolderFillRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_CheckOnly = b.CheckOnly
 	x.xxx_hidden_DisplayName = b.DisplayName
 	x.xxx_hidden_Picture = b.Picture
 	x.xxx_hidden_Image = b.Image
@@ -6245,6 +6350,7 @@ type HolderFillResponse struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Pictureless bool                   `protobuf:"varint,1,opt,name=pictureless"`
 	xxx_hidden_Nameless    bool                   `protobuf:"varint,2,opt,name=nameless"`
+	xxx_hidden_Initialized bool                   `protobuf:"varint,3,opt,name=initialized"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -6288,6 +6394,13 @@ func (x *HolderFillResponse) GetNameless() bool {
 	return false
 }
 
+func (x *HolderFillResponse) GetInitialized() bool {
+	if x != nil {
+		return x.xxx_hidden_Initialized
+	}
+	return false
+}
+
 func (x *HolderFillResponse) SetPictureless(v bool) {
 	x.xxx_hidden_Pictureless = v
 }
@@ -6296,15 +6409,17 @@ func (x *HolderFillResponse) SetNameless(v bool) {
 	x.xxx_hidden_Nameless = v
 }
 
+func (x *HolderFillResponse) SetInitialized(v bool) {
+	x.xxx_hidden_Initialized = v
+}
+
 type HolderFillResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// They have no picture after this call -- no `profile.picture` and no
-	// portrait -- so an image handed over now would be kept.
+	// Only a pending profile may receive any of these fields.
 	Pictureless bool
-	// They have no display name after this call, so a name handed over now
-	// would be kept.
-	Nameless bool
+	Nameless    bool
+	Initialized bool
 }
 
 func (b0 HolderFillResponse_builder) Build() *HolderFillResponse {
@@ -6313,6 +6428,7 @@ func (b0 HolderFillResponse_builder) Build() *HolderFillResponse {
 	_, _ = b, x
 	x.xxx_hidden_Pictureless = b.Pictureless
 	x.xxx_hidden_Nameless = b.Nameless
+	x.xxx_hidden_Initialized = b.Initialized
 	return m0
 }
 
@@ -8027,7 +8143,7 @@ var File_roster_payday_holder_svc_g_proto protoreflect.FileDescriptor
 
 const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\n" +
-	" roster/payday/holder_svc.g.proto\x12\x06roster\x1a\x11app/consent.proto\x1a\fapp/me.proto\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\x12payday/image.proto\x1a\x1aroster/payday/holder.proto\x1a roster/payday/tenant_svc.g.proto\"\x9a\b\n" +
+	" roster/payday/holder_svc.g.proto\x12\x06roster\x1a\x11app/consent.proto\x1a\fapp/me.proto\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\x12payday/image.proto\x1a\x1aroster/payday/holder.proto\x1a roster/payday/tenant_svc.g.proto\"\xc3\b\n" +
 	"\x10HolderAddRequest\x12\x16\n" +
 	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12\x1b\n" +
@@ -8037,7 +8153,8 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x06labels\x18\a \x03(\v2$.roster.HolderAddRequest.LabelsEntryR\x06labels\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\x12)\n" +
 	"\aprofile\x18\t \x01(\v2\x0f.roster.ProfileR\aprofile\x12)\n" +
-	"\x10profile_provider\x18\x1c \x01(\tR\x0fprofileProvider\x12(\n" +
+	"\x10profile_provider\x18\x1c \x01(\tR\x0fprofileProvider\x12'\n" +
+	"\x0fprofile_pending\x18\x1d \x01(\bR\x0eprofilePending\x12(\n" +
 	"\x04data\x18\n" +
 	" \x01(\v2\x14.google.protobuf.AnyR\x04data\x12E\n" +
 	"\x10date_invalidated\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x0fdateInvalidated\x12?\n" +
@@ -8074,7 +8191,7 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"d\n" +
 	"\x10HolderRefByNamed\x12%\n" +
 	"\x0edirectory_name\x18\x13 \x01(\tR\rdirectoryName\x12)\n" +
-	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\xde\x05\n" +
+	"\x06tenant\x18\x02 \x01(\v2\x11.roster.TenantRefR\x06tenant\"\x87\x06\n" +
 	"\fHolderSelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x14.roster.TenantSelectR\x06tenant\x12\x14\n" +
@@ -8087,7 +8204,8 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"dateErased\x12!\n" +
 	"\fdate_created\x18\x0f \x01(\bR\vdateCreated\x12\x18\n" +
 	"\aprofile\x18\t \x01(\bR\aprofile\x12)\n" +
-	"\x10profile_provider\x18\x1c \x01(\bR\x0fprofileProvider\x12\x12\n" +
+	"\x10profile_provider\x18\x1c \x01(\bR\x0fprofileProvider\x12'\n" +
+	"\x0fprofile_pending\x18\x1d \x01(\bR\x0eprofilePending\x12\x12\n" +
 	"\x04data\x18\n" +
 	" \x01(\bR\x04data\x12)\n" +
 	"\x10date_invalidated\x18\v \x01(\bR\x0fdateInvalidated\x12#\n" +
@@ -8099,7 +8217,7 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x11directory_address\x18\x12 \x01(\bR\x10directoryAddress\x12%\n" +
 	"\x0edirectory_name\x18\x13 \x01(\bR\rdirectoryName\x12\x1a\n" +
 	"\bportrait\x18\x18 \x01(\bR\bportrait\x12\x16\n" +
-	"\x06banner\x18\x19 \x01(\bR\x06banner\"\xee\v\n" +
+	"\x06banner\x18\x19 \x01(\bR\x06banner\"\x97\f\n" +
 	"\x12HolderPatchRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12\x14\n" +
 	"\x05alias\x18\b \x01(\tR\x05alias\x12\x12\n" +
@@ -8111,7 +8229,8 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x12date_updated_force\x18\x1b \x01(\bR\x10dateUpdatedForce\x12)\n" +
 	"\aprofile\x18\x12 \x01(\v2\x0f.roster.ProfileR\aprofile\x12!\n" +
 	"\fprofile_null\x18\x13 \x01(\bR\vprofileNull\x12)\n" +
-	"\x10profile_provider\x188 \x01(\tR\x0fprofileProvider\x12(\n" +
+	"\x10profile_provider\x188 \x01(\tR\x0fprofileProvider\x12'\n" +
+	"\x0fprofile_pending\x18: \x01(\bR\x0eprofilePending\x12(\n" +
 	"\x04data\x18\x14 \x01(\v2\x14.google.protobuf.AnyR\x04data\x12\x1b\n" +
 	"\tdata_null\x18\x15 \x01(\bR\bdataNull\x12E\n" +
 	"\x10date_invalidated\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\x0fdateInvalidated\x122\n" +
@@ -8256,16 +8375,19 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\x05after\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05after\"W\n" +
 	"\x14HolderSearchResponse\x12$\n" +
 	"\x05items\x18\x01 \x03(\v2\x0e.roster.HolderR\x05items\x12\x19\n" +
-	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\xa0\x01\n" +
+	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"\xc6\x01\n" +
 	"\x11HolderFillRequest\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12(\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12$\n" +
+	"\n" +
+	"check_only\x18\x02 \x01(\bB\x05\xaa\x01\x02\b\x02R\tcheckOnly\x12(\n" +
 	"\fdisplay_name\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\vdisplayName\x12\x1f\n" +
 	"\apicture\x18\t \x01(\tB\x05\xaa\x01\x02\b\x02R\apicture\x12\x1b\n" +
 	"\x05image\x18\n" +
-	" \x01(\fB\x05\xaa\x01\x02\b\x02R\x05image\"`\n" +
+	" \x01(\fB\x05\xaa\x01\x02\b\x02R\x05image\"\x89\x01\n" +
 	"\x12HolderFillResponse\x12'\n" +
 	"\vpictureless\x18\x01 \x01(\bB\x05\xaa\x01\x02\b\x02R\vpictureless\x12!\n" +
-	"\bnameless\x18\x02 \x01(\bB\x05\xaa\x01\x02\b\x02R\bnameless\"\xbe\x01\n" +
+	"\bnameless\x18\x02 \x01(\bB\x05\xaa\x01\x02\b\x02R\bnameless\x12'\n" +
+	"\vinitialized\x18\x03 \x01(\bB\x05\xaa\x01\x02\b\x02R\vinitialized\"\xbe\x01\n" +
 	"\x14HolderPortrayRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x1b\n" +

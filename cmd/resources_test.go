@@ -285,44 +285,33 @@ resources:
 		x.True(tenantOf(t, ctx, b, "leavers").GetConfig().GetLeave(), "taken away for not being mentioned")
 	})
 
-	// How the tenant's profiles are filled is declared like the rest of its
-	// settings, a key at a time -- the Slack reference included, which the
-	// file is where it is written from.
-	t.Run("a profile is declared field by field, its Slack reference too", func(t *testing.T) {
+	t.Run("profile policy is declared field by field", func(t *testing.T) {
 		x := require.New(t)
-		apply := func(file string) {
-			t.Helper()
-			rs, err := cmd.ReadResources(declare(t, file))
-			x.NoError(err)
-			_, err = cmd.ApplyResources(ctx, b.Server, rs, false)
-			x.NoError(err)
-		}
-
-		apply(`
+		rowsApplied(t, ctx, b, `
 resources:
   - kind: Tenant
     alias: pictured
     name: Pictured
     config:
       profile:
-        fill: true
-        slack: env:PICTURED_SLACK
+        default_provider: roster
+        personal_types: [composed]
 `)
 		p := tenantOf(t, ctx, b, "pictured").GetConfig().GetProfile()
-		x.True(p.GetFill())
-		x.Equal("env:PICTURED_SLACK", p.GetSlackSecretRef())
+		x.Equal("roster", p.GetDefaultProvider())
+		x.Equal([]string{"composed"}, p.GetPersonalTypes())
 
-		// Not mentioned, left alone.
-		apply("resources:\n  - kind: Tenant\n    alias: pictured\n    name: Pictured\n    config:\n      password: false\n")
+		// An unrelated setting leaves both choices in place.
+		rowsApplied(t, ctx, b, "resources:\n  - kind: Tenant\n    alias: pictured\n    name: Pictured\n    config:\n      password: false\n")
 		p = tenantOf(t, ctx, b, "pictured").GetConfig().GetProfile()
-		x.True(p.GetFill(), "fill was reset for not being mentioned")
-		x.Equal("env:PICTURED_SLACK", p.GetSlackSecretRef())
+		x.Equal("roster", p.GetDefaultProvider())
+		x.Equal([]string{"composed"}, p.GetPersonalTypes())
 
-		// Taken away, and only that.
-		apply("resources:\n  - kind: Tenant\n    alias: pictured\n    name: Pictured\n    config:\n      profile:\n        slack: \"\"\n")
+		// Explicitly emptying one field leaves the other unchanged.
+		rowsApplied(t, ctx, b, "resources:\n  - kind: Tenant\n    alias: pictured\n    name: Pictured\n    config:\n      profile:\n        personal_types: []\n")
 		p = tenantOf(t, ctx, b, "pictured").GetConfig().GetProfile()
-		x.True(p.GetFill())
-		x.Empty(p.GetSlackSecretRef())
+		x.Equal("roster", p.GetDefaultProvider())
+		x.Empty(p.GetPersonalTypes())
 	})
 
 	// The one rule about a front door meets a file exactly as it meets a form,

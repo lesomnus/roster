@@ -162,7 +162,7 @@ func TestASettingAFileDoesNotMentionSurvivesItsApply(t *testing.T) {
 		DateUpdated: enrolRead(t, b, "acme").GetDateUpdated(),
 		Config: app.TenantConfig_builder{
 			Leave: true, Enrol: app.TenantEnrol_TENANT_ENROL_DOMAINS, RoutedOnly: true,
-			Profile: app.TenantProfile_builder{Fill: true}.Build(),
+			Profile: app.TenantProfile_builder{PersonalTypes: []string{"composed"}}.Build(),
 		}.Build(),
 	}.Build())
 	x.NoError(err)
@@ -173,7 +173,7 @@ func TestASettingAFileDoesNotMentionSurvivesItsApply(t *testing.T) {
 	c := enrolRead(t, b, "acme").GetConfig()
 	x.False(c.GetPassword())
 	x.True(c.GetLeave())
-	x.True(c.GetProfile().GetFill())
+	x.Equal([]string{"composed"}, c.GetProfile().GetPersonalTypes())
 	x.Equal(app.TenantEnrol_TENANT_ENROL_DOMAINS, c.GetEnrol(), "a setting the file does not mention was erased by applying it")
 	x.True(c.GetRoutedOnly(), "a setting the file does not mention was erased by applying it")
 }

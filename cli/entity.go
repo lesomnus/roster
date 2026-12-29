@@ -394,7 +394,7 @@ func overlays(t *pdcmd.Tree) {
 		{"holder/change-banner", "roster.HolderService.ChangeBanner", "keep an image as somebody's banner, or a crop of the one kept, or take theirs away; roster makes what it keeps"},
 		{"holder/banner", "roster.HolderService.Banner", "somebody's banner, as the PNG or JPEG roster keeps"},
 		{"holder/original", "roster.HolderService.Original", "the image somebody's picture or banner is cropped from, as roster keeps it"},
-		{"holder/fill", "roster.HolderService.Fill", "write a name or a picture where somebody's profile has none, and nothing else"},
+		{"holder/fill", "roster.HolderService.Fill", "initialize a blank display name or picture once, or inspect with check_only"},
 		{"holder/invite", "roster.HolderService.Invite", "mint a link for somebody with no way in yet, printed once; delivering it is yours"},
 		{"tenant/update", "roster.TenantService.Update", "what a customer says about itself: name, note, labels; never the alias"},
 		{"tenant/close", "roster.TenantService.Close", "shut everybody of a customer out, now; nothing is destroyed"},
@@ -435,6 +435,7 @@ func overlays(t *pdcmd.Tree) {
 			panic(err)
 		}
 	}
+	t.Command("holder/fill").Synop = "Set check_only to true to inspect which fields can still be initialized without consuming the one-time write. Once initialized, clearing a field leaves it empty."
 	schedule := t.Command("holder/schedule")
 	schedule.Synop = "Use date_updated from holder window. Give date_started (inclusive), date_expired (exclusive) or both as RFC 3339 timestamps. " +
 		"Each write replaces the whole window. An omitted bound is removed. To remove both, set clear to true. Suspension is independent. " +

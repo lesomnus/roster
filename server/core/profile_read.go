@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"context"
+	"slices"
 	"time"
 
 	"github.com/lesomnus/payday/access"
@@ -12,7 +13,6 @@ import (
 	"github.com/lesomnus/z"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/proto"
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/pd"
@@ -178,21 +178,23 @@ func (s coreProfileProvider) Mine(ctx context.Context, req *app.ProfileProviderM
 	if err != nil {
 		return nil, err
 	}
-	policy := proto.CloneOf(c.Policy)
-	if policy != nil {
-		policy.SetSlackSecretRef("")
+	selected := h.GetProfileProvider()
+	if selected != "" && c.ValidateChoice(h, selected) != nil {
+		selected = ""
 	}
+	// A disconnected shared provider cannot be selected or used to
+	// connect a personal provider. Keep the owner's own definitions
+	// available for repair and removal.
+	c.Providers = slices.DeleteFunc(c.Providers, func(p *app.ProfileProvider) bool {
+		return !p.HasOwner() && p.GetSpec().GetKind() == "slack" && !profiles.SharedSlack(p)
+	})
 	for _, p := range c.Providers {
 		p.SetLabels(nil)
 		if p.GetSpec() != nil {
 			p.GetSpec().SetSlackSecretRef("")
 		}
 	}
-	selected := h.GetProfileProvider()
-	if selected != "" && c.ValidateChoice(h, selected) != nil {
-		selected = ""
-	}
 	return app.ProfileProviderMineResponse_builder{
-		Providers: c.Providers, Selected: selected, Policy: policy, Effective: v,
+		Providers: c.Providers, Selected: selected, Policy: c.Policy, Effective: v,
 	}.Build(), nil
 }

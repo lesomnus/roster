@@ -34,6 +34,8 @@ const (
 	FieldProfile = "profile"
 	// FieldProfileProvider holds the string denoting the profile_provider field in the database.
 	FieldProfileProvider = "profile_provider"
+	// FieldProfilePending holds the string denoting the profile_pending field in the database.
+	FieldProfilePending = "profile_pending"
 	// FieldData holds the string denoting the data field in the database.
 	FieldData = "data"
 	// FieldDateInvalidated holds the string denoting the date_invalidated field in the database.
@@ -83,6 +85,7 @@ var Columns = []string{
 	FieldDateCreated,
 	FieldProfile,
 	FieldProfileProvider,
+	FieldProfilePending,
 	FieldData,
 	FieldDateInvalidated,
 	FieldDateDisabled,
@@ -110,6 +113,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultProfileProvider holds the default value on creation for the "profile_provider" field.
 	DefaultProfileProvider string
+	// DefaultProfilePending holds the default value on creation for the "profile_pending" field.
+	DefaultProfilePending bool
 	// ValueScanner of all Holder fields.
 	ValueScanner struct {
 		Profile  field.TypeValueScanner[*rstr.Profile]
@@ -160,6 +165,11 @@ func ByDateCreated(opts ...sql.OrderTermOption) OrderOption {
 // ByProfileProvider orders the results by the profile_provider field.
 func ByProfileProvider(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldProfileProvider, opts...).ToFunc()
+}
+
+// ByProfilePending orders the results by the profile_pending field.
+func ByProfilePending(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProfilePending, opts...).ToFunc()
 }
 
 // ByDateInvalidated orders the results by the date_invalidated field.

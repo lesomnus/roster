@@ -256,9 +256,6 @@ func (s coreTenant) Update(ctx context.Context, req *app.TenantUpdateRequest) (*
 	// one is *nothing is set* -- which for `password` means back to the default,
 	// and is a thing a caller may want to say.
 	if req.HasConfig() {
-		if err := s.maySlack(ctx, got.GetConfig(), cfg); err != nil {
-			return nil, err
-		}
 		if err := s.mayHoldFactors(cfg); err != nil {
 			return nil, err
 		}
@@ -347,7 +344,7 @@ func (s coreTenant) mayUpdateDeclared(ctx context.Context, got *app.Tenant, req 
 // [app.LabelDeclaredConfig] lists, and how a change of one is told.
 // `password` has presence, so unset is not `true` (`tenant.ext.proto`).
 var (
-	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "profile.default_provider", "profile.personal_types", "profile.enforced", "leave", "enrol", "routed_only", "second_factor", "recovery_codes", "recovery_link"}
+	configKeys = []string{"password", "front_door", "profile.default_provider", "profile.personal_types", "profile.enforced", "leave", "enrol", "routed_only", "second_factor", "recovery_codes", "recovery_link"}
 	configKey  = map[string]func(*app.TenantConfig) string{
 		"password": func(c *app.TenantConfig) string {
 			if !c.HasPassword() {
@@ -356,8 +353,6 @@ var (
 			return strconv.FormatBool(c.GetPassword())
 		},
 		"front_door":               func(c *app.TenantConfig) string { return c.GetFrontDoor() },
-		"profile.fill":             func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetProfile().GetFill()) },
-		"profile.slack":            func(c *app.TenantConfig) string { return c.GetProfile().GetSlackSecretRef() },
 		"profile.default_provider": func(c *app.TenantConfig) string { return c.GetProfile().GetDefaultProvider() },
 		"profile.personal_types":   func(c *app.TenantConfig) string { return strings.Join(c.GetProfile().GetPersonalTypes(), ",") },
 		"profile.enforced": func(c *app.TenantConfig) string {
@@ -704,9 +699,6 @@ func (s coreTenant) Add(ctx context.Context, req *app.TenantAddRequest) (*app.Te
 	req, bad := addWithConfig(req)
 	if bad != nil {
 		return nil, bad
-	}
-	if err := s.maySlack(ctx, nil, req.GetConfig()); err != nil {
-		return nil, err
 	}
 	if err := validCatalog(profiles.Catalog{Policy: req.GetConfig().GetProfile()}, "config.profile"); err != nil {
 		return nil, err

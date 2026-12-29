@@ -537,11 +537,8 @@ var LoginMethods = append([]string{
 	// that cannot send mail.
 	rstr.EmailService_Attest_FullMethodName,
 
-	// What a tenant's profile setting fills, where a profile has nothing
-	// (`TenantProfile`). Held always, because whether to fill is each tenant's
-	// to say and this app fronts all of them -- and holding it costs nothing a
-	// tenant did not decide: it writes only blanks, reads nothing back, and is
-	// called only for a tenant that said `fill`.
+	// Initialize blank profile fields once after an external sign-in.
+	// This grant never reads back a name or picture.
 	rstr.HolderService_Fill_FullMethodName,
 }, login.Methods...)
 

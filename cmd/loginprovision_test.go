@@ -209,9 +209,7 @@ func TestTheProvisionedRoleAllowsWhatThePolicyAsksFor(t *testing.T) {
 		x.NotContains(key, where)
 	})
 
-	// And the method that fills a profile, which is held whatever the policy:
-	// whether to fill is each tenant's to say (`TenantProfile`), and this is
-	// the grant that writes only blanks -- not `Update`, which rewrites.
+	// The login role can initialize a profile once under any enrolment policy.
 	t.Run("filling a blank is held always, and rewriting never", func(t *testing.T) {
 		x := require.New(t)
 		const fill = "/roster.HolderService/Fill"

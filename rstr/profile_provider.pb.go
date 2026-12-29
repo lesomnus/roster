@@ -287,6 +287,7 @@ type ProfileProviderSpec struct {
 	xxx_hidden_Rules          *[]*ProfileRule        `protobuf:"bytes,3,rep,name=rules"`
 	xxx_hidden_SlackSecretRef string                 `protobuf:"bytes,4,opt,name=slack_secret_ref,json=slackSecretRef"`
 	xxx_hidden_Connection     string                 `protobuf:"bytes,5,opt,name=connection"`
+	xxx_hidden_SlackProvider  string                 `protobuf:"bytes,6,opt,name=slack_provider,json=slackProvider"`
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
@@ -353,6 +354,13 @@ func (x *ProfileProviderSpec) GetConnection() string {
 	return ""
 }
 
+func (x *ProfileProviderSpec) GetSlackProvider() string {
+	if x != nil {
+		return x.xxx_hidden_SlackProvider
+	}
+	return ""
+}
+
 func (x *ProfileProviderSpec) SetKind(v string) {
 	x.xxx_hidden_Kind = v
 }
@@ -373,6 +381,10 @@ func (x *ProfileProviderSpec) SetConnection(v string) {
 	x.xxx_hidden_Connection = v
 }
 
+func (x *ProfileProviderSpec) SetSlackProvider(v string) {
+	x.xxx_hidden_SlackProvider = v
+}
+
 type ProfileProviderSpec_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -381,6 +393,9 @@ type ProfileProviderSpec_builder struct {
 	Rules          []*ProfileRule
 	SlackSecretRef string
 	Connection     string
+	// A personal Slack source names a shared Slack provider in the tenant.
+	// Only the shared definition may carry a deployment reference.
+	SlackProvider string
 }
 
 func (b0 ProfileProviderSpec_builder) Build() *ProfileProviderSpec {
@@ -392,6 +407,7 @@ func (b0 ProfileProviderSpec_builder) Build() *ProfileProviderSpec {
 	x.xxx_hidden_Rules = &b.Rules
 	x.xxx_hidden_SlackSecretRef = b.SlackSecretRef
 	x.xxx_hidden_Connection = b.Connection
+	x.xxx_hidden_SlackProvider = b.SlackProvider
 	return m0
 }
 
@@ -668,7 +684,7 @@ const file_app_profile_provider_proto_rawDesc = "" +
 	"\x02id\x1a\x05\n" +
 	"\x03ref\x1a\b\n" +
 	"\x06tenant\x1a\a\n" +
-	"\x05owner \x14(d\"\xb2\x01\n" +
+	"\x05owner \x14(d\"\xd9\x01\n" +
 	"\x13ProfileProviderSpec\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04base\x18\x02 \x01(\tR\x04base\x12)\n" +
@@ -676,7 +692,8 @@ const file_app_profile_provider_proto_rawDesc = "" +
 	"\x10slack_secret_ref\x18\x04 \x01(\tR\x0eslackSecretRef\x12\x1e\n" +
 	"\n" +
 	"connection\x18\x05 \x01(\tR\n" +
-	"connection\"\xd8\x01\n" +
+	"connection\x12%\n" +
+	"\x0eslack_provider\x18\x06 \x01(\tR\rslackProvider\"\xd8\x01\n" +
 	"\rProfileValues\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x18\n" +
 	"\apicture\x18\x02 \x01(\tR\apicture\x12\x1b\n" +

@@ -287,15 +287,6 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// What the tenant fills their profile with, where it has nothing --
-	// which is the tenant's to say, and is nothing unless it said so. After
-	// `Known`, so it is about somebody this tenant has; and never a reason to
-	// refuse them, which is why a failure is only said.
-	if err := a.arrives.Fill(as, holder, who); err != nil {
-		slog.WarnContext(ctx, "login: the profile was not filled",
-			"provider", who.Provider, "holder", holder.String(), "err", err)
-	}
-
 	// The session, for the same reason the password half has one: the consent
 	// hop reads this person's record **as them** to fill the token's claims,
 	// and there is no other credential here that may.
@@ -343,24 +334,21 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// A round trip somebody started at this page rather than from a flow --
-	// there is no challenge to answer and nothing to redirect to but the app.
-	if f.challenge == "" {
-		a.cameBy(w, r, o.id, f.connection)
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-
-		return
+	// A sign-in started here has no Hydra challenge. Otherwise only an
+	// accepted challenge can consume the holder's first profile initialization.
+	to, accepted := "/", true
+	if f.challenge != "" {
+		to, accepted, err = a.acceptLogin(ctx, f.challenge, checked, provedBy(f, who.Authenticated))
+		if err != nil {
+			a.broken(w, r, err)
+			return
+		}
 	}
-
-	// What the provider proved at this request, where it said it asked them
-	// during this round trip, and nothing otherwise (`amr.go`).
-	to, err := a.acceptLogin(ctx, f.challenge, checked, provedBy(f, who.Authenticated))
-	if err != nil {
-		a.broken(w, r, err)
-
-		return
+	if accepted {
+		if err := a.arrives.Fill(as, holder, who); err != nil {
+			slog.WarnContext(ctx, "login: profile initialization incomplete", "provider", who.Provider)
+		}
 	}
-
 	a.cameBy(w, r, o.id, f.connection)
 	http.Redirect(w, r, to, http.StatusSeeOther)
 }

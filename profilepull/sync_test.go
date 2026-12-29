@@ -75,7 +75,7 @@ func TestPersonalSourcesCannotSelectOtherCredentialsOrOtherAccounts(t *testing.T
 	x := require.New(t)
 	ctx := t.Context()
 	tenant := rstr.Tenant_builder{Id: []byte("tenant"), Config: rstr.TenantConfig_builder{
-		Profile: rstr.TenantProfile_builder{PersonalTypes: []string{"github", "slack"}, SlackSecretRef: "env:WORK"}.Build(),
+		Profile: rstr.TenantProfile_builder{PersonalTypes: []string{"github", "slack"}}.Build(),
 	}.Build()}.Build()
 	h := rstr.Holder_builder{Tenant: tenant, Id: []byte("person")}.Build()
 	p := rstr.ProfileProvider_builder{Tenant: tenant, Id: []byte("provider"), Owner: h, Spec: rstr.ProfileProviderSpec_builder{

@@ -249,12 +249,6 @@ type Config struct {
 	// never seen. Nil is [arrives.Invited]: nobody.
 	Enrol arrives.Enrol
 
-	// SlackAPI is where Slack's Web API is, for a tenant that fills its
-	// profiles from Slack; empty is Slack's own ([arrives.Providers.SlackAPI]).
-	// Whether a tenant fills at all, and from where, is the tenant's own
-	// setting (`TenantProfile`), read at each sign-in.
-	SlackAPI string
-
 	// GitHub is the issuer that is GitHub's sign-in rather than an OpenID
 	// provider's; empty is github.com's own ([arrives.Providers.GitHub]).
 	GitHub string
@@ -517,7 +511,6 @@ func New(ctx context.Context, c Config) (*App, error) {
 		a.rechecks = make(chan admissionCheck, admissionBacklog)
 	}
 	a.arrives = arrives.New(arrives.WithFront(a.roster, a.front), c.Secret)
-	a.arrives.SlackAPI = c.SlackAPI
 	a.arrives.GitHub = c.GitHub
 	a.arrives.Microsoft = c.Microsoft
 	a.arrives.Google = c.Google

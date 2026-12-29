@@ -1806,9 +1806,15 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 					<Picture Button={Button} holder={props.holder} may={props.may} px={32} />
 				</>
 			)}
-			{props.effective && <p className="note">The header shows the displayed profile. These fields edit the original Roster values.</p>}
+			{props.effective && <>
+				<h5>Original Roster profile</h5>
+				<p className="note">{allowed
+					? 'Changes below update Roster only. The displayed name and portrait above can come from another provider.'
+					: 'These saved values are read-only. The displayed name and portrait above can come from another provider.'}</p>
+			</>}
 			<Form
 				id={formId}
+				aria-label={props.effective ? 'Original Roster profile' : undefined}
 				className="profile"
 				columns={props.summary ? 2 : 1}
 				onSubmit={(e) => {

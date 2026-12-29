@@ -41,6 +41,8 @@ type Holder struct {
 	Profile *rstr.Profile `json:"profile,omitempty"`
 	// ProfileProvider holds the value of the "profile_provider" field.
 	ProfileProvider string `json:"profile_provider,omitempty"`
+	// ProfilePending holds the value of the "profile_pending" field.
+	ProfilePending bool `json:"profile_pending,omitempty"`
 	// Data holds the value of the "data" field.
 	Data *anypb.Any `json:"data,omitempty"`
 	// DateInvalidated holds the value of the "date_invalidated" field.
@@ -98,6 +100,8 @@ func (*Holder) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case entholder.FieldLabels:
 			values[i] = new([]byte)
+		case entholder.FieldProfilePending:
+			values[i] = new(sql.NullBool)
 		case entholder.FieldDirectoryStanding:
 			values[i] = new(sql.NullInt64)
 		case entholder.FieldAlias, entholder.FieldName, entholder.FieldDesc, entholder.FieldProfileProvider, entholder.FieldDirectorySubject, entholder.FieldDirectoryAddress, entholder.FieldDirectoryName:
@@ -191,6 +195,12 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field profile_provider", values[i])
 			} else if value.Valid {
 				_m.ProfileProvider = value.String
+			}
+		case entholder.FieldProfilePending:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field profile_pending", values[i])
+			} else if value.Valid {
+				_m.ProfilePending = value.Bool
 			}
 		case entholder.FieldData:
 			if value, err := entholder.ValueScanner.Data.FromValue(values[i]); err != nil {
@@ -340,6 +350,9 @@ func (_m *Holder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("profile_provider=")
 	builder.WriteString(_m.ProfileProvider)
+	builder.WriteString(", ")
+	builder.WriteString("profile_pending=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ProfilePending))
 	builder.WriteString(", ")
 	builder.WriteString("data=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Data))

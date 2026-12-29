@@ -99,7 +99,7 @@ type slackReply struct {
 	} `json:"user"`
 }
 
-func slack(ctx context.Context, c *http.Client, token string, email *rstr.Email, prev *rstr.ProfileSource, personal bool) (*observation, error) {
+func slack(ctx context.Context, c *http.Client, token string, email *rstr.Email, prev *rstr.ProfileSource) (*observation, error) {
 	if token == "" {
 		return nil, errProvider
 	}
@@ -124,7 +124,7 @@ func slack(ctx context.Context, c *http.Client, token string, email *rstr.Email,
 		return nil, errProvider
 	case u.Deleted || u.Bot || u.App:
 		return nil, nil
-	case u.ID == "" || u.Team == "" || u.Profile.Email == "":
+	case !memberID.MatchString(u.ID) || !teamID.MatchString(u.Team) || u.Profile.Email == "":
 		return nil, errProvider
 	case !strings.EqualFold(u.Profile.Email, email.GetAddress()):
 		return nil, nil
@@ -135,9 +135,7 @@ func slack(ctx context.Context, c *http.Client, token string, email *rstr.Email,
 	if values.DisplayName == "" {
 		values.DisplayName = strings.TrimSpace(u.Profile.Name)
 	}
-	if !personal {
-		values.Title = strings.TrimSpace(u.Profile.Title)
-	}
+	values.Title = strings.TrimSpace(u.Profile.Title)
 	if u.Profile.Custom {
 		values.Picture = picture(u.Profile.Image, "avatars.slack-edge.com", "ca.slack-edge.com")
 	}

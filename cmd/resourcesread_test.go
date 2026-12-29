@@ -166,7 +166,7 @@ func TestAResourcesFileIsReadStrictly(t *testing.T) {
 		x.NoError(err)
 		x.Len(rs, 4)
 		x.Equal("oid", rs[1].SubjectClaim)
-		x.True(*rs[0].Config.Profile.Fill)
+		x.Equal("roster", *rs[0].Config.Profile.DefaultProvider)
 	})
 
 	t.Run("what deploy/ ships is read", func(t *testing.T) {

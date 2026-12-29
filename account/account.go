@@ -142,10 +142,6 @@ type Config struct {
 	// never seen. Nil is [Invited]: nobody.
 	Enrol Enrol
 
-	// SlackAPI is the Login App's `login.Config.SlackAPI`: where Slack's Web
-	// API is, for a tenant that fills its profiles from Slack.
-	SlackAPI string
-
 	// GitHub is the Login App's `login.Config.GitHub`: the issuer that is
 	// GitHub's sign-in rather than an OpenID provider's.
 	GitHub string
@@ -336,8 +332,8 @@ var Calls = append([]string{
 	rstr.EmailService_Claim_FullMethodName,
 	rstr.EmailService_Confirm_FullMethodName,
 
-	// What a tenant's profile setting fills at a sign-in here, as the Login
-	// App's does (`cli.LoginMethods` says why it is held always).
+	// Initialize a holder's local name and portrait once after a successful
+	// external sign-in, as the Login App does.
 	rstr.HolderService_Fill_FullMethodName,
 
 	// Moving somebody to the claim their connection now names, at their next
@@ -544,7 +540,6 @@ func New(ctx context.Context, c Config) (*App, error) {
 		limit:   limit,
 	}
 	a.arrives = arrives.New(arrives.WithFront(a.roster, a.front), c.Secret)
-	a.arrives.SlackAPI = c.SlackAPI
 	a.arrives.GitHub = c.GitHub
 	a.arrives.Microsoft = c.Microsoft
 	a.arrives.Google = c.Google
@@ -1353,7 +1348,8 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 
 	// Somebody this tenant has never seen is the one decision that is not
 	// roster's and not this package's: [Enrol].
-	if err := a.known(as, &who); err != nil {
+	holder, err := a.arrives.Known(as, a.c.Enrol, &who)
+	if err != nil {
 		if errors.Is(err, ErrUninvited) {
 			http.Error(w, "this account has not been invited", http.StatusForbidden)
 			return
@@ -1402,6 +1398,7 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	to := codeAt(f.code)
 	if f.next != nil {
 		// Started from the tenant's user console, which is where the browser
 		// goes back to -- carrying a link roster minted for **that name** and
@@ -1421,14 +1418,8 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "cannot sign in", http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, f.next.String()+"/callback?link="+url.QueryEscape(handed), http.StatusFound)
-
-		return
-	}
-
-	// `Accept` resolves the claim on roster's side and mints the delegation;
-	// the session is this app's and says nothing about the provider.
-	if err := a.door.Accept(as, w, claimOf(f.tenant, who)); err != nil {
+		to = f.next.String() + "/callback?link=" + url.QueryEscape(handed)
+	} else if err := a.door.Accept(as, w, claimOf(f.tenant, who)); err != nil {
 		// A domain's person through a connection that is not theirs, where
 		// their tenant says they sign in through their own: roster's refusal,
 		// and a page, not this app failing. Any other refusal of `Accept` is
@@ -1441,7 +1432,12 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot sign in", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, codeAt(f.code), http.StatusFound)
+	// Only an accepted sign-in can initialize the local profile. A failed
+	// lookup cannot undo the sign-in or keep the browser from its destination.
+	if err := a.arrives.Fill(as, holder, who); err != nil {
+		fmt.Fprintln(os.Stderr, "account: profile initialization incomplete")
+	}
+	http.Redirect(w, r, to, http.StatusFound)
 }
 
 // claimOf is what this app checked at a provider, as roster is handed it.
@@ -1487,26 +1483,6 @@ func (a *App) nextOf(ctx context.Context, v string, t *tenant) (*url.URL, error)
 	}
 
 	return &url.URL{Scheme: u.Scheme, Host: u.Host}, nil
-}
-
-// known makes sure the claim names somebody here, enrolling them if the
-// deployment's policy says so, and fills what their profile lacks where their
-// tenant says to (`TenantProfile`). The holder is not answered: `Door.Accept`
-// resolves the same claim again on roster's side, where the delegation is
-// minted.
-//
-// A profile left unfilled is said and not refused, as the Login App says it:
-// the person is signed in either way, and their next sign-in tries again.
-func (a *App) known(ctx context.Context, who *Caller) error {
-	holder, err := a.arrives.Known(ctx, a.c.Enrol, who)
-	if err != nil {
-		return err
-	}
-	if err := a.arrives.Fill(ctx, holder, *who); err != nil {
-		fmt.Fprintf(os.Stderr, "account: %s/%s: the profile was not filled: %v\n", who.Provider, who.Subject, err)
-	}
-
-	return nil
 }
 
 // The two things a request carries below `resolve`: the tenant it is about,

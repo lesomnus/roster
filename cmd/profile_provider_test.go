@@ -410,3 +410,113 @@ func TestProfileProviderPrivateObservationsEndWithTheirOwner(t *testing.T) {
 	_, err = u.Ent.ProfileProvider.Get(ctx, sharedID)
 	x.True(ent.IsNotFound(err), "shared definition remains after destroying its tenant")
 }
+
+// Personal Slack rows refer to a shared integration by ID, never to a
+// credential or to another person's output. Changing the integration retires
+// both sets of observations in the same transaction.
+func TestProfileProviderPersonalSlackFollowsOneSharedIntegration(t *testing.T) {
+	x := require.New(t)
+	u := profileUsersAt(t)
+	ctx := t.Context()
+	u.organisationSays(t, ctx, u.ContosoUser, app.Profile_builder{DisplayName: "Alice"}.Build())
+	email := proves(t, ctx, u.Server, u.ContosoUser, "alice@contoso.example")
+	hold := app.HolderById(u.ContosoUser.Bytes())
+	shared := func(tenant *app.TenantRef, alias, secret string) *app.ProfileProvider {
+		t.Helper()
+		p, err := u.Ungated.ProfileProvider().Add(ctx, app.ProfileProviderAddRequest_builder{
+			Tenant: tenant, Alias: alias, Name: "Work",
+			Spec: app.ProfileProviderSpec_builder{Kind: "slack", SlackSecretRef: secret}.Build(),
+		}.Build())
+		x.NoError(err)
+		return p
+	}
+	office := shared(u.tenant, "office", "env:OFFICE")
+	foreign := shared(app.TenantById(u.Fabrikam.Bytes()), "office", "env:FABRIKAM")
+	id := mustId(t, office.GetId()).String()
+	save := func(target, secret string) (*app.ProfileProvider, error) {
+		return u.providers.SaveMine(u.alice, app.ProfileProviderSaveMineRequest_builder{
+			Name: "My Slack", Spec: app.ProfileProviderSpec_builder{Kind: "slack", SlackProvider: target, SlackSecretRef: secret}.Build(),
+		}.Build())
+	}
+	_, err := save(id, "")
+	x.Equal(codes.PermissionDenied, status.Code(err))
+	x.NoError(u.policy(t, app.TenantProfile_builder{PersonalTypes: []string{"slack"}}.Build()))
+	for _, bad := range []string{"", "office", mustId(t, foreign.GetId()).String()} {
+		_, err = save(bad, "")
+		x.Equal(codes.InvalidArgument, status.Code(err))
+	}
+	_, err = save(id, "env:OFFICE")
+	x.Equal(codes.PermissionDenied, status.Code(err))
+	mine, err := save(id, "")
+	x.NoError(err)
+	selected := mustId(t, mine.GetId()).String()
+	x.NoError(u.choose(u.alice, selected))
+	x.Equal(codes.InvalidArgument, status.Code(u.choose(u.bob, selected)))
+	x.Equal(id, mine.GetSpec().GetSlackProvider())
+	observe := func(p *app.ProfileProvider, name string) *app.ProfileSource {
+		t.Helper()
+		row, err := u.Ungated.ProfileSource().Add(ctx, app.ProfileSourceAddRequest_builder{
+			Provider: p.Ref(), Holder: hold, AnchorId: email.GetId(), Workspace: "T1", Subject: "U1",
+			Values: app.ProfileValues_builder{DisplayName: name}.Build(),
+		}.Build())
+		x.NoError(err)
+		return row
+	}
+	gone := func(row *app.ProfileSource) {
+		t.Helper()
+		_, err := u.Ungated.ProfileSource().Get(ctx, row.Pick())
+		x.Equal(codes.NotFound, status.Code(err))
+	}
+	work := observe(office, "Shared")
+	x.Equal("Alice", u.mine(t, u.alice).GetEffective().GetValues().GetDisplayName())
+	personal := observe(mine, "Private")
+	got := u.mine(t, u.alice)
+	x.Equal(selected, got.GetSelected())
+	x.Equal("Private", got.GetEffective().GetValues().GetDisplayName())
+	x.Equal("Bob", u.mine(t, u.bob).GetEffective().GetValues().GetDisplayName())
+
+	_, err = u.Ungated.ProfileProvider().Patch(ctx, app.ProfileProviderPatchRequest_builder{
+		Ref: office.Ref(), DateUpdated: office.GetDateUpdated(),
+		Spec: app.ProfileProviderSpec_builder{Kind: "slack", SlackSecretRef: "env:NEW_OFFICE"}.Build(),
+	}.Build())
+	x.NoError(err)
+	gone(work)
+	gone(personal)
+	x.Equal(selected, u.mine(t, u.alice).GetSelected())
+	x.Equal("Alice", u.mine(t, u.alice).GetEffective().GetValues().GetDisplayName())
+	personal = observe(mine, "New workspace")
+	x.Equal("New workspace", u.mine(t, u.alice).GetEffective().GetValues().GetDisplayName())
+
+	_, err = u.providers.Erase(u.admin, office.Ref())
+	x.NoError(err)
+	gone(personal)
+	got = u.mine(t, u.alice)
+	x.Empty(got.GetSelected())
+	x.Len(got.GetProviders(), 1)
+	x.Empty(got.GetProviders()[0].GetSpec().GetSlackProvider())
+	x.Equal("Alice", got.GetEffective().GetValues().GetDisplayName())
+	x.Equal(codes.InvalidArgument, status.Code(u.choose(u.alice, selected)))
+	me, err := u.me.Get(u.alice, &app.MeGetRequest{})
+	x.NoError(err, "a disconnected provider must leave sign-in available")
+	x.Equal("Alice", me.GetName())
+
+	// Recreating the shared alias never reconnects a personal provider.
+	// Only an explicit edit by its owner can do so.
+	replacement := shared(u.tenant, "office", "env:SECOND")
+	x.Equal(codes.InvalidArgument, status.Code(u.choose(u.alice, selected)))
+	_, err = u.providers.SaveMine(u.alice, app.ProfileProviderSaveMineRequest_builder{
+		Id: mine.GetId(), DateUpdated: got.GetProviders()[0].GetDateUpdated(), Name: "Reconnected",
+		Spec: app.ProfileProviderSpec_builder{Kind: "slack", SlackProvider: mustId(t, replacement.GetId()).String()}.Build(),
+	}.Build())
+	x.NoError(err)
+	x.NoError(u.choose(u.alice, selected))
+	personal = observe(mine, "Replacement")
+	_, err = u.providers.Update(u.admin, app.ProfileProviderUpdateRequest_builder{
+		Ref: replacement.Ref(), DateUpdated: replacement.GetDateUpdated(), Spec: app.ProfileProviderSpec_builder{Kind: "github"}.Build(),
+	}.Build())
+	x.NoError(err)
+	gone(personal)
+	x.Empty(u.mine(t, u.alice).GetSelected())
+	_, err = u.providers.EraseMine(u.alice, app.ProfileProviderEraseMineRequest_builder{Id: mine.GetId()}.Build())
+	x.NoError(err)
+}

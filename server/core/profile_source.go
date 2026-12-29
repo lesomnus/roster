@@ -182,7 +182,21 @@ func profileAnchor(ctx context.Context, next app.Server, h *app.Holder, p *app.P
 	}
 	switch spec.GetKind() {
 	case "slack":
-		if spec.GetSlackSecretRef() == "" && policy.GetSlackSecretRef() == "" {
+		shared := p
+		if p.HasOwner() {
+			k, err := pdid.Parse(spec.GetSlackProvider())
+			if err != nil || k.String() != spec.GetSlackProvider() || spec.GetSlackSecretRef() != "" {
+				return false, nil
+			}
+			shared, err = next.ProfileProvider().Get(ctx, app.ProfileProviderGetById(k.Bytes()))
+			if status.Code(err) == codes.NotFound {
+				return false, nil
+			}
+			if err != nil {
+				return false, err
+			}
+		}
+		if !profiles.SharedSlack(shared) || !bytes.Equal(h.GetTenant().GetId(), shared.GetTenant().GetId()) {
 			return false, nil
 		}
 		email, err := next.Email().Get(ctx, app.EmailGetById(row.GetAnchorId()))

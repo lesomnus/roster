@@ -29,6 +29,7 @@ type Mutation struct {
 	date_created          *time.Time
 	profile               **rstr.Profile
 	profile_provider      *string
+	profile_pending       *bool
 	data                  **anypb.Any
 	date_invalidated      *time.Time
 	date_disabled         *time.Time
@@ -321,6 +322,42 @@ func (m *Mutation) ResetProfileProvider() {
 	m.profile_provider = nil
 	delete(m.clearedFields, FieldProfileProvider)
 	delete(m.exprs, FieldProfileProvider)
+}
+
+// SetProfilePending sets the "profile_pending" field.
+func (m *Mutation) SetProfilePending(b bool) {
+	m.profile_pending = &b
+	delete(m.clearedFields, FieldProfilePending)
+	delete(m.exprs, FieldProfilePending)
+}
+
+// ProfilePending returns the value of the "profile_pending" field in the mutation.
+func (m *Mutation) ProfilePending() (r bool, exists bool) {
+	v := m.profile_pending
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearProfilePending clears the value of the "profile_pending" field.
+func (m *Mutation) ClearProfilePending() {
+	m.profile_pending = nil
+	delete(m.exprs, FieldProfilePending)
+	m.clearedFields[FieldProfilePending] = struct{}{}
+}
+
+// ProfilePendingCleared returns if the "profile_pending" field was cleared in this mutation.
+func (m *Mutation) ProfilePendingCleared() bool {
+	_, ok := m.clearedFields[FieldProfilePending]
+	return ok
+}
+
+// ResetProfilePending resets all changes to the "profile_pending" field.
+func (m *Mutation) ResetProfilePending() {
+	m.profile_pending = nil
+	delete(m.clearedFields, FieldProfilePending)
+	delete(m.exprs, FieldProfilePending)
 }
 
 // SetData sets the "data" field.
@@ -804,7 +841,7 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 21)
+	fields := make([]string, 0, 22)
 	if m.alias != nil || m.exprs[FieldAlias] != nil {
 		fields = append(fields, FieldAlias)
 	}
@@ -831,6 +868,9 @@ func (m *Mutation) Fields() []string {
 	}
 	if m.profile_provider != nil || m.exprs[FieldProfileProvider] != nil {
 		fields = append(fields, FieldProfileProvider)
+	}
+	if m.profile_pending != nil || m.exprs[FieldProfilePending] != nil {
+		fields = append(fields, FieldProfilePending)
 	}
 	if m.data != nil || m.exprs[FieldData] != nil {
 		fields = append(fields, FieldData)
@@ -900,6 +940,8 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return m.Profile()
 	case FieldProfileProvider:
 		return m.ProfileProvider()
+	case FieldProfilePending:
+		return m.ProfilePending()
 	case FieldData:
 		return m.Data()
 	case FieldDateInvalidated:
@@ -1032,6 +1074,16 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetProfileProvider(v)
+		return nil
+	case FieldProfilePending:
+		v, ok := value.(bool)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProfilePending(v)
 		return nil
 	case FieldData:
 		v, ok := value.(*anypb.Any)
@@ -1193,6 +1245,8 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 		m.ResetProfile()
 	case FieldProfileProvider:
 		m.ResetProfileProvider()
+	case FieldProfilePending:
+		m.ResetProfilePending()
 	case FieldData:
 		m.ResetData()
 	case FieldDateInvalidated:
@@ -1261,6 +1315,9 @@ func (m *Mutation) ExprFields() []string {
 	}
 	if _, ok := m.exprs[FieldProfileProvider]; ok {
 		fields = append(fields, FieldProfileProvider)
+	}
+	if _, ok := m.exprs[FieldProfilePending]; ok {
+		fields = append(fields, FieldProfilePending)
 	}
 	if _, ok := m.exprs[FieldData]; ok {
 		fields = append(fields, FieldData)
@@ -1354,6 +1411,9 @@ func (m *Mutation) ClearedFields() []string {
 	if m.FieldCleared(FieldProfileProvider) {
 		fields = append(fields, FieldProfileProvider)
 	}
+	if m.FieldCleared(FieldProfilePending) {
+		fields = append(fields, FieldProfilePending)
+	}
 	if m.FieldCleared(FieldData) {
 		fields = append(fields, FieldData)
 	}
@@ -1412,6 +1472,9 @@ func (m *Mutation) ClearField(name string) error {
 		return nil
 	case FieldProfileProvider:
 		m.ClearProfileProvider()
+		return nil
+	case FieldProfilePending:
+		m.ClearProfilePending()
 		return nil
 	case FieldData:
 		m.ClearData()
@@ -1477,6 +1540,9 @@ func (m *Mutation) ResetField(name string) error {
 		return nil
 	case FieldProfileProvider:
 		m.ResetProfileProvider()
+		return nil
+	case FieldProfilePending:
+		m.ResetProfilePending()
 		return nil
 	case FieldData:
 		m.ResetData()

@@ -82,3 +82,9 @@ breaking:
     # their pin (CLAUDE.md). From `v0.2.0` on, put it back: then it is a
     # compile error somebody else has to fix.
     - FIELD_SAME_CARDINALITY
+  # One change before v0.2.0 (#894). TenantProfile reserves the retired
+  # fill (1) and slack_secret_ref (2) fields. Remove this exception once
+  # the reserved fields are the main branch baseline.
+  ignore_only:
+    FIELD_NO_DELETE:
+      - proto/roster/payday/tenant.proto

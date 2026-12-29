@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdpb"
@@ -129,7 +130,7 @@ const fill = "/roster.HolderService/Fill"
 
 // TestFillWritesOnlyTheBlanks is the grant a front door is given: what a
 // directory says about somebody goes where their profile has nothing, and
-// nowhere else, and the caller learns one bit about the row it wrote to.
+// nowhere else. The caller never learns the contents of the fields.
 func TestFillWritesOnlyTheBlanks(t *testing.T) {
 	b, ctx := build(t)
 	c := app.NewHolderServiceClient(served(t, b.Server))
@@ -140,27 +141,22 @@ func TestFillWritesOnlyTheBlanks(t *testing.T) {
 		x := require.New(t)
 		dana := b.holder(t, ctx, b.Contoso, "dana")
 
-		// Nothing handed over is a question: which blanks are there, so a
-		// front door asks a directory or a workspace only for those.
-		res, err := c.Fill(door, app.HolderFillRequest_builder{Ref: ref(dana)}.Build())
+		// A preflight never consumes the first sign-in, even with input.
+		res, err := c.Fill(door, app.HolderFillRequest_builder{Ref: ref(dana), CheckOnly: true, DisplayName: "Unused"}.Build())
 		x.NoError(err)
+		x.False(res.GetInitialized())
 		x.True(res.GetNameless())
 		x.True(res.GetPictureless())
 
-		// The name first, and the answer that decides whether an image is
-		// worth fetching.
-		res, err = c.Fill(door, app.HolderFillRequest_builder{Ref: ref(dana), DisplayName: "Dana Scully"}.Build())
-		x.NoError(err)
-		x.False(res.GetNameless())
-		x.True(res.GetPictureless())
-
 		res, err = c.Fill(door, app.HolderFillRequest_builder{
-			Ref:     ref(dana),
-			Picture: "https://lh3.example/dana=s96-c",
-			Image:   face(t, 200, color.NRGBA{200, 80, 80, 255}),
+			DisplayName: "Dana Scully",
+			Ref:         ref(dana),
+			Picture:     "https://lh3.example/dana=s96-c",
+			Image:       face(t, 200, color.NRGBA{200, 80, 80, 255}),
 		}.Build())
 		x.NoError(err)
 		x.False(res.GetPictureless())
+		x.True(res.GetInitialized())
 
 		p, sizes := b.pictured(t, ctx, dana)
 		x.Equal("Dana Scully", p.GetDisplayName())
@@ -178,9 +174,7 @@ func TestFillWritesOnlyTheBlanks(t *testing.T) {
 		}.Build())
 		x.NoError(err)
 
-		_, err = c.Fill(door, app.HolderFillRequest_builder{Ref: ref(erin), DisplayName: "Erin Hart"}.Build())
-		x.NoError(err)
-		_, err = c.Fill(door, app.HolderFillRequest_builder{Ref: ref(erin), Image: face(t, 64, color.Black)}.Build())
+		_, err = c.Fill(door, app.HolderFillRequest_builder{Ref: ref(erin), DisplayName: "Erin Hart", Image: face(t, 64, color.Black)}.Build())
 		x.NoError(err)
 
 		p, sizes := b.pictured(t, ctx, erin)
@@ -208,7 +202,7 @@ func TestFillWritesOnlyTheBlanks(t *testing.T) {
 		}.Build())
 		x.NoError(err)
 
-		res, err := c.Fill(door, app.HolderFillRequest_builder{Ref: ref(finn)}.Build())
+		res, err := c.Fill(door, app.HolderFillRequest_builder{Ref: ref(finn), CheckOnly: true}.Build())
 		x.NoError(err)
 		x.False(res.GetPictureless())
 
@@ -217,6 +211,72 @@ func TestFillWritesOnlyTheBlanks(t *testing.T) {
 		p, sizes := b.pictured(t, ctx, finn)
 		x.Equal("https://example.com/finn.jpg", p.GetPicture())
 		x.Empty(sizes)
+	})
+
+	t.Run("empty claims complete the first attempt for all connections", func(t *testing.T) {
+		x := require.New(t)
+		who := b.holder(t, ctx, b.Contoso, "first-empty")
+		got, err := c.Fill(door, app.HolderFillRequest_builder{Ref: ref(who)}.Build())
+		x.NoError(err)
+		x.True(got.GetInitialized())
+		newDoor := asOverTheWire(ctx, b.grantee(t, ctx, "another-front-door", fill))
+		for _, check := range []bool{true, false} {
+			got, err = c.Fill(newDoor, app.HolderFillRequest_builder{
+				Ref: ref(who), CheckOnly: check, DisplayName: "Another name", Picture: "https://example.com/photo",
+			}.Build())
+			x.NoError(err)
+			x.True(got.GetInitialized())
+			x.False(got.GetNameless())
+			x.False(got.GetPictureless())
+		}
+		p, sizes := b.pictured(t, ctx, who)
+		x.Empty(p.GetDisplayName())
+		x.Empty(p.GetPicture())
+		x.Empty(sizes)
+	})
+
+	t.Run("clearing the profile does not reopen initialization", func(t *testing.T) {
+		x := require.New(t)
+		who := b.holder(t, ctx, b.Contoso, "edited-after-login")
+		in := app.HolderFillRequest_builder{
+			Ref: ref(who), DisplayName: "Directory name", Picture: "https://example.com/avatar",
+		}.Build()
+		_, err := c.Fill(door, in)
+		x.NoError(err)
+		row, err := b.Ungated.Holder().Patch(ctx, app.HolderPatchRequest_builder{
+			Ref: ref(who), Profile: &app.Profile{}, DateUpdatedForce: z.Ptr(true),
+		}.Build())
+		x.NoError(err)
+		_, err = b.Ungated.Holder().Patch(ctx, app.HolderPatchRequest_builder{
+			Ref: ref(who), ProfilePending: z.Ptr(true), DateUpdated: row.GetDateUpdated(),
+		}.Build())
+		x.Equal(codes.InvalidArgument, status.Code(err))
+		_, err = c.Fill(door, in)
+		x.NoError(err)
+		got, err := b.Ungated.Holder().Get(ctx, app.HolderGetById(who.Bytes()))
+		x.NoError(err)
+		x.False(got.GetProfilePending())
+		x.Equal(row.GetDateUpdated().AsTime(), got.GetDateUpdated().AsTime())
+		x.Empty(got.GetProfile().GetDisplayName())
+		x.Empty(got.GetProfile().GetPicture())
+	})
+
+	t.Run("disabled holders and application rows are left alone", func(t *testing.T) {
+		x := require.New(t)
+		for _, req := range []app.HolderAddRequest_builder{
+			{Alias: "disabled-fill", DateDisabled: timestamppb.Now()},
+			{Alias: "service-fill", Labels: map[string]string{app.LabelApp: "service"}},
+		} {
+			req.Tenant = app.TenantById(b.Contoso.Bytes())
+			row, err := b.Ungated.Holder().Add(ctx, req.Build())
+			x.NoError(err)
+			res, err := c.Fill(door, app.HolderFillRequest_builder{Ref: row.Ref(), DisplayName: "Ignore"}.Build())
+			x.NoError(err)
+			x.True(res.GetInitialized())
+			got, err := b.Ungated.Holder().Get(ctx, row.Pick())
+			x.NoError(err)
+			x.Empty(got.GetProfile().GetDisplayName())
+		}
 	})
 
 	// Refused whole: a name filled and a picture refused would be a call that

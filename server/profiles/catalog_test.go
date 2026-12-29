@@ -179,3 +179,97 @@ func TestSnapshotsDoNotCrossOwnersOrTenants(t *testing.T) {
 		require.Nil(t, got)
 	}
 }
+
+func TestPersonalSlackRequiresASharedProviderInTheSameTenant(t *testing.T) {
+	x := require.New(t)
+	h := person()
+	shared := provider(h, "slack", nil)
+	other := provider(h, "github", nil)
+	mine := provider(h, "slack", h)
+	c := profiles.Catalog{
+		Providers: []*rstr.ProfileProvider{mine, shared, other},
+		Policy:    rstr.TenantProfile_builder{PersonalTypes: []string{"slack", "composed"}}.Build(),
+	}
+	for _, bad := range []string{"", "roster", "default", "name", ref(other), ref(mine), uuid.New().String()} {
+		mine.GetSpec().SetSlackProvider(bad)
+		x.Error(c.Validate())
+		x.Error(c.ValidateEdit(mine))
+		x.Error(c.ValidateChoice(h, ref(mine)))
+	}
+	mine.GetSpec().SetSlackProvider(ref(shared))
+	x.NoError(c.Validate())
+	x.NoError(c.ValidateEdit(mine))
+	x.NoError(c.ValidateChoice(h, ref(mine)))
+	c.Policy.SetDefaultProvider(ref(shared))
+	x.NoError(c.ValidatePolicy())
+	c.Policy.SetDefaultProvider("")
+	data := []*rstr.ProfileSource{
+		snapshot(h, shared, rstr.ProfileValues_builder{DisplayName: "Shared"}.Build()),
+		snapshot(h, mine, rstr.ProfileValues_builder{DisplayName: "Mine"}.Build()),
+	}
+	h.SetProfileProvider(ref(mine))
+	v, err := c.Current(h, data)
+	x.NoError(err)
+	x.Equal("Mine", v.GetValues().GetDisplayName())
+	x.Equal(ref(mine), v.GetSources()["display_name"])
+
+	// The connection is shared. The observations are never inherited.
+	v, err = c.Current(h, data[:1])
+	x.NoError(err)
+	x.Equal("Local Kim", v.GetValues().GetDisplayName())
+	shared.SetOwner(h)
+	x.Error(c.ValidateEdit(mine))
+	shared.SetOwner(nil)
+	shared.SetDateErased(timestamppb.Now())
+	x.Error(c.ValidateEdit(mine))
+	v, err = c.Current(h, data)
+	x.NoError(err)
+	x.Equal("Local Kim", v.GetValues().GetDisplayName())
+	x.Equal("roster", v.GetProvider())
+
+	shared.ClearDateErased()
+	shared.SetTenant(person().GetTenant())
+	x.Error(c.ValidateEdit(mine))
+	shared.SetTenant(h.GetTenant())
+	for _, p := range []*rstr.ProfileProvider{shared, other} {
+		p.GetSpec().SetSlackProvider(ref(shared))
+		x.Error(c.ValidateEdit(p))
+		p.GetSpec().SetSlackProvider("")
+	}
+}
+
+func TestDisconnectedSlackDefinitionsDoNotSupplyStoredValues(t *testing.T) {
+	x := require.New(t)
+	h := person()
+	shared := provider(h, "slack", nil)
+	shared.GetSpec().SetSlackSecretRef("")
+	mine := provider(h, "slack", h)
+	c := profiles.Catalog{
+		Providers: []*rstr.ProfileProvider{mine, shared},
+		Policy:    rstr.TenantProfile_builder{DefaultProvider: ref(shared), PersonalTypes: []string{"slack"}}.Build(),
+	}
+	x.Error(profiles.CheckSharedSpec(shared.GetSpec(), func(string) error { return nil }))
+	x.Error(c.ValidatePolicy())
+	x.Error(c.ValidateEdit(shared))
+	x.Error(c.ValidateEdit(mine))
+	x.NoError(c.ValidateEdit(nil))
+	h.SetProfileProvider(ref(mine))
+	data := rstr.ProfileValues_builder{DisplayName: "Stale"}.Build()
+	got, err := c.Current(h, []*rstr.ProfileSource{snapshot(h, mine, data), snapshot(h, shared, data)})
+	x.NoError(err)
+	x.Equal("roster", got.GetProvider())
+	x.Equal("Local Kim", got.GetValues().GetDisplayName())
+	x.Error(c.ValidateChoice(h, ref(shared)))
+	x.Error(c.ValidateChoice(h, ref(mine)))
+	c.Policy.SetDefaultProvider("")
+	x.NoError(c.ValidatePolicy())
+	other := provider(h, "composed", h)
+	c.Providers = append(c.Providers, other)
+	other.GetSpec().SetBase("roster")
+	x.NoError(c.ValidateEdit(other))
+	other.GetSpec().SetBase(ref(mine))
+	x.Error(c.ValidateEdit(other))
+	other.GetSpec().SetBase(ref(other))
+	x.ErrorContains(c.ValidateEdit(other), "cycle")
+	x.ErrorContains(c.ValidatePolicy(), "cycle")
+}

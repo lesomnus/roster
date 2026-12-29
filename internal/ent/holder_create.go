@@ -105,6 +105,20 @@ func (_c *HolderCreate) SetNillableProfileProvider(v *string) *HolderCreate {
 	return _c
 }
 
+// SetProfilePending sets the "profile_pending" field.
+func (_c *HolderCreate) SetProfilePending(v bool) *HolderCreate {
+	_c.mutation.SetProfilePending(v)
+	return _c
+}
+
+// SetNillableProfilePending sets the "profile_pending" field if the given value is not nil.
+func (_c *HolderCreate) SetNillableProfilePending(v *bool) *HolderCreate {
+	if v != nil {
+		_c.SetProfilePending(*v)
+	}
+	return _c
+}
+
 // SetData sets the "data" field.
 func (_c *HolderCreate) SetData(v *anypb.Any) *HolderCreate {
 	_c.mutation.SetData(v)
@@ -285,6 +299,12 @@ func (_c *HolderCreate) defaults() {
 			_c.mutation.SetProfileProvider(v)
 		}
 	}
+	if _, ok := _c.mutation.ProfilePending(); !ok {
+		if _, ok := _c.mutation.FieldExpr(entholder.FieldProfilePending); !ok {
+			v := entholder.DefaultProfilePending
+			_c.mutation.SetProfilePending(v)
+		}
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -409,6 +429,10 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 	if value, ok := _c.mutation.ProfileProvider(); ok {
 		_spec.SetField(entholder.FieldProfileProvider, field.TypeString, value)
 		_node.ProfileProvider = value
+	}
+	if value, ok := _c.mutation.ProfilePending(); ok {
+		_spec.SetField(entholder.FieldProfilePending, field.TypeBool, value)
+		_node.ProfilePending = value
 	}
 	if value, ok := _c.mutation.Data(); ok {
 		vv, err := entholder.ValueScanner.Data.Value(value)

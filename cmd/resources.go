@@ -252,17 +252,10 @@ type Settings struct {
 	RecoveryLink *[]string `yaml:"recovery_link"`
 }
 
-// ProfileSettings is `config.profile`: whether a sign-in fills what a profile
-// lacks, and whether from a Slack workspace rather than the directory. Field by
-// field, like the rest of [Settings].
-//
-// The file is the one place a tenant's Slack reference is written from outside
-// the deployment's own hands, and that is why it is here: it names one of the
-// deployment's secrets, which the deployment mounts, and `server/core` refuses
-// a new one from a tenant's own administrator (`tenant.ext.proto`).
+// ProfileSettings is the policy for selecting a tenant's profiles. Omitted
+// fields keep their values. A shared provider's deployment reference belongs
+// on its own ProfileProvider resource.
 type ProfileSettings struct {
-	Fill            *bool          `yaml:"fill"`
-	Slack           *string        `yaml:"slack"`
 	DefaultProvider *string        `yaml:"default_provider"`
 	PersonalTypes   *[]string      `yaml:"personal_types"`
 	Enforced        *[]ProfileRule `yaml:"enforced"`
@@ -355,7 +348,7 @@ var kindsRead = map[string]keysRead{
 		"config": {
 			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil, "second_factor": nil, "recovery_codes": nil, "recovery_link": nil,
 			"profile": {
-				"fill": nil, "slack": nil, "default_provider": nil, "personal_types": nil,
+				"default_provider": nil, "personal_types": nil,
 				"enforced": profileRuleKeys,
 			},
 		},
@@ -393,7 +386,8 @@ func readResourceFile(p string) ([]Resource, error) {
 	}
 	f, err := parser.ParseBytes(b, 0)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", p, err)
+		// A misplaced credential could be in a line beside the mistake.
+		return nil, fmt.Errorf("%s: %s", p, yaml.FormatError(err, false, false))
 	}
 
 	at := func(n ast.Node, key string, why string, args ...any) error {
@@ -520,6 +514,16 @@ func readOnly(at func(ast.Node, string, string, ...any) error, kvs []*ast.Mappin
 		k := resourceWord(kv.Key)
 		sub, ok := read[k]
 		if !ok {
+			// Reject retired settings before decoding a row. The old Slack
+			// setting may contain a credential, so never echo its value.
+			if strings.HasSuffix(key, ".config.profile") && (k == "fill" || k == "slack" || k == "slack_secret_ref") {
+				return at(kv.Key, key+"."+k, "remove this setting. Blank profile fields are initialized once. "+
+					"For Slack, declare a shared ProfileProvider with the deployment's env:NAME reference in spec.slack_secret_ref "+
+					"and select its UUID in config.profile.default_provider")
+			}
+			if strings.HasSuffix(key, ".spec") && k == "slack_provider" {
+				return at(kv.Key, key+"."+k, "only personal providers can select a shared Slack source. Declare a shared ProfileProvider with spec.slack_secret_ref set to env:NAME")
+			}
 			return at(kv.Key, key+"."+k, "%s does not read this key; it reads %s", whose, read)
 		}
 		if sub == nil || kv.Value == nil || kv.Value.Type() == ast.NullType {
@@ -1171,8 +1175,6 @@ func (c *Settings) said() []string {
 	}{
 		{"password", c.Password != nil},
 		{"front_door", c.FrontDoor != nil},
-		{"profile.fill", c.Profile != nil && c.Profile.Fill != nil},
-		{"profile.slack", c.Profile != nil && c.Profile.Slack != nil},
 		{"profile.default_provider", c.Profile != nil && c.Profile.DefaultProvider != nil},
 		{"profile.personal_types", c.Profile != nil && c.Profile.PersonalTypes != nil},
 		{"profile.enforced", c.Profile != nil && c.Profile.Enforced != nil},
@@ -1364,13 +1366,6 @@ func settle(cur *app.TenantConfig, said *Settings) *app.TenantConfig {
 		if out.HasProfile() {
 			profile = out.GetProfile()
 		}
-		if p.Fill != nil {
-			profile.SetFill(*p.Fill)
-		}
-		if p.Slack != nil {
-			profile.SetSlackSecretRef(*p.Slack)
-		}
-
 		if p.DefaultProvider != nil {
 			profile.SetDefaultProvider(*p.DefaultProvider)
 		}
@@ -1601,8 +1596,6 @@ func configDiffers(was, next *app.TenantConfig) []string {
 	return differs(
 		"config.password", was.HasPassword() != next.HasPassword() || was.GetPassword() != next.GetPassword(),
 		"config.front_door", was.GetFrontDoor() != next.GetFrontDoor(),
-		"config.profile.fill", was.GetProfile().GetFill() != next.GetProfile().GetFill(),
-		"config.profile.slack", was.GetProfile().GetSlackSecretRef() != next.GetProfile().GetSlackSecretRef(),
 		"config.profile.default_provider", was.GetProfile().GetDefaultProvider() != next.GetProfile().GetDefaultProvider(),
 		"config.profile.personal_types", !slices.Equal(was.GetProfile().GetPersonalTypes(), next.GetProfile().GetPersonalTypes()),
 		"config.profile.enforced", !slices.EqualFunc(was.GetProfile().GetEnforced(), next.GetProfile().GetEnforced(), func(a, b *app.ProfileRule) bool { return proto.Equal(a, b) }),

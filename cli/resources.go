@@ -28,7 +28,7 @@ import (
 func NewCmdResources(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "resources",
-		Brief: "the rows a file declares: a customer, its names, its directories",
+		Brief: "declare tenants, hosts, mail domains, connections and shared profile providers",
 
 		Commands: xli.Commands{newCmdResourcesApply(l, c)},
 
@@ -39,7 +39,8 @@ func NewCmdResources(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 func newCmdResourcesApply(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "apply",
-		Brief: "write what the files declared; --dry-run says what it would do",
+		Brief: "apply declared rows or preview their changes with --dry-run",
+		Synop: "Shared Slack sources use a separate ProfileProvider row. Put the deployment's env:NAME reference in spec.slack_secret_ref and the provider UUID in the tenant's config.profile.default_provider.",
 
 		Flags: flg.Flags{
 			// `resources:` itself, given at the shell: the files replace the

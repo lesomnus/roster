@@ -24,9 +24,8 @@ import (
 // GitHub's sign-in for people has none of the three. There is no document to
 // discover, the token response carries no `id_token`, and who somebody is
 // comes from its REST API -- `GET /user` for the account, `GET /user/emails`
-// for its addresses. So GitHub's half is code, the way Slack's is
-// (`slack.go`), rather than a generic "OAuth 2.0 and a userinfo URL" whose
-// one user would be GitHub and whose second call would be GitHub's anyway.
+// for its addresses. The GitHub adapter reads both responses during the
+// exchange. Profile initialization reuses the name and avatar URL.
 //
 // # Which connection is GitHub's
 //

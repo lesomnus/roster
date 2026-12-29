@@ -32,8 +32,9 @@ function BadgeScene({ own, alias, brand, holder, effective, mayUpdate, mayPortra
 	const runtime = useRef<BadgeModel | null>(null)
 	const [editing, setEditing] = useState(false)
 	const [focused, setFocused] = useState(false)
-	// An external value is for display. Only offer inline edits to a local
-	// field. The original profile editor remains available in settings.
+	// Keep inline edits on the direct Roster view only. A composed profile
+	// can fall back to local values without making the preview an editor.
+	const direct = !effective?.provider || effective.provider === 'roster'
 	const externalName = !!effective?.sources['display_name'] && effective.sources['display_name'] !== 'roster'
 	const externalPhoto = providerPicture(effective)
 	const localPhoto = kept ?? (holder?.profile?.picture || undefined)
@@ -93,7 +94,9 @@ function BadgeScene({ own, alias, brand, holder, effective, mayUpdate, mayPortra
 					<canvas ref={canvas} className="badge-canvas" aria-hidden="true" />
 					<article ref={bounds} className="employee-badge badge-turn" aria-label={`Employee ID for ${identity.name}`}
 						onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false) }}>
-						<BadgeFront identity={identity} holder={holder} localPhoto={localPhoto} mayUpdate={mayUpdate && !externalName} mayPortray={mayPortray && !externalPhoto} provisioned={provisioned} onEditing={setEditing} />
+						<BadgeFront identity={identity} holder={holder} localPhoto={localPhoto}
+							mayUpdate={direct && mayUpdate && !externalName} mayPortray={direct && mayPortray && !externalPhoto}
+							provisioned={provisioned} onEditing={setEditing} />
 					</article>
 				</div>
 			</div>
