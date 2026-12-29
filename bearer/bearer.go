@@ -171,6 +171,10 @@ type Caller struct {
 	// [Callers.Subject], whose token says its own.
 	Expires time.Time
 
+	// HolderExpires is the exclusive end of the holder's access period
+	// at the last check. Zero means the holder has no scheduled end.
+	HolderExpires time.Time
+
 	byKey bool     // true only for an introspected key
 	key   []string // what the key was narrowed to
 	whole bool     // there is no key to narrow them, or it narrows nothing
@@ -346,6 +350,7 @@ func (c *Callers) reaching(ctx context.Context, v Caller, fresh bool) (Caller, e
 		return Caller{}, fmt.Errorf("%w: outside the access period", ErrRefused)
 	}
 	v.holds = holds.Everywhere
+	v.HolderExpires = holds.DateExpired
 
 	return v, nil
 }

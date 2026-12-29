@@ -89,19 +89,21 @@ func TestAServiceDoesNotAdmitOnAnUnknownOrUnavailableGrant(t *testing.T) {
 func TestAServiceHoldsAKeyToItsOwnActions(t *testing.T) {
 	x := require.New(t)
 	x.False(bearer.Caller{}.AllowsServiceKey("", read))
+	x.False(bearer.Caller{}.IdentityOnlyKey())
 	ctx := t.Context()
 	person, err := callers(t, fake, nil).Subject(ctx, kim, time.Now())
 	x.NoError(err)
 	x.False(person.AllowsServiceKey("", read))
+	x.False(person.IdentityOnlyKey())
 
 	for _, tc := range []struct {
-		grant              string
-		read, write, other bool
+		grant                            string
+		read, write, other, identityOnly bool
 	}{
-		{`"actions":[]`, true, true, true}, // Identifies a person at the door.
-		{`"anyAction":true`, true, true, true},
-		{`"actions":["/loft.FileService/Read"]`, true, false, false},
-		{`"actions":["/loft.*/*"]`, true, true, false},
+		{`"actions":[]`, true, true, true, true},
+		{`"anyAction":true`, true, true, true, false},
+		{`"actions":["/loft.FileService/Read"]`, true, false, false, false},
+		{`"actions":["/loft.*/*"]`, true, true, false, false},
 	} {
 		c := callers(t, func(r *http.Request) (*http.Response, error) {
 			if !strings.HasSuffix(r.URL.Path, "/Introspect") {
@@ -115,6 +117,7 @@ func TestAServiceHoldsAKeyToItsOwnActions(t *testing.T) {
 		x.Equal(tc.read, key.AllowsServiceKey("", read), tc.grant)
 		x.Equal(tc.write, key.AllowsServiceKey("", write), tc.grant)
 		x.Equal(tc.other, key.AllowsServiceKey(otherApp, read), tc.grant)
+		x.Equal(tc.identityOnly, key.IdentityOnlyKey(), tc.grant)
 		x.False(key.May(read), "no holder grant")
 	}
 }

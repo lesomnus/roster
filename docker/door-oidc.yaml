@@ -126,6 +126,15 @@ configs:
           auth: http://behind:4180/oauth2/auth
           sign_in: http://behind.test:4180/oauth2/start?rd={url}
         services:
+          - id: docs
+            hosts: [wiki.behind.test]
+            path: /downstream
+            authorization: downstream
+            headers: {}
+            assertion:
+              audience: page-docs
+              claims: [email]
+              email: {domain: lab.staff.example}
           - id: signed
             hosts: [wiki.behind.test]
             path: /signed
@@ -188,7 +197,7 @@ configs:
       http:
         routers:
           signed:
-            rule: Host(`wiki.behind.test`) && PathPrefix(`/signed`)
+            rule: Host(`wiki.behind.test`) && (PathPrefix(`/signed`) || PathPrefix(`/downstream`))
             priority: 100
             middlewares: [controlled]
             service: signed

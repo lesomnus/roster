@@ -35,10 +35,11 @@
 // # Service permissions
 //
 // By default the app decides what the person may do. Listing Services
-// asks the door to check one entry permission at each service as well.
-// No matching service means no access. A key's host and method scope
-// still applies. A holder needs the same service permission whether using
-// a key, a session at a [Site], or a shared sign-in proxy.
+// requires a matching route. Each service normally requires the same
+// entry permission for a key, a session at a [Site], or a shared sign-in
+// proxy. A service with downstream authorization accepts only scoped
+// identity-only keys and requires a signed assertion. Route its browsers
+// separately through the service's existing sign-in proxy.
 //
 // A deployment or a service can also request a verified address in
 // one domain or the holder's current alias. In that case the door reads
@@ -51,7 +52,7 @@
 // Browsers keep their existing authentication and receive no assertion.
 //
 // A key proposed in a refusal names no methods. Such a key identifies
-// the person. Their current role bindings determine entry at the door.
+// the person. In permission mode their current bindings determine entry.
 //
 // # A host and a method are never fallen back for
 //
@@ -444,6 +445,10 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		d.refuse(w, http.StatusUnauthorized, a, "expected a single Authorization header with a person's Bearer key")
 	case key != "":
 		d.key(w, r, a, key)
+	case a.service.downstream():
+		// Only the key path issues an assertion. A cookie on this route
+		// cannot stand in for the upstream's own browser sign-in.
+		d.refuse(w, http.StatusUnauthorized, a, "this service requires a scoped key")
 	case site != nil && browses(r.Header):
 		holder, ok := site.Authenticate(w, r)
 		if !ok {
@@ -496,10 +501,12 @@ func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string) 
 		d.refuse(w, http.StatusForbidden, a, "this key is not for "+a.host)
 	case scope.ReadOnly() && !slices.Contains([]string{http.MethodGet, http.MethodHead, http.MethodOptions}, a.method):
 		d.refuse(w, http.StatusForbidden, a, "this key only reads, and this was a "+a.method)
-	case d.routes != nil && !who.AllowsServiceKey(a.service.App, a.service.Permission):
+	case d.routes != nil && !a.service.allowsKey(who):
 		say(w, http.StatusForbidden, "the key does not cover this service")
 	default:
-		d.allow(w, r, a, identity{holder: who.Holder, tenant: who.Tenant, expires: who.Expires})
+		d.allow(w, r, a, identity{
+			holder: who.Holder, tenant: who.Tenant, expires: who.Expires, holderEnd: who.HolderExpires,
+		})
 	}
 }
 
@@ -518,11 +525,12 @@ func (w *decision) WriteHeader(status int) {
 }
 
 type identity struct {
-	holder  string
-	tenant  string
-	expires time.Time
-	browser bool
-	refresh []string
+	holder    string
+	tenant    string
+	expires   time.Time
+	holderEnd time.Time
+	browser   bool
+	refresh   []string
 }
 
 // needsHolder also selects the restricted proxy request and response
@@ -538,8 +546,10 @@ func (d *Door) allow(w http.ResponseWriter, r *http.Request, a asked, who identi
 		later(w, "the sign-in service did not identify a holder")
 		return
 	}
-	var holderEnd time.Time
-	if d.routes != nil {
+	// FreshKey already checked the holder's window. Keep that deadline
+	// even when the upstream alone evaluates the service's entry policy.
+	holderEnd := who.holderEnd
+	if d.routes != nil && !a.service.downstream() {
 		ok, until, err := d.keys.AllowsUntil(r.Context(), who.holder, a.service.App, a.service.Permission)
 		if err != nil && !errors.Is(err, bearer.ErrRefused) {
 			later(w, "the service permission cannot be checked just now")

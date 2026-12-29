@@ -101,6 +101,39 @@ func TestDoorPublicKeysUseTheirOwnListener(t *testing.T) {
 	x.Nil(ordinary.JWKS)
 }
 
+func TestDoorDownstreamAuthorizationRequiresExplicitSignedService(t *testing.T) {
+	const entry = "      permission: /door.Docs/Enter"
+	const downstream = "      authorization: downstream"
+	const signing = "      key: ${file:"
+	base := strings.Replace(doorBlock("unused"), "${file:unused}", "rk_test", 1)
+	config := base + signedSite + signing + startCertificateOf(t).key + "}\n"
+	read := func(policy string) error {
+		t.Helper()
+		c, _, err := rosterSays(t, strings.Replace(config, entry, policy, 1), "config")
+		if err != nil {
+			return err
+		}
+		return c.Door.Meant()
+	}
+	require.NoError(t, read(entry))
+	require.NoError(t, read("      authorization: permission\n"+entry))
+	require.NoError(t, read(downstream+"\n      headers: {}"))
+	for _, policy := range []string{
+		"",
+		"      authorization: permission",
+		"      authorization: downsteam",
+		"      authorization: downsteam\n" + entry,
+		"      permision: /door.Docs/Enter",
+		downstream + "\n" + entry,
+		downstream + "\n      app: 01020304-0506-8708-8902-0b0c0d0e0f10",
+	} {
+		require.Error(t, read(policy), policy)
+	}
+	// The same validation applies to a service list replaced in the environment.
+	t.Setenv("ROSTER_DOOR_SERVICES", `[{"id":"docs","hosts":["docs.example.com"],"authorization":"downstream"}]`)
+	require.ErrorContains(t, read(entry), "requires an assertion")
+}
+
 func TestDoorTransitConfigKeepsTheCredentialOutOfOutput(t *testing.T) {
 	x := require.New(t)
 	const transit = `      type: openbao

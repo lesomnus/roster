@@ -63,3 +63,10 @@ func (c Caller) AllowsServiceKey(app, permission string) bool {
 	}
 	return len(c.key) == 0 || app == "" && covered(c.key, permission)
 }
+
+// IdentityOnlyKey reports whether a key identifies its holder while
+// granting no actions. A service with no entry permission cannot check
+// a list of named actions against one.
+func (c Caller) IdentityOnlyKey() bool {
+	return c.byKey && !c.whole && len(c.key) == 0
+}
