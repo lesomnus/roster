@@ -10,7 +10,7 @@
 # of, drops the headers an app server may read as one of those, and hands a
 # refusal to the caller as it was written. So here is Traefik,
 # asking the door about each request to a page that answers with the headers it
-# was sent. Only /signed goes to a verifier that keeps the assertion private.
+# was sent. Both signed routes go to a verifier that keeps the assertion private.
 #
 # Run through `scripts/hydra.sh`, from inside the compose network.
 # `docs/relying-party.md`, § *`door`: the same page, and a script with a key*,
@@ -277,9 +277,6 @@ if [ "${DOOR_OIDC:-}" = 1 ]; then
 	# Give Door only the additional read used by the opt-in policies.
 	# The regular HTTP routes still send the identifier in both headers.
 	as_operator role widen "@${tenant}/door-app" '{"methods":["/roster.EmailService/List"]}'
-	as_operator role add "${role}" "$(printf '{"app":{"slug":{"alias":"door","tenant":{"alias":"%s"}}},"methods":["/door.Wiki/Enter"]}' "${tenant}")"
-	printf '{"role":{"slug":{"alias":"wiki-entry","tenant":{"alias":"%s"}}},"holder":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}}}' \
-		"${tenant}" "${SEED_USER}" "${tenant}" | as_operator binding add -
 	# A user with two matching rows and a checked address on a subdomain.
 	# Prove the addresses through the same API a front door uses. Only
 	# the fixture can issue and confirm these links.
@@ -317,13 +314,33 @@ if [ "${DOOR_OIDC:-}" = 1 ]; then
 		[ "$(saw x-auth-request-preferred-username)" = "${SEED_USER}" ] || die "$1 did not supply the alias"
 		[ -z "$(saw x-auth-request-groups)" ] || die "$1 supplied an unconfigured identity header"
 	}
-	# This route has a different upstream. The signed assertion goes only
+	# These routes have a different upstream. The signed assertion goes only
 	# to it, and the proxy replaces the caller's header even on a browser.
 	signed_ask() {
 		profile_ask "$@" -H 'X-Door-Assertion: supplied-by-client'
 		[ -z "$(answered x-door-assertion)$(answered authorization)" ] || die "credentials reached the caller"
 	}
 	verify_mail "${other}"
+	# No service entry role exists yet. Browsers keep their separate OIDC
+	# route. This key-only route asks the site on every request.
+	signed_ask "${WIKI}/downstream" -b "${jar}"
+	[ "${got}" = 401 ] && [ -z "$(answered location)" ] && grep -q '"sign_in": {' "${page}" \
+		|| die "the key-only route did not offer a key (${got})"
+	signed_ask "${WIKI}/downstream" -H "${bearer}"
+	[ "${got}" = 200 ] && [ "$(cat "${page}")" = "docs allowed" ] || die "the site did not admit the reader (${got})"
+	signed_ask "${WIKI}/downstream" -H "${bearer}"
+	entry_denied "the site withdrew access"
+	[ "$(cat "${page}")" = "docs denied" ] || die "the site's denial did not reach the reader"
+	signed_ask "${WIKI}/downstream-more" -H "${bearer}"
+	entry_denied "an unmatched path on the same door"
+	signed_ask "${WIKI}/signed" -H "${bearer}"
+	entry_denied "the permission route before the grant"
+	grep -q 'the holder does not have access to this service' "${page}" || die "expected the entry permission check"
+	step "  downstream authorization" "same key, site changed 200 to 403"
+
+	as_operator role add "${role}" "$(printf '{"app":{"slug":{"alias":"door","tenant":{"alias":"%s"}}},"methods":["/door.Wiki/Enter"]}' "${tenant}")"
+	printf '{"role":{"slug":{"alias":"wiki-entry","tenant":{"alias":"%s"}}},"holder":{"slug":{"alias":"%s","tenant":{"alias":"%s"}}}}' \
+		"${tenant}" "${SEED_USER}" "${tenant}" | as_operator binding add -
 	profile_ask "${WIKI}/controlled" -b "${jar}"
 	entry_denied "only a subdomain address proved"
 	verify_mail "${work}"

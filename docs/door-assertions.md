@@ -19,8 +19,9 @@ private forward-auth listener. Only this route supplies the assertion.
 Route both to the same production host and keep the guest listener separate.
 
 Door accepts an expiring key only for the host, method and app it covers.
-It checks the holder's tenant and current service grant, then reads the
-requested facts before signing. A service with this option accepts key
+It checks the holder's tenant, status and access period, then reads the
+requested facts before signing. By default Door also requires a current
+service grant. A service with this option accepts key
 requests for `GET` and `HEAD` only. Browser authentication does not mint an
 assertion. A Door site session on its own supplies no OIDC token to Page.
 
@@ -61,10 +62,58 @@ to omit the ordinary identity headers on this service. The signed fields
 are selected separately. The issuer, audience, client for group visibility
 and providers are deployment settings. A caller cannot choose them.
 
+### Let the site decide entry
+
+Use `authorization: downstream` when the receiving application verifies the
+assertion and applies the complete access policy on every request. For
+example, Page can maintain a site's allow list without a second set of
+roles and bindings for its readers in Roster. Keep the Door installation,
+its app credential and the issuer above. Replace the services list with
+the following to delegate entry at Docs and keep the usual gate at Wiki.
+
+```yaml
+services:
+  - id: docs
+    hosts: [docs.example.com]
+    authorization: downstream
+    headers: {}
+    assertion:
+      audience: page-docs
+      claims: [email]
+      email:
+        domain: example.com
+  - id: wiki
+    hosts: [wiki.example.com]
+    permission: /door.Wiki/Enter
+```
+
+For Docs, approve a key for the Door app with a short expiry, scope
+`docs.example.com read-only` and **no RPC methods**. A key naming any
+actions or patterns, or granting all actions, gets 403 here. Door still
+checks revocation, the holder, host, method and verified claims. The
+[Door app's read permissions](#permissions-at-roster) still apply.
+After verification, Page decides whether that address can see Docs. When
+Page applies a changed site policy it can return its own 403 to the same
+caller without a change in Roster.
+
+Downstream authorization requires a service assertion. Omit both the
+service-level `app` and `permission`. Door rejects conflicting settings
+and unknown modes at startup. Omitting `authorization` or specifying
+`authorization: permission` requires a concrete entry permission, even
+on a signed route. A request outside the configured routes still gets 403.
+
+Route only key requests to the downstream rule. Door answers a browser
+cookie alone on that route with 401 and key instructions. Keep the browser
+on its existing OIDC proxy. [Login admission](login.md#who-may-sign-in-to-a-hydra-client)
+applies to Hydra approvals and does not govern API keys. Check the site's
+inherited rules and the fields it trusts for both paths. Keep permission
+mode where a separate entry decision is required or where an application
+relies on the proxy alone to grant access.
+
 ### Choosing the fields
 
 Omit `claims` for the subject and the required request fields alone. To
-add all three optional claims, replace the service's assertion block with
+add all three optional claims, replace the first example's assertion block for `app` with
 the following. Only ask for what the downstream policy consumes.
 
 ```yaml

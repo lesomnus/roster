@@ -14,7 +14,7 @@ import (
 	"github.com/lesomnus/roster/bearer"
 )
 
-// Service names one permission at an app and every address it protects.
+// Service names an entry policy and every address it protects.
 // ID stays the same across host aliases. The optional Path starts on a
 // segment boundary and includes its descendants. An empty App asks about
 // the door's own roles. Otherwise App is the target app's holder UUID.
@@ -25,6 +25,10 @@ type Service struct {
 	App        string   `yaml:"app"`
 	Permission string   `yaml:"permission"`
 
+	// Authorization defaults to "permission". With "downstream" the
+	// signed upstream decides entry for an identity-only key.
+	Authorization string `yaml:"authorization"`
+
 	// Headers replaces the deployment's identity mapping for this
 	// service. Omit both fields to inherit the deployment's policy.
 	Headers map[string]string `yaml:"headers"`
@@ -32,6 +36,15 @@ type Service struct {
 
 	// Assertion opts this service's scoped keys into signed identity.
 	Assertion *AssertionPolicy `yaml:"assertion"`
+}
+
+func (s Service) downstream() bool { return s.Authorization == "downstream" }
+
+func (s Service) allowsKey(who bearer.Caller) bool {
+	if s.downstream() {
+		return who.IdentityOnlyKey()
+	}
+	return who.AllowsServiceKey(s.App, s.Permission)
 }
 
 // routes indexes the configured services by host, then by path.
@@ -54,10 +67,24 @@ func newRoutes(services []Service) (routes, error) {
 			return nil, fmt.Errorf("door: Services: entry %d needs a distinct id written as one HTTP token", i)
 		case len(s.Hosts) == 0:
 			return nil, fmt.Errorf("door: Services: %s needs at least one host", s.ID)
-		case s.App != "" && !bearer.ValidID(s.App):
-			return nil, fmt.Errorf("door: Services: %s.app needs a canonical holder UUID", s.ID)
-		case !bearer.ValidPermission(s.Permission):
-			return nil, fmt.Errorf("door: Services: %s.permission needs one concrete /package.Service/Method", s.ID)
+		}
+		switch s.Authorization {
+		case "", "permission":
+			if s.App != "" && !bearer.ValidID(s.App) {
+				return nil, fmt.Errorf("door: Services: %s.app needs a canonical holder UUID", s.ID)
+			}
+			if !bearer.ValidPermission(s.Permission) {
+				return nil, fmt.Errorf("door: Services: %s.permission needs one concrete /package.Service/Method", s.ID)
+			}
+		case "downstream":
+			if s.App != "" || s.Permission != "" {
+				return nil, fmt.Errorf("door: Services: %s.authorization downstream conflicts with app and permission", s.ID)
+			}
+			if s.Assertion == nil {
+				return nil, fmt.Errorf("door: Services: %s.authorization downstream requires an assertion", s.ID)
+			}
+		default:
+			return nil, fmt.Errorf("door: Services: %s.authorization must be permission or downstream", s.ID)
 		}
 		ids[s.ID] = true
 		if s.Assertion != nil {

@@ -500,9 +500,14 @@ not taken. At the box it writes what `ApiKeyService/Issue` makes over the wire.
 
 When several services share a sign-in proxy, one cookie can identify the
 same person at all of them. Set `door.services` to require an entry
-permission for each request. This also applies to the door's own OIDC
+permission for each request by default. This also applies to the door's own OIDC
 sessions and to keys. The services can use the verified identity without
 calling roster themselves.
+
+Where a service verifies signed requests and manages access itself, it
+can [decide entry downstream](door-assertions.md#let-the-site-decide-entry)
+for scoped identity-only keys. Other services on the same Door keep the
+permission check below.
 
 Here Erin can open the wiki under either name. The same cookie gets a
 `403` at payroll unless she also holds its permission.
@@ -579,7 +584,7 @@ door builds the service's identity headers just as it does for a key.
 Check any app that relies on the proxy's extra headers, such as groups,
 before switching.
 
-**Keys and revocation.** A key must still be unexpired and cover the actual
+**Keys and revocation in permission mode.** A key must still be unexpired and cover the actual
 host and HTTP method. A key scoped to the wiki's first host cannot reach its
 alias. The key's holder must have entry, including a job or robot using its
 own key. A person's `rt_` key is checked as its holder, even when obtained

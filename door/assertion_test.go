@@ -238,6 +238,8 @@ func TestFailedSigningCannotPublishPartialHeaders(t *testing.T) {
 type assertionRoster struct {
 	now, keyEnd, holderEnd time.Time
 	revoked, denied, empty bool
+	actions                []string
+	anyAction              bool
 	failed                 string
 	reads                  int
 }
@@ -256,14 +258,14 @@ func (f *assertionRoster) at(t *testing.T) func(*door.Config) {
 			status := 200
 			var body any
 			tenant := map[string]string{"id": acmeBytes}
-			holder := map[string]any{"id": kimBytes, "tenant": tenant}
+			holder := map[string]any{"id": kimBytes, "tenant": tenant, "dateExpired": f.holderEnd}
 			group := map[string]any{"id": "AQIDBAUGBwgJCgsMDQ4PEg==", "tenant": tenant, "alias": "staff"}
 			switch r.URL.Path {
 			case "/payday.TokenService/Introspect":
 				f.reads++
 				body = map[string]any{
 					"id": kimBytes, "tenantId": acmeBytes, "scope": site, "dateExpired": f.keyEnd,
-					"grant": map[string]bool{"anyTenant": true, "anySet": true},
+					"grant": map[string]any{"anyTenant": true, "anySet": true, "actions": f.actions, "anyAction": f.anyAction},
 				}
 				if f.revoked {
 					status, body = 404, map[string]string{"code": "not_found"}
