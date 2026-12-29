@@ -29,6 +29,9 @@ type Service struct {
 	// service. Omit both fields to inherit the deployment's policy.
 	Headers map[string]string `yaml:"headers"`
 	Email   *EmailPolicy      `yaml:"email"`
+
+	// Assertion opts this service's scoped keys into signed identity.
+	Assertion *AssertionPolicy `yaml:"assertion"`
 }
 
 // routes indexes the configured services by host, then by path.
@@ -43,6 +46,7 @@ func newRoutes(services []Service) (routes, error) {
 	}
 
 	ids := make(map[string]bool)
+	audiences := make(map[string]bool)
 	r := make(routes)
 	for i, s := range services {
 		switch {
@@ -56,6 +60,17 @@ func newRoutes(services []Service) (routes, error) {
 			return nil, fmt.Errorf("door: Services: %s.permission needs one concrete /package.Service/Method", s.ID)
 		}
 		ids[s.ID] = true
+		if s.Assertion != nil {
+			policy, err := s.Assertion.checked()
+			if err != nil {
+				return nil, fmt.Errorf("door: Services: %s.assertion: %w", s.ID, err)
+			}
+			if audiences[policy.Audience] {
+				return nil, fmt.Errorf("door: Services: %s.assertion: audience must be unique to this service", s.ID)
+			}
+			audiences[policy.Audience] = true
+			s.Assertion = policy
+		}
 		prefix := "/"
 		if s.Path != "" {
 			var ok bool

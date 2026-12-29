@@ -147,6 +147,14 @@ func startableHere(t *testing.T, c cmd.Config) cmd.Config {
 	if !c.Door.Key.IsZero() {
 		c.Door.Key = tokenOf(t, "rk_x")
 	}
+	// Supply the local signer's P-256 file just as we do for a TLS listener.
+	// Keep the original configuration intact for the next example.
+	if policy := c.Door.Assertion; policy != nil && policy.Signer.Key.Ref() != "" &&
+		(policy.Signer.Type == "" || policy.Signer.Type == "local") {
+		a := *policy
+		a.Signer.Key = tokenOf(t, "${file:"+startCertificateOf(t).key+"}")
+		c.Door.Assertion = &a
+	}
 	browser := &c.Door.Browser
 	if browser.Postgres.Ref() != "" {
 		browser.Postgres = tokenOf(t, "postgres://roster@db/door")

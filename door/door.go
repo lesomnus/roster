@@ -45,6 +45,11 @@
 // these fields from roster for each admitted request, using its own
 // credential. A missing or ambiguous required address refuses entry.
 //
+// A service may require a signed assertion for each scoped key. For that
+// service a key can only read with GET or HEAD. Door checks the key afresh
+// and issues for the configured audience, actual host and request method.
+// Browsers keep their existing authentication and receive no assertion.
+//
 // A key proposed in a refusal names no methods. Such a key identifies
 // the person. Their current role bindings determine entry at the door.
 //
@@ -163,6 +168,9 @@ type Config struct {
 	// the list to keep authentication alone. An empty list is refused.
 	Services []Service
 
+	// Issuer is required when a service opts into signed assertions.
+	Issuer AssertionIssuer
+
 	// Http is what asks [Browser.Auth]. Nil is a client of this package's own.
 	// Whichever it is, it follows no redirect, which is the browser's to
 	// follow, and keeps no cookie, which would be one person's sent with
@@ -200,6 +208,7 @@ type Door struct {
 	life      time.Duration
 	headers   identityHeaders
 	byService map[string]identityHeaders
+	issuer    AssertionIssuer
 	browser   Browser
 	routes    routes
 	http      *http.Client
@@ -235,15 +244,25 @@ func New(c Config) (*Door, error) {
 		return nil, err
 	}
 	byService := make(map[string]identityHeaders)
+	signed := false
 	for _, s := range c.Services {
-		if s.Headers == nil && s.Email == nil {
-			continue
+		h := headers
+		if s.Headers != nil || s.Email != nil {
+			h, err = serviceHeadersFor(s)
+			if err != nil {
+				return nil, err
+			}
+			byService[s.ID] = h
 		}
-		h, err := serviceHeadersFor(s)
-		if err != nil {
-			return nil, err
+		if p := s.Assertion; p != nil {
+			signed = true
+			if p.Email != nil && h.domain != "" && h.domain != p.Email.Domain {
+				return nil, fmt.Errorf("door: Services: %s.assertion: email.domain must agree with the headers", s.ID)
+			}
 		}
-		byService[s.ID] = h
+	}
+	if signed != (c.Issuer != nil) {
+		return nil, errors.New("door: Issuer: configure both an issuer and a service assertion, or neither")
 	}
 	for host, site := range c.Browser.Sites {
 		if !ValidSiteHost(host) || site == nil {
@@ -266,6 +285,7 @@ func New(c Config) (*Door, error) {
 		life:      c.Life,
 		headers:   headers,
 		byService: byService,
+		issuer:    c.Issuer,
 		browser:   c.Browser,
 		routes:    services,
 		http:      &http.Client{},
@@ -443,7 +463,15 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // key answers a request that carries a person's key.
 func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string) {
-	who, err := d.keys.Key(r.Context(), key)
+	check := d.keys.Key
+	if a.service.Assertion != nil {
+		if a.method != http.MethodGet && a.method != http.MethodHead {
+			say(w, http.StatusForbidden, "this service accepts keys only for GET or HEAD")
+			return
+		}
+		check = d.keys.FreshKey
+	}
+	who, err := check(r.Context(), key)
 	if errors.Is(err, bearer.ErrRefused) {
 		d.refuse(w, http.StatusUnauthorized, a, "the key is refused: it was never one, has ended, or is for something else")
 		return
@@ -510,8 +538,9 @@ func (d *Door) allow(w http.ResponseWriter, r *http.Request, a asked, who identi
 		later(w, "the sign-in service did not identify a holder")
 		return
 	}
+	var holderEnd time.Time
 	if d.routes != nil {
-		ok, err := d.keys.Allows(r.Context(), who.holder, a.service.App, a.service.Permission)
+		ok, until, err := d.keys.AllowsUntil(r.Context(), who.holder, a.service.App, a.service.Permission)
 		if err != nil && !errors.Is(err, bearer.ErrRefused) {
 			later(w, "the service permission cannot be checked just now")
 			return
@@ -520,15 +549,23 @@ func (d *Door) allow(w http.ResponseWriter, r *http.Request, a asked, who identi
 			say(w, http.StatusForbidden, "the holder does not have access to this service")
 			return
 		}
+		holderEnd = until
 	}
 	headers, ok := d.byService[a.service.ID]
 	if !ok {
 		headers = d.headers
 	}
+	signed := a.service.Assertion != nil && !who.browser
 	var profile bearer.Profile
-	if headers.needsProfile() {
+	if signed || headers.needsProfile() {
+		// For signed keys also confirm the holder in the authenticated
+		// tenant. The headers and the assertion share the same read.
+		domain := headers.domain
+		if signed && a.service.Assertion.Email != nil {
+			domain = a.service.Assertion.Email.Domain
+		}
 		var err error
-		profile, err = d.keys.Profile(r.Context(), who.holder, who.tenant, headers.alias, headers.domain)
+		profile, err = d.keys.Profile(r.Context(), who.holder, who.tenant, headers.alias, domain)
 		if errors.Is(err, bearer.ErrRefused) {
 			say(w, http.StatusForbidden, "this account cannot use this service")
 			return
@@ -544,6 +581,9 @@ func (d *Door) allow(w http.ResponseWriter, r *http.Request, a asked, who identi
 		}
 	}
 
+	if signed && !d.issue(w, r, a, who, holderEnd, profile) {
+		return
+	}
 	if who.browser {
 		if own := r.Header.Get("Authorization"); own != "" {
 			w.Header().Set("Authorization", own)
