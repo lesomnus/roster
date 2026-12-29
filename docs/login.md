@@ -292,7 +292,9 @@ device's -- is read off the registration, which has many tenants' names, and is
 refused as having two answers. So a command line or a device of such a product
 is a client of its own, per tenant, as it was.
 
-**A command line** that signs somebody in through their browser redirects to
+### A command line
+
+A command line that signs somebody in through their browser redirects to
 the loopback interface on whatever port it could open,
 `http://127.0.0.1:<port>/callback` (RFC 8252 §7.3), and that address is the same
 on every machine and in every tenant: it **says nothing about the tenant**. A
@@ -329,15 +331,27 @@ API it calls is the join to roster's word ([relying-app.md](relying-app.md)
 - **the two loopback callbacks**, `http://127.0.0.1/callback` and
   `http://[::1]/callback`, each registered, and **the tenant's host** beside them
 - **the `audience` of the API it calls**, which its access token is for
-- **both words for a refresh** in its scope: `openid offline offline_access
-  profile email`. `offline` is the issuer's word and `offline_access` the
-  standard's, which `authoidc.Terminal` asks by default; a registration that
-  carries `offline` alone answers a terminal asking `offline_access` with
-  `invalid_scope`. Every
-  registration this repository ships carries both. No code of roster's reads
-  either: the consent grants what was asked, whole
+- **both words for a refresh** in its scope, as in `openid offline offline_access
+  profile email`. `offline` is Hydra's word and `offline_access` the standard's,
+  which `authoidc.Terminal` asks for by default. Consent grants the scopes the
+  client asked for.
 
-It registers no `post_logout_redirect_uris`: a terminal ends its sign-in by
+`roster login doctor` checks a public client with a loopback callback for
+the `refresh_token` grant and, if present, both words in `scope`.
+[Device-only clients](#a-device-with-no-browser) are exempt.
+
+| what the terminal's registration carries | finding | what the person sees |
+| --- | --- | --- |
+| No `refresh_token` grant | `fragile` | Once the access token expires, the terminal needs another sign-in. |
+| `refresh_token` and only `offline` | `broken` | The default request for `offline_access` fails with `invalid_scope`. |
+| `refresh_token` and only `offline_access` | `fragile` | A terminal set to ask for `offline` gets `invalid_scope`. |
+| `refresh_token` and neither word | `fragile` | The terminal has no scope it can use to ask for a refresh token. |
+
+A `broken` finding makes the command exit with status 3. A `fragile` finding
+alone leaves the exit status at 0. Correct the client's registration at the
+issuer and run the check again.
+
+A terminal registers no `post_logout_redirect_uris`. It ends its sign-in by
 revoking its refresh token, and no browser comes back to it, so `roster login
 doctor` asks a public client with a loopback callback for none
 (`TestDoctorAsksNoTerminalWhereItComesBackAfterSigningOut`). `docker/terminal.sh`
@@ -366,6 +380,8 @@ addresses alone is reported broken (`TestACommandLinesLoopbackRedirectIsTheTenan
 `TestDoctorCountsNoLoopbackAddressAsATenant`,
 `TestARegistrationIsAboutTheOneTenantItsNamesAre`,
 `TestDoctorCountsTenantsAsTheLoginAppDoes`).
+
+### Consent
 
 For [an admitted client](#who-may-sign-in-to-a-hydra-client), the consent hop
 **grants what the client asked for and draws nothing**, which is
@@ -1445,6 +1461,12 @@ grant: public, the tenant's host beside its two loopback callbacks, the
 audience of its API and both words for a refresh (§ *What changes when Hydra is
 in front*, *A command line*), and `docker/terminal.sh` walks its device grant
 too, a refresh and the revocation after it.
+
+**Even if the command line always uses the device grant**, register it as
+a terminal following `deploy/clients/cli.json`. A client with the device
+grant and no `authorization_code` grant looks just like a television that
+lets its token expire. `roster login doctor` skips the refresh checks for
+such a registration.
 
 **It is not how a terminal gets a roster credential.** That is the account app's
 `roster sign-in`, it is a different flow for a different caller, and

@@ -7,12 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-
-	"github.com/lesomnus/roster/server/front"
 	"net/url"
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/lesomnus/roster/server/front"
 )
 
 // The check a deployment runs, and the reason it is here rather than in a
@@ -151,9 +151,10 @@ func deviceOnly(v *hydraClient) bool {
 // their browser and is sent back to the port it opened (`docs/login.md`, *A
 // command line*).
 //
-// What that changes is the sign-out. A terminal signs out by revoking the
-// refresh token it keeps, and asks the issuer to end no browser's session, so
-// a `post_logout_redirect_uris` would be a URL nothing ever comes back to.
+// A terminal keeps a refresh token and signs out by revoking it. Check
+// that it can get one. It needs no browser redirect after signing out.
+// A device-only client can list a loopback address too, so [check] rules
+// those out first.
 func terminal(v *hydraClient) bool {
 	return v.AuthMethod == PublicAuthMethod && slices.ContainsFunc(v.Redirects, loopback)
 }
@@ -418,19 +419,37 @@ func check(id string, v *hydraClient) []Finding {
 		add(Broken, "response_types does not carry code",
 			"hydra refuses the flow before anybody sees a form")
 	}
-	if !slices.Contains(strings.Fields(v.Scope), "openid") {
+	scope := strings.Fields(v.Scope)
+	if !slices.Contains(scope, "openid") {
 		add(Broken, "scope does not carry openid",
 			"what comes back is an access token and no id_token, so the app learns nobody's name")
 	}
 
-	// And the one question a device is exempt from rather than answered
-	// differently. Signing out is a browser ending a session it holds, and a
-	// device holds none: what it has is a token that runs out. A row here would
-	// be advice to register a URL nothing will ever redirect to.
-	//
-	// A terminal is exempt for the same reason: it ends its sign-in by revoking
-	// its refresh token, and no browser comes back to it ([terminal]).
-	if !device && !terminal(v) && len(v.AfterOut) == 0 {
+	switch {
+	case device:
+		// A device can let its token expire. A command line registered
+		// for the device grant alone looks the same to Hydra.
+	case terminal(v):
+		// One finding even when both the grant and scopes are missing.
+		// Match whole scope names. Hydra accepts either spelling, but
+		// the client must be registered for the one it actually asks for.
+		offline := slices.Contains(scope, "offline")
+		offlineAccess := slices.Contains(scope, "offline_access")
+		switch {
+		case !slices.Contains(v.Grants, "refresh_token"):
+			add(Fragile, "grant_types does not carry refresh_token",
+				"the command line cannot renew its access token, so the person has to sign in again when it expires")
+		case !offline && !offlineAccess:
+			add(Fragile, "scope carries neither offline nor offline_access",
+				"the command line cannot request a refresh token and has to ask the person to sign in again")
+		case !offlineAccess:
+			add(Broken, "scope carries offline but lacks offline_access",
+				"payday's authoidc.Terminal asks for offline_access by default, so Hydra refuses sign-in with invalid_scope")
+		case !offline:
+			add(Fragile, "scope carries offline_access but lacks offline",
+				"Hydra refuses sign-in with invalid_scope for a command line configured to ask for offline")
+		}
+	case len(v.AfterOut) == 0:
 		add(Fragile, "it has no post_logout_redirect_uris",
 			"an app that sends an id_token_hint to come back here is refused; one that does not lands on urls.post_logout_redirect")
 	}

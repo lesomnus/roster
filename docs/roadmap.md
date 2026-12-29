@@ -1272,6 +1272,7 @@ is not a request* -- which survives because the generated check sits in the
 | #865 | [service permissions at Door](relying-party.md#who-may-enter-each-service) | **done** — an optional host and path map selects the permission checked on each request. Browser sessions and scoped keys share the same entry check. |
 | #864 | [scheduled holder access](usage/ways-in.md#scheduling-holder-access) | **done** — optional inclusive start and exclusive end instants govern account use, apart from suspension. Versioned changes are audited. Sign-in, sessions, delegation, keys, LDAP and relying apps check the period. |
 | #863 | [who may sign in to a Hydra client](login.md#who-may-sign-in-to-a-hydra-client) | **done** — optional tenant or holder policies require a client permission at login and consent, even on a remembered visit. Direct and group grants apply. Grant changes trigger a best-effort revocation for each denied client. |
+| #873 | [refresh tokens for a command line](login.md#a-command-line) | **done** — `roster login doctor` checks a terminal's refresh grant and both scope names. It flags a registration that refuses the default scope as broken and leaves device-only clients alone. |
 
 ## Open, for whoever picks this up next
 
