@@ -86,6 +86,11 @@ configs:
             hosts: [wiki.behind.test]
             path: /controlled
             permission: /door.Wiki/Enter
+            headers:
+              X-Auth-Request-User: id
+              X-Auth-Request-Email: verified_email
+              X-Auth-Request-Preferred-Username: alias
+            email: {domain: staff.example}
           - id: notes
             hosts: [notes.behind.test]
             path: /controlled
@@ -99,6 +104,11 @@ configs:
         tenant: ${SEED_CUSTOMER:-contoso}
         app: door
         account: http://account.test:8090
+        headers:
+          X-Auth-Request-User: id
+          X-Auth-Request-Email: verified_email
+          X-Auth-Request-Preferred-Username: alias
+        email: {domain: staff.example}
         browser:
           postgres: postgres://roster:roster@postgres:5432/roster?sslmode=disable
           sites:

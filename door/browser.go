@@ -59,23 +59,24 @@ func ambiguous(h http.Header) bool {
 	return false
 }
 
-// pass asks [Browser.Auth] about a browser request. In restricted mode a
-// successful answer supplies only the identity for the service check and
-// cookie refreshes. Otherwise the original proxy response is passed on.
+// pass asks [Browser.Auth] about a browser request. For service checks or
+// profile fields the trusted proxy supplies only the holder's UUID and
+// cookie refreshes. Preserve pass-through for existing ID-only deployments
+// without service checks.
 func (d *Door) pass(w http.ResponseWriter, r *http.Request, a asked, rosters bool) {
 	ctx, cancel := context.WithTimeout(r.Context(), wait)
 	defer cancel()
 
 	res, body, err := d.ask(ctx, r, rosters)
 	if err != nil {
-		if d.routes == nil && r.Context().Err() == nil {
+		if !d.needsHolder() && r.Context().Err() == nil {
 			d.log.WarnContext(r.Context(), "the forward-auth a browser is passed on to did not answer", slog.Any("error", err))
 		}
 		later(w, "the sign-in proxy cannot be asked just now")
 		return
 	}
 
-	if d.routes != nil {
+	if d.needsHolder() {
 		switch {
 		case good(res):
 			// Only the trusted proxy's response can supply the subject.
@@ -130,7 +131,7 @@ func (d *Door) ask(ctx context.Context, r *http.Request, rosters bool) (*http.Re
 	if err != nil {
 		return nil, nil, err
 	}
-	if d.routes != nil {
+	if d.needsHolder() {
 		// This is a session check. Never give the proxy client-supplied
 		// identity headers to echo or the upstream app's credentials.
 		req.Header = make(http.Header)
@@ -155,7 +156,7 @@ func (d *Door) ask(ctx context.Context, r *http.Request, rosters bool) (*http.Re
 		return nil, nil, err
 	}
 	defer res.Body.Close()
-	if d.routes != nil || good(res) {
+	if d.needsHolder() || good(res) {
 		return res, nil, nil
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxBody))

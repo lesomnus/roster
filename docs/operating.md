@@ -948,7 +948,7 @@ door:                                     # what a reverse proxy's forward-auth 
   # connect: http://roster:8080           # server.http with allow_web; this deployment's own if left out
   # account: https://account.example.com  # where a refusal sends for a key; account.base if left out
   # life: 2160h                           # how long the key it proposes lasts; ninety days if left out
-  # headers: { X-Auth-Request-User: id, X-Auth-Request-Email: id }   # these two if left out; id is the one word
+  # headers: { X-Auth-Request-User: id, X-Auth-Request-Email: id }   # default mapping when the door builds the headers
   # browser:                              # leave out for keys only, or delegate browsers as below
   #   auth: http://oauth2-proxy:4180/oauth2/auth
   #   sign_in: https://auth.example.com/oauth2/start?rd={url}
@@ -1442,6 +1442,71 @@ process list and says so. Do **not** name a `ROSTER_` variable in a reference:
 the configuration loader reads those as the settings of the same name, so
 `${env:ROSTER_LOGIN_SEAL}` is read as `login.seal` itself as well, and one that
 names no setting is said on standard error as a misspelt one is.
+
+### Moving an application that uses email
+
+Use [the door's header mapping](relying-party.md#identity-headers-for-the-application)
+to opt a service into `verified_email` and optionally `alias`. On a dedicated
+door serving just the tracker, add these fields to the existing `door` block.
+
+```yaml
+door:
+  headers:
+    X-Auth-Request-User: id
+    X-Auth-Request-Email: verified_email
+    X-Auth-Request-Preferred-Username: alias
+  email:
+    domain: office.example
+```
+
+**Limit the read.** The [standard installation](relying-party.md#installing-it-and-who-may-have-a-key)
+already grants `/roster.HolderService/Get` for the holder and alias. For
+`verified_email`, grant `/roster.EmailService/List` to the door's own role
+in that tenant. For the example installation, run this at the box.
+
+```sh
+roster --as admin role widen @acme/door-app '{"methods":["/roster.EmailService/List"]}'
+```
+
+If the door uses a tenant key with a list of methods, that list must
+also cover the read. Leave the person's scoped key and the deployment
+key's own grants unchanged. The door filters its query to the authenticated
+holder. The permission itself can expose other addresses the role may
+read in that tenant. Use a separate door and holder if other services
+should have no such access.
+
+**Diagnose an unexpected refusal.** Check the door's effective permissions
+before changing anybody's email. Without an explicit
+`/roster.EmailService/List` grant, roster can limit the result to the
+door holder's own addresses. A query for another holder then succeeds
+with an empty list. The door returns `403`, just as it does when no
+verified address matches or more than one does. If roster refuses the
+RPC itself or the lookup cannot finish, the door returns `503`.
+
+**Check existing accounts.** Before the switch, match each tenant and
+holder UUID to the application's current email, administrator list and
+ownership records. Compare the selected address to what the old proxy
+sent. A domain match and verification alone cannot establish exclusive
+ownership. Roster enforces uniqueness within a tenant. People in different
+tenants can share an address, and an organisation can reassign it later.
+Resolve conflicts before enabling the mapping. When an address changes
+hands, review the old account and require an explicit transfer before
+granting the new holder its data or privileges. Prefer a stable holder ID
+for ownership and keep the alias for display.
+
+**Test the rollout.** Replace every identity header at the
+[reverse proxy](relying-party.md#what-the-proxy-is-told). Try a browser
+and a scoped key for the same holder. Check in the application that both
+retain the same administrator rights and access to existing records.
+Try an ordinary member too. Check that an absent alias leaves no header
+and a missing or ambiguous verified address gives `403`. To roll back,
+restore the mapping and proxy configuration together before removing the
+extra permission.
+
+Each request for profile fields adds a fresh holder read and, for
+`verified_email`, one or more address reads. Budget for that traffic and
+the associated [access records](#who-read-whose-data). Keep addresses,
+aliases and credentials out of ordinary request logs.
 
 ### The key cannot exist before this has run once
 

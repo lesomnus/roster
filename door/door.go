@@ -40,6 +40,11 @@
 // still applies. A holder needs the same service permission whether using
 // a key, a session at a [Site], or a shared sign-in proxy.
 //
+// A deployment or a service can also request a verified address in
+// one domain or the holder's current alias. In that case the door reads
+// these fields from roster for each admitted request, using its own
+// credential. A missing or ambiguous required address refuses entry.
+//
 // A key proposed in a refusal names no methods. Such a key identifies
 // the person. Their current role bindings determine entry at the door.
 //
@@ -142,12 +147,13 @@ type Config struct {
 	// less than a minute is refused.
 	Life time.Duration
 
-	// Headers is what the app behind is told of the person, by the header's
-	// name. Nil is `X-Auth-Request-User` and `X-Auth-Request-Email`, the
-	// sign-in proxy's two, both [Identifier]. That is the one thing a header
-	// says: the person's alias and their first checked address are not among
-	// them, and no app has needed either.
+	// Headers maps header names to the fields sent to the app. Nil
+	// gives X-Auth-Request-User and X-Auth-Request-Email the stable
+	// identifier. A service can replace the entire mapping.
 	Headers map[string]Says
+
+	// Email is required only when Headers requests [VerifiedEmail].
+	Email *EmailPolicy
 
 	// Browser says who authenticates a browser without a key. The zero value
 	// refuses it as any other request without a key.
@@ -186,24 +192,19 @@ type Browser struct {
 	SignIn string
 }
 
-// Says is one thing a header tells the app behind of the person.
-type Says int
-
-// Identifier is the person's identifier, as the issuer's `sub` spells it.
-const Identifier Says = iota + 1
-
 // Door is the endpoint a proxy's forward-auth is pointed at.
 type Door struct {
-	keys    *bearer.Callers
-	app     string
-	account string
-	life    time.Duration
-	headers map[string]Says
-	browser Browser
-	routes  routes
-	http    *http.Client
-	now     func() time.Time
-	log     *slog.Logger
+	keys      *bearer.Callers
+	app       string
+	account   string
+	life      time.Duration
+	headers   identityHeaders
+	byService map[string]identityHeaders
+	browser   Browser
+	routes    routes
+	http      *http.Client
+	now       func() time.Time
+	log       *slog.Logger
 }
 
 // New checks what a deployment said and answers with its door. It asks nobody
@@ -226,21 +227,23 @@ func New(c Config) (*Door, error) {
 	if err != nil {
 		return nil, err
 	}
-	for name, says := range c.Headers {
-		if !token(name) {
-			return nil, fmt.Errorf("door: Headers: %q is not a header's name", name)
+	if c.Headers == nil {
+		c.Headers = map[string]Says{"X-Auth-Request-User": Identifier, "X-Auth-Request-Email": Identifier}
+	}
+	headers, err := compileHeaders(c.Headers, c.Email, len(c.Browser.Sites) != 0 || services != nil)
+	if err != nil {
+		return nil, err
+	}
+	byService := make(map[string]identityHeaders)
+	for _, s := range c.Services {
+		if s.Headers == nil && s.Email == nil {
+			continue
 		}
-		switch http.CanonicalHeaderKey(name) {
-		case "Authorization":
-			return nil, errors.New("door: Headers: Authorization is a credential's, and says nothing of the person")
-		case "Cookie", "Set-Cookie":
-			if len(c.Browser.Sites) > 0 || services != nil {
-				return nil, fmt.Errorf("door: Headers: %s is reserved for browser sessions", name)
-			}
+		h, err := serviceHeadersFor(s)
+		if err != nil {
+			return nil, err
 		}
-		if says != Identifier {
-			return nil, fmt.Errorf("door: Headers: %s says nothing the door knows (%d)", name, says)
-		}
+		byService[s.ID] = h
 	}
 	for host, site := range c.Browser.Sites {
 		if !ValidSiteHost(host) || site == nil {
@@ -257,23 +260,21 @@ func New(c Config) (*Door, error) {
 	}
 
 	d := &Door{
-		keys:    c.Keys,
-		app:     c.App,
-		account: strings.TrimSuffix(account.String(), "/"),
-		life:    c.Life,
-		headers: maps.Clone(c.Headers),
-		browser: c.Browser,
-		routes:  services,
-		http:    &http.Client{},
-		now:     c.Now,
-		log:     c.Log,
+		keys:      c.Keys,
+		app:       c.App,
+		account:   strings.TrimSuffix(account.String(), "/"),
+		life:      c.Life,
+		headers:   headers,
+		byService: byService,
+		browser:   c.Browser,
+		routes:    services,
+		http:      &http.Client{},
+		now:       c.Now,
+		log:       c.Log,
 	}
 	d.browser.Sites = maps.Clone(c.Browser.Sites)
 	if d.life == 0 {
 		d.life = Life
-	}
-	if d.headers == nil {
-		d.headers = map[string]Says{"X-Auth-Request-User": Identifier, "X-Auth-Request-Email": Identifier}
 	}
 	if c.Http != nil {
 		*d.http = *c.Http
@@ -418,7 +419,7 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key, rosters := credential(r.Header)
 	site := d.browser.Sites[a.host]
 	switch {
-	case (site != nil || d.routes != nil) && (ambiguous(r.Header) || rosters && key == ""):
+	case (site != nil || d.needsHolder()) && (ambiguous(r.Header) || rosters && key == ""):
 		// A malformed or ambiguous credential must never turn into a cookie login.
 		d.refuse(w, http.StatusUnauthorized, a, "expected a single Authorization header with a person's Bearer key")
 	case key != "":
@@ -448,7 +449,7 @@ func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string) 
 		return
 	}
 	if err != nil {
-		if d.routes == nil && errors.Is(err, bearer.ErrUnreachable) {
+		if !d.needsHolder() && errors.Is(err, bearer.ErrUnreachable) {
 			d.log.WarnContext(r.Context(), "roster could not be asked about a key", slog.Any("error", err))
 		}
 		later(w, "roster cannot be asked just now")
@@ -470,7 +471,7 @@ func (d *Door) key(w http.ResponseWriter, r *http.Request, a asked, key string) 
 	case d.routes != nil && !who.AllowsServiceKey(a.service.App, a.service.Permission):
 		say(w, http.StatusForbidden, "the key does not cover this service")
 	default:
-		d.allow(w, r, a, identity{holder: who.Holder})
+		d.allow(w, r, a, identity{holder: who.Holder, tenant: who.Tenant, expires: who.Expires})
 	}
 }
 
@@ -490,18 +491,26 @@ func (w *decision) WriteHeader(status int) {
 
 type identity struct {
 	holder  string
+	tenant  string
+	expires time.Time
 	browser bool
 	refresh []string
 }
 
-// allow is the last check for every authentication method at a restricted
-// door. Wait for the current grant before returning any successful headers.
+// needsHolder also selects the restricted proxy request and response
+// handling. A delegated session has to identify a single holder before
+// we can look up either a permission or a personal field.
+func (d *Door) needsHolder() bool { return d.routes != nil || d.headers.needsProfile() }
+
+// allow is shared by keys, built-in sessions and a trusted proxy identified
+// by subject. Finish authorization and profile selection before writing any
+// headers for the application.
 func (d *Door) allow(w http.ResponseWriter, r *http.Request, a asked, who identity) {
+	if d.needsHolder() && !bearer.ValidID(who.holder) {
+		later(w, "the sign-in service did not identify a holder")
+		return
+	}
 	if d.routes != nil {
-		if !bearer.ValidID(who.holder) {
-			later(w, "the sign-in service did not identify a holder")
-			return
-		}
 		ok, err := d.keys.Allows(r.Context(), who.holder, a.service.App, a.service.Permission)
 		if err != nil && !errors.Is(err, bearer.ErrRefused) {
 			later(w, "the service permission cannot be checked just now")
@@ -512,6 +521,29 @@ func (d *Door) allow(w http.ResponseWriter, r *http.Request, a asked, who identi
 			return
 		}
 	}
+	headers, ok := d.byService[a.service.ID]
+	if !ok {
+		headers = d.headers
+	}
+	var profile bearer.Profile
+	if headers.needsProfile() {
+		var err error
+		profile, err = d.keys.Profile(r.Context(), who.holder, who.tenant, headers.alias, headers.domain)
+		if errors.Is(err, bearer.ErrRefused) {
+			say(w, http.StatusForbidden, "this account cannot use this service")
+			return
+		}
+		if err != nil {
+			later(w, "the account details cannot be checked just now")
+			return
+		}
+		// Reading all pages can outlast a short-lived key.
+		if !who.expires.IsZero() && !d.now().Before(who.expires) {
+			d.refuse(w, http.StatusUnauthorized, a, "the key has ended")
+			return
+		}
+	}
+
 	if who.browser {
 		if own := r.Header.Get("Authorization"); own != "" {
 			w.Header().Set("Authorization", own)
@@ -525,9 +557,7 @@ func (d *Door) allow(w http.ResponseWriter, r *http.Request, a asked, who identi
 			w.Header().Add("Cookie", line)
 		}
 	}
-	for name := range d.headers {
-		w.Header().Set(name, who.holder)
-	}
+	headers.write(w.Header(), who.holder, profile)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 }

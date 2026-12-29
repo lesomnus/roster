@@ -487,7 +487,7 @@ func TestEachFieldATokenCheckReadsIsAFieldOfRosters(t *testing.T) {
 		}
 		return true
 	})
-	x.Equal(11, tagged)
+	x.Equal(16, tagged)
 
 	for name, m := range messages {
 		for _, f := range m.fields.List {
@@ -504,11 +504,15 @@ func TestEachFieldATokenCheckReadsIsAFieldOfRosters(t *testing.T) {
 				want = "repeated " + want
 			}
 			got := typeName(f.Type)
-			if v, ok := messages[got]; ok {
+			if v, ok := messages[strings.TrimPrefix(got, "[]")]; ok {
+				repeated := strings.HasPrefix(got, "[]")
 				got = string(v.d.FullName())
+				if repeated {
+					got = "repeated " + got
+				}
 			} else {
 				got = map[string]string{
-					"string": "string", "bool": "bool", "[]byte": "bytes", "[]string": "repeated string",
+					"string": "string", "bool": "bool", "int32": "int32", "[]byte": "bytes", "[]string": "repeated string",
 					"time.Time": "google.protobuf.Timestamp",
 				}[got]
 			}
