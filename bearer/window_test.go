@@ -71,3 +71,37 @@ func TestCachedCredentialsObserveTheHoldersWindow(t *testing.T) {
 	x.NoError(err)
 	x.False(ok, "a current grant cannot override the deadline")
 }
+
+// Signing in again can help only when the account is active.
+func TestOnlyAnActiveHolderIsOfferedSignInAfterSignOut(t *testing.T) {
+	now := time.Date(2030, 1, 2, 12, 30, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name, holder, tenant string
+	}{
+		{"active", "", ""},
+		{"suspended", `,"dateDisabled":"2030-01-02T12:00:00Z"`, ""},
+		{"erased", `,"dateErased":"2030-01-02T12:00:00Z"`, ""},
+		{"scheduled", `,"dateStarted":"2030-01-02T12:31:00Z"`, ""},
+		{"expired", `,"dateExpired":"2030-01-02T12:30:00Z"`, ""},
+		{"closed", "", `,"dateClosed":"2030-01-02T12:00:00Z"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := require.New(t)
+			c := callers(t, func(r *http.Request) (*http.Response, error) {
+				x.Equal("/roster.HolderService/Get", r.URL.Path)
+				body := fmt.Sprintf(`{"tenant":{"id":"AQIDBAUGBwgJCgsMDQ4PEQ=="%s},"dateInvalidated":"2030-01-02T12:00:00Z"%s}`, tc.tenant, tc.holder)
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+			}, func() time.Time { return now })
+			who, err := c.Subject(t.Context(), kim, now.Add(-time.Hour))
+			x.Zero(who)
+			x.ErrorIs(err, bearer.ErrRefused)
+			var ended *bearer.SignedOut
+			if tc.name == "active" {
+				x.ErrorAs(err, &ended)
+				x.Equal("01020304-0506-0708-090a-0b0c0d0e0f11", ended.Tenant)
+			} else {
+				x.NotErrorAs(err, &ended)
+			}
+		})
+	}
+}

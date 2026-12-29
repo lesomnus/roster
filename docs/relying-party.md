@@ -815,8 +815,15 @@ checks state, nonce, issuer and audience and returns the browser to the
 original path and query. An explicit `/oidc/login?next=...` takes a path on
 this origin. An external destination gets `400`. A poll with an expired
 session gets `401`, a suspended holder gets `403`, and an unavailable
-account check gets `503`. A refused key stays refused even beside a valid
-session. A script still gets the `sign_in` instructions above.
+account check gets `503`. When the issuer answers a login with
+`access_denied`, Door shows a `403` without starting another login.
+A malformed callback gets `400`. A refused key stays refused even beside
+a valid session. A script still gets the `sign_in` instructions above.
+
+Both session stores use a temporary cookie to carry the browser through
+sign-in. A long path or query can make that cookie exceed 4096 bytes.
+Door then answers `414` before redirecting to the issuer. Sign in from a
+shorter address on the same site, then open the original link.
 
 **Sign out of this site.** Send a same-origin `POST /oidc/logout` with the
 browser's `Origin` header. A successful `204` ends the local sign-in. Land
@@ -865,8 +872,11 @@ replicas with the new secret. In-flight sign-ins may need to restart.
 Both modes check the holder in roster at sign-in and on use, with the
 permissions installed above. Each replica can keep roster's answer for
 30 seconds (`bearer.Ttl`), so allow that long for account suspension or
-sign-out everywhere to reach it. The app still decides what the person
-may do.
+sign-out everywhere to reach it. Once Door sees that a sign-out ended an
+active holder's session, it clears that site's cookie and deletes the
+corresponding row if stored. Opening a page starts login again with the
+original path and query. A background poll gets `401` without a redirect.
+Newer sign-ins remain valid. The app still decides what the person may do.
 
 **Move one site at a time.** Bring up the new replicas alongside the old
 ones. Switch the site's routes and middleware together. Verify a login and

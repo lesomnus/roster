@@ -65,12 +65,23 @@ esac
 feed secret-scanning/alerts
 feed code-scanning/alerts
 
-if ! gh api "$repo/code-scanning/default-setup" --jq '.state' | grep -qx configured; then
+# A successful analysis can outlive a change to the selected languages,
+# even at the tip of the default branch.
+if ! setup=$(gh api "$repo/code-scanning/default-setup" --jq '{state, languages}') ||
+	! jq -e '.state == "configured"' <<<"$setup" >/dev/null; then
 	missing "CodeQL default setup disabled or unavailable"
-fi
-if analyses=$(gh api -X GET "$repo/code-scanning/analyses" -f ref="refs/heads/$branch" -F per_page=100 \
+elif ! jq -e '.languages | type == "array"' <<<"$setup" >/dev/null; then
+	missing "CodeQL default setup languages unavailable"
+elif analyses=$(gh api -X GET "$repo/code-scanning/analyses" -f ref="refs/heads/$branch" -F per_page=100 \
 	--jq '[.[] | select(.tool.name == "CodeQL") | {category, commit_sha, error}]'); then
 	for lang in go javascript-typescript; do
+		# Either alias selects the combined JavaScript/TypeScript analysis.
+		if ! jq -e --arg lang "$lang" 'any(.languages[]; . == $lang or
+			($lang == "javascript-typescript" and (. == "javascript" or . == "typescript")))' \
+			<<<"$setup" >/dev/null; then
+			missing "CodeQL $lang not selected in default setup"
+			continue
+		fi
 		state=$(jq -r --arg lang "$lang" --arg sha "$sha" '
 			[.[] | select(.category == ("/language:" + $lang) and .commit_sha == $sha)][0] |
 			if . == null then "missing or pending" elif (.error | length) > 0 then "failed" else "completed" end' <<<"$analyses")

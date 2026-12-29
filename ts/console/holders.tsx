@@ -20,7 +20,7 @@ import { HolderRecords, Sessions } from './records.js'
 import type { Role } from '#gen/app/role_pb.js'
 import { BindingService } from '#gen/app/role_svc_pb.js'
 import { useAccessEdges, useAccessList } from '#lib/tenant/holder-access.js'
-import { credentialLabels, HolderDetailSkeleton, NewHolder, Person, useChangeHolderStanding } from '#lib/tenant/holders.js'
+import { credentialLabels, HolderDetailSkeleton, HolderStatus, NewHolder, Person, useChangeHolderStanding } from '#lib/tenant/holders.js'
 import { by, ref, uuid } from '#lib/tenant/parts.js'
 import { adminPath, adminRowLink, goAdmin, type AdminDestination } from './routes.js'
 
@@ -279,7 +279,7 @@ export function HolderList(props: TenantScope & HolderListControls): React.React
 						...fields.email,
 						cell: (holder: Holder) => <EmailAddress result={emails.get(uuid(holder.id))} />,
 					}] : []),
-					...(operator ? [{ ...operatorColumns.status, cell: (holder: Holder) => holder.dateDisabled ? 'Suspended' : 'Enabled' }] : []),
+					...(operator ? [{ ...operatorColumns.status, cell: (holder: Holder) => <HolderStatus holder={holder} /> }] : []),
 					...(operator && props.may('/roster.HolderService/SignsIn') ? [{
 						...operatorColumns.auth, cell: (holder: Holder) => <OperatorCredentials holder={holder} />,
 					}] : []),

@@ -306,6 +306,35 @@ func TestABindIsOnTheLog(t *testing.T) {
 		x.Equal("INFO", line["level"])
 	})
 
+	// A password bind asks twice as the directory. If its own key was
+	// refused, say so to the operator at either stage without changing
+	// what the client learns about the account.
+	for _, method := range []string{rstr.VouchService_Verify_FullMethodName, rstr.HolderService_Get_FullMethodName} {
+		for _, code := range []codes.Code{codes.PermissionDenied, codes.Unauthenticated} {
+			t.Run(strings.TrimPrefix(method, "/")+"/"+code.String(), func(t *testing.T) {
+				x := require.New(t)
+				relay.answers(method, status.Error(code, "directory key refused"))
+				defer relay.answers(method, nil)
+
+				x.Equal("Invalid Credentials: ", answered(t, c.Bind(leeDN, password)))
+				line := one(t, method)
+				x.Equal("the directory's key was refused", line["ended"])
+				x.Equal(code.String(), line["code"])
+				x.Equal("INFO", line["level"])
+			})
+		}
+	}
+
+	t.Run("the holder was gone after verification", func(t *testing.T) {
+		x := require.New(t)
+		relay.answers(rstr.HolderService_Get_FullMethodName, status.Error(codes.NotFound, "gone"))
+		defer relay.answers(rstr.HolderService_Get_FullMethodName, nil)
+		x.Equal("Invalid Credentials: ", answered(t, c.Bind(leeDN, password)))
+		line := one(t, "a holder gone between calls")
+		x.Equal("refused", line["ended"])
+		x.NotContains(line, "code")
+	})
+
 	t.Run("a tenant that closed", func(t *testing.T) {
 		x := require.New(t)
 		_, err := d.s.Ungated.Tenant().Close(ctx, rstr.TenantCloseRequest_builder{Ref: rstr.TenantRef_builder{Id: d.fabrikam.Bytes()}.Build()}.Build())

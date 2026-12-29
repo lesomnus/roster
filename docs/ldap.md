@@ -194,9 +194,14 @@ second factor                      the right password, of somebody who has one e
 locked                             roster says the account is locked, by this bind or before it
 roster away                        unreachable, or failing
 roster busy                        held to a rate
-the directory's key was refused    the tenant closed, its holder there suspended, or a
-                                   role that does not name Vouch.Verify
+the directory's key was refused    the tenant closed, its holder there suspended, or
+                                   permission missing for Vouch.Verify or Holder.Get
 ```
+
+For a password bind the directory uses its key first to verify the
+password and then to read the holder's access period. If roster refuses
+the directory's key on either call, the log records that refusal and its
+gRPC code. The client receives the same answer as for a wrong password.
 
 `tenant` is there when the name was somebody's under a suffix this process
 serves. The name is not in it, nor the password or the key: a name is what a

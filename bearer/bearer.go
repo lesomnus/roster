@@ -112,6 +112,17 @@ var (
 	ErrUnreachable = errors.New("roster cannot be asked just now")
 )
 
+// SignedOut is the [ErrRefused] of an otherwise active holder whose
+// sign-in predates a sign-out everywhere. A browser app can end its local
+// session in the same tenant and offer a fresh sign-in.
+type SignedOut struct{ Tenant string }
+
+func (*SignedOut) Error() string {
+	return ErrRefused.Error() + ": signed out everywhere since it was issued"
+}
+
+func (*SignedOut) Unwrap() error { return ErrRefused }
+
 // Config is what an app says.
 type Config struct {
 	// At is roster's data plane over HTTP: the address of `server.http`, whose
@@ -270,7 +281,8 @@ func (c *Callers) Key(ctx context.Context, token string) (Caller, error) {
 // suspended, erased or signed out everywhere since `issued`, and a subject
 // that is no holder of the app's tenant. An `iat` is
 // whole seconds, so a token issued in the second of a sign-out is refused with
-// the ones before it, and the next one is not.
+// the ones before it, and the next one is not. A sign-out alone is also
+// reported as [SignedOut].
 //
 // [Caller.May] then says what the **person** may do. A token that says less --
 // its `scope` -- is the app's to hold it to.
@@ -285,8 +297,11 @@ func (c *Callers) Subject(ctx context.Context, sub string, issued time.Time) (Ca
 	if err != nil {
 		return Caller{}, err
 	}
-	if !v.good(issued, c.now()) {
-		return Caller{}, fmt.Errorf("%w: suspended, outside the access period, erased, signed out everywhere or their directory closed since", ErrRefused)
+	if !v.active(c.now()) {
+		return Caller{}, fmt.Errorf("%w: suspended, outside the access period, erased or their directory closed", ErrRefused)
+	}
+	if issued.Before(v.invalidated) {
+		return Caller{}, &SignedOut{Tenant: v.tenant}
 	}
 
 	return c.reaching(ctx, Caller{Holder: holder, Tenant: v.tenant, whole: true})

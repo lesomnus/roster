@@ -10,10 +10,42 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/lesomnus/payday/auth/authsession"
+
+	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/internal/idptest"
 	"github.com/lesomnus/roster/login"
 	"github.com/lesomnus/roster/rstr"
 )
+
+// Both CLI startup and an app constructed directly must check this before
+// any holder is read. A subsecond setting would send remember=true with
+// remember_for=0 for a person without an end date.
+func TestLoginRememberIsZeroOrAtLeastASecond(t *testing.T) {
+	for _, d := range []time.Duration{
+		-time.Second, 0, time.Nanosecond, 500 * time.Millisecond,
+		time.Second - 1, time.Second, 1500 * time.Millisecond,
+	} {
+		t.Run(d.String(), func(t *testing.T) {
+			x := require.New(t)
+			configErr := cmd.LoginConfig{Remember: d}.Meant()
+			app, err := login.New(t.Context(), login.Config{
+				Roster: "127.0.0.1:0", Insecure: true, Hydra: "http://127.0.0.1:0",
+				Key: "unused", Sessions: authsession.New(nil), Remember: d,
+			})
+			if app != nil {
+				defer app.Close()
+			}
+			if d == 0 || d >= time.Second {
+				x.NoError(configErr)
+				x.NoError(err)
+				return
+			}
+			x.ErrorContains(configErr, "login.remember")
+			x.ErrorContains(err, "Remember")
+		})
+	}
+}
 
 // Advance only the Login App's clock. Both the browser cookie and its
 // delegation still work at roster, and there is no watcher to revoke either.

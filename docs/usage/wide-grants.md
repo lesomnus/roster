@@ -35,6 +35,7 @@ of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 | [`SiteMembershipService/Add`](#sitemembershipserviceadd) | *may say who works where* | who is within a site's helpdesk's reach |
 | [A pattern](#a-pattern) | `/roster.HolderService/*` | every method of it, and the next one added |
 | [`HolderService/Disable`](#holderservicedisable) | *may suspend an account* | anybody's, the administrator's included |
+| [`HolderService/Schedule`](#holderserviceschedule) | *may change an account's access window* | can extend access or end sessions and permanently revoke API keys |
 | [`VouchService/LeaveLink` with `Leave`](#vouchserviceleavelink-with-leave) | *may mail a link that deletes an account* | anybody's account, deleted |
 | [`AuditService`](#auditservice) | *may read the audit log* | what every write said, of every row |
 | [`HolderService/SignsIn`](#holderservicesignsin) | *may see how somebody signs in* | everybody's keys and sessions, by name |
@@ -344,6 +345,21 @@ erases somebody who holds more than they do, and what is kept is the last
 administrator and a row a file declares. An erase destroys nothing and an
 operator brings the person back (`roster restore`) until they are forgotten,
 which is why it asks what suspending does and not what writing a way in does.
+
+### `HolderService/Schedule`
+
+**Reads as** *may change an account's access window*. **Is** the power to
+extend or end access for people within reach, including administrators.
+
+> A helpdesk moves an active holder's start to next Monday. Roster ends
+> their sessions and permanently revokes their API keys. Moving the start
+> back today still leaves the holder needing a fresh sign-in and new keys.
+
+The same applies when a change puts the end at or before the present.
+Removing an end can restore access to an expired account, but a manual
+or directory suspension stays in place. Ordinary tenant changes must
+leave an active administrator with no scheduled end. See
+[Scheduling holder access](ways-in.md#scheduling-holder-access).
 
 ### `VouchService/LeaveLink` with `Leave`
 
@@ -713,7 +729,7 @@ And all of roster -- binding `everything`, which is how a second administrator
 is made -- is one note (`TestAGrantOfAllOfRosterIsToldOnce`):
 
 ```
-NOTE: `/roster.*/*` reads as "every method roster serves", and is every one a later release adds too, the day it is added: all 21 other grants on the page, across the tenant, which is the tenant itself, as `everything` holds it.
+NOTE: `/roster.*/*` reads as "every method roster serves", and is every one a later release adds too, the day it is added: all 22 other grants on the page, across the tenant, which is the tenant itself, as `everything` holds it.
   docs/usage/wide-grants.md#a-pattern
 ```
 
