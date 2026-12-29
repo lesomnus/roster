@@ -128,22 +128,21 @@ every commit so the page cannot drift from the binary.
 
 **roster's images are builds of `main`, named by run.** A push to `main` whose
 gates all pass is pushed once, as `:edge`, `:r<run>`, `:YYMMDD` and
-`:YYMMDD-r<run>`, and nothing else is pushed: a commit whose run went red has no
-image until that run is run again and passes. The image of a commit is found from
-its `ci` run on `main`, as
-[deploy/README.md](deploy/README.md#using-it-as-a-base) says, and names its
-commit as the label `org.opencontainers.image.revision`, and inside it as
-`roster version --short`; one pushed before that was compiled in prints an empty
-line there.
+`:YYMMDD-r<run>`. A run can still fail attaching the SBOM after the image
+reaches the registry. Only a successful run supplies a release.
+Find a commit's image through its `ci` run on `main`, as
+[deploy/README.md](deploy/README.md#using-it-as-a-base) describes. The
+`org.opencontainers.image.revision` label and `roster version --short`
+identify the commit. Older binaries built without the commit print an empty line.
 
 **A release is a name for one of those builds.** A `v*` tag pushed names the
 image `main` pushed for the tagged commit, under the tag's own name and no other
 -- `ghcr.io/lesomnus/roster:v0.2.0`, and no `latest` -- by the same digest, so
 its SBOM and its attestation below are the release's as well
-(`.github/workflows/release.yml`). Nothing is built for a tag. A tag of a commit
-with no image -- not of `main`, or whose run never passed -- fails, and names
-nothing. A release's name does not move: a tag whose name the registry already
-has at another digest fails, and writes nothing. Inside a release,
+(`.github/workflows/release.yml`). Nothing is built for a tag. A tag fails
+if the commit has no matching image from a successful `main` run.
+If the tag already names another digest, the workflow fails and leaves
+the tag in place. Inside a release,
 `roster version` says the build's own name, `YYMMDD-r<run>`, since nothing was
 compiled for the tag, and `roster version --short` the commit. `v0.1.0` and
 `v0.1.1` were tagged before this, and name no image.
