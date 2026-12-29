@@ -62,6 +62,10 @@ type Tx struct {
 	Owed *OwedClient
 	// Phone is the client for interacting with the Phone builders.
 	Phone *PhoneClient
+	// ProfileProvider is the client for interacting with the ProfileProvider builders.
+	ProfileProvider *ProfileProviderClient
+	// ProfileSource is the client for interacting with the ProfileSource builders.
+	ProfileSource *ProfileSourceClient
 	// Relation is the client for interacting with the Relation builders.
 	Relation *RelationClient
 	// Role is the client for interacting with the Role builders.
@@ -238,6 +242,8 @@ func (tx *Tx) init() {
 	tx.Outbox = NewOutboxClient(tx.config)
 	tx.Owed = NewOwedClient(tx.config)
 	tx.Phone = NewPhoneClient(tx.config)
+	tx.ProfileProvider = NewProfileProviderClient(tx.config)
+	tx.ProfileSource = NewProfileSourceClient(tx.config)
 	tx.Relation = NewRelationClient(tx.config)
 	tx.Role = NewRoleClient(tx.config)
 	tx.RowSeal = NewRowSealClient(tx.config)

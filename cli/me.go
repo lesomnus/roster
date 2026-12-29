@@ -20,7 +20,7 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 )
 
-// newCmdMe is `roster me`: what the caller is, and the four things they may do
+// newCmdMe is `roster me`: what the caller is, and what they may do
 // about themselves.
 //
 // # It is the first of D58's list, and the one that says why there is a list
@@ -45,13 +45,14 @@ import (
 // rather than answered from the rows. `roster holder get @you/you` is the local
 // question and it is a different question: it says what is written down, not
 // what you may do.
-func newCmdMe(c *cmd.Config) *xli.Command {
+func newCmdMe(c *cmd.Config, t *pdcmd.Tree) *xli.Command {
 	return &xli.Command{
 		Name:  "me",
 		Brief: "what this credential is, and what it may do about itself",
 
 		Commands: xli.Commands{
 			newCmdMeGet(c),
+			newCmdMeProfile(c, t),
 			newCmdMeIssueKey(c),
 			newCmdMeRevokeKey(c),
 			newCmdMeUnlink(c),

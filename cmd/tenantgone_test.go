@@ -130,6 +130,12 @@ func TestNothingIsWrittenIntoATenantThatIsGone(t *testing.T) {
 	// of the tenant, for the one kind that also names a person.
 	type write func(c grpc.ClientConnInterface, ctx context.Context, at *app.TenantRef, name string, who *app.HolderRef) error
 	adds := map[string]write{
+		"ProfileProvider": func(c grpc.ClientConnInterface, ctx context.Context, at *app.TenantRef, name string, _ *app.HolderRef) error {
+			_, err := app.NewProfileProviderServiceClient(c).Add(ctx, app.ProfileProviderAddRequest_builder{
+				Tenant: at, Alias: name, Name: name, Spec: app.ProfileProviderSpec_builder{Kind: "composed", Base: "roster"}.Build(),
+			}.Build())
+			return err
+		},
 		"Holder": func(c grpc.ClientConnInterface, ctx context.Context, at *app.TenantRef, name string, _ *app.HolderRef) error {
 			_, err := app.NewHolderServiceClient(c).Add(ctx, app.HolderAddRequest_builder{Tenant: at, Alias: name}.Build())
 			return err

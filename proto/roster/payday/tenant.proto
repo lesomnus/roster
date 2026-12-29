@@ -500,7 +500,8 @@ message TenantConfig {
   repeated string recovery_link = 9;
 }
 
-// TenantProfile is how a tenant's profiles are filled at a sign-in.
+// TenantProfile selects display data for the tenant. The older fill
+// settings control copying at sign-in independently of provider selection.
 //
 // Blanks only, once, by `HolderService.Fill`'s rule: what a person or an
 // administrator wrote stays, and emptying a field is how somebody asks for the
@@ -527,6 +528,23 @@ message TenantProfile {
   // admin port. A tenant's administrator may keep it or take it away, which
   // hands nothing to anybody.
   string slack_secret_ref = 2;
+
+  // Omitted or "roster" keeps the stored profile. Otherwise a stable
+  // identifier of a shared ProfileProvider in this tenant.
+  string default_provider = 3;
+
+  // Which kinds of private providers holders may create and use.
+  repeated string personal_types = 4;
+
+  // Fields whose sources the tenant chooses even for a personal profile.
+  repeated ProfileRule enforced = 5;
+}
+
+// ProfileRule picks the first nonempty value in order. Provider references
+// are UUIDs or the built-in "roster" source. An alias is mutable.
+message ProfileRule {
+  string field = 1;
+  repeated string providers = 2;
 }
 
 // TenantEnrol is who a sign-in through a provider may make a person of, in

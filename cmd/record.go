@@ -35,6 +35,8 @@ import (
 	entidentity "github.com/lesomnus/roster/internal/ent/identity"
 	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
 	entphone "github.com/lesomnus/roster/internal/ent/phone"
+	"github.com/lesomnus/roster/internal/ent/profileprovider"
+	"github.com/lesomnus/roster/internal/ent/profilesource"
 	entrelation "github.com/lesomnus/roster/internal/ent/relation"
 	entrole "github.com/lesomnus/roster/internal/ent/role"
 	"github.com/lesomnus/roster/server/pd"
@@ -217,6 +219,22 @@ var whoseTenant = map[pdid.Domain]func(context.Context, *ent.Client, []uuid.UUID
 			out[r.Id] = r.TenantId
 		}
 
+		return out, err
+	},
+	pd.ProfileProviderDomain: func(ctx context.Context, db *ent.Client, ks []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+		rs, err := db.ProfileProvider.Query().Where(profileprovider.IdIn(ks...)).Select(profileprovider.FieldTenantId).All(ctx)
+		out := make(map[uuid.UUID]uuid.UUID, len(rs))
+		for _, r := range rs {
+			out[r.Id] = r.TenantId
+		}
+		return out, err
+	},
+	pd.ProfileSourceDomain: func(ctx context.Context, db *ent.Client, ks []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+		rs, err := db.ProfileSource.Query().Where(profilesource.IdIn(ks...)).Select(profilesource.FieldTenantId).All(ctx)
+		out := make(map[uuid.UUID]uuid.UUID, len(rs))
+		for _, r := range rs {
+			out[r.Id] = r.TenantId
+		}
 		return out, err
 	},
 	pd.RelationDomain: func(ctx context.Context, db *ent.Client, ks []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {

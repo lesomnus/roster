@@ -1,0 +1,53 @@
+edition = "2023";
+
+package roster;
+
+import "google/protobuf/empty.proto";
+import "orm.proto";
+import "google/protobuf/timestamp.proto";
+import "app/profile_provider.proto";
+import "roster/payday/holder_svc.g.proto";
+import "roster/payday/tenant.proto";
+
+service ProfileProviderService {
+  // Change a shared provider, keeping its identity, ownership and alias.
+  rpc Update(ProfileProviderUpdateRequest) returns (ProfileProvider);
+  // The four personal operations infer the holder from the authenticated call.
+  rpc Mine(ProfileProviderMineRequest) returns (ProfileProviderMineResponse);
+  rpc Choose(ProfileProviderChooseRequest) returns (google.protobuf.Empty);
+  rpc SaveMine(ProfileProviderSaveMineRequest) returns (ProfileProvider);
+  rpc EraseMine(ProfileProviderEraseMineRequest) returns (google.protobuf.Empty);
+  rpc Resolve(ProfileProviderResolveRequest) returns (EffectiveProfile);
+}
+
+message ProfileProviderUpdateRequest {
+  ProfileProviderRef ref = 1;
+  string name = 5;
+  ProfileProviderSpec spec = 9;
+  google.protobuf.Timestamp date_updated = 13;
+}
+
+message ProfileProviderMineRequest {
+  string preview = 1 [features.field_presence = IMPLICIT];
+}
+message ProfileProviderMineResponse {
+  repeated ProfileProvider providers = 1;
+  string selected = 2 [features.field_presence = IMPLICIT];
+  TenantProfile policy = 3;
+  EffectiveProfile effective = 4;
+}
+message ProfileProviderChooseRequest {
+  string provider = 1 [features.field_presence = IMPLICIT];
+}
+message ProfileProviderSaveMineRequest {
+  bytes id = 1 [features.field_presence = IMPLICIT, (orm.field) = {type: TYPE_UUID}];
+  string name = 2 [features.field_presence = IMPLICIT];
+  ProfileProviderSpec spec = 3;
+  google.protobuf.Timestamp date_updated = 4;
+}
+message ProfileProviderEraseMineRequest {
+  bytes id = 1 [features.field_presence = IMPLICIT, (orm.field) = {type: TYPE_UUID}];
+}
+message ProfileProviderResolveRequest {
+  HolderRef holder = 1;
+}

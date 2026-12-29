@@ -364,6 +364,7 @@ type MeGetResponse struct {
 	xxx_hidden_Keys               *[]*SignInKey          `protobuf:"bytes,15,rep,name=keys"`
 	xxx_hidden_ProvisionedThrough string                 `protobuf:"bytes,16,opt,name=provisioned_through,json=provisionedThrough"`
 	xxx_hidden_Groups             *[]*MeGroup            `protobuf:"bytes,17,rep,name=groups"`
+	xxx_hidden_EffectiveProfile   *EffectiveProfile      `protobuf:"bytes,21,opt,name=effective_profile,json=effectiveProfile"`
 	unknownFields                 protoimpl.UnknownFields
 	sizeCache                     protoimpl.SizeCache
 }
@@ -538,6 +539,13 @@ func (x *MeGetResponse) GetGroups() []*MeGroup {
 	return nil
 }
 
+func (x *MeGetResponse) GetEffectiveProfile() *EffectiveProfile {
+	if x != nil {
+		return x.xxx_hidden_EffectiveProfile
+	}
+	return nil
+}
+
 func (x *MeGetResponse) SetDateStarted(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateStarted = v
 }
@@ -620,6 +628,10 @@ func (x *MeGetResponse) SetGroups(v []*MeGroup) {
 	x.xxx_hidden_Groups = &v
 }
 
+func (x *MeGetResponse) SetEffectiveProfile(v *EffectiveProfile) {
+	x.xxx_hidden_EffectiveProfile = v
+}
+
 func (x *MeGetResponse) HasDateStarted() bool {
 	if x == nil {
 		return false
@@ -641,6 +653,13 @@ func (x *MeGetResponse) HasDateUpdated() bool {
 	return x.xxx_hidden_DateUpdated != nil
 }
 
+func (x *MeGetResponse) HasEffectiveProfile() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_EffectiveProfile != nil
+}
+
 func (x *MeGetResponse) ClearDateStarted() {
 	x.xxx_hidden_DateStarted = nil
 }
@@ -651,6 +670,10 @@ func (x *MeGetResponse) ClearDateExpired() {
 
 func (x *MeGetResponse) ClearDateUpdated() {
 	x.xxx_hidden_DateUpdated = nil
+}
+
+func (x *MeGetResponse) ClearEffectiveProfile() {
+	x.xxx_hidden_EffectiveProfile = nil
 }
 
 type MeGetResponse_builder struct {
@@ -768,6 +791,9 @@ type MeGetResponse_builder struct {
 	// `groups` scope is read from here: the groups that name that client, and no
 	// other (`login/claims.go`).
 	Groups []*MeGroup
+	// The display view when a profile policy is active. No external
+	// provider can supply an authentication claim or a permission.
+	EffectiveProfile *EffectiveProfile
 }
 
 func (b0 MeGetResponse_builder) Build() *MeGetResponse {
@@ -793,6 +819,7 @@ func (b0 MeGetResponse_builder) Build() *MeGetResponse {
 	x.xxx_hidden_Keys = &b.Keys
 	x.xxx_hidden_ProvisionedThrough = b.ProvisionedThrough
 	x.xxx_hidden_Groups = &b.Groups
+	x.xxx_hidden_EffectiveProfile = b.EffectiveProfile
 	return m0
 }
 
@@ -1699,7 +1726,7 @@ var File_app_me_proto protoreflect.FileDescriptor
 
 const file_app_me_proto_rawDesc = "" +
 	"\n" +
-	"\fapp/me.proto\x12\x06roster\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\"\x0e\n" +
+	"\fapp/me.proto\x12\x06roster\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1aapp/profile_provider.proto\x1a\torm.proto\"\x0e\n" +
 	"\fMeGetRequest\"\x1c\n" +
 	"\x1aMeSignOutEverywhereRequest\"d\n" +
 	"\x1bMeSignOutEverywhereResponse\x12E\n" +
@@ -1709,7 +1736,7 @@ const file_app_me_proto_rawDesc = "" +
 	"\x0fMeLeaveResponse\x12;\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"dateErased\x12A\n" +
-	"\x0edate_forgotten\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\rdateForgotten\"\xe7\x05\n" +
+	"\x0edate_forgotten\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\rdateForgotten\"\xae\x06\n" +
 	"\rMeGetResponse\x12=\n" +
 	"\fdate_started\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateStarted\x12=\n" +
 	"\fdate_expired\x18\x1b \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12=\n" +
@@ -1733,7 +1760,8 @@ const file_app_me_proto_rawDesc = "" +
 	"\vcredentials\x18\x0e \x03(\v2\x18.roster.SignInCredentialR\vcredentials\x12%\n" +
 	"\x04keys\x18\x0f \x03(\v2\x11.roster.SignInKeyR\x04keys\x12/\n" +
 	"\x13provisioned_through\x18\x10 \x01(\tR\x12provisionedThrough\x12'\n" +
-	"\x06groups\x18\x11 \x03(\v2\x0f.roster.MeGroupR\x06groups\"\xdb\x02\n" +
+	"\x06groups\x18\x11 \x03(\v2\x0f.roster.MeGroupR\x06groups\x12E\n" +
+	"\x11effective_profile\x18\x15 \x01(\v2\x18.roster.EffectiveProfileR\x10effectiveProfile\"\xdb\x02\n" +
 	"\tSignInKey\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12\x12\n" +
@@ -1796,6 +1824,7 @@ var file_app_me_proto_goTypes = []any{
 	(*MeGroup)(nil),                     // 10: roster.MeGroup
 	(*MeTeam)(nil),                      // 11: roster.MeTeam
 	(*timestamppb.Timestamp)(nil),       // 12: google.protobuf.Timestamp
+	(*EffectiveProfile)(nil),            // 13: roster.EffectiveProfile
 }
 var file_app_me_proto_depIdxs = []int32{
 	12, // 0: roster.MeSignOutEverywhereResponse.date_invalidated:type_name -> google.protobuf.Timestamp
@@ -1810,25 +1839,26 @@ var file_app_me_proto_depIdxs = []int32{
 	8,  // 9: roster.MeGetResponse.credentials:type_name -> roster.SignInCredential
 	6,  // 10: roster.MeGetResponse.keys:type_name -> roster.SignInKey
 	10, // 11: roster.MeGetResponse.groups:type_name -> roster.MeGroup
-	12, // 12: roster.SignInKey.date_expired:type_name -> google.protobuf.Timestamp
-	12, // 13: roster.SignInKey.date_used:type_name -> google.protobuf.Timestamp
-	12, // 14: roster.SignInKey.date_revoked:type_name -> google.protobuf.Timestamp
-	12, // 15: roster.SignInIdentity.date_created:type_name -> google.protobuf.Timestamp
-	12, // 16: roster.SignInCredential.date_rotated:type_name -> google.protobuf.Timestamp
-	12, // 17: roster.SignInCredential.date_unlocked:type_name -> google.protobuf.Timestamp
-	12, // 18: roster.MeEmail.date_verified:type_name -> google.protobuf.Timestamp
-	12, // 19: roster.MeTeam.date_appointed:type_name -> google.protobuf.Timestamp
-	0,  // 20: roster.MeService.Get:input_type -> roster.MeGetRequest
-	1,  // 21: roster.MeService.SignOutEverywhere:input_type -> roster.MeSignOutEverywhereRequest
-	3,  // 22: roster.MeService.Leave:input_type -> roster.MeLeaveRequest
-	5,  // 23: roster.MeService.Get:output_type -> roster.MeGetResponse
-	2,  // 24: roster.MeService.SignOutEverywhere:output_type -> roster.MeSignOutEverywhereResponse
-	4,  // 25: roster.MeService.Leave:output_type -> roster.MeLeaveResponse
-	23, // [23:26] is the sub-list for method output_type
-	20, // [20:23] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	13, // 12: roster.MeGetResponse.effective_profile:type_name -> roster.EffectiveProfile
+	12, // 13: roster.SignInKey.date_expired:type_name -> google.protobuf.Timestamp
+	12, // 14: roster.SignInKey.date_used:type_name -> google.protobuf.Timestamp
+	12, // 15: roster.SignInKey.date_revoked:type_name -> google.protobuf.Timestamp
+	12, // 16: roster.SignInIdentity.date_created:type_name -> google.protobuf.Timestamp
+	12, // 17: roster.SignInCredential.date_rotated:type_name -> google.protobuf.Timestamp
+	12, // 18: roster.SignInCredential.date_unlocked:type_name -> google.protobuf.Timestamp
+	12, // 19: roster.MeEmail.date_verified:type_name -> google.protobuf.Timestamp
+	12, // 20: roster.MeTeam.date_appointed:type_name -> google.protobuf.Timestamp
+	0,  // 21: roster.MeService.Get:input_type -> roster.MeGetRequest
+	1,  // 22: roster.MeService.SignOutEverywhere:input_type -> roster.MeSignOutEverywhereRequest
+	3,  // 23: roster.MeService.Leave:input_type -> roster.MeLeaveRequest
+	5,  // 24: roster.MeService.Get:output_type -> roster.MeGetResponse
+	2,  // 25: roster.MeService.SignOutEverywhere:output_type -> roster.MeSignOutEverywhereResponse
+	4,  // 26: roster.MeService.Leave:output_type -> roster.MeLeaveResponse
+	24, // [24:27] is the sub-list for method output_type
+	21, // [21:24] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_app_me_proto_init() }
@@ -1836,6 +1866,7 @@ func file_app_me_proto_init() {
 	if File_app_me_proto != nil {
 		return
 	}
+	file_app_profile_provider_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

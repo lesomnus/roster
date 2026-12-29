@@ -51,6 +51,8 @@ import (
 	entOutbox "github.com/lesomnus/roster/internal/ent/outbox"
 	entOwed "github.com/lesomnus/roster/internal/ent/owed"
 	entPhone "github.com/lesomnus/roster/internal/ent/phone"
+	entProfileProvider "github.com/lesomnus/roster/internal/ent/profileprovider"
+	entProfileSource "github.com/lesomnus/roster/internal/ent/profilesource"
 	entRelation "github.com/lesomnus/roster/internal/ent/relation"
 	entRole "github.com/lesomnus/roster/internal/ent/role"
 	entRowSeal "github.com/lesomnus/roster/internal/ent/rowseal"
@@ -548,6 +550,8 @@ func WithAdmission(check Admission, entities ...string) Option {
 		a.methods["/roster.ApiKeyService"] = "roster.ApiKey"
 		a.types["Consent"] = "roster.Consent"
 		a.methods["/roster.ConsentService"] = "roster.Consent"
+		a.types["ProfileProvider"] = "roster.ProfileProvider"
+		a.methods["/roster.ProfileProviderService"] = "roster.ProfileProvider"
 		a.types["Badge"] = "roster.Badge"
 		a.methods["/roster.BadgeService"] = "roster.Badge"
 		a.types["Connection"] = "roster.Connection"
@@ -592,6 +596,8 @@ func WithAdmission(check Admission, entities ...string) Option {
 		a.methods["/roster.NominationService"] = "roster.Nomination"
 		a.types["Phone"] = "roster.Phone"
 		a.methods["/roster.PhoneService"] = "roster.Phone"
+		a.types["ProfileSource"] = "roster.ProfileSource"
+		a.methods["/roster.ProfileSourceService"] = "roster.ProfileSource"
 		a.types["Relation"] = "roster.Relation"
 		a.methods["/roster.RelationService"] = "roster.Relation"
 		a.types["Session"] = "roster.Session"
@@ -758,6 +764,7 @@ type Scope interface {
 	HolderScope(ctx context.Context) (predicate.Holder, error)
 	ApiKeyScope(ctx context.Context) (predicate.ApiKey, error)
 	ConsentScope(ctx context.Context) (predicate.Consent, error)
+	ProfileProviderScope(ctx context.Context) (predicate.ProfileProvider, error)
 	BadgeScope(ctx context.Context) (predicate.Badge, error)
 	ConnectionScope(ctx context.Context) (predicate.Connection, error)
 	ContinuationScope(ctx context.Context) (predicate.Continuation, error)
@@ -780,6 +787,7 @@ type Scope interface {
 	GroupMembershipScope(ctx context.Context) (predicate.GroupMembership, error)
 	NominationScope(ctx context.Context) (predicate.Nomination, error)
 	PhoneScope(ctx context.Context) (predicate.Phone, error)
+	ProfileSourceScope(ctx context.Context) (predicate.ProfileSource, error)
 	RelationScope(ctx context.Context) (predicate.Relation, error)
 	SessionScope(ctx context.Context) (predicate.Session, error)
 	AccessScope(ctx context.Context) (predicate.Access, error)
@@ -813,6 +821,9 @@ func (Unscoped) ApiKeyScope(_ context.Context) (predicate.ApiKey, error) {
 	return nil, nil
 }
 func (Unscoped) ConsentScope(_ context.Context) (predicate.Consent, error) {
+	return nil, nil
+}
+func (Unscoped) ProfileProviderScope(_ context.Context) (predicate.ProfileProvider, error) {
 	return nil, nil
 }
 func (Unscoped) BadgeScope(_ context.Context) (predicate.Badge, error) {
@@ -879,6 +890,9 @@ func (Unscoped) NominationScope(_ context.Context) (predicate.Nomination, error)
 	return nil, nil
 }
 func (Unscoped) PhoneScope(_ context.Context) (predicate.Phone, error) {
+	return nil, nil
+}
+func (Unscoped) ProfileSourceScope(_ context.Context) (predicate.ProfileSource, error) {
 	return nil, nil
 }
 func (Unscoped) RelationScope(_ context.Context) (predicate.Relation, error) {
@@ -1006,6 +1020,26 @@ func (ss Scopes) ConsentScope(ctx context.Context) (predicate.Consent, error) {
 	}
 
 	return entConsent.And(ps...), nil
+}
+
+func (ss Scopes) ProfileProviderScope(ctx context.Context) (predicate.ProfileProvider, error) {
+	ps := make([]predicate.ProfileProvider, 0, len(ss))
+	for _, s := range ss {
+		p, err := s.ProfileProviderScope(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil {
+			continue
+		}
+
+		ps = append(ps, p)
+	}
+	if len(ps) == 0 {
+		return nil, nil
+	}
+
+	return entProfileProvider.And(ps...), nil
 }
 
 func (ss Scopes) BadgeScope(ctx context.Context) (predicate.Badge, error) {
@@ -1448,6 +1482,26 @@ func (ss Scopes) PhoneScope(ctx context.Context) (predicate.Phone, error) {
 	return entPhone.And(ps...), nil
 }
 
+func (ss Scopes) ProfileSourceScope(ctx context.Context) (predicate.ProfileSource, error) {
+	ps := make([]predicate.ProfileSource, 0, len(ss))
+	for _, s := range ss {
+		p, err := s.ProfileSourceScope(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil {
+			continue
+		}
+
+		ps = append(ps, p)
+	}
+	if len(ps) == 0 {
+		return nil, nil
+	}
+
+	return entProfileSource.And(ps...), nil
+}
+
 func (ss Scopes) RelationScope(ctx context.Context) (predicate.Relation, error) {
 	ps := make([]predicate.Relation, 0, len(ss))
 	for _, s := range ss {
@@ -1831,7 +1885,7 @@ func ItemError(i int, err error) error {
 // is rendered for that dialect, not just what this server writes.
 //
 // That set is also what a soft erasure needs, so this is the whole
-// check. ApiKey, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Phone, Relation, Role, Session, Site, SiteMembership, Team and TeamMembership free the names they held when a row
+// check. ApiKey, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Phone, ProfileProvider, ProfileSource, Relation, Role, Session, Site, SiteMembership, Team and TeamMembership free the names they held when a row
 // is erased, which is a unique index covering only the rows that are
 // still there -- a partial index, and the dialects above are the ones
 // that have one. MySQL does not, and ent writes the annotation out for
@@ -1873,7 +1927,10 @@ func (s Server) Tenant() rstr.TenantServiceServer   { return TenantServiceServer
 func (s Server) Holder() rstr.HolderServiceServer   { return HolderServiceServer{Store: s.Store} }
 func (s Server) ApiKey() rstr.ApiKeyServiceServer   { return ApiKeyServiceServer{Store: s.Store} }
 func (s Server) Consent() rstr.ConsentServiceServer { return ConsentServiceServer{Store: s.Store} }
-func (s Server) Badge() rstr.BadgeServiceServer     { return BadgeServiceServer{Store: s.Store} }
+func (s Server) ProfileProvider() rstr.ProfileProviderServiceServer {
+	return ProfileProviderServiceServer{Store: s.Store}
+}
+func (s Server) Badge() rstr.BadgeServiceServer { return BadgeServiceServer{Store: s.Store} }
 func (s Server) Connection() rstr.ConnectionServiceServer {
 	return ConnectionServiceServer{Store: s.Store}
 }
@@ -1916,7 +1973,10 @@ func (s Server) GroupMembership() rstr.GroupMembershipServiceServer {
 func (s Server) Nomination() rstr.NominationServiceServer {
 	return NominationServiceServer{Store: s.Store}
 }
-func (s Server) Phone() rstr.PhoneServiceServer       { return PhoneServiceServer{Store: s.Store} }
+func (s Server) Phone() rstr.PhoneServiceServer { return PhoneServiceServer{Store: s.Store} }
+func (s Server) ProfileSource() rstr.ProfileSourceServiceServer {
+	return ProfileSourceServiceServer{Store: s.Store}
+}
 func (s Server) Relation() rstr.RelationServiceServer { return RelationServiceServer{Store: s.Store} }
 func (s Server) Session() rstr.SessionServiceServer   { return SessionServiceServer{Store: s.Store} }
 func (s Server) Access() rstr.AccessServiceServer     { return AccessServiceServer{Store: s.Store} }

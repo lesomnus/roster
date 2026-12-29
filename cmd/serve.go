@@ -732,7 +732,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// [Apps], for what is an app's, read by somebody who holds roster's verbs
 	// for that app and not across the tenant.
 	sets := Sets(client, policySources...)
-	narrow := bare.Scopes{pd.Wall(), pd.Grouped(sets), People(sets), Apps(client, policySources...)}
+	narrow := bare.Scopes{pd.Wall(), pd.Grouped(sets), People(sets), Apps(client, policySources...), core.ProfileScope()}
 
 	var walled pd.Sink
 	if admits == nil {
@@ -885,7 +885,15 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	if admits != nil {
 		ungatedLayers = append(ungatedLayers, pd.InterceptBuild([]grpc.UnaryServerInterceptor{trustedUnary}, nil))
 	}
-	ungated, err := app.Build(sink.WithWatch(w), ungatedLayers...)
+	// Internal reads made for a holder (including Me.Get) should fetch
+	// only shared definitions and that person's own private rows. Keep
+	// the original sink available for building independent admin stacks.
+	internal := sink
+	if err := bare.WithScope(core.ProfileScope())(&internal.Server); err != nil {
+		db.Close()
+		return nil, err
+	}
+	ungated, err := app.Build(internal.WithWatch(w), ungatedLayers...)
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -1612,6 +1620,7 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 	// and the rules live in a layer. And the forget window, for `Leave` to say
 	// when somebody who left will be forgotten.
 	mine := me.New(s.Ent, Everything(s.Ent, s.policySources...), me.WithWrites(s.Walled), me.WithOwn(Own(s.Ent)),
+		me.WithProfiles(s.Ungated.ProfileProvider()),
 		me.WithForgetAfter(c.Holder.ForgetAfter))
 
 	// The one service that is not an entity: it answers yes or no about a row
@@ -1744,6 +1753,8 @@ func Register(g grpc.ServiceRegistrar, s app.Server) {
 	// `server/core` holds the writes to the rule a way into an account is.
 	app.RegisterNominationServiceServer(g, s.Nomination())
 	app.RegisterConnectionServiceServer(g, s.Connection())
+	app.RegisterProfileProviderServiceServer(g, s.ProfileProvider())
+	app.RegisterProfileSourceServiceServer(g, s.ProfileSource())
 	app.RegisterHolderServiceServer(g, s.Holder())
 	app.RegisterIdentityServiceServer(g, s.Identity())
 	app.RegisterEmailServiceServer(g, s.Email())
@@ -1903,6 +1914,12 @@ func (s *Server) closed() func(method string) bool {
 		// it -- the deployment destroys them once their account is gone.
 		app.ConsentService_Add_FullMethodName,
 		app.ConsentService_Erase_FullMethodName,
+		// Profile snapshots belong to the deployment's local sync worker.
+		// The consoles read resolved values through Mine and Resolve.
+		app.ProfileSourceService_Add_FullMethodName,
+		app.ProfileSourceService_Get_FullMethodName,
+		app.ProfileSourceService_List_FullMethodName,
+		app.ProfileSourceService_Erase_FullMethodName,
 	}
 
 	// `ApiKey.Get`, `List` and `Erase` are served: the verifier is stripped on

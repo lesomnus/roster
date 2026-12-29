@@ -938,17 +938,21 @@ func (b0 TenantConfig_builder) Build() *TenantConfig {
 	return m0
 }
 
-// TenantProfile is how a tenant's profiles are filled at a sign-in.
+// TenantProfile selects display data for the tenant. The older fill
+// settings control copying at sign-in independently of provider selection.
 //
 // Blanks only, once, by `HolderService.Fill`'s rule: what a person or an
 // administrator wrote stays, and emptying a field is how somebody asks for the
 // source's again at their next sign-in. Nothing watches a source afterwards.
 type TenantProfile struct {
-	state                     protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Fill           bool                   `protobuf:"varint,1,opt,name=fill"`
-	xxx_hidden_SlackSecretRef string                 `protobuf:"bytes,2,opt,name=slack_secret_ref,json=slackSecretRef"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	state                      protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Fill            bool                   `protobuf:"varint,1,opt,name=fill"`
+	xxx_hidden_SlackSecretRef  string                 `protobuf:"bytes,2,opt,name=slack_secret_ref,json=slackSecretRef"`
+	xxx_hidden_DefaultProvider string                 `protobuf:"bytes,3,opt,name=default_provider,json=defaultProvider"`
+	xxx_hidden_PersonalTypes   []string               `protobuf:"bytes,4,rep,name=personal_types,json=personalTypes"`
+	xxx_hidden_Enforced        *[]*ProfileRule        `protobuf:"bytes,5,rep,name=enforced"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *TenantProfile) Reset() {
@@ -990,12 +994,47 @@ func (x *TenantProfile) GetSlackSecretRef() string {
 	return ""
 }
 
+func (x *TenantProfile) GetDefaultProvider() string {
+	if x != nil {
+		return x.xxx_hidden_DefaultProvider
+	}
+	return ""
+}
+
+func (x *TenantProfile) GetPersonalTypes() []string {
+	if x != nil {
+		return x.xxx_hidden_PersonalTypes
+	}
+	return nil
+}
+
+func (x *TenantProfile) GetEnforced() []*ProfileRule {
+	if x != nil {
+		if x.xxx_hidden_Enforced != nil {
+			return *x.xxx_hidden_Enforced
+		}
+	}
+	return nil
+}
+
 func (x *TenantProfile) SetFill(v bool) {
 	x.xxx_hidden_Fill = v
 }
 
 func (x *TenantProfile) SetSlackSecretRef(v string) {
 	x.xxx_hidden_SlackSecretRef = v
+}
+
+func (x *TenantProfile) SetDefaultProvider(v string) {
+	x.xxx_hidden_DefaultProvider = v
+}
+
+func (x *TenantProfile) SetPersonalTypes(v []string) {
+	x.xxx_hidden_PersonalTypes = v
+}
+
+func (x *TenantProfile) SetEnforced(v []*ProfileRule) {
+	x.xxx_hidden_Enforced = &v
 }
 
 type TenantProfile_builder struct {
@@ -1021,6 +1060,13 @@ type TenantProfile_builder struct {
 	// admin port. A tenant's administrator may keep it or take it away, which
 	// hands nothing to anybody.
 	SlackSecretRef string
+	// Omitted or "roster" keeps the stored profile. Otherwise a stable
+	// identifier of a shared ProfileProvider in this tenant.
+	DefaultProvider string
+	// Which kinds of private providers holders may create and use.
+	PersonalTypes []string
+	// Fields whose sources the tenant chooses even for a personal profile.
+	Enforced []*ProfileRule
 }
 
 func (b0 TenantProfile_builder) Build() *TenantProfile {
@@ -1029,6 +1075,82 @@ func (b0 TenantProfile_builder) Build() *TenantProfile {
 	_, _ = b, x
 	x.xxx_hidden_Fill = b.Fill
 	x.xxx_hidden_SlackSecretRef = b.SlackSecretRef
+	x.xxx_hidden_DefaultProvider = b.DefaultProvider
+	x.xxx_hidden_PersonalTypes = b.PersonalTypes
+	x.xxx_hidden_Enforced = &b.Enforced
+	return m0
+}
+
+// ProfileRule picks the first nonempty value in order. Provider references
+// are UUIDs or the built-in "roster" source. An alias is mutable.
+type ProfileRule struct {
+	state                protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Field     string                 `protobuf:"bytes,1,opt,name=field"`
+	xxx_hidden_Providers []string               `protobuf:"bytes,2,rep,name=providers"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ProfileRule) Reset() {
+	*x = ProfileRule{}
+	mi := &file_roster_payday_tenant_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProfileRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProfileRule) ProtoMessage() {}
+
+func (x *ProfileRule) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_tenant_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ProfileRule) GetField() string {
+	if x != nil {
+		return x.xxx_hidden_Field
+	}
+	return ""
+}
+
+func (x *ProfileRule) GetProviders() []string {
+	if x != nil {
+		return x.xxx_hidden_Providers
+	}
+	return nil
+}
+
+func (x *ProfileRule) SetField(v string) {
+	x.xxx_hidden_Field = v
+}
+
+func (x *ProfileRule) SetProviders(v []string) {
+	x.xxx_hidden_Providers = v
+}
+
+type ProfileRule_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Field     string
+	Providers []string
+}
+
+func (b0 ProfileRule_builder) Build() *ProfileRule {
+	m0 := &ProfileRule{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Field = b.Field
+	x.xxx_hidden_Providers = b.Providers
 	return m0
 }
 
@@ -1076,10 +1198,16 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"routedOnly\x12#\n" +
 	"\rsecond_factor\x18\a \x01(\bR\fsecondFactor\x12%\n" +
 	"\x0erecovery_codes\x18\b \x01(\bR\rrecoveryCodes\x12#\n" +
-	"\rrecovery_link\x18\t \x03(\tR\frecoveryLink\"M\n" +
+	"\rrecovery_link\x18\t \x03(\tR\frecoveryLink\"\xd0\x01\n" +
 	"\rTenantProfile\x12\x12\n" +
 	"\x04fill\x18\x01 \x01(\bR\x04fill\x12(\n" +
-	"\x10slack_secret_ref\x18\x02 \x01(\tR\x0eslackSecretRef*\x96\x01\n" +
+	"\x10slack_secret_ref\x18\x02 \x01(\tR\x0eslackSecretRef\x12)\n" +
+	"\x10default_provider\x18\x03 \x01(\tR\x0fdefaultProvider\x12%\n" +
+	"\x0epersonal_types\x18\x04 \x03(\tR\rpersonalTypes\x12/\n" +
+	"\benforced\x18\x05 \x03(\v2\x13.roster.ProfileRuleR\benforced\"A\n" +
+	"\vProfileRule\x12\x14\n" +
+	"\x05field\x18\x01 \x01(\tR\x05field\x12\x1c\n" +
+	"\tproviders\x18\x02 \x03(\tR\tproviders*\x96\x01\n" +
 	"\vTenantEnrol\x12\x1c\n" +
 	"\x18TENANT_ENROL_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14TENANT_ENROL_INVITED\x10\x01\x12\x19\n" +
@@ -1088,30 +1216,32 @@ const file_roster_payday_tenant_proto_rawDesc = "" +
 	"\x16TENANT_ENROL_ENROLLING\x10\x04B&Z\x1fgithub.com/lesomnus/roster/rstr\x92\x03\x02\b\x02b\beditionsp\xe8\a"
 
 var file_roster_payday_tenant_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_roster_payday_tenant_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_roster_payday_tenant_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_roster_payday_tenant_proto_goTypes = []any{
 	(TenantEnrol)(0),              // 0: roster.TenantEnrol
 	(*Tenant)(nil),                // 1: roster.Tenant
 	(*TenantConfig)(nil),          // 2: roster.TenantConfig
 	(*TenantProfile)(nil),         // 3: roster.TenantProfile
-	nil,                           // 4: roster.Tenant.LabelsEntry
-	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(*ProfileRule)(nil),           // 4: roster.ProfileRule
+	nil,                           // 5: roster.Tenant.LabelsEntry
+	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
 }
 var file_roster_payday_tenant_proto_depIdxs = []int32{
-	4, // 0: roster.Tenant.labels:type_name -> roster.Tenant.LabelsEntry
-	5, // 1: roster.Tenant.date_updated:type_name -> google.protobuf.Timestamp
-	5, // 2: roster.Tenant.date_created:type_name -> google.protobuf.Timestamp
-	2, // 3: roster.Tenant.config:type_name -> roster.TenantConfig
-	5, // 4: roster.Tenant.date_closed:type_name -> google.protobuf.Timestamp
-	5, // 5: roster.Tenant.date_destroyed:type_name -> google.protobuf.Timestamp
-	5, // 6: roster.Tenant.date_held:type_name -> google.protobuf.Timestamp
-	3, // 7: roster.TenantConfig.profile:type_name -> roster.TenantProfile
-	0, // 8: roster.TenantConfig.enrol:type_name -> roster.TenantEnrol
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	5,  // 0: roster.Tenant.labels:type_name -> roster.Tenant.LabelsEntry
+	6,  // 1: roster.Tenant.date_updated:type_name -> google.protobuf.Timestamp
+	6,  // 2: roster.Tenant.date_created:type_name -> google.protobuf.Timestamp
+	2,  // 3: roster.Tenant.config:type_name -> roster.TenantConfig
+	6,  // 4: roster.Tenant.date_closed:type_name -> google.protobuf.Timestamp
+	6,  // 5: roster.Tenant.date_destroyed:type_name -> google.protobuf.Timestamp
+	6,  // 6: roster.Tenant.date_held:type_name -> google.protobuf.Timestamp
+	3,  // 7: roster.TenantConfig.profile:type_name -> roster.TenantProfile
+	0,  // 8: roster.TenantConfig.enrol:type_name -> roster.TenantEnrol
+	4,  // 9: roster.TenantProfile.enforced:type_name -> roster.ProfileRule
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_tenant_proto_init() }
@@ -1125,7 +1255,7 @@ func file_roster_payday_tenant_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_roster_payday_tenant_proto_rawDesc), len(file_roster_payday_tenant_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

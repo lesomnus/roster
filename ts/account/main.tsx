@@ -54,6 +54,7 @@ import { Banner, Picture } from '#lib/picture.js'
 import { Qr } from '#lib/qr.js'
 import * as recovery from '#lib/recovery.js'
 import { reprofiled } from '#lib/profile.js'
+import { PersonalProfiles } from '#lib/profile-providers.js'
 import { Accounts, elsewhere, Links, TimeZone, written, type Account, type Link } from '#lib/profile-fields.js'
 import { ErrorPopover } from '#lib/presentation.js'
 import { caller } from '#lib/caller.js'
@@ -169,7 +170,7 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 							<h1 className="account-brand" aria-label={brandOf(props.of)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" fill="currentColor" /></svg></h1>
 						</PageToolbar>
 					</div>
-					<EmployeeBadge own={own} alias={v.alias} brand={brandOf(props.of)} mayRead={may('/roster.HolderService/Get')}
+					<EmployeeBadge own={own} alias={v.alias} brand={brandOf(props.of)} effective={v.effectiveProfile} mayRead={may('/roster.HolderService/Get')}
 						mayUpdate={may('/roster.HolderService/Update')} mayPortray={may('/roster.HolderService/Portray')}
 						mayPortrait={may('/roster.HolderService/Portrait')} provisioned={v.provisionedThrough} />
 				</div>
@@ -178,7 +179,8 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 				{v.identities.length === 0 && !v.credentials.some((c) => c.kind === 'password') && (
 					<NoWayIn connect={props.of.providers.length > 0} password={props.of.password} />
 				)}
-				<Profile own={own} alias={v.alias} provisioned={v.provisionedThrough} may={may} />
+				<Profile own={own} alias={v.alias} provisioned={v.provisionedThrough} may={may} providers={!!v.effectiveProfile} />
+				{v.effectiveProfile && <PersonalProfiles id={own} key={uuid(own)} may={may} />}
 				<Ways of={props.of} own={own} identities={v.identities} credentials={v.credentials} may={may} />
 				{may('/roster.EmailService/List') ? <Addresses own={own} may={may} /> : (
 					<Section className="account-section">
@@ -304,6 +306,7 @@ function Needs(props: { method: string }): React.ReactNode {
 function Profile(props: {
 	own: Uint8Array
 	alias: string
+	providers: boolean
 
 	// The connection this person's directory provisions them through, or empty
 	// (`MeGetResponse.provisioned_through`). Where it is one, the directory
@@ -340,6 +343,7 @@ function Profile(props: {
 	return (
 		<Section className="account-section">
 			<SectionHeading title="you" />
+			{props.providers && <p className="note">These are your original Roster values. Choose what others see in Profile providers.</p>}
 			<p>
 				<code>{props.alias}</code>
 			</p>

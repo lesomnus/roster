@@ -369,7 +369,7 @@ func (s coreHolder) Erase(ctx context.Context, req *app.HolderRef) (*app.HolderE
 		return in.keepsTheirs(ctx, req, "erasing them", func(next app.Server) error {
 			v, err := next.Holder().Get(ctx, app.HolderGetRequest_builder{
 				Ref:    app.HolderRef_builder{Id: who.Bytes()}.Build(),
-				Select: app.HolderSelect_builder{Tenant: app.TenantSelect_builder{}.Build()}.Build(),
+				Select: app.HolderSelect_builder{Tenant: app.TenantSelect_builder{}.Build(), ProfileProvider: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
 			}.Build())
 			if status.Code(err) == codes.NotFound {
 				// Nobody this caller sees, which the erase answers.
@@ -378,6 +378,12 @@ func (s coreHolder) Erase(ctx context.Context, req *app.HolderRef) (*app.HolderE
 				return err
 			}
 			if err != nil {
+				return err
+			}
+			if err := eraseHolderProfiles(ctx, next, v.Ref()); err != nil {
+				return err
+			}
+			if err := selectProfile(ctx, next, v, ""); err != nil {
 				return err
 			}
 			if out, err = next.Holder().Erase(ctx, req); err != nil || !out.GetErased() {

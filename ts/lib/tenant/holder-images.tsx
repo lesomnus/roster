@@ -12,7 +12,9 @@ import { ref, type May } from './parts.js'
 
 const title = { photo: 'Profile photo', banner: 'Banner' }
 
-export function HolderImages({ holder, may, children }: { holder: Holder; may: May; children: ReactNode }) {
+export function HolderImages({ holder, may, children, displayPicture }: {
+	holder: Holder; may: May; children: ReactNode; displayPicture?: string | undefined
+}) {
 	const app = isAppHolder(holder)
 	const file = useRef<HTMLInputElement>(null)
 	const uploadKind = useRef<ImageKind>('photo')
@@ -75,7 +77,7 @@ export function HolderImages({ holder, may, children }: { holder: Holder; may: M
 			</div>
 		</section>
 	}
-	const photo = <ProfileImage id={holder.id} src={small} size={48} />
+	const photo = <ProfileImage id={holder.id} src={displayPicture ?? small} fallback={small} size={48} />
 	return <>
 		{(banner || writable.banner) && <div className="banner" data-drawn={app ? 'whole' : 'filled'}>
 			{banner && <img src={banner} alt="" />}

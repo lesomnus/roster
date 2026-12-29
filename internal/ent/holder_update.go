@@ -132,6 +132,26 @@ func (_u *HolderUpdate) ClearProfile() *HolderUpdate {
 	return _u
 }
 
+// SetProfileProvider sets the "profile_provider" field.
+func (_u *HolderUpdate) SetProfileProvider(v string) *HolderUpdate {
+	_u.mutation.SetProfileProvider(v)
+	return _u
+}
+
+// SetNillableProfileProvider sets the "profile_provider" field if the given value is not nil.
+func (_u *HolderUpdate) SetNillableProfileProvider(v *string) *HolderUpdate {
+	if v != nil {
+		_u.SetProfileProvider(*v)
+	}
+	return _u
+}
+
+// ClearProfileProvider clears the value of the "profile_provider" field.
+func (_u *HolderUpdate) ClearProfileProvider() *HolderUpdate {
+	_u.mutation.ClearProfileProvider()
+	return _u
+}
+
 // SetData sets the "data" field.
 func (_u *HolderUpdate) SetData(v *anypb.Any) *HolderUpdate {
 	_u.mutation.SetData(v)
@@ -448,6 +468,15 @@ func (_u *HolderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.ProfileCleared() {
 		_spec.ClearField(entholder.FieldProfile, field.TypeJson)
 	}
+	if value, ok := _u.mutation.ProfileProvider(); ok {
+		_spec.SetField(entholder.FieldProfileProvider, field.TypeString, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldProfileProvider); ok {
+		_spec.SetField(entholder.FieldProfileProvider, field.TypeString, e)
+	}
+	if _u.mutation.ProfileProviderCleared() {
+		_spec.ClearField(entholder.FieldProfileProvider, field.TypeString)
+	}
 	if value, ok := _u.mutation.Data(); ok {
 		vv, err := entholder.ValueScanner.Data.Value(value)
 		if err != nil {
@@ -687,6 +716,26 @@ func (_u *HolderUpdateOne) SetProfile(v *rstr.Profile) *HolderUpdateOne {
 // ClearProfile clears the value of the "profile" field.
 func (_u *HolderUpdateOne) ClearProfile() *HolderUpdateOne {
 	_u.mutation.ClearProfile()
+	return _u
+}
+
+// SetProfileProvider sets the "profile_provider" field.
+func (_u *HolderUpdateOne) SetProfileProvider(v string) *HolderUpdateOne {
+	_u.mutation.SetProfileProvider(v)
+	return _u
+}
+
+// SetNillableProfileProvider sets the "profile_provider" field if the given value is not nil.
+func (_u *HolderUpdateOne) SetNillableProfileProvider(v *string) *HolderUpdateOne {
+	if v != nil {
+		_u.SetProfileProvider(*v)
+	}
+	return _u
+}
+
+// ClearProfileProvider clears the value of the "profile_provider" field.
+func (_u *HolderUpdateOne) ClearProfileProvider() *HolderUpdateOne {
+	_u.mutation.ClearProfileProvider()
 	return _u
 }
 
@@ -1035,6 +1084,15 @@ func (_u *HolderUpdateOne) sqlSave(ctx context.Context) (_node *Holder, err erro
 	}
 	if _u.mutation.ProfileCleared() {
 		_spec.ClearField(entholder.FieldProfile, field.TypeJson)
+	}
+	if value, ok := _u.mutation.ProfileProvider(); ok {
+		_spec.SetField(entholder.FieldProfileProvider, field.TypeString, value)
+	}
+	if e, ok := _u.mutation.FieldExpr(entholder.FieldProfileProvider); ok {
+		_spec.SetField(entholder.FieldProfileProvider, field.TypeString, e)
+	}
+	if _u.mutation.ProfileProviderCleared() {
+		_spec.ClearField(entholder.FieldProfileProvider, field.TypeString)
 	}
 	if value, ok := _u.mutation.Data(); ok {
 		vv, err := entholder.ValueScanner.Data.Value(value)

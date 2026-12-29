@@ -15,10 +15,12 @@ import (
 	"github.com/protobuf-orm/protoc-gen-orm-ent/runtime/enttx"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/keys"
+	"github.com/lesomnus/roster/server/profiles"
 )
 
 // A row that names two tenants, refused.
@@ -266,7 +268,7 @@ func (s coreTenant) Update(ctx context.Context, req *app.TenantUpdateRequest) (*
 		patch.Config = cfg
 	}
 
-	return versioned(s.TenantServiceServer.Patch(ctx, patch.Build()))
+	return versioned(s.patchSettings(ctx, got, patch.Build()))
 }
 
 // mayUpdateDeclared refuses, on a tenant a file declares, a change from a port
@@ -345,7 +347,7 @@ func (s coreTenant) mayUpdateDeclared(ctx context.Context, got *app.Tenant, req 
 // [app.LabelDeclaredConfig] lists, and how a change of one is told.
 // `password` has presence, so unset is not `true` (`tenant.ext.proto`).
 var (
-	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "leave", "enrol", "routed_only", "second_factor", "recovery_codes", "recovery_link"}
+	configKeys = []string{"password", "front_door", "profile.fill", "profile.slack", "profile.default_provider", "profile.personal_types", "profile.enforced", "leave", "enrol", "routed_only", "second_factor", "recovery_codes", "recovery_link"}
 	configKey  = map[string]func(*app.TenantConfig) string{
 		"password": func(c *app.TenantConfig) string {
 			if !c.HasPassword() {
@@ -353,9 +355,15 @@ var (
 			}
 			return strconv.FormatBool(c.GetPassword())
 		},
-		"front_door":     func(c *app.TenantConfig) string { return c.GetFrontDoor() },
-		"profile.fill":   func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetProfile().GetFill()) },
-		"profile.slack":  func(c *app.TenantConfig) string { return c.GetProfile().GetSlackSecretRef() },
+		"front_door":               func(c *app.TenantConfig) string { return c.GetFrontDoor() },
+		"profile.fill":             func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetProfile().GetFill()) },
+		"profile.slack":            func(c *app.TenantConfig) string { return c.GetProfile().GetSlackSecretRef() },
+		"profile.default_provider": func(c *app.TenantConfig) string { return c.GetProfile().GetDefaultProvider() },
+		"profile.personal_types":   func(c *app.TenantConfig) string { return strings.Join(c.GetProfile().GetPersonalTypes(), ",") },
+		"profile.enforced": func(c *app.TenantConfig) string {
+			b, _ := proto.Marshal(app.TenantProfile_builder{Enforced: c.GetProfile().GetEnforced()}.Build())
+			return string(b)
+		},
 		"leave":          func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetLeave()) },
 		"enrol":          func(c *app.TenantConfig) string { return c.GetEnrol().String() },
 		"routed_only":    func(c *app.TenantConfig) string { return strconv.FormatBool(c.GetRoutedOnly()) },
@@ -443,7 +451,7 @@ func (s coreTenant) Patch(ctx context.Context, req *app.TenantPatchRequest) (*ap
 			got.GetAlias(), from, got.GetAlias(), declaredBy)
 	}
 
-	return s.TenantServiceServer.Patch(ctx, req)
+	return s.patchSettings(ctx, got, req)
 }
 
 // gone is the refusal of a write into a tenant that is destroyed.
@@ -601,6 +609,10 @@ func (s living) Connection() app.ConnectionServiceServer {
 	return bare.ConnectionWithAddRule(s.Next().Connection(), under[*app.ConnectionAddRequest](s))
 }
 
+func (s living) ProfileProvider() app.ProfileProviderServiceServer {
+	return bare.ProfileProviderWithAddRule(s.Next().ProfileProvider(), under[*app.ProfileProviderAddRequest](s))
+}
+
 // NotErased is what is said to anybody who asks for a tenant to be erased:
 // that none is, and what ends one instead.
 //
@@ -694,6 +706,9 @@ func (s coreTenant) Add(ctx context.Context, req *app.TenantAddRequest) (*app.Te
 		return nil, bad
 	}
 	if err := s.maySlack(ctx, nil, req.GetConfig()); err != nil {
+		return nil, err
+	}
+	if err := validCatalog(profiles.Catalog{Policy: req.GetConfig().GetProfile()}, "config.profile"); err != nil {
 		return nil, err
 	}
 	if err := s.mayHoldFactors(req.GetConfig()); err != nil {

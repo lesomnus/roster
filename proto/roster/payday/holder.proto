@@ -238,6 +238,15 @@ message Holder {
   // records that one was set, and never to what. A person is corrected and
   // forgotten here, on the row, and the trail is the copy nothing rewrites.
   Profile profile = 9 [(payday.field) = {personal: true}];
+  // A display preference, kept apart from values edited by SCIM or the
+  // person. Empty follows the tenant, "roster" selects the local profile.
+  string profile_provider = 28 [
+    (orm.field) = {default: ""},
+    (payday.field) = {
+      stamped: true
+      personal: true
+    }
+  ];
   // Whatever the app that put it here keeps about this holder, and roster does
   // not read it.
   //

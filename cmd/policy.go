@@ -346,6 +346,13 @@ func ofTheWholeTenant(method string) bool {
 // refuses one that carries a field that could name somebody.
 func aboutYourself(method string) bool {
 	switch method {
+	// Profile choices name a provider, never a holder. The service derives
+	// its owner from the authenticated frame, including for an existing ID.
+	case app.ProfileProviderService_Mine_FullMethodName,
+		app.ProfileProviderService_Choose_FullMethodName,
+		app.ProfileProviderService_SaveMine_FullMethodName,
+		app.ProfileProviderService_EraseMine_FullMethodName:
+		return true
 	case app.MeService_Get_FullMethodName,
 		app.MeService_SignOutEverywhere_FullMethodName,
 		app.MeService_Leave_FullMethodName,

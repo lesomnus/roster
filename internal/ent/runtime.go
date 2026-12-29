@@ -9,6 +9,8 @@ import (
 	entaudit "github.com/lesomnus/roster/internal/ent/audit"
 	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	entlink "github.com/lesomnus/roster/internal/ent/link"
+	entprofileprovider "github.com/lesomnus/roster/internal/ent/profileprovider"
+	entprofilesource "github.com/lesomnus/roster/internal/ent/profilesource"
 	"github.com/lesomnus/roster/internal/ent/schema"
 	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/lesomnus/roster/rstr"
@@ -48,14 +50,18 @@ func init() {
 	// holderDescProfile is the schema descriptor for profile field.
 	holderDescProfile := holderFields[8].Descriptor()
 	entholder.ValueScanner.Profile = holderDescProfile.ValueScanner.(field.TypeValueScanner[*rstr.Profile])
+	// holderDescProfileProvider is the schema descriptor for profile_provider field.
+	holderDescProfileProvider := holderFields[9].Descriptor()
+	// entholder.DefaultProfileProvider holds the default value on creation for the profile_provider field.
+	entholder.DefaultProfileProvider = holderDescProfileProvider.Default.(string)
 	// holderDescData is the schema descriptor for data field.
-	holderDescData := holderFields[9].Descriptor()
+	holderDescData := holderFields[10].Descriptor()
 	entholder.ValueScanner.Data = holderDescData.ValueScanner.(field.TypeValueScanner[*anypb.Any])
 	// holderDescPortrait is the schema descriptor for portrait field.
-	holderDescPortrait := holderFields[18].Descriptor()
+	holderDescPortrait := holderFields[19].Descriptor()
 	entholder.ValueScanner.Portrait = holderDescPortrait.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
 	// holderDescBanner is the schema descriptor for banner field.
-	holderDescBanner := holderFields[19].Descriptor()
+	holderDescBanner := holderFields[20].Descriptor()
 	entholder.ValueScanner.Banner = holderDescBanner.ValueScanner.(field.TypeValueScanner[*pdpb.EditableImage])
 	linkFields := schema.Link{}.Fields()
 	_ = linkFields
@@ -67,6 +73,16 @@ func init() {
 	linkDescInvite := linkFields[3].Descriptor()
 	// entlink.DefaultInvite holds the default value on creation for the invite field.
 	entlink.DefaultInvite = linkDescInvite.Default.(bool)
+	profileproviderFields := schema.ProfileProvider{}.Fields()
+	_ = profileproviderFields
+	// profileproviderDescSpec is the schema descriptor for spec field.
+	profileproviderDescSpec := profileproviderFields[4].Descriptor()
+	entprofileprovider.ValueScanner.Spec = profileproviderDescSpec.ValueScanner.(field.TypeValueScanner[*rstr.ProfileProviderSpec])
+	profilesourceFields := schema.ProfileSource{}.Fields()
+	_ = profilesourceFields
+	// profilesourceDescValues is the schema descriptor for values field.
+	profilesourceDescValues := profilesourceFields[4].Descriptor()
+	entprofilesource.ValueScanner.Values = profilesourceDescValues.ValueScanner.(field.TypeValueScanner[*rstr.ProfileValues])
 	tenantFields := schema.Tenant{}.Fields()
 	_ = tenantFields
 	// tenantDescConfig is the schema descriptor for config field.

@@ -91,6 +91,20 @@ func (_c *HolderCreate) SetProfile(v *rstr.Profile) *HolderCreate {
 	return _c
 }
 
+// SetProfileProvider sets the "profile_provider" field.
+func (_c *HolderCreate) SetProfileProvider(v string) *HolderCreate {
+	_c.mutation.SetProfileProvider(v)
+	return _c
+}
+
+// SetNillableProfileProvider sets the "profile_provider" field if the given value is not nil.
+func (_c *HolderCreate) SetNillableProfileProvider(v *string) *HolderCreate {
+	if v != nil {
+		_c.SetProfileProvider(*v)
+	}
+	return _c
+}
+
 // SetData sets the "data" field.
 func (_c *HolderCreate) SetData(v *anypb.Any) *HolderCreate {
 	_c.mutation.SetData(v)
@@ -237,6 +251,7 @@ func (_c *HolderCreate) Mutation() *HolderMutation {
 
 // Save creates the Holder in the database.
 func (_c *HolderCreate) Save(ctx context.Context) (*Holder, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -259,6 +274,16 @@ func (_c *HolderCreate) Exec(ctx context.Context) error {
 func (_c *HolderCreate) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
 		panic(err)
+	}
+}
+
+// defaults sets the default values of the builder before save.
+func (_c *HolderCreate) defaults() {
+	if _, ok := _c.mutation.ProfileProvider(); !ok {
+		if _, ok := _c.mutation.FieldExpr(entholder.FieldProfileProvider); !ok {
+			v := entholder.DefaultProfileProvider
+			_c.mutation.SetProfileProvider(v)
+		}
 	}
 }
 
@@ -380,6 +405,10 @@ func (_c *HolderCreate) createSpec() (*Holder, *sqlgraph.CreateSpec, error) {
 		}
 		_spec.SetField(entholder.FieldProfile, field.TypeJson, vv)
 		_node.Profile = value
+	}
+	if value, ok := _c.mutation.ProfileProvider(); ok {
+		_spec.SetField(entholder.FieldProfileProvider, field.TypeString, value)
+		_node.ProfileProvider = value
 	}
 	if value, ok := _c.mutation.Data(); ok {
 		vv, err := entholder.ValueScanner.Data.Value(value)
@@ -510,6 +539,7 @@ func (_c *HolderCreateBulk) Save(ctx context.Context) ([]*Holder, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*HolderMutation)
 				if !ok {

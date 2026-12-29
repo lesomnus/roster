@@ -1,0 +1,48 @@
+edition = "2023";
+
+package roster;
+
+import "app/profile_provider.proto";
+import "roster/payday/holder.proto";
+import "google/protobuf/timestamp.proto";
+import "orm.proto";
+import "payday.proto";
+
+option features.field_presence = IMPLICIT;
+option go_package = "github.com/lesomnus/roster/rstr";
+
+// One last successful observation per holder and provider. The anchor is
+// the verified address or identity row that established the association.
+message ProfileSource {
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID, key: true, default: ""}];
+  Holder holder = 2 [(orm.edge) = {immutable: true}];
+  ProfileProvider provider = 8 [(orm.edge) = {immutable: true}];
+  bytes tenant_id = 9 [(orm.field) = {type: TYPE_UUID, immutable: true}];
+  string workspace = 10 [(payday.field) = {personal: true}];
+  string subject = 11 [(payday.field) = {personal: true}];
+  ProfileValues values = 12 [(payday.field) = {personal: true}];
+  bytes anchor_id = 16 [(orm.field) = {type: TYPE_UUID, nullable: true}, (payday.field) = {personal: true}];
+
+  google.protobuf.Timestamp date_updated = 13 [(orm.field) = {version: {}}];
+  google.protobuf.Timestamp date_erased = 14 [(orm.field) = {erased: {}}];
+  google.protobuf.Timestamp date_created = 15 [(orm.field) = {immutable: true, default: ""}];
+
+  option (orm.message) = {
+    rpc: {add: {} get: {} patch: {} erase: {}}
+    indexes: [
+      {name: "page" refs: [{name: "tenant_id", number: 9}, {name: "date_created", number: 15}, {name: "id", number: 1}]},
+      {name: "pair" refs: [{name: "holder", number: 2}, {name: "provider", number: 8}] unique: true},
+      {name: "remote" refs: [{name: "tenant_id", number: 9}, {name: "workspace", number: 10}, {name: "subject", number: 11}]}
+    ]
+  };
+  option (payday.entity) = {
+    domain: 34
+    tenanted: {via: "holder.tenant", stamp: "tenant_id"}
+    list: {
+      order: [{field: {name: "date_created"}}, {field: {name: "id"}}]
+      by: [{name: "ref"}, {name: "holder"}, {name: "provider"}, {name: "tenant_id"}, {name: "workspace"}, {name: "subject"}]
+      size: 20
+      max: 100
+    }
+  };
+}

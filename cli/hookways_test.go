@@ -20,19 +20,22 @@ import (
 func TestEveryWayInIsOneNoHookIsAskedAbout(t *testing.T) {
 	// The writes those apps make that are not a way in.
 	notAWayIn := map[string]string{
-		rstr.MeService_SignOutEverywhere_FullMethodName: "signing out everywhere ends sessions; it lets nobody in",
-		rstr.MeService_Leave_FullMethodName:             "leaving erases somebody's account",
-		rstr.HolderService_Update_FullMethodName:        "a person's own name and profile",
-		rstr.HolderService_Portray_FullMethodName:       "a person's own picture",
-		rstr.HolderService_ChangeBanner_FullMethodName:  "a person's own banner",
-		rstr.ApiKeyService_Erase_FullMethodName:         "ending a key takes a way in away",
-		rstr.IdentityService_Erase_FullMethodName:       "taking an account at a provider away",
-		rstr.EmailService_Add_FullMethodName:            "an address, which is no way in until it is proved (Claim, Confirm)",
-		rstr.EmailService_Erase_FullMethodName:          "taking an address away",
-		rstr.CredentialService_Erase_FullMethodName:     "taking a second factor away",
-		rstr.DelegationService_Erase_FullMethodName:     "ending a delegation by reference",
-		rstr.DelegationService_Revoke_FullMethodName:    "a front door signing somebody out of itself",
-		rstr.HolderService_Add_FullMethodName:           "making a person: a deployment may want a say in who is made, so a hook that covers it is asked about one a first sign-in makes where a tenant enrols them, and while it is down nobody new is made and everybody who exists still signs in",
+		rstr.MeService_SignOutEverywhere_FullMethodName:      "signing out everywhere ends sessions; it lets nobody in",
+		rstr.MeService_Leave_FullMethodName:                  "leaving erases somebody's account",
+		rstr.ProfileProviderService_Choose_FullMethodName:    "selecting a display profile",
+		rstr.ProfileProviderService_SaveMine_FullMethodName:  "editing a personal profile definition",
+		rstr.ProfileProviderService_EraseMine_FullMethodName: "removing a personal profile definition",
+		rstr.HolderService_Update_FullMethodName:             "a person's own name and profile",
+		rstr.HolderService_Portray_FullMethodName:            "a person's own picture",
+		rstr.HolderService_ChangeBanner_FullMethodName:       "a person's own banner",
+		rstr.ApiKeyService_Erase_FullMethodName:              "ending a key takes a way in away",
+		rstr.IdentityService_Erase_FullMethodName:            "taking an account at a provider away",
+		rstr.EmailService_Add_FullMethodName:                 "an address, which is no way in until it is proved (Claim, Confirm)",
+		rstr.EmailService_Erase_FullMethodName:               "taking an address away",
+		rstr.CredentialService_Erase_FullMethodName:          "taking a second factor away",
+		rstr.DelegationService_Erase_FullMethodName:          "ending a delegation by reference",
+		rstr.DelegationService_Revoke_FullMethodName:         "a front door signing somebody out of itself",
+		rstr.HolderService_Add_FullMethodName:                "making a person: a deployment may want a say in who is made, so a hook that covers it is asked about one a first sign-in makes where a tenant enrols them, and while it is down nobody new is made and everybody who exists still signs in",
 	}
 
 	calls := slices.Concat(account.Calls, LoginMethods, policyMethods(nil, "enrolling"))

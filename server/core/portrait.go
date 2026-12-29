@@ -99,6 +99,9 @@ func (s coreHolder) Add(ctx context.Context, req *app.HolderAddRequest) (*app.Ho
 // -- a directory's `Provision` -- which is asked about itself where it
 // arrives, and not about `Add`.
 func (s coreHolder) add(ctx context.Context, req *app.HolderAddRequest) (*app.Holder, error) {
+	if req.HasProfileProvider() {
+		return nil, status.Error(codes.InvalidArgument, "profile_provider: use ProfileProviderService/Choose")
+	}
 	if err := validWindow(req.GetDateStarted(), req.GetDateExpired()); err != nil {
 		return nil, err
 	}

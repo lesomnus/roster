@@ -39,6 +39,8 @@ type Holder struct {
 	DateCreated time.Time `json:"date_created,omitempty"`
 	// Profile holds the value of the "profile" field.
 	Profile *rstr.Profile `json:"profile,omitempty"`
+	// ProfileProvider holds the value of the "profile_provider" field.
+	ProfileProvider string `json:"profile_provider,omitempty"`
 	// Data holds the value of the "data" field.
 	Data *anypb.Any `json:"data,omitempty"`
 	// DateInvalidated holds the value of the "date_invalidated" field.
@@ -98,7 +100,7 @@ func (*Holder) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case entholder.FieldDirectoryStanding:
 			values[i] = new(sql.NullInt64)
-		case entholder.FieldAlias, entholder.FieldName, entholder.FieldDesc, entholder.FieldDirectorySubject, entholder.FieldDirectoryAddress, entholder.FieldDirectoryName:
+		case entholder.FieldAlias, entholder.FieldName, entholder.FieldDesc, entholder.FieldProfileProvider, entholder.FieldDirectorySubject, entholder.FieldDirectoryAddress, entholder.FieldDirectoryName:
 			values[i] = new(sql.NullString)
 		case entholder.FieldDateUpdated, entholder.FieldDateErased, entholder.FieldDateCreated, entholder.FieldDateInvalidated, entholder.FieldDateDisabled, entholder.FieldDateStarted, entholder.FieldDateExpired:
 			values[i] = new(sql.NullTime)
@@ -183,6 +185,12 @@ func (_m *Holder) assignValues(columns []string, values []any) error {
 				return err
 			} else {
 				_m.Profile = value
+			}
+		case entholder.FieldProfileProvider:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field profile_provider", values[i])
+			} else if value.Valid {
+				_m.ProfileProvider = value.String
 			}
 		case entholder.FieldData:
 			if value, err := entholder.ValueScanner.Data.FromValue(values[i]); err != nil {
@@ -329,6 +337,9 @@ func (_m *Holder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("profile=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Profile))
+	builder.WriteString(", ")
+	builder.WriteString("profile_provider=")
+	builder.WriteString(_m.ProfileProvider)
 	builder.WriteString(", ")
 	builder.WriteString("data=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Data))

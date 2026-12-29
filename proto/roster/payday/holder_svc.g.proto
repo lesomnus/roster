@@ -515,6 +515,7 @@ message HolderAddRequest {
   map<string, string> labels = 7;
   google.protobuf.Timestamp date_created = 15;
   Profile profile = 9;
+  string profile_provider = 28;
   google.protobuf.Any data = 10;
   google.protobuf.Timestamp date_invalidated = 11;
   google.protobuf.Timestamp date_disabled = 12;
@@ -574,6 +575,7 @@ message HolderSelect {
   bool date_erased = 14;
   bool date_created = 15;
   bool profile = 9;
+  bool profile_provider = 28;
   bool data = 10;
   bool date_invalidated = 11;
   bool date_disabled = 12;
@@ -613,6 +615,7 @@ message HolderPatchRequest {
   // "leave it alone", so no value could have meant NULL. It wins
   // outright: setting both this and profile clears.
   bool profile_null = 19;
+  string profile_provider = 56;
   google.protobuf.Any data = 20;
   // Clear data instead of writing it.
   // It takes a field of its own because an unset value already means

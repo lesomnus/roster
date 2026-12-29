@@ -92,6 +92,34 @@ type Owed func(*sql.Selector)
 // Phone is the predicate function for phone builders.
 type Phone func(*sql.Selector)
 
+// ProfileProvider is the predicate function for profileprovider builders.
+type ProfileProvider func(*sql.Selector)
+
+// ProfileProviderOrErr calls the predicate only if the error is not nit.
+func ProfileProviderOrErr(p ProfileProvider, err error) ProfileProvider {
+	return func(s *sql.Selector) {
+		if err != nil {
+			s.AddError(err)
+			return
+		}
+		p(s)
+	}
+}
+
+// ProfileSource is the predicate function for profilesource builders.
+type ProfileSource func(*sql.Selector)
+
+// ProfileSourceOrErr calls the predicate only if the error is not nit.
+func ProfileSourceOrErr(p ProfileSource, err error) ProfileSource {
+	return func(s *sql.Selector) {
+		if err != nil {
+			s.AddError(err)
+			return
+		}
+		p(s)
+	}
+}
+
 // Relation is the predicate function for relation builders.
 type Relation func(*sql.Selector)
 

@@ -1,0 +1,73 @@
+edition = "2023";
+
+package roster;
+
+import "roster/payday/tenant.proto";
+import "roster/payday/holder.proto";
+import "google/protobuf/timestamp.proto";
+import "orm.proto";
+import "payday.proto";
+
+option features.field_presence = IMPLICIT;
+option go_package = "github.com/lesomnus/roster/rstr";
+
+// A shared definition belongs to the tenant. A personal definition also
+// has an immutable owner. The local "roster" source needs no database row.
+message ProfileProvider {
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID, key: true, default: ""}];
+  Tenant tenant = 2 [(orm.edge) = {immutable: true}];
+  string alias = 4 [(payday.field) = {personal: false}];
+  string name = 5 [(payday.field) = {personal: true}];
+  map<string, string> labels = 7 [(payday.field) = {personal: false}];
+  Holder owner = 8 [(orm.edge) = {immutable: true, nullable: true}];
+  ProfileProviderSpec spec = 9 [(payday.field) = {personal: true}];
+
+  google.protobuf.Timestamp date_updated = 13 [(orm.field) = {version: {}}];
+  google.protobuf.Timestamp date_erased = 14 [(orm.field) = {erased: {}}];
+  google.protobuf.Timestamp date_created = 15 [(orm.field) = {immutable: true, default: ""}];
+
+  option (orm.message) = {
+    rpc: {add: {} get: {} patch: {} erase: {}}
+    indexes: [
+      {name: "page" refs: [{name: "tenant", number: 2}, {name: "date_created", number: 15}, {name: "id", number: 1}]},
+      {name: "slug" refs: [{name: "alias", number: 4}, {name: "tenant", number: 2}] unique: true}
+    ]
+  };
+  option (payday.entity) = {
+    domain: 33
+    list: {
+      order: [{field: {name: "date_created"}}, {field: {name: "id"}}]
+      by: [{name: "ref"}, {name: "tenant"}, {name: "owner"}]
+      size: 20
+      max: 100
+    }
+  };
+}
+
+// A composition has an optional base and one ordered source list per field.
+// A Slack definition holds a deployment reference. Credentials stay outside
+// the database. A GitHub definition reads an already connected account.
+message ProfileProviderSpec {
+  string kind = 1;
+  string base = 2;
+  repeated ProfileRule rules = 3;
+  string slack_secret_ref = 4;
+  string connection = 5;
+}
+
+// Only presentation fields can be selected.
+message ProfileValues {
+  string display_name = 1;
+  string picture = 2;
+  string time_zone = 3;
+  string locale = 4;
+  string department = 5;
+  string title = 6;
+  string employee_no = 7;
+}
+
+message EffectiveProfile {
+  ProfileValues values = 1;
+  map<string, string> sources = 2;
+  string provider = 3;
+}

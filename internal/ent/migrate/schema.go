@@ -795,6 +795,7 @@ var (
 		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
 		{Name: "date_created", Type: field.TypeTime, Nullable: true},
 		{Name: "profile", Type: field.TypeJson, Nullable: true},
+		{Name: "profile_provider", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "data", Type: field.TypeJson, Nullable: true},
 		{Name: "date_invalidated", Type: field.TypeTime, Nullable: true},
 		{Name: "date_disabled", Type: field.TypeTime, Nullable: true},
@@ -816,7 +817,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "holder_tenant_tenant",
-				Columns:    []*schema.Column{HolderColumns[20]},
+				Columns:    []*schema.Column{HolderColumns[21]},
 				RefColumns: []*schema.Column{TenantColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -825,7 +826,7 @@ var (
 			{
 				Name:    "holder_slug",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[1], HolderColumns[20]},
+				Columns: []*schema.Column{HolderColumns[1], HolderColumns[21]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -833,12 +834,12 @@ var (
 			{
 				Name:    "holder_page",
 				Unique:  false,
-				Columns: []*schema.Column{HolderColumns[20], HolderColumns[7], HolderColumns[0]},
+				Columns: []*schema.Column{HolderColumns[21], HolderColumns[7], HolderColumns[0]},
 			},
 			{
 				Name:    "holder_named",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[17], HolderColumns[20]},
+				Columns: []*schema.Column{HolderColumns[18], HolderColumns[21]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -846,7 +847,7 @@ var (
 			{
 				Name:    "holder_known",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[15], HolderColumns[20]},
+				Columns: []*schema.Column{HolderColumns[16], HolderColumns[21]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -854,7 +855,7 @@ var (
 			{
 				Name:    "holder_said",
 				Unique:  true,
-				Columns: []*schema.Column{HolderColumns[16], HolderColumns[20]},
+				Columns: []*schema.Column{HolderColumns[17], HolderColumns[21]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
@@ -1203,6 +1204,108 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "date_erased IS NULL",
 				},
+			},
+		},
+	}
+	// ProfileproviderColumns holds the columns for the "profileprovider" table.
+	ProfileproviderColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "alias", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "labels", Type: field.TypeJson, Nullable: true},
+		{Name: "spec", Type: field.TypeJson, Nullable: true},
+		{Name: "date_updated", Type: field.TypeTime},
+		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
+		{Name: "date_created", Type: field.TypeTime, Nullable: true},
+		{Name: "tenant_id", Type: field.TypeUuid},
+		{Name: "owner_id", Type: field.TypeUuid, Nullable: true},
+	}
+	// ProfileproviderTable holds the schema information for the "profileprovider" table.
+	ProfileproviderTable = &schema.Table{
+		Name:       "profileprovider",
+		Columns:    ProfileproviderColumns,
+		PrimaryKey: []*schema.Column{ProfileproviderColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "profileprovider_tenant_tenant",
+				Columns:    []*schema.Column{ProfileproviderColumns[8]},
+				RefColumns: []*schema.Column{TenantColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "profileprovider_holder_owner",
+				Columns:    []*schema.Column{ProfileproviderColumns[9]},
+				RefColumns: []*schema.Column{HolderColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "profileprovider_page",
+				Unique:  false,
+				Columns: []*schema.Column{ProfileproviderColumns[8], ProfileproviderColumns[7], ProfileproviderColumns[0]},
+			},
+			{
+				Name:    "profileprovider_slug",
+				Unique:  true,
+				Columns: []*schema.Column{ProfileproviderColumns[1], ProfileproviderColumns[8]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "date_erased IS NULL",
+				},
+			},
+		},
+	}
+	// ProfilesourceColumns holds the columns for the "profilesource" table.
+	ProfilesourceColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "tenant_id", Type: field.TypeUuid},
+		{Name: "workspace", Type: field.TypeString},
+		{Name: "subject", Type: field.TypeString},
+		{Name: "values", Type: field.TypeJson, Nullable: true},
+		{Name: "anchor_id", Type: field.TypeUuid, Nullable: true},
+		{Name: "date_updated", Type: field.TypeTime},
+		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
+		{Name: "date_created", Type: field.TypeTime, Nullable: true},
+		{Name: "holder_id", Type: field.TypeUuid},
+		{Name: "provider_id", Type: field.TypeUuid},
+	}
+	// ProfilesourceTable holds the schema information for the "profilesource" table.
+	ProfilesourceTable = &schema.Table{
+		Name:       "profilesource",
+		Columns:    ProfilesourceColumns,
+		PrimaryKey: []*schema.Column{ProfilesourceColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "profilesource_holder_holder",
+				Columns:    []*schema.Column{ProfilesourceColumns[9]},
+				RefColumns: []*schema.Column{HolderColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "profilesource_profileprovider_provider",
+				Columns:    []*schema.Column{ProfilesourceColumns[10]},
+				RefColumns: []*schema.Column{ProfileproviderColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "profilesource_page",
+				Unique:  false,
+				Columns: []*schema.Column{ProfilesourceColumns[1], ProfilesourceColumns[8], ProfilesourceColumns[0]},
+			},
+			{
+				Name:    "profilesource_pair",
+				Unique:  true,
+				Columns: []*schema.Column{ProfilesourceColumns[9], ProfilesourceColumns[10]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "date_erased IS NULL",
+				},
+			},
+			{
+				Name:    "profilesource_remote",
+				Unique:  false,
+				Columns: []*schema.Column{ProfilesourceColumns[1], ProfilesourceColumns[2], ProfilesourceColumns[3]},
 			},
 		},
 	}
@@ -1632,6 +1735,8 @@ var (
 		OutboxTable,
 		OwedTable,
 		PhoneTable,
+		ProfileproviderTable,
+		ProfilesourceTable,
 		RelationTable,
 		RoleTable,
 		RowsealTable,
@@ -1752,6 +1857,16 @@ func init() {
 	PhoneTable.ForeignKeys[0].RefTable = HolderTable
 	PhoneTable.Annotation = &entsql.Annotation{
 		Table: "phone",
+	}
+	ProfileproviderTable.ForeignKeys[0].RefTable = TenantTable
+	ProfileproviderTable.ForeignKeys[1].RefTable = HolderTable
+	ProfileproviderTable.Annotation = &entsql.Annotation{
+		Table: "profileprovider",
+	}
+	ProfilesourceTable.ForeignKeys[0].RefTable = HolderTable
+	ProfilesourceTable.ForeignKeys[1].RefTable = ProfileproviderTable
+	ProfilesourceTable.Annotation = &entsql.Annotation{
+		Table: "profilesource",
 	}
 	RelationTable.ForeignKeys[0].RefTable = HolderTable
 	RelationTable.ForeignKeys[1].RefTable = HolderTable

@@ -72,6 +72,11 @@ func TestEveryAnswerThatNamesSomebodyIsOnTheRecordOrSaysWhy(t *testing.T) {
 	me := []string{app.MeService_Get_FullMethodName}
 
 	want := map[string]answers{
+		"EffectiveProfile.values": {[]string{
+			app.MeService_Get_FullMethodName,
+			app.ProfileProviderService_Mine_FullMethodName,
+			app.ProfileProviderService_Resolve_FullMethodName,
+		}, "Me and Mine describe the caller. Resolve names the holder through access.Saw for another reader (TestResolvedProfileReadNamesTheHolder)."},
 		"SignInIdentity.subject": {signsIn, said + "; and in MeService/Get, " + own},
 		"SignInKey.alias":        {signsIn, "what a key is called, which no declaration calls personal; in SignsIn it is on the row that names the person, and in MeService/Get it is " + own},
 		"SignInKey.name":         {signsIn, "the key's display name. In SignsIn, " + said + ". In MeService/Get, " + own},

@@ -63,6 +63,10 @@ import (
 
 	entphone "github.com/lesomnus/roster/internal/ent/phone"
 
+	entprofileprovider "github.com/lesomnus/roster/internal/ent/profileprovider"
+
+	entprofilesource "github.com/lesomnus/roster/internal/ent/profilesource"
+
 	entrelation "github.com/lesomnus/roster/internal/ent/relation"
 
 	entrole "github.com/lesomnus/roster/internal/ent/role"
@@ -167,6 +171,8 @@ func checkColumn(t, c string) error {
 			entoutbox.Table:          entoutbox.ValidColumn,
 			entowed.Table:            entowed.ValidColumn,
 			entphone.Table:           entphone.ValidColumn,
+			entprofileprovider.Table: entprofileprovider.ValidColumn,
+			entprofilesource.Table:   entprofilesource.ValidColumn,
 			entrelation.Table:        entrelation.ValidColumn,
 			entrole.Table:            entrole.ValidColumn,
 			entrowseal.Table:         entrowseal.ValidColumn,
