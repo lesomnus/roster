@@ -75,7 +75,7 @@ func newCmdDoorServe(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 // same way.
 func serveDoor(ctx context.Context, dc cmd.DoorConfig) error {
 	var browser *doorbrowser.Service
-	d, err := dc.BuildWithSites(log.From(ctx), func(keys *bearer.Callers) (map[string]door.Site, error) {
+	d, err := dc.Handlers(log.From(ctx), func(keys *bearer.Callers) (map[string]door.Site, error) {
 		b := dc.Browser
 		s, err := doorbrowser.Open(ctx, b.Sites, b.Postgres, keys)
 		if err != nil {
@@ -91,7 +91,7 @@ func serveDoor(ctx context.Context, dc cmd.DoorConfig) error {
 		return err
 	}
 
-	// Bind both sockets before serving either. A browser must never reach
+	// Bind every socket before serving any. A browser must never reach
 	// the private endpoint that trusts the reverse proxy's headers.
 	private, err := cmd.Listen(ctx, dc.Addr)
 	if err != nil {
@@ -106,8 +106,20 @@ func serveDoor(ctx context.Context, dc cmd.DoorConfig) error {
 		}
 	}
 
-	// Both listeners take the same grace on shutdown. A failure on either
-	// stops the other before the shared session store is closed.
+	var keys net.Listener
+	if d.JWKS != nil {
+		keys, err = cmd.Listen(ctx, dc.Assertion.KeyAddr())
+		if err != nil {
+			private.Close()
+			if public != nil {
+				public.Close()
+			}
+			return fmt.Errorf("door.assertion.jwks_addr: %w", err)
+		}
+	}
+
+	// All listeners take the same grace on shutdown. A listener failure
+	// stops the others before the shared session store is closed.
 	g, ctx := errgroup.WithContext(ctx)
 	start := func(name string, l net.Listener, handler http.Handler) {
 		log.From(ctx).InfoContext(ctx, name, slog.String("addr", l.Addr().String()))
@@ -119,7 +131,10 @@ func serveDoor(ctx context.Context, dc cmd.DoorConfig) error {
 		}
 		g.Go(func() error { return cmd.ServeUntil(ctx, srv, l) })
 	}
-	start("door", private, d)
+	start("door", private, d.ForwardAuth)
+	if keys != nil {
+		start("door.assertion.jwks", keys, d.JWKS)
+	}
 	if browser != nil {
 		start("door.browser", public, browser)
 	}

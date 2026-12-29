@@ -1280,6 +1280,7 @@ is not a request* -- which survives because the generated check sits in the
 | #882 | [LDAP bind diagnostics](ldap.md) | **done** — preserve directory key failures in the log when reading the holder's period. |
 | #884 | [coverage check](../SECURITY.md) | **done** — check current CodeQL language selection as well as analyses of the latest commit. |
 | #886 | [Door identity headers](relying-party.md#identity-headers-for-the-application) | **done** — a deployment or service can request a verified address in one domain and a display alias. Scoped keys, built-in OIDC and delegated browser sessions share the same lookup after authorization. |
+| #888 | [Door assertions](door-assertions.md) | **done** — a service can request a signed, short-lived identity for scoped keys. The proxy component signs locally or through OpenBao Transit and serves a separate public key set. |
 
 ## Open, for whoever picks this up next
 

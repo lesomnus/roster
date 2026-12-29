@@ -66,6 +66,9 @@ func compileHeaders(fields map[string]Says, email *EmailPolicy, sessions bool) (
 		if !token(name) {
 			return identityHeaders{}, fmt.Errorf("door: Headers: %q is not a header's name", name)
 		}
+		if assertionHeader(name) {
+			return identityHeaders{}, fmt.Errorf("door: Headers: %s is reserved for signed assertions", AssertionHeader)
+		}
 		name = http.CanonicalHeaderKey(name)
 		if prev, ok := h.fields[name]; ok && prev != says {
 			return identityHeaders{}, fmt.Errorf("door: Headers: %s has conflicting mappings", name)

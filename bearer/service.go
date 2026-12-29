@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"time"
 
 	"github.com/lesomnus/roster/rstr/wire"
 )
@@ -31,17 +32,25 @@ func ValidPermission(v string) bool { return exactPermission.MatchString(v) }
 // Authenticate the holder first. For a key, also check its expiry and scope
 // and apply [Caller.AllowsServiceKey].
 func (c *Callers) Allows(ctx context.Context, holder, app, permission string) (bool, error) {
+	ok, _, err := c.AllowsUntil(ctx, holder, app, permission)
+	return ok, err
+}
+
+// AllowsUntil performs the same live check as [Callers.Allows] and
+// returns the holder's exclusive access deadline. Zero means no set end.
+func (c *Callers) AllowsUntil(ctx context.Context, holder, app, permission string) (bool, time.Time, error) {
 	if !ValidID(holder) {
-		return false, fmt.Errorf("%w: invalid holder", ErrRefused)
+		return false, time.Time{}, fmt.Errorf("%w: invalid holder", ErrRefused)
 	}
 	if (app != "" && !ValidID(app)) || !ValidPermission(permission) {
-		return false, fmt.Errorf("%w: invalid service policy", ErrUnreachable)
+		return false, time.Time{}, fmt.Errorf("%w: invalid service policy", ErrUnreachable)
 	}
 	holds, err := c.roster.reaches(ctx, holder, app)
 	if err != nil {
-		return false, err
+		return false, time.Time{}, err
 	}
-	return wire.InWindow(c.now(), holds.DateStarted, holds.DateExpired) && covered(holds.Everywhere, permission), nil
+	ok := wire.InWindow(c.now(), holds.DateStarted, holds.DateExpired) && covered(holds.Everywhere, permission)
+	return ok, holds.DateExpired, nil
 }
 
 // AllowsServiceKey checks only the key's method restriction for service

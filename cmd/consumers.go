@@ -557,6 +557,10 @@ type DoorConfig struct {
 	// headers and email together or replaces both with its own policy.
 	Email *door.EmailPolicy `yaml:"email"`
 
+	// Assertion names the issuer used only by services opting into a
+	// signed identity for scoped keys. Its public keys have their own socket.
+	Assertion *DoorAssertion `yaml:"assertion"`
+
 	// Services restricts entry by host and path for both keys and browsers.
 	// Omit it to keep the app responsible for all access decisions.
 	Services []door.Service `yaml:"services"`
@@ -593,7 +597,7 @@ type DoorBrowser struct {
 // Serves is whether this deployment answers a forward-auth.
 func (c DoorConfig) Serves() bool { return c.Addr != "" }
 
-// Meant checks both listeners without contacting Roster, an issuer or a store.
+// Meant checks the listeners without contacting Roster, an issuer or a store.
 func (c DoorConfig) Meant() error {
 	_, err := c.build(nil, nil)
 	return err
@@ -608,13 +612,22 @@ func (c DoorConfig) Build(log *slog.Logger) (*door.Door, error) {
 // BuildWithSites opens the configured sites after validation. Both kinds
 // of credentials are checked against the same tenant and caller cache.
 func (c DoorConfig) BuildWithSites(log *slog.Logger, open func(*bearer.Callers) (map[string]door.Site, error)) (*door.Door, error) {
+	h, err := c.Handlers(log, open)
+	if err != nil {
+		return nil, err
+	}
+	return h.ForwardAuth, nil
+}
+
+// Handlers binds the forward-auth and public keys to the same issuer.
+func (c DoorConfig) Handlers(log *slog.Logger, open func(*bearer.Callers) (map[string]door.Site, error)) (*DoorHandlers, error) {
 	if len(c.Browser.Sites) != 0 && open == nil {
 		return nil, errors.New("door.browser.sites: the browser listener must be opened with the door")
 	}
 	return c.build(log, open)
 }
 
-func (c DoorConfig) build(log *slog.Logger, open func(*bearer.Callers) (map[string]door.Site, error)) (*door.Door, error) {
+func (c DoorConfig) build(log *slog.Logger, open func(*bearer.Callers) (map[string]door.Site, error)) (*DoorHandlers, error) {
 	// `door.New` refuses one in Account itself; asked here as well, so that the
 	// four are refused in the same words.
 	for _, v := range []struct{ key, address string }{
@@ -677,12 +690,22 @@ func (c DoorConfig) build(log *slog.Logger, open func(*bearer.Callers) (map[stri
 		Browser:  door.Browser{Auth: b.Auth, SignIn: b.SignIn},
 		Log:      log,
 	}
+	h := &DoorHandlers{}
+	if c.Assertion != nil {
+		signer, err := c.Assertion.open(c.Addr, b.Addr)
+		if err != nil {
+			return nil, err
+		}
+		args.Issuer = signer
+		h.JWKS = publicKeys(signer.JWKS())
+	}
 	d, err := door.New(args)
 	if err != nil {
 		return nil, doorWorded(err)
 	}
+	h.ForwardAuth = d
 	if open == nil || len(b.Sites) == 0 {
-		return d, nil
+		return h, nil
 	}
 
 	args.Browser.Sites, err = open(keys)
@@ -699,11 +722,11 @@ func (c DoorConfig) build(log *slog.Logger, open func(*bearer.Callers) (map[stri
 			return nil, fmt.Errorf("door.browser.sites: site %q was not opened", site.ID)
 		}
 	}
-	d, err = door.New(args)
+	h.ForwardAuth, err = door.New(args)
 	if err != nil {
 		return nil, doorWorded(err)
 	}
-	return d, nil
+	return h, nil
 }
 
 // doorKeys is the block's name for each field `door.New` and `bearer.New`
@@ -718,6 +741,7 @@ var doorKeys = map[string]string{
 	"Headers":       "door.headers",
 	"Email":         "door.email",
 	"Email.Domain":  "door.email.domain",
+	"Issuer":        "door.assertion",
 	"Services":      "door.services",
 	"Browser.Auth":  "door.browser.auth",
 	"Browser.Sites": "door.browser.sites",

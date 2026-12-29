@@ -10,7 +10,7 @@
 # of, drops the headers an app server may read as one of those, and hands a
 # refusal to the caller as it was written. So here is Traefik,
 # asking the door about each request to a page that answers with the headers it
-# was sent, which is how the walk reads what reached the app behind.
+# was sent. Only /signed goes to a verifier that keeps the assertion private.
 #
 # Run through `scripts/hydra.sh`, from inside the compose network.
 # `docs/relying-party.md`, § *`door`: the same page, and a script with a key*,
@@ -259,7 +259,7 @@ if [ "${DOOR_OIDC:-}" = 1 ]; then
 	role="@${tenant}/wiki-entry"
 	as_operator() { roster --as "${SEED_OPERATOR:-admin}" "$@" >/dev/null; }
 	entry_denied() {
-		[ "${got}" = 403 ] && [ -z "$(answered location)$(answered x-auth-request-user)$(answered x-auth-request-email)$(answered x-auth-request-preferred-username)" ] \
+		[ "${got}" = 403 ] && [ -z "$(answered location)$(answered x-door-assertion)$(answered x-auth-request-user)$(answered x-auth-request-email)$(answered x-auth-request-preferred-username)" ] \
 			|| die "$1 expected a denial with no redirect or identity, got ${got}"
 	}
 	entry_allowed() {
@@ -317,6 +317,12 @@ if [ "${DOOR_OIDC:-}" = 1 ]; then
 		[ "$(saw x-auth-request-preferred-username)" = "${SEED_USER}" ] || die "$1 did not supply the alias"
 		[ -z "$(saw x-auth-request-groups)" ] || die "$1 supplied an unconfigured identity header"
 	}
+	# This route has a different upstream. The signed assertion goes only
+	# to it, and the proxy replaces the caller's header even on a browser.
+	signed_ask() {
+		profile_ask "$@" -H 'X-Door-Assertion: supplied-by-client'
+		[ -z "$(answered x-door-assertion)$(answered authorization)" ] || die "credentials reached the caller"
+	}
 	verify_mail "${other}"
 	profile_ask "${WIKI}/controlled" -b "${jar}"
 	entry_denied "only a subdomain address proved"
@@ -334,11 +340,23 @@ if [ "${DOOR_OIDC:-}" = 1 ]; then
 	profile_ask "${WIKI}/controlled" -H "${bearer}"
 	profile_allowed "the scoped key at wiki"
 	[ -z "$(saw authorization)" ] || die "the page received the key"
+	signed_ask "${WIKI}/signed" -b "${jar}"
+	[ "${got}" = 200 ] && [ "$(cat "${page}")" = browser ] || die "the browser did not keep its headers (${got})"
+	signed_ask "${WIKI}/signed" -H "${bearer}"
+	[ "${got}" = 200 ] && [ "$(cat "${page}")" = verified ] || die "the page did not verify the assertion (${got})"
+	signed_ask "${WIKI}/signed/private" -H "${bearer}"
+	entry_denied "the site's own policy"
+	[ "$(cat "${page}")" = "site denied" ] || die "the site's refusal changed"
+	signed_ask "${WIKI}/signed" -X POST -H "${bearer}"
+	entry_denied "a write by a read-only key at the signed page"
+	step "  the signed page" "verified the key's holder, kept its own 403"
 	verify_mail "${second}"
 	as_operator key revoke "${proof_id}"
 	unset proof
 	profile_ask "${WIKI}/controlled" -H "${bearer}"
 	entry_denied "two matching verified addresses"
+	signed_ask "${WIKI}/signed" -H "${bearer}"
+	entry_denied "an ambiguous address on the signed page"
 	as_operator email erase "${second_id}"
 	profile_ask "${WIKI}/controlled" -H "${bearer}"
 	profile_allowed "one address remains"
@@ -348,6 +366,8 @@ if [ "${DOOR_OIDC:-}" = 1 ]; then
 	entry_denied "the same cookie after grant removal"
 	ask "${WIKI}/controlled" -H "${bearer}"
 	entry_denied "the same key after grant removal"
+	signed_ask "${WIKI}/signed" -H "${bearer}"
+	entry_denied "the signed page after grant removal"
 	step "one browser, two services" "only wiki, then neither by cookie or key"
 fi
 
@@ -584,6 +604,10 @@ esac
 said=$(rpc Erase "$(printf '{"id":"%s"}' "${id}")")
 [ "$(printf '%s' "${said}" | tail -n 1)" = "200" ] || die "${SEED_USER} could not end the key: ${said}"
 since=$(date +%s)
+if [ "${DOOR_OIDC:-}" = 1 ]; then
+	signed_ask "${WIKI}/signed" -H "${bearer}"
+	[ "${got}" = 401 ] || die "the signed route did not recheck the revoked key (${got})"
+fi
 ask "${WIKI}/" -H "${bearer}"
 until [ "${got}" = "401" ]; do
 	[ "$(($(date +%s) - since))" -le "${KEPT}" ] || die "a key ended ${KEPT}s ago still passes (${got})"

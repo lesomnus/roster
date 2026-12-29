@@ -684,6 +684,14 @@ Follow the [email migration checks](operating.md#moving-an-application-that-uses
 before switching an existing app. Configure the proxy to replace or
 remove every trusted header, including the optional alias.
 
+### A service that verifies a signature
+
+For a scoped key on a protected service, Door can issue a
+[short-lived, audience-bound assertion](door-assertions.md).
+It requires an issuer and an explicit service policy. Browser sign-in stays
+with the existing provider. Keep the assertion header in the proxy's
+replacement list for both paths, even when only one uses it.
+
 ### What the proxy is told
 
 The rig's own two files, from `compose.yaml`:
@@ -712,6 +720,7 @@ http:
         trustForwardHeader: false
         authResponseHeaders:
           - Authorization
+          - X-Door-Assertion
           - X-Auth-Request-User
           - X-Auth-Request-Email
           - X-Auth-Request-Groups

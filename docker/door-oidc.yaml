@@ -56,20 +56,58 @@ services:
     environment:
       ROSTER_DOOR_BROWSER_ADDR: ":4184"
 
+  # Only the signer gets the private key. The page uses Door's public JWKS.
+  door-key:
+    image: &node node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+    network_mode: none
+    volumes:
+      - signing:/keys
+    entrypoint: ["node", "-e"]
+    command:
+      - |
+        const {privateKey} = require('node:crypto').generateKeyPairSync('ec', {namedCurve: 'prime256v1'})
+        const pem = privateKey.export({type: 'pkcs8', format: 'pem'})
+        require('node:fs').writeFileSync('/keys/door.pem', pem, {mode: 0o600})
+
   # An extra, restricted ForwardAuth only on the shared proxy's test path.
   door-services:
     <<: *door
     command: ["--listen=:4185"]
+    depends_on:
+      door-key:
+        condition: service_completed_successfully
+    volumes:
+      - account:/var/lib/roster-account:ro
+      - signing:/keys:ro
     configs:
       - source: door-services
         target: /door.yaml
+
+  # A separate upstream for signed requests. The echo page would send the
+  # assertion straight back to the caller.
+  signed-page:
+    image: *node
+    user: node
+    entrypoint: ["node", "/door-page.mjs"]
+    environment:
+      EXPECT_SUB: ${DOOR_HOLDER_ID:-}
+      EXPECT_TENANT: ${DOOR_TENANT_ID:-}
+    configs:
+      - source: signed-page
+        target: /door-page.mjs
 
   gate:
     configs:
       - source: door-routes
         target: /etc/traefik/routes/oidc.yaml
 
+volumes:
+  signing:
+
 configs:
+  signed-page:
+    content: "${DOOR_PAGE:-}"
+
   door-services:
     content: |
       door:
@@ -78,10 +116,26 @@ configs:
         tenant: ${SEED_CUSTOMER:-contoso}
         app: door
         account: http://account.test:8090
+        assertion:
+          issuer: https://door.example.test
+          jwks_addr: ":4186"
+          signer:
+            type: local
+            key: $${file:/keys/door.pem}
         browser:
           auth: http://behind:4180/oauth2/auth
           sign_in: http://behind.test:4180/oauth2/start?rd={url}
         services:
+          - id: signed
+            hosts: [wiki.behind.test]
+            path: /signed
+            permission: /door.Wiki/Enter
+            headers:
+              X-Auth-Request-User: id
+            assertion:
+              audience: page-wiki
+              claims: [email]
+              email: {domain: staff.example}
           - id: wiki
             hosts: [wiki.behind.test]
             path: /controlled
@@ -133,6 +187,11 @@ configs:
     content: |
       http:
         routers:
+          signed:
+            rule: Host(`wiki.behind.test`) && PathPrefix(`/signed`)
+            priority: 100
+            middlewares: [controlled]
+            service: signed
           # PathPrefix also forwards /controlled-more. The door enforces
           # the path segment boundary on the request it receives.
           controlled:
@@ -159,6 +218,7 @@ configs:
               trustForwardHeader: false
               authResponseHeaders:
                 - Authorization
+                - X-Door-Assertion
                 - X-Auth-Request-User
                 - X-Auth-Request-Email
                 - X-Auth-Request-Groups
@@ -175,6 +235,7 @@ configs:
               authResponseHeaders:
                 - Cookie
                 - Authorization
+                - X-Door-Assertion
                 - X-Auth-Request-User
                 - X-Auth-Request-Email
                 - X-Auth-Request-Groups
@@ -185,6 +246,10 @@ configs:
                 - X-Forwarded-Groups
                 - X-Forwarded-Preferred-Username
         services:
+          signed:
+            loadBalancer:
+              servers:
+                - url: http://signed-page:8080
           first:
             loadBalancer:
               servers:

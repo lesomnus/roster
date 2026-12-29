@@ -253,6 +253,15 @@ A site may delegate browser login to `oauth2-proxy` or opt into
 Either way the reverse proxy routes the request and passes the verified
 identity to the application. With built-in sign-in Door holds the site's
 session, Hydra handles single sign-on and roster checks who the subject is.
+
+The standalone Door process can also [sign a scoped-key request for a
+specific upstream](door-assertions.md). This is an explicit responsibility
+of that proxy component. Its signing key belongs to the deployment and can
+stay in OpenBao. The directory still answers questions about keys and facts
+over the same API. Hydra remains the issuer for interactive logins. A Door
+assertion can live for at most 30 seconds, goes only to the selected service
+and carries no refresh or login grant.
+
 `Door.Proxy` is a different operation. It proxies the account page's own
 calls to roster as the person.
 

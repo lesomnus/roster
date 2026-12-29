@@ -170,6 +170,11 @@ func good(res *http.Response) bool { return res.StatusCode/100 == 2 }
 // without the length of a body that is not the one sent on.
 func endToEnd(h http.Header) http.Header {
 	out := h.Clone()
+	for name := range out {
+		if assertionHeader(name) {
+			delete(out, name)
+		}
+	}
 	for _, v := range h.Values("Connection") {
 		for name := range strings.SplitSeq(v, ",") {
 			out.Del(strings.TrimSpace(name))

@@ -47,8 +47,9 @@ type (
 
 	// roster.HolderReachesRequest
 	reachesRequest struct {
-		Ref holderRef `json:"ref"`
-		App holderRef `json:"app,omitzero"`
+		Ref    holderRef `json:"ref"`
+		App    holderRef `json:"app,omitzero"`
+		Roster bool      `json:"roster,omitempty"`
 	}
 
 	// roster.HolderReachesResponse
@@ -139,6 +140,151 @@ type (
 		Address      string    `json:"address"`
 		DateVerified time.Time `json:"dateVerified"`
 		DateErased   time.Time `json:"dateErased"`
+	}
+
+	// roster.MeGetResponse. The application's own grants, never the
+	// caller's memberships or linked accounts.
+	appGrants struct {
+		Id        []byte   `json:"id"`
+		Tenant    []byte   `json:"tenant"`
+		Methods   []string `json:"methods"`
+		EverySite bool     `json:"everySite"`
+		Sites     [][]byte `json:"sites"`
+		Apps      [][]byte `json:"apps"`
+	}
+
+	// roster.GroupMembershipListRequest
+	membershipListRequest struct {
+		Filters []membershipFilter `json:"filters"`
+		Size    int32              `json:"size"`
+		After   string             `json:"after,omitempty"`
+		Select  membershipSelect   `json:"select"`
+	}
+
+	// roster.GroupMembershipFilter
+	membershipFilter struct {
+		Holder holderRef `json:"holder"`
+	}
+
+	// roster.GroupMembershipSelect
+	membershipSelect struct {
+		Holder     holderSelect `json:"holder"`
+		Group      groupSelect  `json:"group"`
+		DateErased bool         `json:"dateErased"`
+	}
+
+	// roster.GroupMembershipListResponse
+	membershipListResponse struct {
+		Items []membership `json:"items"`
+		Next  string       `json:"next"`
+	}
+
+	// roster.GroupMembership
+	membership struct {
+		Holder     holder    `json:"holder"`
+		Group      group     `json:"group"`
+		DateErased time.Time `json:"dateErased"`
+	}
+
+	// roster.GroupRef
+	groupRef struct {
+		Id []byte `json:"id"`
+	}
+
+	// roster.GroupSelect
+	groupSelect struct {
+		Tenant     tenantSelect `json:"tenant,omitzero"`
+		Alias      bool         `json:"alias,omitempty"`
+		DateErased bool         `json:"dateErased,omitempty"`
+	}
+
+	// roster.Group
+	group struct {
+		Id         []byte    `json:"id"`
+		Tenant     tenant    `json:"tenant"`
+		Alias      string    `json:"alias"`
+		DateErased time.Time `json:"dateErased"`
+	}
+
+	// roster.GroupExposureListRequest
+	exposureListRequest struct {
+		Filters []exposureFilter `json:"filters"`
+		Size    int32            `json:"size"`
+		After   string           `json:"after,omitempty"`
+		Select  exposureSelect   `json:"select"`
+	}
+
+	// roster.GroupExposureFilter
+	exposureFilter struct {
+		Ref exposureRef `json:"ref"`
+	}
+
+	// roster.GroupExposureRef
+	exposureRef struct {
+		Carried carried `json:"carried"`
+	}
+
+	// roster.GroupExposureRefByCarried
+	carried struct {
+		Group  groupRef `json:"group"`
+		Client string   `json:"client"`
+	}
+
+	// roster.GroupExposureSelect
+	exposureSelect struct {
+		Group      groupSelect `json:"group"`
+		Client     bool        `json:"client"`
+		DateErased bool        `json:"dateErased"`
+	}
+
+	// roster.GroupExposureListResponse
+	exposureListResponse struct {
+		Items []exposure `json:"items"`
+		Next  string     `json:"next"`
+	}
+
+	// roster.GroupExposure
+	exposure struct {
+		Group      group     `json:"group"`
+		Client     string    `json:"client"`
+		DateErased time.Time `json:"dateErased"`
+	}
+
+	// roster.IdentityListRequest
+	identityListRequest struct {
+		Filters []identityFilter `json:"filters"`
+		Size    int32            `json:"size"`
+		After   string           `json:"after,omitempty"`
+		Select  identitySelect   `json:"select"`
+	}
+
+	// roster.IdentityFilter
+	identityFilter struct {
+		Holder holderRef `json:"holder"`
+	}
+
+	// roster.IdentitySelect
+	identitySelect struct {
+		Holder     holderSelect `json:"holder"`
+		TenantId   bool         `json:"tenantId"`
+		Provider   bool         `json:"provider"`
+		Subject    bool         `json:"subject"`
+		DateErased bool         `json:"dateErased"`
+	}
+
+	// roster.IdentityListResponse
+	identityListResponse struct {
+		Items []identity `json:"items"`
+		Next  string     `json:"next"`
+	}
+
+	// roster.Identity
+	identity struct {
+		Holder     holder    `json:"holder"`
+		TenantId   []byte    `json:"tenantId"`
+		Provider   string    `json:"provider"`
+		Subject    string    `json:"subject"`
+		DateErased time.Time `json:"dateErased"`
 	}
 )
 

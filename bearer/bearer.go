@@ -257,21 +257,39 @@ func New(c Config) (*Callers, error) {
 // What roster said is kept for [Ttl], a refusal as much as an answer, and no
 // later than the key's own end; that it could not be asked, for [Retry].
 func (c *Callers) Key(ctx context.Context, token string) (Caller, error) {
+	return c.key(ctx, token, false)
+}
+
+// FreshKey checks the key and the holder's current grants without reading
+// or filling either cache. Use it before issuing a new credential.
+func (c *Callers) FreshKey(ctx context.Context, token string) (Caller, error) {
+	return c.key(ctx, token, true)
+}
+
+func (c *Callers) key(ctx context.Context, token string, fresh bool) (Caller, error) {
 	if !strings.HasPrefix(token, wire.PrefixTenant) {
 		return Caller{}, fmt.Errorf("%w: not a person's key, which begins %q", ErrRefused, wire.PrefixTenant)
 	}
 
-	v, err := ask(ctx, c, c.keys, sha256.Sum256([]byte(token)), func() (Caller, error) {
-		return c.roster.introspect(ctx, token)
-	})
+	read := func() (Caller, error) { return c.roster.introspect(ctx, token) }
+	var v Caller
+	var err error
+	if fresh {
+		v, err = read()
+	} else {
+		v, err = ask(ctx, c, c.keys, sha256.Sum256([]byte(token)), read)
+	}
 	if err != nil {
 		return Caller{}, err
+	}
+	if fresh && (!ValidID(v.Holder) || !ValidID(v.Tenant)) {
+		return Caller{}, fmt.Errorf("%w: missing holder or tenant", ErrUnreachable)
 	}
 	if !v.Expires.IsZero() && !c.now().Before(v.Expires) {
 		return Caller{}, fmt.Errorf("%w: it ended at %s", ErrRefused, v.Expires.Format(time.RFC3339))
 	}
 
-	return c.reaching(ctx, v)
+	return c.reaching(ctx, v, fresh)
 }
 
 // Subject is who an access token of the issuer's names, by the `sub` and the
@@ -305,12 +323,19 @@ func (c *Callers) Subject(ctx context.Context, sub string, issued time.Time) (Ca
 		return Caller{}, &SignedOut{Tenant: v.tenant}
 	}
 
-	return c.reaching(ctx, Caller{Holder: holder, Tenant: v.tenant, whole: true})
+	return c.reaching(ctx, Caller{Holder: holder, Tenant: v.tenant, whole: true}, false)
 }
 
 // reaching is `v` with what its person holds at the app.
-func (c *Callers) reaching(ctx context.Context, v Caller) (Caller, error) {
-	holds, err := ask(ctx, c, c.reach, v.Holder, func() (reachesResponse, error) { return c.roster.reaches(ctx, v.Holder, "") })
+func (c *Callers) reaching(ctx context.Context, v Caller, fresh bool) (Caller, error) {
+	read := func() (reachesResponse, error) { return c.roster.reaches(ctx, v.Holder, "") }
+	var holds reachesResponse
+	var err error
+	if fresh {
+		holds, err = read()
+	} else {
+		holds, err = ask(ctx, c, c.reach, v.Holder, read)
+	}
 	if err != nil {
 		return Caller{}, err
 	}

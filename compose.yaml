@@ -836,6 +836,7 @@ configs:
               authResponseHeaders:
                 # So a key goes no further than the door.
                 - Authorization
+                - X-Door-Assertion
                 # Who it is.
                 - X-Auth-Request-User
                 - X-Auth-Request-Email
