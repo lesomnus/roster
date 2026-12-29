@@ -1314,13 +1314,15 @@ nothing redirects to; the same client does the device grant too. It is
 **public**, as a device's is -- `none`, no secret, PKCE -- with the code grant,
 the device grant and `refresh_token`, and the audience of the API it calls:
 `deploy/clients/cli.json` ships it, and `docker/terminal.sh` walks it.
-[login.md](login.md) § *What changes when Hydra is in front*, *A command line*,
-says the rule and the whole registration.
+[A command line](login.md#a-command-line) describes the registration and
+the checks `roster login doctor` makes.
 
-Every client's scope carries **both words for a refresh**, `offline` (the
-issuer's) and `offline_access` (the standard's, and what a terminal asks by
-default): a registration with `offline` alone answers `offline_access` with
-`invalid_scope`.
+The clients shipped here carry **both words for a refresh** in their scope,
+`offline` (Hydra's) and `offline_access` (the standard's, and what a terminal
+asks by default). With `offline` alone the default request fails with
+`invalid_scope`. Use the terminal's registration even when the command line
+always [uses the device grant](login.md#a-device-with-no-browser). A device-only
+registration gives `roster login doctor` no way to tell that it needs a refresh.
 
 And Hydra, six variables of it (`compose.yaml`, and the same six in
 `deploy/hydra.yaml`):

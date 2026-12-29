@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -108,6 +111,65 @@ func TestDoctorAsksNoTerminalWhereItComesBackAfterSigningOut(t *testing.T) {
 	found, err := login.Doctor(context.Background(), at, "", nil, at_(t, "app.test", "contoso"))
 	x.NoError(err)
 	x.Empty(found, "a terminal was asked where it comes back after signing out: %+v", found)
+}
+
+// Start with the registrations the deployment ships. Break one field at
+// a time to separate a missing grant from the two spellings of the scope.
+func TestDoctorChecksTerminalRefresh(t *testing.T) {
+	shipped := func(t *testing.T, name string) map[string]any {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join("..", "deploy", "clients", name+".json"))
+		require.NoError(t, err)
+		var v map[string]any
+		require.NoError(t, json.Unmarshal(data, &v))
+		require.Equal(t, name, v["client_id"])
+
+		return v
+	}
+	whose := at_(t, "roster-product.roster.svc.cluster.local", "contoso")
+	t.Run("as shipped", func(t *testing.T) {
+		at := clients(t, map[string]map[string]any{"cli": shipped(t, "cli"), "product": shipped(t, "product")})
+		found, err := login.Doctor(t.Context(), at, "", nil, whose)
+		require.NoError(t, err)
+		require.Empty(t, found)
+	})
+
+	for _, tc := range []struct {
+		name   string
+		change map[string]any
+		how    login.Severity
+		says   string
+		costs  string
+	}{
+		{"no refresh grant", map[string]any{"grant_types": []string{"authorization_code", login.DeviceGrant}},
+			login.Fragile, "grant_types does not carry refresh_token", "sign in again"},
+		{"offline only", map[string]any{"scope": "openid offline profile email"},
+			login.Broken, "lacks offline_access", "invalid_scope"},
+		{"offline_access only", map[string]any{"scope": "openid offline_access profile email"},
+			login.Fragile, "lacks offline", "invalid_scope"},
+		{"neither scope", map[string]any{"scope": "openid profile email"},
+			login.Fragile, "neither offline nor offline_access", "sign in again"},
+		{"a prefix is not a scope", map[string]any{"scope": "openid offline_access_extra profile email"},
+			login.Fragile, "neither offline nor offline_access", "sign in again"},
+		// A loopback client with only the code grant is still a terminal.
+		// With both fields wrong, the missing grant alone explains the cost.
+		{"no grant or scopes", map[string]any{"grant_types": []string{"authorization_code"}, "scope": "openid"},
+			login.Fragile, "grant_types does not carry refresh_token", "sign in again"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := require.New(t)
+			v := shipped(t, "cli")
+			maps.Copy(v, tc.change)
+			at := clients(t, map[string]map[string]any{"cli": v})
+			found, err := login.Doctor(t.Context(), at, "", nil, whose)
+			x.NoError(err)
+			x.Len(found, 1)
+			x.Equal("cli", found[0].About)
+			x.Equal(tc.how, found[0].Severity)
+			x.Contains(found[0].What, tc.says)
+			x.Contains(found[0].Costs, tc.costs)
+		})
+	}
 }
 
 // TestDoctorFindsWhatCostAnHourEach: one case per defect a person found in a
@@ -496,6 +558,20 @@ func TestDoctorPassesADeviceClient(t *testing.T) {
 	found, err := login.Doctor(context.Background(), at, "", nil, at_(t, "app.test", "contoso"))
 	x.NoError(err)
 	x.Empty(found, "a correctly registered device client was reported: %+v", found)
+}
+
+// A device without the code grant needs no refresh token even if one of
+// its registered redirects happens to be a loopback address.
+func TestDoctorPassesADeviceWithoutRefresh(t *testing.T) {
+	v := device()
+	v["grant_types"] = []string{login.DeviceGrant}
+	v["scope"] = "openid profile email"
+	v["redirect_uris"] = []string{"https://app.test/callback", "http://127.0.0.1/callback"}
+
+	at := clients(t, map[string]map[string]any{"app": v})
+	found, err := login.Doctor(t.Context(), at, "", nil, at_(t, "app.test", "contoso"))
+	require.NoError(t, err)
+	require.Empty(t, found)
 }
 
 // TestADeviceClientWithNoRedirectIsToldWhyItNeedsOne.
