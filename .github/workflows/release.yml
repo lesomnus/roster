@@ -8,9 +8,9 @@
 # two workflows run beside each other, so a red `ci` did not stop a push. Here
 # it cannot, because nothing is pushed. The one thing this writes is a name for
 # a digest that is already in the registry, and an image of `main` is there
-# only where `push` ran, which `needs` every gate of that run -- so the order
-# `needs` gives `ci` is given here by the registry. A tag runs no gate of its
-# own for the same reason: there is nothing of its own to test.
+# only where `push` ran, which `needs` every gate of that run. The image
+# can be there before that job finishes attaching its SBOM, so only a
+# successful run can supply a release. A tag builds nothing of its own.
 #
 # It runs the file of the tagged commit, so a tag of a commit from before this
 # file starts nothing: `v0.1.0` and `v0.1.1` name no image.
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
 
-      # The image of this commit is a `:r<run>` of one of its `ci` runs on
+      # The image of this commit is a `:r<run>` of a successful `ci` run on
       # `main` -- pushed, or started there by hand -- newest first, and the
       # first that is there and whose label says this commit on every platform
       # it has. A `:r<run>` that is there and says another commit is said and
@@ -76,7 +76,7 @@ jobs:
             exit 1
           fi
           runs=$(gh api --paginate "repos/${REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${COMMIT}&branch=main&per_page=100" \
-            --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | "\(.created_at)\t\(.id)"' |
+            --jq '.workflow_runs[] | select(.conclusion == "success") | select(.event == "push" or .event == "workflow_dispatch") | "\(.created_at)\t\(.id)"' |
             sort -r | cut -f2)
           looked=""
           for run in ${runs}; do
@@ -110,7 +110,7 @@ jobs:
             exit 0
           done
           if [ -z "${runs}" ]; then
-            looked=" no run of ci.yml on main, pushed or by hand, is of this commit"
+            looked=" no successful run of ci.yml on main, pushed or by hand, is of this commit"
           fi
           echo "::error title=release::no image of main for commit ${COMMIT}: a tag names a commit of main whose ci run passed and pushed. Looked at:${looked}"
           exit 1

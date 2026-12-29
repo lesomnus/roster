@@ -1273,6 +1273,7 @@ is not a request* -- which survives because the generated check sits in the
 | #864 | [scheduled holder access](usage/ways-in.md#scheduling-holder-access) | **done** — optional inclusive start and exclusive end instants govern account use, apart from suspension. Versioned changes are audited. Sign-in, sessions, delegation, keys, LDAP and relying apps check the period. |
 | #863 | [who may sign in to a Hydra client](login.md#who-may-sign-in-to-a-hydra-client) | **done** — optional tenant or holder policies require a client permission at login and consent, even on a remembered visit. Direct and group grants apply. Grant changes trigger a best-effort revocation for each denied client. |
 | #873 | [refresh tokens for a command line](login.md#a-command-line) | **done** — `roster login doctor` checks a terminal's refresh grant and both scope names. It flags a registration that refuses the default scope as broken and leaves device-only clients alone. |
+| #273 | [release checks](../README.md#what-the-image-is-made-of) | Removed the one-time filter exceptions from Buf. Release tags select images from successful main runs. The workflow pin check covers both YAML extensions, including the npm workflow. |
 
 ## Open, for whoever picks this up next
 
@@ -1315,7 +1316,11 @@ in 2026-08, and one of them closed by *looking*:
 
 ### Open, and filed
 
-Nothing is open. [#86](https://github.com/lesomnus/roster/issues/86) is closed
+[#273](https://github.com/lesomnus/roster/issues/273) tracks the compatibility freeze.
+[#831](https://github.com/lesomnus/roster/issues/831) covers opening a holder
+past the first page in the user console.
+
+[#86](https://github.com/lesomnus/roster/issues/86) is closed
 (2026-11-14): a directory provisions its **people** and its **groups** over SCIM
 2.0 ([scim.md](scim.md)), each in the last rows of *Progress*, and the check
 that kept it open was Microsoft's validator -- run three times, each a fixture,

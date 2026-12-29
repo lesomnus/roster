@@ -88,6 +88,7 @@ func TestATagNamesTheImageMainPushedAndBuildsNothing(t *testing.T) {
 	}
 
 	writes := 0
+	lookups := 0
 	for name, j := range w.Jobs {
 		x.Equal(map[string]string{"contents": "read", "actions": "read", "packages": "write"}, j.Permissions,
 			"job %s: to list `ci`'s runs and write a name, and nothing more", name)
@@ -95,6 +96,13 @@ func TestATagNamesTheImageMainPushedAndBuildsNothing(t *testing.T) {
 
 		for _, s := range j.Steps {
 			step := s.Name + s.ID + s.Uses
+			if s.ID == "find" {
+				lookups++
+				// A run can fail attaching its SBOM after the image
+				// has already reached the registry.
+				x.Contains(s.Run, `select(.conclusion == "success")`,
+					"only images of completed, successful CI runs can be released")
+			}
 			// The bake file is read for the image's name, and is the one
 			// `bake` that may be said.
 			said := strings.ReplaceAll(s.Uses+"\n"+s.Run, "docker-bake.hcl", "")
@@ -110,6 +118,7 @@ func TestATagNamesTheImageMainPushedAndBuildsNothing(t *testing.T) {
 			x.Contains(s.Run, "${TAG}", "job %s, step %s: the name written is the tag's own", name, step)
 		}
 	}
+	x.Equal(1, lookups, "one step selects the image")
 	x.NotZero(writes, "no step writes the tag's name with `imagetools create`")
 
 	// The image's name is the bake file's `REPO`, read from it at the tagged
@@ -132,9 +141,13 @@ func TestEveryWorkflowNamesWhatItRunsOnByCommit(t *testing.T) {
 	x := require.New(t)
 	root := repoRoot(t)
 
-	files, err := filepath.Glob(filepath.Join(root, ".github", "workflows", "*.yml"))
-	x.NoError(err)
-	x.NotEmpty(files, "no workflow was read")
+	var files []string
+	for _, pattern := range []string{"*.yml", "*.yaml"} {
+		matches, err := filepath.Glob(filepath.Join(root, ".github", "workflows", pattern))
+		x.NoError(err)
+		files = append(files, matches...)
+	}
+	x.Contains(files, filepath.Join(root, ".github", "workflows", "npm.yaml"), "the npm publishing workflow must be checked too")
 
 	uses := regexp.MustCompile(`(?m)^\s*(?:-\s+)?uses:\s*(.*)$`)
 	pinned := regexp.MustCompile(`^([\w.-]+/[\w./-]+)@([0-9a-f]{40}) # v\d+(?:\.\d+)*$`)
