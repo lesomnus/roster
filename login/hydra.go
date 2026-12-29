@@ -550,15 +550,20 @@ func (a admin) forget(ctx context.Context, kind, query string) error {
 		}
 	}
 
-	res, err := a.client.Do(req)
+	// A proxy may redirect a DELETE to its own sign-in page, where
+	// an ordinary GET succeeds. Require a direct answer from this
+	// endpoint. Other admin requests share a.client.
+	client := *a.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("login: hydra: %w", err)
 	}
 	defer res.Body.Close()
 	_, _ = io.Copy(io.Discard, res.Body)
 
-	if res.StatusCode/100 != 2 && res.StatusCode != http.StatusNotFound {
-		return fmt.Errorf("login: hydra: DELETE sessions/%s: %s", kind, res.Status)
+	if res.StatusCode != http.StatusNoContent && res.StatusCode != http.StatusNotFound {
+		return fmt.Errorf("login: hydra: DELETE sessions/%s: %d %s", kind, res.StatusCode, http.StatusText(res.StatusCode))
 	}
 
 	return nil

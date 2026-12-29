@@ -215,6 +215,7 @@ type Config struct {
 
 	// Remember is how long Hydra should skip the form, and the consent screen,
 	// for a browser that has already been through them. Zero asks every time.
+	// A positive duration must be at least a second, Hydra's unit.
 	//
 	// Zero also keeps no way a browser came in: every flow is asked, so the
 	// page is drawn whatever connection somebody signed in through last, and
@@ -422,6 +423,8 @@ func New(ctx context.Context, c Config) (*App, error) {
 		return nil, errors.New("login: Sessions: the cookie is the app's, so the app makes it")
 	case c.Key == "":
 		return nil, errors.New("login: Key: the one deployment key this app holds; none is nobody to be")
+	case c.Remember != 0 && c.Remember < time.Second:
+		return nil, fmt.Errorf("login: Remember: use zero or at least 1s, got %s", c.Remember)
 	case c.Refused < 0:
 		// Refused rather than read as the default, as `standing.New` does: a
 		// duration whose sign came out wrong is not one to guess at.

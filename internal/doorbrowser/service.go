@@ -182,9 +182,14 @@ func (h *site) signedIn(ctx context.Context, in authoidc.PageSignedIn) (authsess
 }
 
 func refused(w http.ResponseWriter, _ *http.Request, err error) {
+	var refusal *authoidc.Refused
 	switch {
 	case errors.Is(err, authoidc.ErrIssuerUnavailable), errors.Is(err, bearer.ErrUnreachable):
 		unavailable(w)
+	case errors.Is(err, authoidc.ErrPageFlowTooLarge):
+		http.Error(w, "this address is too long for sign-in. Start from a shorter address.", http.StatusRequestURITooLong)
+	case errors.As(err, &refusal) && refusal.Code == "access_denied":
+		http.Error(w, "access to this site was denied", http.StatusForbidden)
 	case errors.Is(err, authoidc.ErrSignInRefused):
 		http.Error(w, "the sign-in did not complete", http.StatusBadRequest)
 	default:

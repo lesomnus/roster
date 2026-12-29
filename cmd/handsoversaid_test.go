@@ -214,7 +214,7 @@ func TestAGrantOfAllOfRosterIsToldOnce(t *testing.T) {
 		_, said, err := handsOverSaidRun(t, &b.Hers, "role", "add", "@newco/admins2", `{"methods":["/roster.*/*"]}`)
 		x.NoError(err)
 		x.Equal("\nNOTE: `/roster.*/*` reads as \"every method roster serves\", and is every one a later release adds too, "+
-			"the day it is added: all 21 other grants on the page, across the tenant, which is the tenant itself, "+
+			"the day it is added: all 22 other grants on the page, across the tenant, which is the tenant itself, "+
 			"as `everything` holds it.\n  docs/usage/wide-grants.md#a-pattern\n", said)
 		x.Contains(string(page), strings.TrimPrefix(said, "\n"), "docs/usage/wide-grants.md shows another note")
 
@@ -258,6 +258,16 @@ func TestAGrantOfAllOfRosterIsToldOnce(t *testing.T) {
 		}, notes(said))
 	})
 
+	t.Run("scheduling warns separately from suspension", func(t *testing.T) {
+		x := require.New(t)
+		_, said, err := handsOverSaidRun(t, &b.Hers, "role", "add", "@newco/scheduler",
+			`{"methods":["/roster.HolderService/Schedule"]}`)
+		x.NoError(err)
+		x.Len(notes(said), 1)
+		x.Contains(said, "permanently revokes API keys")
+		x.Contains(said, "docs/usage/wide-grants.md#holderserviceschedule")
+	})
+
 	t.Run("a list naming two grants is the two", func(t *testing.T) {
 		x := require.New(t)
 
@@ -278,7 +288,7 @@ func TestAGrantOfAllOfRosterIsToldOnce(t *testing.T) {
 		// were `AuditService/List`.
 		v := cmd.Widest(keys.PrefixTenant, []string{"/roster.*/*"})
 		x.True(strings.HasPrefix(v, "NOTE: `/roster.*/*` is every method roster serves"), v)
-		x.Contains(v, "21 grants")
+		x.Contains(v, "22 grants")
 		x.NotContains(v, "audit trail")
 
 		v = cmd.Widest(keys.PrefixDeployment, []string{"/roster.*/*"})

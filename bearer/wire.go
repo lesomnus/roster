@@ -109,9 +109,9 @@ type standing struct {
 	started, expired                      time.Time
 }
 
-func (v standing) good(issued, now time.Time) bool {
+func (v standing) active(now time.Time) bool {
 	return v.disabled.IsZero() && v.erased.IsZero() && v.closed.IsZero() &&
-		!issued.Before(v.invalidated) && wire.InWindow(now, v.started, v.expired)
+		wire.InWindow(now, v.started, v.expired)
 }
 
 // wait is [Wait], which a test makes short.

@@ -1135,6 +1135,56 @@ test('the holder table pages within its tenant and opens a holder directly', asy
 	await expect(keysTable.getByRole('row').last()).toContainText('key-30')
 })
 
+test('holder status follows the access period and a suspension takes precedence', async ({ page }) => {
+	const start = Math.floor(Date.now() / 1000) * 1000 + 120_000
+	const end = start + 60_000
+	await page.clock.install()
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(operator)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(operator)
+
+	// The first browser tick inside this period is one millisecond after
+	// the whole second. Keep the tooltip open across both boundaries.
+	const added = await page.request.post(new URL('/roster.HolderService/Add', base).href, {
+		headers: { 'Connect-Protocol-Version': '1' },
+		data: {
+			tenant: { alias: 'contoso' }, alias: 'window-person',
+			dateStarted: new Date(start).toISOString().replace('.000Z', '.000123Z'),
+			dateExpired: new Date(end).toISOString(),
+		},
+	})
+	expect(added.ok(), await added.text()).toBe(true)
+	await page.goto(new URL('/tenant/@contoso/holder/window-person', base).href)
+	const account = page.getByRole('region', { name: 'Account status' })
+	const enable = account.getByRole('button', { name: 'Enable' })
+	const suspend = account.getByRole('button', { name: 'Suspend' })
+	const status = page.getByRole('tooltip')
+	// The wrapper receives pointer events while Enable is disabled.
+	await enable.locator('..').hover()
+	await expect(status).toHaveText(/^Scheduled for .*\.000123 UTC$/)
+	await page.clock.pauseAt(new Date(start))
+	await expect(status).toHaveText(/^Scheduled for /)
+	await page.clock.runFor(1)
+	await expect(status).toHaveText(/^Active until /)
+	await page.clock.fastForward(end - start - 2)
+	await expect(status).toHaveText(/^Active until /)
+	await page.clock.runFor(1)
+	await expect(status).toHaveText(/^Expired at /)
+	await page.clock.resume()
+
+	await expect(enable).toBeDisabled()
+	await suspend.click()
+	await page.getByRole('dialog', { name: 'Suspend holder' }).getByRole('button', { name: 'Confirm' }).click()
+	await expect(enable).toBeEnabled()
+	await enable.hover()
+	await expect(status).toHaveText(/^Suspended since /)
+	await enable.click()
+	await expect(enable).toBeDisabled()
+	await expect(status).toHaveText(/^Expired at /)
+})
+
 // A profile is replaced whole, and the admin console sends back what it read with
 // the fields it changed: a display name saved here keeps the time zone, the
 // accounts and the links the person wrote, which this form drew and the next

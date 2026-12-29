@@ -43,13 +43,14 @@ func seal(t *testing.T, b string) doorbrowser.Secret {
 // Each replica has its own account checks, discovery cache and sessions.
 // They share the issuer, the Roster endpoint and any configured database.
 type deployment struct {
-	issuer   *oidctest.Issuer
-	roster   string
-	site     doorbrowser.SiteConfig
-	postgres doorbrowser.Secret
-	standing atomic.Int32
-	services []door.Service
-	allowed  atomic.Bool
+	issuer      *oidctest.Issuer
+	roster      string
+	site        doorbrowser.SiteConfig
+	postgres    doorbrowser.Secret
+	standing    atomic.Int32
+	invalidated atomic.Int64
+	services    []door.Service
+	allowed     atomic.Bool
 }
 
 func deploy(t *testing.T) *deployment {
@@ -68,6 +69,10 @@ func deploy(t *testing.T) *deployment {
 		case 503:
 			http.Error(w, "unavailable", 503)
 		default:
+			if stamp := d.invalidated.Load(); stamp != 0 {
+				fmt.Fprintf(w, `{"tenant":{"id":"AQIDBAUGBwgJCgsMDQ4PEQ=="},"dateInvalidated":%q}`, time.Unix(stamp, 0).UTC().Format(time.RFC3339))
+				return
+			}
 			fmt.Fprint(w, `{"tenant":{"id":"AQIDBAUGBwgJCgsMDQ4PEQ=="}}`)
 		}
 	})
@@ -191,6 +196,33 @@ func logout(t *testing.T, p replica, site string, c *http.Cookie) {
 		}
 	}
 	t.Fatal("logout did not clear this site's session")
+}
+
+func TestDoorExplainsAnOversizedReturnAddress(t *testing.T) {
+	for _, store := range []string{"cookie", "postgres"} {
+		t.Run(store, func(t *testing.T) {
+			if store == "postgres" && os.Getenv(pdtest.Postgres) == "" {
+				t.Skip("needs PostgreSQL")
+			}
+			d := deploy(t)
+			if store == "postgres" {
+				_, dsn := pdtest.DB(t)
+				d.postgres = secret(t, dsn)
+				d.site.Session = doorbrowser.SessionConfig{Store: store}
+			}
+			a := d.open(t)
+			long := "/reports?filter=" + strings.Repeat("x", 3000)
+			r := httptest.NewRequest("GET", origin+"/oidc/login?next="+url.QueryEscape(long), nil)
+			w := serve(a.public, r)
+			x := require.New(t)
+			x.Equal(http.StatusRequestURITooLong, w.Code)
+			x.Empty(w.Header().Values("Set-Cookie"))
+			x.Empty(w.Header().Get("Location"))
+			x.Contains(w.Body.String(), "shorter")
+			x.NotContains(w.Body.String(), "filter=")
+			x.NotNil(finish(t, a, d.begin(t, a, host)))
+		})
+	}
 }
 
 func TestTheDoorCompletesLoginOnAnotherReplica(t *testing.T) {

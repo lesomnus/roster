@@ -926,9 +926,9 @@ type LoginConfig struct {
 	Consent string `yaml:"consent"`
 
 	// Remember is how long Hydra should skip the form for a browser that has
-	// already signed in. Zero asks every time: then the Login App also keeps
-	// no way a browser came in, and draws the page whatever connection
-	// somebody signed in through last (`login/lastway.go`).
+	// already signed in. Use at least one second to remember a browser.
+	// Zero asks every time. The Login App then forgets the connection
+	// the browser used last and draws the page (`login/lastway.go`).
 	Remember time.Duration `yaml:"remember"`
 
 	// Seal is the key sessions are sealed into the cookie under; see
@@ -1098,6 +1098,9 @@ func (c LoginConfig) Serves() bool { return c.Addr != "" }
 // Meant refuses a `login:` block whose values are not of their form; see
 // [AccountConfig.Meant].
 func (c LoginConfig) Meant() error {
+	if c.Remember != 0 && c.Remember < time.Second {
+		return fmt.Errorf("login.remember: use zero or at least 1s, got %s", c.Remember)
+	}
 	if err := webOrigin("login.hydra.admin (--hydra)", c.Hydra.Admin); err != nil {
 		return err
 	}

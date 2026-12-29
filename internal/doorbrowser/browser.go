@@ -123,6 +123,19 @@ func (h *site) Authenticate(w http.ResponseWriter, r *http.Request) (string, boo
 				return "", false
 			}
 			who, err := h.keys.Subject(ctx, v.Id, time.Unix(issued, 0))
+			var ended *bearer.SignedOut
+			if errors.As(err, &ended) && ended.Tenant != "" && ended.Tenant == v.TenantId {
+				// Forget only this session. The holder may already have
+				// signed in again in another browser.
+				if h.stored != nil {
+					if err := h.stored.Del(ctx, key); err != nil {
+						unavailable(w)
+						return "", false
+					}
+				}
+				http.SetCookie(w, h.sessions.End(ctx, ""))
+				break // Continue as a browser without a session.
+			}
 			if errors.Is(err, bearer.ErrRefused) || err == nil && who.Tenant != v.TenantId {
 				http.Error(w, "this account cannot use this site", http.StatusForbidden)
 				return "", false

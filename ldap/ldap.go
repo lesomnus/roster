@@ -444,8 +444,8 @@ const (
 
 	// endedKeyRefused is roster refusing this process's own key: the tenant
 	// closed, the holder it nominated suspended, or a role that does not name
-	// `Vouch.Verify` where passwords bind. An operator's to mend, and said
-	// here rather than as a warning for each attempt by anybody.
+	// `Vouch.Verify` or `Holder.Get` where passwords bind. An operator can
+	// read the cause here without a warning for every attempt.
 	endedKeyRefused = "the directory's key was refused"
 )
 
@@ -537,23 +537,23 @@ func (d *Directory) bind(ctx context.Context, c *wire.Conn, req wire.BindRequest
 		Secret: req.Password,
 	}.Build())
 	how.ended = endedRefused
-	switch code := status.Code(err); {
-	case err != nil && unsaid(ctx, err):
-		return away(err, how)
-	case code == codes.PermissionDenied, code == codes.Unauthenticated:
-		// This process's own key, refused. Not a wrong password, and
-		// answered as one all the same: a tenant that closed lets nobody in
-		// and is no different to a client from a suffix that is not served,
-		// which is the one answer a stranger is given. What is so is on the
-		// line. It was a warning that the key cannot call `Vouch.Verify`,
-		// once for each attempt by anybody, and of a closed tenant that is
-		// not so.
-		how.ended, how.code = endedKeyRefused, code
-
+	// Both Verify and the holder read use the directory's own key. A
+	// refusal of that key belongs on the operator's log line. The client
+	// gets the same answer as for a wrong password.
+	failed := func(err error) (wire.Result, ended) {
+		// errStopped is a definite answer about the holder. The local
+		// error would otherwise read as an unknown gRPC failure.
+		if !errors.Is(err, errStopped) && unsaid(ctx, err) {
+			return away(err, how)
+		}
+		if code := status.Code(err); code == codes.PermissionDenied || code == codes.Unauthenticated {
+			how.ended, how.code = endedKeyRefused, code
+		}
 		return refused, how
+	}
+	switch {
 	case err != nil:
-		// Roster refusing the request itself: a name it will not read as one.
-		return refused, how
+		return failed(err)
 	case v.GetOk():
 		if !bytes.Equal(v.GetTenant(), t.id.Bytes()) {
 			return refused, how
@@ -568,10 +568,7 @@ func (d *Directory) bind(ctx context.Context, c *wire.Conn, req wire.BindRequest
 		// expiry. Read it once here so even a very short window bounds
 		// the first search.
 		if err := d.ask(ctx, b); err != nil {
-			if !errors.Is(err, errStopped) && unsaid(ctx, err) {
-				return away(err, how)
-			}
-			return refused, how
+			return failed(err)
 		}
 		c.Keep(d.nameOf(t, alias), b)
 		how.ended = endedBound

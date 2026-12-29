@@ -133,7 +133,7 @@ func TestAPageIsToldWhatAGrantHandsOver(t *testing.T) {
 		// Answered every grant it covers, it was twenty notes for the
 		// commonest binding there is, each saying `/roster.*/*` reads as
 		// something it does not (`TestAGrantOfAllOfRosterIsToldOnce`).
-		for held, others := range map[app.RoleHeld]string{tenant: "all 21 other grants", site: "all 10 other grants"} {
+		for held, others := range map[app.RoleHeld]string{tenant: "all 22 other grants", site: "all 11 other grants"} {
 			got := handedOver(t, ctx, b.Ungated, held, "/roster.*/*", app.CredentialService_Issue_FullMethodName)
 			x.Len(got, 1, held)
 			x.Equal([]string{"/roster.*/*"}, got["a-pattern"].GetMethods(), held)
@@ -170,6 +170,7 @@ func TestAPageIsToldWhatAGrantHandsOver(t *testing.T) {
 			"sitemembershipserviceadd",
 			"a-pattern",
 			"holderservicedisable",
+			"holderserviceschedule",
 			"holderserviceinvite",
 			"auditservice",
 			"holderservicesignsin",
@@ -184,7 +185,7 @@ func TestAPageIsToldWhatAGrantHandsOver(t *testing.T) {
 		} {
 			x.Contains(got, grant)
 		}
-		x.Len(got, 22, "and nothing that is another plane's, or somebody's own")
+		x.Len(got, 23, "and nothing that is another plane's, or somebody's own")
 		x.Equal([]string{"/roster.HolderService/*"}, got["a-pattern"].GetMethods())
 
 		// A service's, for what is that service's and no more, each by the
@@ -289,6 +290,22 @@ func TestAPageIsToldWhatAGrantHandsOver(t *testing.T) {
 		x.Contains(got["identityserviceattest"].GetHandsOver(), "vouches for any account")
 	})
 
+	t.Run("scheduling can end sessions and retire keys", func(t *testing.T) {
+		x := require.New(t)
+		const method = app.HolderService_Schedule_FullMethodName
+		for held, where := range map[app.RoleHeld]string{tenant: "in the tenant", site: "in that site"} {
+			for _, ask := range []string{method, "/roster.HolderService/*"} {
+				g := handedOver(t, ctx, b.Ungated, held, ask)["holderserviceschedule"]
+				x.NotNil(g, "%s at %s", ask, held)
+				x.Equal([]string{method}, g.GetMethods())
+				x.Contains(g.GetHandsOver(), where)
+				x.Contains(g.GetHandsOver(), "ends sessions")
+				x.Contains(g.GetHandsOver(), "revokes API keys")
+			}
+		}
+		x.Empty(handedOver(t, ctx, b.Ungated, own, method))
+	})
+
 	t.Run("where it is not said, it is across the tenant", func(t *testing.T) {
 		x := require.New(t)
 
@@ -335,6 +352,7 @@ func TestARoleOfTheDeploymentsOwnIsToldOfEveryTenant(t *testing.T) {
 	x.NotContains(theirs["auditservice"].GetHandsOver(), "every tenant")
 
 	x.Contains(ours["vouchservicelink-with-redeem"].GetHandsOver(), "every account of every tenant")
+	x.Contains(ours["holderserviceschedule"].GetHandsOver(), "in any tenant")
 
 	// And nothing there says *the tenant* of a role that has none.
 	for grant, g := range ours {

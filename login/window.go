@@ -85,11 +85,11 @@ func (a *App) acceptLogin(ctx context.Context, challenge string, v *checkedLogin
 // A positive duration under a second would send remember_for=0 and let
 // the issuer pick the lifetime. Token expiry is a separate issuer policy.
 func (a *App) remember(me *rstr.MeGetResponse) time.Duration {
-	if me.GetDateExpired() == nil || a.c.Remember <= 0 {
-		return a.c.Remember
+	d := a.c.Remember
+	if end := me.GetDateExpired(); end != nil {
+		d = min(d, end.AsTime().Sub(a.now()))
 	}
-	left := me.GetDateExpired().AsTime().Sub(a.now())
-	return max(0, min(left, a.c.Remember)).Truncate(time.Second)
+	return max(0, d).Truncate(time.Second)
 }
 
 type deadline struct {

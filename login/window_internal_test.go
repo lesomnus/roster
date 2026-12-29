@@ -45,6 +45,17 @@ func TestOnlyTheCurrentWindowCanHaveHydraForgetSomebody(t *testing.T) {
 	x.Zero(next)
 }
 
+func TestRememberUsesWholeSecondsWithOrWithoutAnEnd(t *testing.T) {
+	now := time.Now()
+	a := &App{c: Config{Remember: 1500 * time.Millisecond, Now: func() time.Time { return now }}}
+	me := rstr.MeGetResponse_builder{}.Build()
+	require.Equal(t, time.Second, a.remember(me))
+	me.SetDateExpired(timestamppb.New(now.Add(time.Hour)))
+	require.Equal(t, time.Second, a.remember(me))
+	me.SetDateExpired(timestamppb.New(now.Add(time.Second - 1)))
+	require.Zero(t, a.remember(me))
+}
+
 func TestTheLoginAppChecksTheClockWhileExpiryIsBeingCarried(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		x := require.New(t)

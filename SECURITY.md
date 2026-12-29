@@ -48,8 +48,11 @@ verify the following.
   is available. That API requires GitHub Advanced Security. Without access,
   record the settings and feed checks, note the missing history and confirm
   notification delivery separately. Never commit a credential to test this.
-- **Code.** Check the CodeQL default setup and completed Go and
-  JavaScript/TypeScript analyses for `main`. Open a recent pull request's
+- **Code.** Check that CodeQL default setup currently selects Go and
+  JavaScript/TypeScript and both analyses completed for the current commit
+  on `main`. A past analysis can still be listed after a language is
+  deselected. GitHub accepts [either `javascript` or `typescript`](https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options#languages-to-be-analyzed)
+  as an alias for `javascript-typescript`. Open a recent pull request's
   Checks tab and verify the analysis for both languages at the reviewed
   revision. Read findings before deciding how to proceed. A green workflow
   alone says nothing about the number of open alerts.

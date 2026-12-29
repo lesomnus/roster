@@ -52,7 +52,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { useApp, useCall, useQuery } from '@lesomnus/payday/react'
 
 import { create } from '@bufbuild/protobuf'
-import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate, type Timestamp } from '@bufbuild/protobuf/wkt'
 
 import type { ApiKey } from '#gen/app/apikey_pb.js'
 import { SignInKeySchema } from '#gen/app/me_pb.js'
@@ -328,6 +328,46 @@ export function useChangeHolderStanding(): (holder: Holder, suspend: boolean) =>
 	}
 }
 
+// Date.now() counts whole milliseconds. Use the first tick at or after
+// the bound, even when roster has stored a fraction of a millisecond.
+function boundary(value: Timestamp): number {
+	return Number(value.seconds) * 1000 + Math.ceil(value.nanos / 1_000_000)
+}
+
+function instant(value: Timestamp): string {
+	const second = new Date(Number(value.seconds) * 1000).toISOString().slice(0, 19).replace('T', ' ')
+	const fraction = String(value.nanos).padStart(9, '0').replace(/0+$/, '')
+	return `${second}${fraction ? '.' + fraction : ''} UTC`
+}
+
+// Match Holder.AccessState. Crossing a boundary writes no row, so the
+// visible status must also change when the clock alone moves.
+export function HolderStatus({ holder, detail = false }: { holder: Holder; detail?: boolean }): React.ReactNode {
+	const { dateDisabled, dateStarted, dateExpired } = holder
+	const now = Date.now()
+	const scheduled = dateStarted !== undefined && now < boundary(dateStarted)
+	const expired = dateExpired !== undefined && now >= boundary(dateExpired)
+	const next = dateDisabled ? undefined : scheduled ? dateStarted : expired ? undefined : dateExpired
+	const [tick, setTick] = useState(0)
+	useEffect(() => {
+		if (!next) return
+		const refresh = () => setTick(value => value + 1)
+		const delay = Math.max(0, boundary(next) - Date.now())
+		const timer = window.setTimeout(refresh, Math.min(delay, 2_147_483_647))
+		document.addEventListener('visibilitychange', refresh)
+		return () => {
+			window.clearTimeout(timer)
+			document.removeEventListener('visibilitychange', refresh)
+		}
+	}, [next, tick])
+
+	if (dateDisabled) return detail ? `Suspended since ${when(dateDisabled)} UTC` : 'Suspended'
+	if (scheduled) return detail ? `Scheduled for ${instant(dateStarted)}` : 'Scheduled'
+	if (expired) return detail ? `Expired at ${instant(dateExpired)}` : 'Expired'
+	if (!detail) return 'Enabled'
+	return dateExpired ? `Active until ${instant(dateExpired)}` : 'Active'
+}
+
 function HolderStanding({ holder, may }: {
 	holder: Holder
 	may: (method: string) => boolean
@@ -342,7 +382,6 @@ function HolderStanding({ holder, may }: {
 	const standing = useRef<HTMLDivElement>(null)
 	const descriptionId = useId()
 	const suspended = holder.dateDisabled !== undefined
-	const status = suspended ? `Suspended since ${when(holder.dateDisabled)} UTC` : 'Active'
 	const canSuspend = !suspended && may('/roster.HolderService/Disable')
 	const canEnable = suspended && may('/roster.HolderService/Enable')
 	const closeConfirmation = () => setConfirmOpen(false)
@@ -384,7 +423,7 @@ function HolderStanding({ holder, may }: {
 					</Section>
 				</div>
 			</SectionGroup>
-			<Popover anchor={enable} placement="top" content={status}
+			<Popover anchor={enable} placement="top" content={<HolderStatus holder={holder} detail />}
 				open={statusOpen && !confirmOpen && failure === null} onOpenChange={setStatusOpen} />
 			{failure?.suspend === false && error}
 			<Dialog open={confirmOpen} onClose={closeConfirmation} frame={false} dismissible={!pending}
@@ -402,7 +441,7 @@ function HolderStanding({ holder, may }: {
 				}>
 					<div id={descriptionId} className="holder-suspend-description">
 						<p>Suspending <strong>{holder.alias}</strong> blocks sign-in and access through their existing sessions, API keys, and delegations.</p>
-						<p>When you enable the account, credentials and sessions that are still valid can be used again.</p>
+						<p>Enabling the account keeps its access period. Credentials and sessions that are still valid can be used during that period.</p>
 					</div>
 					{failure?.suspend === true && error}
 				</Card>

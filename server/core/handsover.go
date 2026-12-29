@@ -88,6 +88,10 @@ var aPersonsVerbs = []string{
 	app.PhoneService_Add_FullMethodName,
 }
 
+// Schedule retires credentials when a change cuts off access now
+// (schedule.go). Removing the restriction cannot restore the old keys.
+const scheduleEffect = ". Moving an active holder outside the window ends sessions and permanently revokes API keys"
+
 // handsOver is the page, in its order.
 var handsOver = []handedOver{
 	{
@@ -301,6 +305,14 @@ var handsOver = []handedOver{
 			"and sessions stop at once",
 		site:       "anybody's of that site, wider than whoever is given it included",
 		deployment: "anybody's of any tenant, an administrator's included",
+	},
+	{
+		grant:      "holderserviceschedule",
+		methods:    []string{app.HolderService_Schedule_FullMethodName},
+		readsAs:    "may change an account's access window",
+		tenant:     "the power to extend or end access for anyone in the tenant, including administrators" + scheduleEffect,
+		site:       "the power to extend or end access for anyone in that site, including administrators" + scheduleEffect,
+		deployment: "the power to extend or end access for anyone in any tenant, including administrators" + scheduleEffect,
 	},
 	{
 		// `LeaveLink` answers the link to its caller, as `Link` does, and

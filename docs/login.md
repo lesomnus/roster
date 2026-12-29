@@ -593,6 +593,13 @@ longer use (`TestAdmissionChangeRevokesOnlyTheLostClientGrant`). A change
 to a tenant's names (`SYNC_REASON_NAMES`) causes the Login App to read
 the names again for the issuer's callbacks.
 
+For both kinds of revocation the Login App expects HTTP 204 from the
+Hydra admin endpoint. A direct 404 also counts as complete because the
+session may be gone already. Every other status, including 200 or 202,
+triggers the corresponding retry policy. The Login App never follows
+redirects for these requests. If an admin proxy is in front of Hydra,
+make sure it passes through the DELETE and Hydra's response.
+
 **What is promised of it, and what is not.** The stream replays nothing, so the
 promise has two halves: what an instance heard, and what none did.
 
@@ -1028,8 +1035,15 @@ It is a copy read at consent, as every claim is.
 
 ### The app's own session, and why it is not shorter
 
-It lasts as long as `remember` -- the same clock Hydra skips the form on -- and a
-minute more.
+Set `login.remember` to `0` to ask every time, or to at least `1s`.
+Hydra takes whole seconds. The Login App refuses a shorter positive
+setting at startup because it would round down to `remember_for=0`,
+leaving the lifetime to Hydra. If a holder's access period has less than
+one second left, the Login App asks Hydra to remember neither the login
+nor the consent.
+
+When remembering a browser, the app's session lasts as long as
+`remember` and a minute more.
 
 It was closed at the end of every flow, on a rule that is right in general: a
 credential which outlives its use is one somebody has to remember to revoke. The

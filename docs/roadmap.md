@@ -1274,6 +1274,11 @@ is not a request* -- which survives because the generated check sits in the
 | #863 | [who may sign in to a Hydra client](login.md#who-may-sign-in-to-a-hydra-client) | **done** — optional tenant or holder policies require a client permission at login and consent, even on a remembered visit. Direct and group grants apply. Grant changes trigger a best-effort revocation for each denied client. |
 | #873 | [refresh tokens for a command line](login.md#a-command-line) | **done** — `roster login doctor` checks a terminal's refresh grant and both scope names. It flags a registration that refuses the default scope as broken and leaves device-only clients alone. |
 | #273 | [release checks](../README.md#what-the-image-is-made-of) | Removed the one-time filter exceptions from Buf. Release tags select images from successful main runs. The workflow pin check covers both YAML extensions, including the npm workflow. |
+| #876, #881 | [Login App](login.md) | **done** — require a direct revocation result from Hydra and reject ambiguous subsecond remember settings. |
+| #877, #880, #883 | [Door sign-in](relying-party.md) | **done** — offer a fresh sign-in after global sign-out, explain oversized return addresses before redirecting and distinguish a refused client from a malformed callback. |
+| #878, #879 | [scheduled access](usage/ways-in.md#scheduling-holder-access) | **done** — account controls show the current access period and role summaries explain the effects of granting Schedule. |
+| #882 | [LDAP bind diagnostics](ldap.md) | **done** — preserve directory key failures in the log when reading the holder's period. |
+| #884 | [coverage check](../SECURITY.md) | **done** — check current CodeQL language selection as well as analyses of the latest commit. |
 
 ## Open, for whoever picks this up next
 

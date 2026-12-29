@@ -1400,6 +1400,11 @@ A suspension takes precedence and shows `disabled` with both bounds
 still visible. The same commands under `roster control holder` manage
 the deployment's own accounts.
 
+In the admin console or user console, hover over **Enable** in the
+holder's account status controls. The tooltip shows scheduled starts and
+expiry times in UTC and updates the status when the browser clock reaches
+a boundary. Enabling a suspended holder leaves their access period in place.
+
 **Each replacement covers both bounds.** To extend or shorten the
 window, include the start again to keep it. Omitting one bound removes
 it. To remove both, send `clear` alone beside the version. Read the window
