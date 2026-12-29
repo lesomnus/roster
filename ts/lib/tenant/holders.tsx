@@ -49,7 +49,7 @@ import { ErrorPopover, Form, Input } from '#lib/presentation.js'
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { useApp, useCall, useQuery } from '@lesomnus/payday/react'
+import { useApp, useCall, useQuery, useRow } from '@lesomnus/payday/react'
 
 import { create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate, type Timestamp } from '@bufbuild/protobuf/wkt'
@@ -58,6 +58,10 @@ import type { ApiKey } from '#gen/app/apikey_pb.js'
 import { SignInKeySchema } from '#gen/app/me_pb.js'
 import type { SignInCredential, SignInIdentity, SignInKey } from '#gen/app/me_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
+import type { Tenant } from '#gen/roster/payday/tenant_pb.js'
+import type { EffectiveProfile } from '#gen/app/profile_provider_pb.js'
+import { ProfileProviderService } from '#gen/app/profile_provider_svc_pb.js'
+import { providerPicture } from '#lib/profile-image.js'
 import { HolderService, type SignInBadge } from '#gen/roster/payday/holder_svc_pb.js'
 import { EmailService } from '#gen/app/email_svc_pb.js'
 import type { Email } from '#gen/app/email_pb.js'
@@ -724,6 +728,7 @@ export function Person(props: {
 }): React.ReactNode {
 	const { queries } = useApp()
 	const id = props.holder?.id
+	const profilePolicy = useRow<Tenant>('roster.Tenant', props.detailTenant)?.config?.profile
 	const method = HolderService.method.signsIn
 	const input = { ref: id === undefined ? undefined : ref(id) }
 	const vs = useQuery(method, input)
@@ -737,7 +742,14 @@ export function Person(props: {
 
 	const refresh = () => queries.forget(method, create(method.input, input))
 	const contacts = <HolderContacts key={`contacts-${uuid(id)}`} holder={id} may={props.may} />
-	const profile = <Profile holder={props.holder} may={props.may} summary={props.detailTenant !== undefined} />
+	// Query a single displayed person's profile. The directory table stays
+	// a paginated list, with no extra read per visible row.
+	const resolve = props.detailTenant && !props.operator && props.may('/roster.HolderService/Get') &&
+		props.may('/roster.ProfileProviderService/Resolve') &&
+		(props.holder.profileProvider || profilePolicy?.defaultProvider || profilePolicy?.enforced.length)
+	const profile = resolve
+		? <ResolvedProfile holder={props.holder} may={props.may} />
+		: <Profile holder={props.holder} may={props.may} summary={props.detailTenant !== undefined} />
 	const keys = <Keys keys={vs.data?.keys ?? []} holder={id} writes={props.writes} may={props.may} />
 	const signInMethods = <SignInMethods ids={vs.data?.identities ?? []} creds={vs.data?.credentials ?? []} may={props.may}
 		unlockPassword={() => props.writes.credential.unlock({ holder: ref(id) }).then(refresh)}
@@ -1723,7 +1735,20 @@ function HolderContacts({ holder, may }: { holder: Uint8Array; may: (method: str
  * left open while somebody else edited is refused rather than applied to
  * whatever the row became.
  */
-function Profile(props: { holder: Holder; may: (method: string) => boolean; summary: boolean }): React.ReactNode {
+function ResolvedProfile({ holder, may }: { holder: Holder; may: (method: string) => boolean }) {
+	const { queries } = useApp()
+	const method = ProfileProviderService.method.resolve
+	const effective = useQuery(method, { holder: ref(holder.id) })
+	const version = useRef(holder.dateUpdated)
+	useEffect(() => {
+		if (version.current?.seconds === holder.dateUpdated?.seconds && version.current?.nanos === holder.dateUpdated?.nanos) return
+		version.current = holder.dateUpdated
+		queries.forget(method, create(method.input, { holder: ref(holder.id) }))
+	}, [queries, method, holder.id, holder.dateUpdated])
+	return <Profile holder={holder} may={may} summary effective={effective.data} />
+}
+
+function Profile(props: { holder: Holder; may: (method: string) => boolean; summary: boolean; effective?: EffectiveProfile | undefined }): React.ReactNode {
 	const update = useCall(HolderService.method.update)
 	const formId = useId()
 	const [error, setError] = useState<string | null>(null)
@@ -1767,9 +1792,9 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 	const profile = (
 		<Section className="profile">
 			{props.summary ? (
-				<HolderImages key={uuid(props.holder.id)} holder={props.holder} may={props.may}>
+				<HolderImages key={uuid(props.holder.id)} holder={props.holder} may={props.may} displayPicture={providerPicture(props.effective)}>
 					<div className="holder-profile-identity">
-						<h4>{saved.displayName || props.holder.name || '—'}</h4>
+						<h4>{props.effective?.values?.displayName || saved.displayName || props.holder.name || '—'}</h4>
 						<small>{props.holder.alias}</small>
 					</div>
 					<HolderJoinDate date={props.holder.dateCreated} />
@@ -1781,6 +1806,7 @@ function Profile(props: { holder: Holder; may: (method: string) => boolean; summ
 					<Picture Button={Button} holder={props.holder} may={props.may} px={32} />
 				</>
 			)}
+			{props.effective && <p className="note">The header shows the displayed profile. These fields edit the original Roster values.</p>}
 			<Form
 				id={formId}
 				className="profile"

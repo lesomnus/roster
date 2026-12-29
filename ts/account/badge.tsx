@@ -2,25 +2,27 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@lesomnus/payday/react'
 
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
+import type { EffectiveProfile } from '#gen/app/profile_provider_pb.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { PORTRAIT, usePortrait } from '#lib/picture.js'
+import { providerPicture } from '#lib/profile-image.js'
 import type { BadgeIdentity, BadgeModel } from './badge-model.js'
 import { BadgeFront } from './badge-front.js'
 import './badge.css'
 
-type BadgeProps = { own: Uint8Array; alias: string; brand: string; mayRead: boolean; mayUpdate: boolean; mayPortray: boolean; mayPortrait: boolean; provisioned: string }
+type BadgeProps = { own: Uint8Array; alias: string; brand: string; effective: EffectiveProfile | undefined; mayRead: boolean; mayUpdate: boolean; mayPortray: boolean; mayPortrait: boolean; provisioned: string }
 
 /** The live HTML face uses the editor's same query and write permissions. */
 export function EmployeeBadge(props: BadgeProps) {
-	return props.mayRead ? <ProfileBadge {...props} /> : <BadgeScene own={props.own} alias={props.alias} brand={props.brand} mayUpdate={false} mayPortray={false} mayPortrait={false} provisioned={props.provisioned} />
+	return props.mayRead ? <ProfileBadge {...props} /> : <BadgeScene {...props} mayUpdate={false} mayPortray={false} mayPortrait={false} />
 }
 
 function ProfileBadge(props: BadgeProps) {
 	const row = useQuery(HolderService.method.get, { ref: { key: { case: 'id', value: props.own } } })
-	return <BadgeScene own={props.own} alias={props.alias} brand={props.brand} holder={row.data} mayUpdate={props.mayUpdate} mayPortray={props.mayPortray} mayPortrait={props.mayPortrait} provisioned={props.provisioned} />
+	return <BadgeScene {...props} holder={row.data} />
 }
 
-function BadgeScene({ own, alias, brand, holder, mayUpdate, mayPortray, mayPortrait, provisioned }: { own: Uint8Array; alias: string; brand: string; holder?: Holder | undefined; mayUpdate: boolean; mayPortray: boolean; mayPortrait: boolean; provisioned: string }) {
+function BadgeScene({ own, alias, brand, holder, effective, mayUpdate, mayPortray, mayPortrait, provisioned }: BadgeProps & { holder?: Holder | undefined }) {
 	// The badge draws its picture 160 CSS pixels square, so the 512.
 	const kept = usePortrait(holder, 160, (m) => m === PORTRAIT && mayPortrait)
 	const stage = useRef<HTMLElement>(null)
@@ -30,12 +32,17 @@ function BadgeScene({ own, alias, brand, holder, mayUpdate, mayPortray, mayPortr
 	const runtime = useRef<BadgeModel | null>(null)
 	const [editing, setEditing] = useState(false)
 	const [focused, setFocused] = useState(false)
+	// An external value is for display. Only offer inline edits to a local
+	// field. The original profile editor remains available in settings.
+	const externalName = !!effective?.sources['display_name'] && effective.sources['display_name'] !== 'roster'
+	const externalPhoto = providerPicture(effective)
+	const localPhoto = kept ?? (holder?.profile?.picture || undefined)
 	const identity: BadgeIdentity = {
 		id: own, alias, brand,
-		name: holder?.profile?.displayName || holder?.name || alias,
-		department: holder?.profile?.department || '',
-		employeeNo: holder?.profile?.employeeNo || '',
-		portrait: holder === undefined ? undefined : kept ?? (holder.profile?.picture || undefined),
+		name: (externalName && effective?.values?.displayName) || holder?.profile?.displayName || holder?.name || effective?.values?.displayName || alias,
+		department: effective?.values?.department ?? holder?.profile?.department ?? '',
+		employeeNo: effective?.values?.employeeNo ?? holder?.profile?.employeeNo ?? '',
+		portrait: externalPhoto ?? localPhoto,
 	}
 	const latest = useRef(identity)
 	latest.current = identity
@@ -86,7 +93,7 @@ function BadgeScene({ own, alias, brand, holder, mayUpdate, mayPortray, mayPortr
 					<canvas ref={canvas} className="badge-canvas" aria-hidden="true" />
 					<article ref={bounds} className="employee-badge badge-turn" aria-label={`Employee ID for ${identity.name}`}
 						onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false) }}>
-						<BadgeFront identity={identity} holder={holder} mayUpdate={mayUpdate} mayPortray={mayPortray} provisioned={provisioned} onEditing={setEditing} />
+						<BadgeFront identity={identity} holder={holder} localPhoto={localPhoto} mayUpdate={mayUpdate && !externalName} mayPortray={mayPortray && !externalPhoto} provisioned={provisioned} onEditing={setEditing} />
 					</article>
 				</div>
 			</div>

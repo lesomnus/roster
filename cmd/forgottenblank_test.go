@@ -106,6 +106,9 @@ func (b *built) known(t *testing.T, ctx context.Context, in pdid.Id, alias strin
 	}.Build())
 	x.NoError(err)
 	b.bannered(t, ctx, who, 300, 100)
+	_, err = b.Walled.ProfileProvider().Choose(b.asNobody(ctx, who, in),
+		app.ProfileProviderChooseRequest_builder{Provider: "roster"}.Build())
+	x.NoError(err)
 
 	row, err := b.Ent.Holder.Get(ctx, who.Uuid())
 	x.NoError(err)

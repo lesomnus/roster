@@ -1,4 +1,17 @@
 import { useState } from 'react'
+import type { EffectiveProfile } from '#gen/app/profile_provider_pb.js'
+
+// Provider portraits are remote, display-only resources. Keep the browser's
+// local portrait path and editor separate from the remote image.
+export function providerPicture(profile: EffectiveProfile | undefined): string | undefined {
+	const picture = profile?.values?.picture
+	if (!picture || !profile?.sources['portrait'] || profile.sources['portrait'] === 'roster') return undefined
+	try {
+		const url = new URL(picture)
+		if (url.protocol === 'https:' && !url.username && !url.password) return url.href
+	} catch { /* A malformed external URL cannot replace the local portrait. */ }
+	return undefined
+}
 
 // Fold all UUID bytes, including the random suffix of time-ordered IDs.
 // The low 15 bits describe three columns, the upper bits choose the hue.
@@ -39,13 +52,16 @@ function Identicon({ id, size }: { id: Uint8Array; size: number | string }) {
 
 // A generated fallback is display-only. Upload, edit and erase still operate
 // on the real portrait, even when its URL cannot be loaded.
-export function ProfileImage({ id, src, size = '100%' }: {
+export function ProfileImage({ id, src, fallback, size = '100%' }: {
 	id: Uint8Array
 	src: string | undefined
+	fallback?: string | undefined
 	size?: number | string
 }) {
 	const [failed, setFailed] = useState<string>()
 	return src && src !== failed
-		? <img src={src} alt="" width={size} height={size} onError={() => setFailed(src)} />
-		: <Identicon id={id} size={size} />
+		? <img src={src} referrerPolicy="no-referrer" alt="" width={size} height={size} onError={() => setFailed(src)} />
+		: fallback && fallback !== src
+			? <ProfileImage id={id} src={fallback} size={size} />
+			: <Identicon id={id} size={size} />
 }

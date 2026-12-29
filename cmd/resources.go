@@ -120,7 +120,7 @@ type Resource struct {
 	Alias          string `yaml:"alias"`
 	ConnectionKeys `yaml:",inline"`
 
-	// Id is a `Tenant`'s identifier as roster prints one, which it is made
+	// Id is a tenant or provider identifier as roster prints one, which it is made
 	// under where it is not there; empty is one roster mints. See
 	// [ApplyResources].
 	Id string `yaml:"id"`
@@ -137,6 +137,10 @@ type Resource struct {
 	// rule that makes it declarable.
 	Config *Settings `yaml:"config"`
 
+	// Spec is the definition of a shared ProfileProvider. Personal providers
+	// can only be managed by their holder.
+	Spec *ProfileSpec `yaml:"spec"`
+
 	// From is the file this came out of, which is what the row's label says
 	// so that a refusal can name it.
 	From string `yaml:"-"`
@@ -147,6 +151,10 @@ type Resource struct {
 	// nothing is a file that declares no row, handed on as one so that
 	// [ApplyResources] says so: it is no row.
 	nothing bool
+
+	// A tenant referring to new definitions, or a dry run reporting
+	// a dependency on a provider it did not actually write.
+	waitForProfiles bool
 }
 
 // ConnectionKeys is a connection as a file writes one: what a resources file
@@ -253,8 +261,11 @@ type Settings struct {
 // deployment's secrets, which the deployment mounts, and `server/core` refuses
 // a new one from a tenant's own administrator (`tenant.ext.proto`).
 type ProfileSettings struct {
-	Fill  *bool   `yaml:"fill"`
-	Slack *string `yaml:"slack"`
+	Fill            *bool          `yaml:"fill"`
+	Slack           *string        `yaml:"slack"`
+	DefaultProvider *string        `yaml:"default_provider"`
+	PersonalTypes   *[]string      `yaml:"personal_types"`
+	Enforced        *[]ProfileRule `yaml:"enforced"`
 }
 
 // Resources is a file of them.
@@ -334,7 +345,7 @@ func ReadResources(paths []string) ([]Resource, error) {
 // kindsRead is the keys each kind reads, as the file writes them; a key whose
 // value is not nil is a block, and these are the keys it reads.
 //
-// [Resource] is one struct for the four, so what decodes into it cannot say
+// [Resource] is one struct for all kinds, so what decodes into it cannot say
 // which kind a key is of. This does, and is the one list of it: a key a kind
 // is given here and not read by its apply would be one more word taken and
 // dropped.
@@ -343,8 +354,15 @@ var kindsRead = map[string]keysRead{
 		"kind": nil, "alias": nil, "id": nil, "name": nil, "desc": nil,
 		"config": {
 			"password": nil, "front_door": nil, "leave": nil, "enrol": nil, "routed_only": nil, "second_factor": nil, "recovery_codes": nil, "recovery_link": nil,
-			"profile": {"fill": nil, "slack": nil},
+			"profile": {
+				"fill": nil, "slack": nil, "default_provider": nil, "personal_types": nil,
+				"enforced": profileRuleKeys,
+			},
 		},
+	},
+	"ProfileProvider": {
+		"kind": nil, "tenant": nil, "id": nil, "alias": nil, "name": nil,
+		"spec": {"kind": nil, "base": nil, "rules": profileRuleKeys, "slack_secret_ref": nil, "connection": nil},
 	},
 	"Connection": {
 		"kind": nil, "tenant": nil, "name": nil, "desc": nil,
@@ -359,7 +377,7 @@ var kindsRead = map[string]keysRead{
 }
 
 // kindsApplied is the kinds in the order a refusal lists them.
-var kindsApplied = []string{"Tenant", "Connection", "Host", "MailDomain"}
+var kindsApplied = []string{"Tenant", "Connection", "Host", "MailDomain", "ProfileProvider"}
 
 type keysRead map[string]keysRead
 
@@ -467,7 +485,14 @@ func readResourceFile(p string) ([]Resource, error) {
 		// tenant's: one of another form is no row the run could make, and the
 		// store would say so only at the write, which a dry run stops short of.
 		for _, kv := range kvs {
-			if resourceWord(kv.Key) == "id" && !tenantIdentifier(r.Id) {
+			if resourceWord(kv.Key) != "id" {
+				continue
+			}
+			if r.Kind == "ProfileProvider" {
+				if !profileIdentifier(r.Id) {
+					return nil, at(kv.Key, entry+".id", "expected a profile provider UUID")
+				}
+			} else if !tenantIdentifier(r.Id) {
 				return nil, at(kv.Key, entry+".id", "%q is not a tenant's identifier; "+
 					"write one as roster prints a tenant's, or leave id out for roster to make one", r.Id)
 			}
@@ -498,6 +523,23 @@ func readOnly(at func(ast.Node, string, string, ...any) error, kvs []*ast.Mappin
 			return at(kv.Key, key+"."+k, "%s does not read this key; it reads %s", whose, read)
 		}
 		if sub == nil || kv.Value == nil || kv.Value.Type() == ast.NullType {
+			continue
+		}
+		if item, list := sub["[]"]; list {
+			seq, ok := kv.Value.(*ast.SequenceNode)
+			if !ok {
+				return at(kv.Value, key+"."+k, "want a list of rules")
+			}
+			for i, node := range seq.Values {
+				field := fmt.Sprintf("%s.%s[%d]", key, k, i)
+				pairs, ok := pairsOf(node)
+				if !ok {
+					return at(node, field, "want a rule with %s", item)
+				}
+				if err := readOnly(at, pairs, field, "a profile rule", item); err != nil {
+					return err
+				}
+			}
 			continue
 		}
 		inner, ok := pairsOf(kv.Value)
@@ -581,6 +623,13 @@ func checkResources(rs []Resource) error {
 			seen["id "+r.Id] = r
 		}
 
+		if r.Kind == "ProfileProvider" && r.Id != "" {
+			if was, ok := seen["id "+r.Id]; ok {
+				return r.refused(fmt.Errorf("id: %s declares the same provider UUID", was.where()))
+			}
+			seen["id "+r.Id] = r
+		}
+
 		id := r.Kind + " " + rowOf(r)
 		if rowOf(r) == "" {
 			// No row to be the same as: the kind's own refusal says what
@@ -594,7 +643,7 @@ func checkResources(rs []Resource) error {
 		seen[id] = r
 	}
 
-	return nil
+	return checkProfileResources(rs, seen)
 }
 
 // rowOf is what makes a row one row, by kind: the key its apply finds it by.
@@ -606,6 +655,8 @@ func rowOf(r Resource) string {
 		return r.Alias
 	case "Host":
 		return r.Name
+	case "ProfileProvider":
+		return r.Tenant + "/" + r.Alias
 	}
 	if r.Tenant == "" || r.Name == "" {
 		return ""
@@ -755,15 +806,23 @@ func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Ap
 	// `alias/name`; and the tenants a connection of which it marks or unmarks
 	// as the one that provisions.
 	adds, marks := map[string]bool{}, map[string]bool{}
+	providers, newProviders := map[string]bool{}, map[string]bool{}
+	for _, r := range rs {
+		if r.Kind == "ProfileProvider" && r.Id != "" {
+			providers[r.Id] = true
+		}
+	}
+	var pending []Resource
 
 	for _, r := range rs {
 		// Every kind is one of these: [checkResources] refused any other
 		// before anything was written.
 		apply := map[string]func(context.Context, app.Server, Resource) (string, []string, error){
-			"Tenant":     applyTenant,
-			"Connection": applyConnection,
-			"Host":       applyHost,
-			"MailDomain": applyMailDomain,
+			"Tenant":          applyTenant,
+			"ProfileProvider": applyProfileProvider,
+			"Connection":      applyConnection,
+			"Host":            applyHost,
+			"MailDomain":      applyMailDomain,
 		}[r.Kind]
 
 		// Whose it is, before anything of it is read or written: a tenant
@@ -779,6 +838,12 @@ func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Ap
 			continue
 		}
 
+		switch r.Kind {
+		case "Tenant":
+			r.waitForProfiles = r.needsProfiles(providers)
+		case "ProfileProvider":
+			r.waitForProfiles = dry && (adds[r.Tenant] || r.needsProfiles(newProviders))
+		}
 		was, fields, err := apply(as, at, r)
 		unasked := ""
 		if dry {
@@ -788,6 +853,17 @@ func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Ap
 			return out, r.refused(err)
 		}
 
+		if r.Kind == "ProfileProvider" && was == "added" && r.Id != "" {
+			newProviders[r.Id] = true
+		}
+		if r.waitForProfiles && was != "same" {
+			if dry {
+				unasked = "profile references are checked after the declared rows have been written"
+			} else {
+				r.waitForProfiles = false
+				pending = append(pending, r)
+			}
+		}
 		what := named(r)
 		switch was {
 		case "added":
@@ -800,6 +876,11 @@ func ApplyResources(ctx context.Context, s *Server, rs []Resource, dry bool) (Ap
 		out.Rows = append(out.Rows, AppliedRow{Was: was, Kind: r.Kind, Name: what, Fields: fields, Unasked: unasked})
 	}
 
+	for _, r := range pending {
+		if _, _, err := applyTenant(as, at, r); err != nil {
+			return out, r.refused(err)
+		}
+	}
 	return out, nil
 }
 
@@ -884,6 +965,9 @@ func named(r Resource) string {
 		return "@" + r.Alias
 	}
 
+	if r.Kind == "ProfileProvider" {
+		return "@" + r.Tenant + "/" + r.Alias
+	}
 	return "@" + r.Tenant + "/" + r.Name
 }
 
@@ -1089,6 +1173,9 @@ func (c *Settings) said() []string {
 		{"front_door", c.FrontDoor != nil},
 		{"profile.fill", c.Profile != nil && c.Profile.Fill != nil},
 		{"profile.slack", c.Profile != nil && c.Profile.Slack != nil},
+		{"profile.default_provider", c.Profile != nil && c.Profile.DefaultProvider != nil},
+		{"profile.personal_types", c.Profile != nil && c.Profile.PersonalTypes != nil},
+		{"profile.enforced", c.Profile != nil && c.Profile.Enforced != nil},
 		{"leave", c.Leave != nil},
 		{"enrol", c.Enrol != nil},
 		{"routed_only", c.RoutedOnly != nil},
@@ -1104,7 +1191,7 @@ func (c *Settings) said() []string {
 	return out
 }
 
-// The four kinds. Each is the same shape and the shape is the point: a read,
+// The resource kinds. Each is the same shape and the shape is the point: a read,
 // `Add` where there is nothing, and where the row differs from the file a
 // write over it, against the version the read found. So the first run
 // creates, the second writes nothing, and one with a field edited writes that
@@ -1165,6 +1252,11 @@ func applyTenant(ctx context.Context, s app.Server, r Resource) (string, []strin
 		}
 		if r.Config != nil {
 			add.Config = settle(nil, r.Config)
+			if r.waitForProfiles {
+				p := add.Config.GetProfile()
+				p.SetDefaultProvider("")
+				p.SetEnforced(nil)
+			}
 		}
 		_, err = s.Tenant().Add(ctx, add.Build())
 
@@ -1195,6 +1287,9 @@ func applyTenant(ctx context.Context, s app.Server, r Resource) (string, []strin
 	keys, ok := got.GetLabels()[DeclaredConfig]
 	if len(fields) == 0 && declared(got.GetLabels()) && ok && keys == labels[DeclaredConfig] {
 		return "same", nil, nil
+	}
+	if r.waitForProfiles {
+		return "changed", fields, nil
 	}
 	// `Update` and not `Patch`, which the three below use: it is the verb the
 	// consoles call, so the one rule about a front door -- an origin and
@@ -1264,7 +1359,7 @@ func settle(cur *app.TenantConfig, said *Settings) *app.TenantConfig {
 		// Held to the four words before anything was written ([Settings.check]).
 		out.SetEnrol(enrolWords[*said.Enrol])
 	}
-	if p := said.Profile; p != nil && (p.Fill != nil || p.Slack != nil) {
+	if p := said.Profile; p != nil {
 		profile := app.TenantProfile_builder{}.Build()
 		if out.HasProfile() {
 			profile = out.GetProfile()
@@ -1274,6 +1369,16 @@ func settle(cur *app.TenantConfig, said *Settings) *app.TenantConfig {
 		}
 		if p.Slack != nil {
 			profile.SetSlackSecretRef(*p.Slack)
+		}
+
+		if p.DefaultProvider != nil {
+			profile.SetDefaultProvider(*p.DefaultProvider)
+		}
+		if p.PersonalTypes != nil {
+			profile.SetPersonalTypes(slices.Clone(*p.PersonalTypes))
+		}
+		if p.Enforced != nil {
+			profile.SetEnforced(profileRules(*p.Enforced))
 		}
 
 		// Absent rather than empty when there is nothing in it, so a tenant
@@ -1498,6 +1603,9 @@ func configDiffers(was, next *app.TenantConfig) []string {
 		"config.front_door", was.GetFrontDoor() != next.GetFrontDoor(),
 		"config.profile.fill", was.GetProfile().GetFill() != next.GetProfile().GetFill(),
 		"config.profile.slack", was.GetProfile().GetSlackSecretRef() != next.GetProfile().GetSlackSecretRef(),
+		"config.profile.default_provider", was.GetProfile().GetDefaultProvider() != next.GetProfile().GetDefaultProvider(),
+		"config.profile.personal_types", !slices.Equal(was.GetProfile().GetPersonalTypes(), next.GetProfile().GetPersonalTypes()),
+		"config.profile.enforced", !slices.EqualFunc(was.GetProfile().GetEnforced(), next.GetProfile().GetEnforced(), func(a, b *app.ProfileRule) bool { return proto.Equal(a, b) }),
 		"config.leave", was.GetLeave() != next.GetLeave(),
 		"config.enrol", was.GetEnrol() != next.GetEnrol(),
 		"config.routed_only", was.GetRoutedOnly() != next.GetRoutedOnly(),

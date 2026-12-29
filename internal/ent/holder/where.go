@@ -86,6 +86,11 @@ func DateCreated(v time.Time) predicate.Holder {
 	return predicate.Holder(sql.FieldEQ(FieldDateCreated, v))
 }
 
+// ProfileProvider applies equality check predicate on the "profile_provider" field. It's identical to ProfileProviderEQ.
+func ProfileProvider(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldEQ(FieldProfileProvider, v))
+}
+
 // DateInvalidated applies equality check predicate on the "date_invalidated" field. It's identical to DateInvalidatedEQ.
 func DateInvalidated(v time.Time) predicate.Holder {
 	return predicate.Holder(sql.FieldEQ(FieldDateInvalidated, v))
@@ -484,6 +489,81 @@ func ProfileIsNil() predicate.Holder {
 // ProfileNotNil applies the NotNil predicate on the "profile" field.
 func ProfileNotNil() predicate.Holder {
 	return predicate.Holder(sql.FieldNotNull(FieldProfile))
+}
+
+// ProfileProviderEQ applies the EQ predicate on the "profile_provider" field.
+func ProfileProviderEQ(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldEQ(FieldProfileProvider, v))
+}
+
+// ProfileProviderNEQ applies the NEQ predicate on the "profile_provider" field.
+func ProfileProviderNEQ(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldNEQ(FieldProfileProvider, v))
+}
+
+// ProfileProviderIn applies the In predicate on the "profile_provider" field.
+func ProfileProviderIn(vs ...string) predicate.Holder {
+	return predicate.Holder(sql.FieldIn(FieldProfileProvider, vs...))
+}
+
+// ProfileProviderNotIn applies the NotIn predicate on the "profile_provider" field.
+func ProfileProviderNotIn(vs ...string) predicate.Holder {
+	return predicate.Holder(sql.FieldNotIn(FieldProfileProvider, vs...))
+}
+
+// ProfileProviderGT applies the GT predicate on the "profile_provider" field.
+func ProfileProviderGT(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldGT(FieldProfileProvider, v))
+}
+
+// ProfileProviderGTE applies the GTE predicate on the "profile_provider" field.
+func ProfileProviderGTE(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldGTE(FieldProfileProvider, v))
+}
+
+// ProfileProviderLT applies the LT predicate on the "profile_provider" field.
+func ProfileProviderLT(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldLT(FieldProfileProvider, v))
+}
+
+// ProfileProviderLTE applies the LTE predicate on the "profile_provider" field.
+func ProfileProviderLTE(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldLTE(FieldProfileProvider, v))
+}
+
+// ProfileProviderContains applies the Contains predicate on the "profile_provider" field.
+func ProfileProviderContains(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldContains(FieldProfileProvider, v))
+}
+
+// ProfileProviderHasPrefix applies the HasPrefix predicate on the "profile_provider" field.
+func ProfileProviderHasPrefix(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldHasPrefix(FieldProfileProvider, v))
+}
+
+// ProfileProviderHasSuffix applies the HasSuffix predicate on the "profile_provider" field.
+func ProfileProviderHasSuffix(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldHasSuffix(FieldProfileProvider, v))
+}
+
+// ProfileProviderIsNil applies the IsNil predicate on the "profile_provider" field.
+func ProfileProviderIsNil() predicate.Holder {
+	return predicate.Holder(sql.FieldIsNull(FieldProfileProvider))
+}
+
+// ProfileProviderNotNil applies the NotNil predicate on the "profile_provider" field.
+func ProfileProviderNotNil() predicate.Holder {
+	return predicate.Holder(sql.FieldNotNull(FieldProfileProvider))
+}
+
+// ProfileProviderEqualFold applies the EqualFold predicate on the "profile_provider" field.
+func ProfileProviderEqualFold(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldEqualFold(FieldProfileProvider, v))
+}
+
+// ProfileProviderContainsFold applies the ContainsFold predicate on the "profile_provider" field.
+func ProfileProviderContainsFold(v string) predicate.Holder {
+	return predicate.Holder(sql.FieldContainsFold(FieldProfileProvider, v))
 }
 
 // DataIsNil applies the IsNil predicate on the "data" field.

@@ -26,6 +26,8 @@ import (
 	"github.com/lesomnus/roster/internal/ent/nomination"
 	"github.com/lesomnus/roster/internal/ent/phone"
 	"github.com/lesomnus/roster/internal/ent/predicate"
+	"github.com/lesomnus/roster/internal/ent/profileprovider"
+	"github.com/lesomnus/roster/internal/ent/profilesource"
 	"github.com/lesomnus/roster/internal/ent/relation"
 	"github.com/lesomnus/roster/internal/ent/role"
 	"github.com/lesomnus/roster/internal/ent/sitemembership"
@@ -56,7 +58,7 @@ import (
 // Because there is no one place before it. Each kind's write is its own,
 // with its own reads, in `server/core` and below; some are behind the lock
 // on the person's row (`server/core/only.go`) and most are not; and a rule
-// written on the verbs is written sixteen times, where the verb that forgets
+// written on the verbs is repeated for each one, where the verb that forgets
 // is the hole (`core.living` says the same of a tenant). What every such
 // write has in common is where it ends: in a transaction, with a row. A
 // recorder is told there.
@@ -189,6 +191,8 @@ var naming = map[string]names{
 	app.IdentityService_Add_FullMethodName:        {identity.Table, []string{identity.HolderColumn}},
 	app.LinkService_Add_FullMethodName:            {link.Table, []string{link.HolderColumn}},
 	app.PhoneService_Add_FullMethodName:           {phone.Table, []string{phone.HolderColumn}},
+	app.ProfileProviderService_Add_FullMethodName: {profileprovider.Table, []string{profileprovider.OwnerColumn}},
+	app.ProfileSourceService_Add_FullMethodName:   {profilesource.Table, []string{profilesource.HolderColumn}},
 	app.RelationService_Add_FullMethodName:        {relation.Table, []string{relation.HolderColumn, relation.OtherColumn}},
 	app.RoleService_Add_FullMethodName:            {role.Table, []string{role.AppColumn}},
 	app.SiteMembershipService_Add_FullMethodName:  {sitemembership.Table, []string{sitemembership.HolderColumn}},

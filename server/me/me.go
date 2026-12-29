@@ -53,6 +53,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/groupmembership"
 	"github.com/lesomnus/roster/internal/ent/holder"
 	"github.com/lesomnus/roster/internal/ent/identity"
+	"github.com/lesomnus/roster/internal/ent/profileprovider"
 	"github.com/lesomnus/roster/internal/ent/role"
 	"github.com/lesomnus/roster/internal/ent/team"
 	"github.com/lesomnus/roster/internal/ent/teammembership"
@@ -84,9 +85,10 @@ type Own func(ctx context.Context, tenant pdid.Id) ([]string, error)
 type Server struct {
 	app.UnimplementedMeServiceServer
 
-	db   *ent.Client
-	held Held
-	own  Own
+	db       *ent.Client
+	held     Held
+	own      Own
+	profiles app.ProfileProviderServiceServer
 
 	// walled is the stack the writes go through: `SignOutEverywhere` and
 	// `Leave`, the waived ones. What a person does beyond those is the
@@ -122,6 +124,12 @@ type Option func(*Server)
 // WithWrites gives the service the stack its writes go through.
 func WithWrites(v app.Server) Option { return func(s *Server) { s.walled = v } }
 
+// WithProfiles supplies the same resolver used for previews. Get can only
+// request the holder identified by the authenticated frame.
+func WithProfiles(v app.ProfileProviderServiceServer) Option {
+	return func(s *Server) { s.profiles = v }
+}
+
 // WithOwn says what somebody may do to their own account, for `Get` to answer
 // with. Without it `Get` answers none, which is a plane that has no such role.
 func WithOwn(v Own) Option { return func(s *Server) { s.own = v } }
@@ -150,9 +158,9 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 	// a holder's row carries the app's `data` and a portrait besides.
 	v, err := s.db.Holder.Query().
 		Where(holder.IdEQ(f.Actor.Uuid())).
-		Select(holder.FieldAlias, holder.FieldName, holder.FieldProfile, holder.FieldTenantId,
+		Select(holder.FieldAlias, holder.FieldName, holder.FieldProfile, holder.FieldProfileProvider, holder.FieldTenantId,
 			holder.FieldDateStarted, holder.FieldDateExpired, holder.FieldDateUpdated).
-		WithTenant(func(q *ent.TenantQuery) { q.Select(tenant.FieldId) }).
+		WithTenant(func(q *ent.TenantQuery) { q.Select(tenant.FieldId, tenant.FieldConfig) }).
 		Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -198,6 +206,32 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 		return nil, err
 	}
 	if v.Edges.Tenant != nil {
+		if s.profiles != nil {
+			p := v.Edges.Tenant.Config.GetProfile()
+			active := v.ProfileProvider != "" || p.GetDefaultProvider() != "" ||
+				len(p.GetEnforced()) > 0 || len(p.GetPersonalTypes()) > 0
+			if !active {
+				// A shared provider can be selected even if the tenant
+				// leaves its default at the built-in profile.
+				active, err = s.db.ProfileProvider.Query().Where(
+					profileprovider.TenantIdEQ(v.Edges.Tenant.Id),
+					profileprovider.DateErasedIsNil(),
+					profileprovider.OwnerIdIsNil(),
+				).Exist(ctx)
+				if err != nil {
+					return nil, err
+				}
+			}
+			if active {
+				res.EffectiveProfile, err = s.profiles.Resolve(ctx, app.ProfileProviderResolveRequest_builder{
+					Holder: app.HolderRef_builder{Id: f.Actor.Bytes()}.Build(),
+				}.Build())
+				if err != nil {
+					return nil, err
+				}
+				res.Name = res.EffectiveProfile.GetValues().GetDisplayName()
+			}
+		}
 		if res.ProvisionedThrough, err = s.directoryOf(ctx, v.Edges.Tenant.Id, v.Id); err != nil {
 			return nil, err
 		}

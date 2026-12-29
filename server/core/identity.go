@@ -672,7 +672,7 @@ func (s coreIdentity) Resubject(ctx context.Context, req *app.IdentityResubjectR
 		}
 		out = w
 
-		return nil
+		return eraseProfileAnchor(ctx, next, v.GetHolder(), v.GetId())
 	})
 	if err != nil {
 		return nil, err
@@ -931,6 +931,9 @@ func (s coreIdentity) Erase(ctx context.Context, req *app.IdentityRef) (*app.Ide
 		}
 
 		out = w
+		if w.GetErased() {
+			return eraseProfileAnchor(ctx, next, v.GetHolder(), v.GetId())
+		}
 
 		return nil
 	})

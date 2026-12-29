@@ -3,6 +3,7 @@ edition = "2023";
 package roster;
 
 import "google/protobuf/timestamp.proto";
+import "app/profile_provider.proto";
 import "orm.proto";
 
 option features.field_presence = IMPLICIT;
@@ -298,6 +299,10 @@ message MeGetResponse {
   // `groups` scope is read from here: the groups that name that client, and no
   // other (`login/claims.go`).
   repeated MeGroup groups = 17;
+
+  // The display view when a profile policy is active. No external
+  // provider can supply an authentication claim or a permission.
+  EffectiveProfile effective_profile = 21;
 }
 
 // SignInKey is one API key that acts as somebody.

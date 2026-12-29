@@ -132,7 +132,7 @@ go tool pd gen --check --ts .
 # roster inside an app's own process, which `rostertest` is built on (#713):
 # an app imports it, and a consumer that did would hold roster's own door.
 echo "== the consumers reach roster only over the wire"
-for pkg in ./account/ ./arrives/ ./bearer/ ./door/ ./frontdoor/ ./ldap/ ./login/ ./person/ ./reach/ ./relay/ ./relying/ ./scim/ ./standing/ ./tenancy/ ./terminal/; do
+for pkg in ./account/ ./arrives/ ./bearer/ ./door/ ./frontdoor/ ./ldap/ ./login/ ./person/ ./profilepull/ ./reach/ ./relay/ ./relying/ ./scim/ ./standing/ ./tenancy/ ./terminal/; do
 	if go list -f '{{join .Imports "\n"}}' "${pkg}" | grep -E '^github.com/lesomnus/roster/(internal|cmd|server/|rostertest$|embedded$)' | grep -v '^github.com/lesomnus/roster/server/front$'; then
 		echo "${pkg} imports a server package; it is a consumer and reaches roster over the wire" >&2
 		exit 1

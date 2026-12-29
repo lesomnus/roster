@@ -1,7 +1,8 @@
 import { AddIcon, BackIcon } from '@lesomnus/nox/icons/semantic'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { HolderAvatar } from '#lib/holder-avatar.js'
-import { ProfileImage } from '#lib/profile-image.js'
+import { ProfileImage, providerPicture } from '#lib/profile-image.js'
+import { PersonalProfiles } from '#lib/profile-providers.js'
 import { ListClock } from '#lib/list-time.js'
 import { PageSkeleton } from './page-skeleton.js'
 import { useEffect, useRef, useState } from 'react'
@@ -92,9 +93,9 @@ function NamedTenant(props: WorkspaceProps & { id: Uint8Array }) {
 	return <Workspace {...props} tenantName={tenant.data?.alias ?? 'tenant'} />
 }
 
-function SignedInAvatar({ id, may }: { id: Uint8Array; may: WorkspaceProps['may'] }) {
+function SignedInAvatar({ id, may, picture }: { id: Uint8Array; may: WorkspaceProps['may']; picture: string | undefined }) {
 	const holder = useQuery(HolderService.method.get, { ref: ref(id) })
-	return holder.data ? <HolderAvatar holder={holder.data} size={30} may={may} /> : <ProfileImage id={id} src={undefined} size={30} />
+	return holder.data ? <HolderAvatar holder={holder.data} size={30} may={may} displayPicture={picture} /> : <ProfileImage id={id} src={picture} size={30} />
 }
 
 function Workspace(props: WorkspaceProps & { tenantName?: string }): React.ReactNode {
@@ -178,9 +179,9 @@ function Workspace(props: WorkspaceProps & { tenantName?: string }): React.React
 			tabs={tabs}
 			at={at.at}
 			onGo={openScreen}
-			profileMenu={{ name: me?.name ?? '', avatar: me && (may('/roster.HolderService/Get')
-				? <SignedInAvatar id={me.id} may={may} />
-				: <ProfileImage id={me.id} src={undefined} size={30} />) }}
+			profileMenu={{ name: me?.effectiveProfile?.values?.displayName || me?.name || '', avatar: me && (may('/roster.HolderService/Get')
+				? <SignedInAvatar id={me.id} may={may} picture={providerPicture(me.effectiveProfile)} />
+				: <ProfileImage id={me.id} src={providerPicture(me.effectiveProfile)} size={30} />) }}
 			who={me?.alias ?? ''}
 			onSignOut={props.onSignOut}
 			fillContent={at.at === 'tenants' || at.at === 'tenant' || directory !== undefined}
@@ -220,6 +221,7 @@ function Workspace(props: WorkspaceProps & { tenantName?: string }): React.React
 			}
 		>
 			{props.pending ? <PageSkeleton at={at.at} detail={detail} titleTarget={detailTitle} actionTarget={actionTarget} /> : !accessible ? <p className="none">Access denied</p> : <ListClock>
+				{local && at.at === 'you' && me?.effectiveProfile && <PersonalProfiles id={me.id} key={uuid(me.id)} may={may} />}
 				{local && at.at === 'you' && <Personal tenant={me?.tenant} may={may} teams={me?.teams ?? []} methods={me?.methods ?? []} />}
 				{props.mode === 'operator' && at.at === 'tenants' && (
 					<Tenants

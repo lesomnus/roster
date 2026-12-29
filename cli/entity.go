@@ -187,7 +187,7 @@ func NewCmdEntities(c *cmd.Config) xli.Commands {
 	// fires on `Run` and a command with a subcommand under it runs as
 	// `Run|Pass`, so one dial covers whichever verb was typed and closes after
 	// it. `RequireSubcommand` because `roster me` alone is not a question.
-	me := newCmdMe(c)
+	me := newCmdMe(c, t)
 	me.Handler = xli.Chain(wireOnly(c, t), xli.RequireSubcommand())
 
 	if err := t.Add("me", me); err != nil {
@@ -209,6 +209,9 @@ func NewCmdEntities(c *cmd.Config) xli.Commands {
 	}
 
 	overlays(t)
+	if err := t.Add("profile-provider/resolve", profileRPC(t, "Resolve", "preview the effective profile of a holder and where its fields came from", pdcmd.Arg("holder"))); err != nil {
+		panic(err)
+	}
 	t.Command("holder/schedule").Examples = `
 		# First read the version. Substitute its date_updated in the write.
 		roster --as admin holder window @acme/alice
@@ -400,6 +403,7 @@ func overlays(t *pdcmd.Tree) {
 		{"tenant/install", "roster.TenantService.Install", "put an app apps declares into a customer, or bring it up to the newest release"},
 		{"host/update", "roster.HostService.Update", "a host's note; never its name"},
 		{"mail-domain/update", "roster.MailDomainService.Update", "where a domain routes, and its note; never its name"},
+		{"profile-provider/update", "roster.ProfileProviderService.Update", "replace a shared profile provider's name or specification under the version read"},
 		{"group/update", "roster.GroupService.Update", "what a group is called, and its note; never its alias"},
 		{"team-membership/change-role", "roster.TeamMembershipService.ChangeRole", "replace the role on somebody's place in a team, or clear it; under the version read, and never one you do not hold"},
 		{"team-membership/promote", "roster.TeamMembershipService.Promote", "make somebody a manager of their team: they add its members and take them out; their role stays"},

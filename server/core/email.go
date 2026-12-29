@@ -11,6 +11,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/roster/server/vouch"
 	"github.com/lesomnus/z"
+	"github.com/protobuf-orm/ent/dialect"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -134,7 +135,26 @@ func (s coreEmail) Patch(ctx context.Context, req *app.EmailPatchRequest) (*app.
 		}
 	}
 
-	return s.EmailServiceServer.Patch(ctx, req)
+	if !req.HasAddress() && !req.GetDateVerifiedNull() {
+		return s.EmailServiceServer.Patch(ctx, req)
+	}
+	before, err := s.EmailServiceServer.Get(ctx, req.GetRef().Pick())
+	if err != nil {
+		return nil, err
+	}
+	var out *app.Email
+	err = s.only(ctx, before.GetHolder().GetId(), func(next app.Server, _ dialect.Driver) error {
+		var err error
+		out, err = next.Email().Patch(ctx, req)
+		if err != nil {
+			return err
+		}
+		if req.GetDateVerifiedNull() || before.GetAddress() != out.GetAddress() {
+			return eraseProfileAnchor(ctx, next, before.GetHolder(), before.GetId())
+		}
+		return nil
+	})
+	return out, err
 }
 
 // mailboxed is [normalised] for an address, which is also held to being one:
@@ -196,7 +216,16 @@ func (s coreEmail) Erase(ctx context.Context, req *app.EmailRef) (*app.EmailEras
 		return nil, err
 	}
 
-	return s.EmailServiceServer.Erase(ctx, req)
+	var out *app.EmailEraseResponse
+	err = s.only(ctx, v.GetHolder().GetId(), func(next app.Server, _ dialect.Driver) error {
+		var err error
+		out, err = next.Email().Erase(ctx, v.Ref())
+		if err != nil || !out.GetErased() {
+			return err
+		}
+		return eraseProfileAnchor(ctx, next, v.GetHolder(), v.GetId())
+	})
+	return out, err
 }
 
 // Claim mints a link that proves this address, and answers with it once.

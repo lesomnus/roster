@@ -9,6 +9,28 @@ import (
 	rstr "github.com/lesomnus/roster/rstr"
 )
 
+func TestResolvedDisplayFieldsStayInTheProfileScope(t *testing.T) {
+	const picture = "https://images.example.com/face.png"
+	v := rstr.MeGetResponse_builder{
+		Alias: "erin", Name: "Erin Kim",
+		EffectiveProfile: rstr.EffectiveProfile_builder{
+			Provider: "shared",
+			Values: rstr.ProfileValues_builder{
+				DisplayName: "Erin Kim", Picture: picture, TimeZone: "Asia/Seoul",
+				Locale: "ko-KR", Department: "Product", EmployeeNo: "42", Title: "Developer",
+			}.Build(),
+		}.Build(),
+	}.Build()
+	require.Equal(t, map[string]any{
+		"preferred_username": "erin", "name": "Erin Kim", "picture": picture,
+		"zoneinfo": "Asia/Seoul", "locale": "ko-KR",
+	}, claimsOf(v, []string{"openid", "profile"}, "site"))
+	require.Empty(t, claimsOf(v, []string{"openid", "email"}, "site"))
+	v.ClearEffectiveProfile()
+	require.Equal(t, map[string]any{"preferred_username": "erin", "name": "Erin Kim"},
+		claimsOf(v, []string{"openid", "profile"}, "site"))
+}
+
 // The person's teams are `teams`, and not `groups`: every relying party reads
 // `groups` as permission groups, and a team is an organisation's structure.
 func TestTeamsAreTeamsInAToken(t *testing.T) {

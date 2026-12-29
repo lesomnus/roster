@@ -395,7 +395,7 @@ func main() {
 
 		return hostAt
 	}
-	themselves := me.New(s.Ent, cmd.Everything(s.Ent), me.WithWrites(s.Walled))
+	themselves := me.New(s.Ent, cmd.Everything(s.Ent), me.WithWrites(s.Walled), me.WithProfiles(s.Ungated.ProfileProvider()))
 	theirSignin := sandbox.Auth(
 		console.Auth(s.Ungated, s.Ent, s.People, console.WithTenant(at), console.WithArrival(arrived),
 			console.WithVouch(vouch.WithKeys(s.Keyring))), at, user)

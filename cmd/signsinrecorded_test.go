@@ -8,6 +8,22 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 )
 
+func TestResolvedProfileReadNamesTheHolder(t *testing.T) {
+	x := require.New(t)
+	b, ctx := build(t)
+	alice := b.holder(t, ctx, b.Contoso, "alice")
+	b.mayAnything(b.ContosoUser, b.Contoso)
+	conn := served(t, b.Server)
+	_, err := app.NewProfileProviderServiceClient(conn).Resolve(asOverTheWire(ctx, b.ContosoUser),
+		app.ProfileProviderResolveRequest_builder{Holder: app.HolderById(alice.Bytes())}.Build())
+	x.NoError(err)
+	rows := filed(t, ctx, b.Server, app.ProfileProviderService_Resolve_FullMethodName)
+	x.Len(rows, 1)
+	x.Equal(b.Contoso.Uuid(), rows[0].TenantId)
+	x.Equal(b.ContosoUser.Uuid(), rows[0].ActorId)
+	x.Equal([][]byte{alice.Bytes()}, rows[0].Subjects)
+}
+
 // TestReadingHowSomebodySignsInIsOnTheRecord: `HolderService/SignsIn` of
 // somebody is a row of the access record naming who read and whom, at a port
 // and at the box.

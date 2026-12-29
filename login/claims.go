@@ -61,6 +61,19 @@ func claimsOf(v *rstr.MeGetResponse, scope []string, client string) map[string]a
 		if n := v.GetName(); n != "" {
 			claims["name"] = n
 		}
+		// The directory already resolved display preferences. Source
+		// identifiers, staff records and the raw observations stay there.
+		if p := v.GetEffectiveProfile().GetValues(); p != nil {
+			if p.GetPicture() != "" {
+				claims["picture"] = p.GetPicture()
+			}
+			if p.GetTimeZone() != "" {
+				claims["zoneinfo"] = p.GetTimeZone()
+			}
+			if p.GetLocale() != "" {
+				claims["locale"] = p.GetLocale()
+			}
+		}
 
 		// `teams`, and not `groups`. It was `groups`, which every relying
 		// party reads as *permission groups* -- Keycloak's, Okta's, Entra's --

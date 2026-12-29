@@ -52,10 +52,14 @@ import { ErrorPopover, Form, Input, Textarea } from '#lib/presentation.js'
 
 import { useRef, useState } from 'react'
 import { clone, create } from '@bufbuild/protobuf'
-import { useCall, useQuery } from '@lesomnus/payday/react'
+import { useApp, useCall, useQuery } from '@lesomnus/payday/react'
+import { MeService } from '#gen/app/me_pb.js'
+import { ProfileProviderService } from '#gen/app/profile_provider_svc_pb.js'
+import { TenantProfiles } from './profile-providers.js'
 
 import {
 	TenantConfigSchema,
+	ProfileRuleSchema,
 	TenantEnrol,
 	TenantProfileSchema,
 	type TenantConfig,
@@ -111,6 +115,7 @@ export function TenantSettingsSkeleton() {
 }
 
 function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React.ReactNode {
+	const { queries } = useApp()
 	const v = useQuery(TenantService.method.get, { ref: ref(props.tenant) })
 	const update = useCall(TenantService.method.update)
 	const [bad, setBad] = useState<string | null>(null)
@@ -179,6 +184,23 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 		}
 	}
 	const savePolicy = props.overview ? saveField : undefined
+	const providers = <TenantProfiles key={uuid(props.tenant)} tenant={props.tenant} profile={t.config?.profile}
+		may={props.may} files={files} save={async (anchor, next) => {
+			const saved = await saveChange(anchor, row => {
+				const config = row.config ? clone(TenantConfigSchema, row.config) : create(TenantConfigSchema)
+				const profile = config.profile ??= create(TenantProfileSchema)
+				if (!files('profile.default_provider')) profile.defaultProvider = next.defaultProvider
+				if (!files('profile.personal_types')) profile.personalTypes = next.personalTypes
+				if (!files('profile.enforced')) profile.enforced = next.enforced.map(rule => create(ProfileRuleSchema, rule))
+				return update.call({ ref: ref(row.id), dateUpdated: row.dateUpdated, config })
+			})
+			if (saved) {
+				queries.forget(ProfileProviderService.method.mine)
+				queries.forget(ProfileProviderService.method.resolve)
+				queries.forget(MeService.method.get)
+			}
+			return saved
+		}} />
 
 	const identity = (
 		<>
@@ -321,6 +343,7 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 			<Button type="submit" disabled={busy || !mayWrite}>save</Button>
 		</Form>
 		{bad !== null && <p className="bad">{bad}</p>}
+		{providers}
 	</>
 
 	const name = t.name || t.alias
@@ -352,6 +375,7 @@ function Row(props: { tenant: Uint8Array; may: May; overview?: boolean }): React
 				ref: ref(row.id), dateUpdated: row.dateUpdated,
 				config: settled(row.config, fields, key => !fields.has(key) || files(key)),
 			}))} />
+		{providers}
 		{!mayWrite && <p className="none">This requires /roster.TenantService/Update.</p>}
 		<SectionGroup columns={3} collapseAt={400} role="region" aria-label="Configuration" className="tenant-policy-cards">
 			{password}{secondFactor}{recoveryCodes}{recoveryLink}{fill}{leave}{routedOnly}

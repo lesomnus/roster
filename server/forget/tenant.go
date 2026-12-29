@@ -33,6 +33,8 @@ import (
 	"github.com/lesomnus/roster/internal/ent/maildomain"
 	"github.com/lesomnus/roster/internal/ent/nomination"
 	"github.com/lesomnus/roster/internal/ent/predicate"
+	"github.com/lesomnus/roster/internal/ent/profileprovider"
+	"github.com/lesomnus/roster/internal/ent/profilesource"
 	"github.com/lesomnus/roster/internal/ent/role"
 	"github.com/lesomnus/roster/internal/ent/site"
 	"github.com/lesomnus/roster/internal/ent/sitemembership"
@@ -62,7 +64,7 @@ import (
 // # What stays
 //
 // The tenant row, and the blank `Holder` rows, because the trail names them by
-// identifier and twenty-two foreign keys reach a holder. A forgotten person is a
+// identifier and twenty-four foreign keys reach a holder. A forgotten person is a
 // pseudonym reaching nothing; a destroyed tenant is the same, and for a while
 // it keeps its alias so that nobody else can be that name to its former people
 // (`Tenant.date_destroyed`).
@@ -346,6 +348,18 @@ func tenanted() []subject {
 	}
 
 	return []subject{
+		// The people took their own observations and private definitions.
+		// Sweep any remaining observations before the shared definitions.
+		own(profilesource.Table, profilesource.FieldTenantId, "profile source", func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+			return db.ProfileSource.Query().Where(profilesource.TenantId(k)).Ids(ctx)
+		}, func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+			return db.ProfileSource.Delete().Where(profilesource.TenantId(k)).Exec(ctx)
+		}),
+		own(profileprovider.Table, profileprovider.FieldTenantId, "profile provider", func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+			return db.ProfileProvider.Query().Where(profileprovider.TenantId(k)).Ids(ctx)
+		}, func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+			return db.ProfileProvider.Delete().Where(profileprovider.TenantId(k)).Exec(ctx)
+		}),
 		// What a role, a group or a site reaches. A person's own bindings went
 		// with them; these are the ones written to a group or held in a site.
 		of("binding", func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {

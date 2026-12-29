@@ -10,9 +10,10 @@ import { portraitBytes } from '#lib/portrait-upload.js'
 import type { BadgeIdentity } from './badge-model.js'
 
 /** Actual HTML controls on the same projected plane as the WebGL front plate. */
-export function BadgeFront({ identity, holder, mayUpdate, mayPortray, provisioned, onEditing }: {
+export function BadgeFront({ identity, holder, localPhoto, mayUpdate, mayPortray, provisioned, onEditing }: {
 	identity: BadgeIdentity
 	holder?: Holder | undefined
+	localPhoto: string | undefined
 	mayUpdate: boolean
 	mayPortray: boolean
 	provisioned: string
@@ -81,7 +82,7 @@ export function BadgeFront({ identity, holder, mayUpdate, mayPortray, provisione
 		<Form columns={1} className="badge-print" onSubmit={e => { e.preventDefault(); if (!composing.current) save() }}>
 			<div className="badge-portrait">
 				<button type="button" className="badge-photo" aria-label="Change employee ID photo" disabled={!photoEditable || pending || editing} onClick={() => file.current?.click()}>
-					<ProfileImage id={identity.id} src={identity.portrait} />
+					<ProfileImage id={identity.id} src={identity.portrait} fallback={localPhoto} />
 					{photoEditable && <span className="badge-photo-caption">Change photo</span>}
 				</button>
 				{photoEditable && identity.portrait !== undefined && <button type="button" className="badge-photo-remove" aria-label="Remove employee ID photo" disabled={pending || editing} onClick={() => keep(new Uint8Array())}>Remove</button>}

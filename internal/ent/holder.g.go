@@ -31,6 +31,7 @@ func (e *Holder) Proto() *rstr.Holder {
 	if e.Profile != nil {
 		x.SetProfile(e.Profile)
 	}
+	x.SetProfileProvider(e.ProfileProvider)
 	if e.Data != nil {
 		x.SetData(e.Data)
 	}

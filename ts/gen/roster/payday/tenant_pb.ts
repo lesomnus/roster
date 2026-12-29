@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/tenant.proto.
  */
 export const file_roster_payday_tenant: GenFile = /*@__PURE__*/
-  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAi8QEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgSFQoNc2Vjb25kX2ZhY3RvchgHIAEoCBIWCg5yZWNvdmVyeV9jb2RlcxgIIAEoCBIVCg1yZWNvdmVyeV9saW5rGAkgAygJIjcKDVRlbmFudFByb2ZpbGUSDAoEZmlsbBgBIAEoCBIYChBzbGFja19zZWNyZXRfcmVmGAIgASgJKpYBCgtUZW5hbnRFbnJvbBIcChhURU5BTlRfRU5ST0xfVU5TUEVDSUZJRUQQABIYChRURU5BTlRfRU5ST0xfSU5WSVRFRBABEhkKFVRFTkFOVF9FTlJPTF9FWFBFQ1RFRBACEhgKFFRFTkFOVF9FTlJPTF9ET01BSU5TEAMSGgoWVEVOQU5UX0VOUk9MX0VOUk9MTElORxAEQiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("Chpyb3N0ZXIvcGF5ZGF5L3RlbmFudC5wcm90bxIGcm9zdGVyIqUFCgZUZW5hbnQSFwoCaWQYASABKAxCC+qCFgcQQCgBggEAEhsKBWFsaWFzGAQgASgJQgzqghYCMAGqwRYCGAASFAoEbmFtZRgFIAEoCUIGqsEWAhgAEhQKBGRlc2MYBiABKAlCBqrBFgIYABIyCgZsYWJlbHMYByADKAsyGi5yb3N0ZXIuVGVuYW50LkxhYmVsc0VudHJ5QgaqwRYCGAASOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQASLAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZ0IGqsEWAhgAEjcKC2RhdGVfY2xvc2VkGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjoKDmRhdGVfZGVzdHJveWVkGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIG6oIWAjgBEjUKCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARIUCgRob2xkGAwgASgJQgaqwRYCGAAaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ATpuyvwVNRIRggEAigEAkgEAmgECCAGiAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWMQgBMiUKEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYgFChkQgIKAEgBGgAi8QEKDFRlbmFudENvbmZpZxIXCghwYXNzd29yZBgBIAEoCEIFqgECCAESEgoKZnJvbnRfZG9vchgCIAEoCRImCgdwcm9maWxlGAMgASgLMhUucm9zdGVyLlRlbmFudFByb2ZpbGUSDQoFbGVhdmUYBCABKAgSIgoFZW5yb2wYBSABKA4yEy5yb3N0ZXIuVGVuYW50RW5yb2wSEwoLcm91dGVkX29ubHkYBiABKAgSFQoNc2Vjb25kX2ZhY3RvchgHIAEoCBIWCg5yZWNvdmVyeV9jb2RlcxgIIAEoCBIVCg1yZWNvdmVyeV9saW5rGAkgAygJIpABCg1UZW5hbnRQcm9maWxlEgwKBGZpbGwYASABKAgSGAoQc2xhY2tfc2VjcmV0X3JlZhgCIAEoCRIYChBkZWZhdWx0X3Byb3ZpZGVyGAMgASgJEhYKDnBlcnNvbmFsX3R5cGVzGAQgAygJEiUKCGVuZm9yY2VkGAUgAygLMhMucm9zdGVyLlByb2ZpbGVSdWxlIi8KC1Byb2ZpbGVSdWxlEg0KBWZpZWxkGAEgASgJEhEKCXByb3ZpZGVycxgCIAMoCSqWAQoLVGVuYW50RW5yb2wSHAoYVEVOQU5UX0VOUk9MX1VOU1BFQ0lGSUVEEAASGAoUVEVOQU5UX0VOUk9MX0lOVklURUQQARIZChVURU5BTlRfRU5ST0xfRVhQRUNURUQQAhIYChRURU5BTlRfRU5ST0xfRE9NQUlOUxADEhoKFlRFTkFOVF9FTlJPTF9FTlJPTExJTkcQBEImWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RykgMCCAJiCGVkaXRpb25zcOgH", [file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Tenant is the wall an app is divided by.
@@ -532,7 +532,8 @@ export const TenantConfigSchema: GenMessage<TenantConfig> = /*@__PURE__*/
   messageDesc(file_roster_payday_tenant, 1);
 
 /**
- * TenantProfile is how a tenant's profiles are filled at a sign-in.
+ * TenantProfile selects display data for the tenant. The older fill
+ * settings control copying at sign-in independently of provider selection.
  *
  * Blanks only, once, by `HolderService.Fill`'s rule: what a person or an
  * administrator wrote stays, and emptying a field is how somebody asks for the
@@ -570,6 +571,28 @@ export type TenantProfile = Message<"roster.TenantProfile"> & {
    * @generated from field: string slack_secret_ref = 2;
    */
   slackSecretRef: string;
+
+  /**
+   * Omitted or "roster" keeps the stored profile. Otherwise a stable
+   * identifier of a shared ProfileProvider in this tenant.
+   *
+   * @generated from field: string default_provider = 3;
+   */
+  defaultProvider: string;
+
+  /**
+   * Which kinds of private providers holders may create and use.
+   *
+   * @generated from field: repeated string personal_types = 4;
+   */
+  personalTypes: string[];
+
+  /**
+   * Fields whose sources the tenant chooses even for a personal profile.
+   *
+   * @generated from field: repeated roster.ProfileRule enforced = 5;
+   */
+  enforced: ProfileRule[];
 };
 
 /**
@@ -578,6 +601,31 @@ export type TenantProfile = Message<"roster.TenantProfile"> & {
  */
 export const TenantProfileSchema: GenMessage<TenantProfile> = /*@__PURE__*/
   messageDesc(file_roster_payday_tenant, 2);
+
+/**
+ * ProfileRule picks the first nonempty value in order. Provider references
+ * are UUIDs or the built-in "roster" source. An alias is mutable.
+ *
+ * @generated from message roster.ProfileRule
+ */
+export type ProfileRule = Message<"roster.ProfileRule"> & {
+  /**
+   * @generated from field: string field = 1;
+   */
+  field: string;
+
+  /**
+   * @generated from field: repeated string providers = 2;
+   */
+  providers: string[];
+};
+
+/**
+ * Describes the message roster.ProfileRule.
+ * Use `create(ProfileRuleSchema)` to create a new message.
+ */
+export const ProfileRuleSchema: GenMessage<ProfileRule> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant, 3);
 
 /**
  * TenantEnrol is who a sign-in through a provider may make a person of, in

@@ -309,6 +309,30 @@ func (f PhoneFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PhoneMutation", m)
 }
 
+// The ProfileProviderFunc type is an adapter to allow the use of ordinary
+// function as ProfileProvider mutator.
+type ProfileProviderFunc func(context.Context, *ent.ProfileProviderMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProfileProviderFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProfileProviderMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProfileProviderMutation", m)
+}
+
+// The ProfileSourceFunc type is an adapter to allow the use of ordinary
+// function as ProfileSource mutator.
+type ProfileSourceFunc func(context.Context, *ent.ProfileSourceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProfileSourceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProfileSourceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProfileSourceMutation", m)
+}
+
 // The RelationFunc type is an adapter to allow the use of ordinary
 // function as Relation mutator.
 type RelationFunc func(context.Context, *ent.RelationMutation) (ent.Value, error)

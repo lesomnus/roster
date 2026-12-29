@@ -1282,6 +1282,7 @@ is not a request* -- which survives because the generated check sits in the
 | #886 | [Door identity headers](relying-party.md#identity-headers-for-the-application) | **done** — a deployment or service can request a verified address in one domain and a display alias. Scoped keys, built-in OIDC and delegated browser sessions share the same lookup after authorization. |
 | #888 | [Door assertions](door-assertions.md) | **done** — a service can request a signed, short-lived identity for scoped keys. The proxy component signs locally or through OpenBao Transit and serves a separate public key set. |
 | #890 | [Downstream authorization](door-assertions.md#let-the-site-decide-entry) | **done** — a signed service can let its upstream decide entry for an identity-only key. Other services keep the entry permission check. |
+| #892 | [Profile providers](profile-providers.md) | **done** — shared and personal providers, field-by-field composition with tenant enforcement, Slack and GitHub observations, the effective profile API, console controls and a refresh worker. |
 
 ## Open, for whoever picks this up next
 

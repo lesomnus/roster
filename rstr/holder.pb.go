@@ -100,6 +100,7 @@ type Holder struct {
 	xxx_hidden_DateErased        *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
 	xxx_hidden_Profile           *Profile               `protobuf:"bytes,9,opt,name=profile"`
+	xxx_hidden_ProfileProvider   string                 `protobuf:"bytes,28,opt,name=profile_provider,json=profileProvider"`
 	xxx_hidden_Data              *anypb.Any             `protobuf:"bytes,10,opt,name=data"`
 	xxx_hidden_DateInvalidated   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_invalidated,json=dateInvalidated"`
 	xxx_hidden_DateDisabled      *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_disabled,json=dateDisabled"`
@@ -208,6 +209,13 @@ func (x *Holder) GetProfile() *Profile {
 		return x.xxx_hidden_Profile
 	}
 	return nil
+}
+
+func (x *Holder) GetProfileProvider() string {
+	if x != nil {
+		return x.xxx_hidden_ProfileProvider
+	}
+	return ""
 }
 
 func (x *Holder) GetData() *anypb.Any {
@@ -328,6 +336,10 @@ func (x *Holder) SetDateCreated(v *timestamppb.Timestamp) {
 
 func (x *Holder) SetProfile(v *Profile) {
 	x.xxx_hidden_Profile = v
+}
+
+func (x *Holder) SetProfileProvider(v string) {
+	x.xxx_hidden_ProfileProvider = v
 }
 
 func (x *Holder) SetData(v *anypb.Any) {
@@ -560,6 +572,9 @@ type Holder_builder struct {
 	// records that one was set, and never to what. A person is corrected and
 	// forgotten here, on the row, and the trail is the copy nothing rewrites.
 	Profile *Profile
+	// A display preference, kept apart from values edited by SCIM or the
+	// person. Empty follows the tenant, "roster" selects the local profile.
+	ProfileProvider string
 	// Whatever the app that put it here keeps about this holder, and roster does
 	// not read it.
 	//
@@ -879,6 +894,7 @@ func (b0 Holder_builder) Build() *Holder {
 	x.xxx_hidden_DateErased = b.DateErased
 	x.xxx_hidden_DateCreated = b.DateCreated
 	x.xxx_hidden_Profile = b.Profile
+	x.xxx_hidden_ProfileProvider = b.ProfileProvider
 	x.xxx_hidden_Data = b.Data
 	x.xxx_hidden_DateInvalidated = b.DateInvalidated
 	x.xxx_hidden_DateDisabled = b.DateDisabled
@@ -1275,7 +1291,7 @@ var File_roster_payday_holder_proto protoreflect.FileDescriptor
 
 const file_roster_payday_holder_proto_rawDesc = "" +
 	"\n" +
-	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x12payday/image.proto\x1a\x1aroster/payday/tenant.proto\"\xfa\f\n" +
+	"\x1aroster/payday/holder.proto\x12\x06roster\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\x1a\x12payday/asset.proto\x1a\x12payday/image.proto\x1a\x1aroster/payday/tenant.proto\"\xb6\r\n" +
 	"\x06Holder\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06tenant\x18\x02 \x01(\v2\x0e.roster.TenantB\x06\xf2\x82\x16\x02@\x01R\x06tenant\x12\x1c\n" +
@@ -1287,7 +1303,8 @@ const file_roster_payday_holder_proto_rawDesc = "" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated\x121\n" +
-	"\aprofile\x18\t \x01(\v2\x0f.roster.ProfileB\x06\xaa\xc1\x16\x02\x18\x01R\aprofile\x120\n" +
+	"\aprofile\x18\t \x01(\v2\x0f.roster.ProfileB\x06\xaa\xc1\x16\x02\x18\x01R\aprofile\x12:\n" +
+	"\x10profile_provider\x18\x1c \x01(\tB\x0f\xea\x82\x16\x03\x82\x01\x00\xaa\xc1\x16\x04\x10\x01\x18\x01R\x0fprofileProvider\x120\n" +
 	"\x04data\x18\n" +
 	" \x01(\v2\x14.google.protobuf.AnyB\x06\xaa\xc1\x16\x02\x18\x01R\x04data\x12M\n" +
 	"\x10date_invalidated\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\x0fdateInvalidated\x12G\n" +

@@ -55,6 +55,7 @@ func TestAFieldWrittenByHandHasPresenceWhereItIsRead(t *testing.T) {
 		"HostUpdateRequest.desc":                "server/core/host.go:316",
 		"MailDomainUpdateRequest.provider":      "server/core/host.go:411",
 		"MailDomainUpdateRequest.desc":          "server/core/host.go:414",
+		"ProfileProviderUpdateRequest.name":     "server/core/profile_provider.go:82",
 		"TenantConfig.password":                 "rstr/tenant.go:34",
 		"TenantUpdateRequest.name":              "server/core/tenant.go:230",
 		"TenantUpdateRequest.desc":              "server/core/tenant.go:233",

@@ -151,10 +151,17 @@ func TestWhatIsDeclaredPersonalOrSecretIsThisList(t *testing.T) {
 		"Holder.name",
 		"Holder.portrait",
 		"Holder.profile",
+		"Holder.profile_provider",
 		"Identity.subject",
 		"Nomination.labels",
 		"Nomination.name",
 		"Phone.number",
+		"ProfileProvider.name",
+		"ProfileProvider.spec",
+		"ProfileSource.anchor_id",
+		"ProfileSource.subject",
+		"ProfileSource.values",
+		"ProfileSource.workspace",
 		"Relation.labels",
 	}
 	secret := []string{

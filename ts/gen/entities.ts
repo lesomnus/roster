@@ -35,6 +35,8 @@ import { NominationSchema } from './app/nomination_pb.js'
 import { OutboxSchema } from './roster/payday/outbox_pb.js'
 import { OwedSchema } from './roster/payday/owed_pb.js'
 import { PhoneSchema } from './app/phone_pb.js'
+import { ProfileProviderSchema } from './app/profile_provider_pb.js'
+import { ProfileSourceSchema } from './app/profile_source_pb.js'
 import { RelationSchema } from './app/relation_pb.js'
 import { RowSealSchema } from './roster/payday/rowseal_pb.js'
 import { SessionSchema } from './app/session_pb.js'
@@ -64,6 +66,8 @@ import { NominationService } from './app/nomination_svc_pb.js'
 import { OutboxService } from './roster/payday/outbox_svc_pb.js'
 import { OwedService } from './roster/payday/owed_svc_pb.js'
 import { PhoneService } from './app/phone_svc_pb.js'
+import { ProfileProviderService } from './app/profile_provider_svc_pb.js'
+import { ProfileSourceService } from './app/profile_source_svc_pb.js'
 import { RelationService } from './app/relation_svc_pb.js'
 import { RowSealService } from './roster/payday/rowseal_svc_pb.js'
 import { SessionService } from './app/session_svc_pb.js'
@@ -373,6 +377,31 @@ export const Phone = {
 	service: PhoneService,
 } as const satisfies EntityDesc
 
+/** roster.ProfileProvider, as the store holds it. */
+export const ProfileProvider = {
+	typeName: "roster.ProfileProvider",
+	schema: ProfileProviderSchema,
+	domain: 33,
+	version: "dateUpdated",
+	refs: [{ field: "tenant", to: "roster.Tenant" }, { field: "owner", to: "roster.Holder" }],
+	alias: "alias",
+	key: "id",
+	ids: ["id"],
+	service: ProfileProviderService,
+} as const satisfies EntityDesc
+
+/** roster.ProfileSource, as the store holds it. */
+export const ProfileSource = {
+	typeName: "roster.ProfileSource",
+	schema: ProfileSourceSchema,
+	domain: 34,
+	version: "dateUpdated",
+	refs: [{ field: "holder", to: "roster.Holder" }, { field: "provider", to: "roster.ProfileProvider" }],
+	key: "id",
+	ids: ["id", "tenantId", "anchorId"],
+	service: ProfileSourceService,
+} as const satisfies EntityDesc
+
 /** roster.Relation, as the store holds it. */
 export const Relation = {
 	typeName: "roster.Relation",
@@ -494,5 +523,5 @@ export const Tenant = {
 } as const satisfies EntityDesc
 
 /** Every entity of this app, which is what a store is opened over. */
-export const entities = [Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Outbox, Owed, Phone, Relation, Role, RowSeal, Session, Site, SiteMembership, StoreMark, Team, TeamMembership, Tenant] as const
+export const entities = [Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Outbox, Owed, Phone, ProfileProvider, ProfileSource, Relation, Role, RowSeal, Session, Site, SiteMembership, StoreMark, Team, TeamMembership, Tenant] as const
 

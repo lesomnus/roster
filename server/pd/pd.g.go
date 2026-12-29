@@ -65,6 +65,8 @@ import (
 	entOwed "github.com/lesomnus/roster/internal/ent/owed"
 	entPhone "github.com/lesomnus/roster/internal/ent/phone"
 	predicate "github.com/lesomnus/roster/internal/ent/predicate"
+	entProfileProvider "github.com/lesomnus/roster/internal/ent/profileprovider"
+	entProfileSource "github.com/lesomnus/roster/internal/ent/profilesource"
 	entRelation "github.com/lesomnus/roster/internal/ent/relation"
 	entRole "github.com/lesomnus/roster/internal/ent/role"
 	entRowSeal "github.com/lesomnus/roster/internal/ent/rowseal"
@@ -91,6 +93,7 @@ import (
 	proto "google.golang.org/protobuf/proto"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	anypb "google.golang.org/protobuf/types/known/anypb"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	iter "iter"
 	slog "log/slog"
@@ -187,6 +190,8 @@ const (
 	OutboxDomain          pdid.Domain = 4   // "outbox"
 	OwedDomain            pdid.Domain = 254 // "owed"
 	PhoneDomain           pdid.Domain = 30  // "phone"
+	ProfileProviderDomain pdid.Domain = 33  // "profile-provider"
+	ProfileSourceDomain   pdid.Domain = 34  // "profile-source"
 	RelationDomain        pdid.Domain = 31  // "relation"
 	RoleDomain            pdid.Domain = 15  // "role"
 	RowSealDomain         pdid.Domain = 255 // "row-seal"
@@ -225,6 +230,8 @@ func init() {
 	pdid.Register("roster.Outbox", OutboxDomain, "outbox")
 	pdid.Register("roster.Owed", OwedDomain, "owed")
 	pdid.Register("roster.Phone", PhoneDomain, "phone")
+	pdid.Register("roster.ProfileProvider", ProfileProviderDomain, "profile-provider")
+	pdid.Register("roster.ProfileSource", ProfileSourceDomain, "profile-source")
 	pdid.Register("roster.Relation", RelationDomain, "relation")
 	pdid.Register("roster.Role", RoleDomain, "role")
 	pdid.Register("roster.RowSeal", RowSealDomain, "row-seal")
@@ -267,6 +274,8 @@ var Domains = map[string]pdid.Domain{
 	"roster.Outbox":          OutboxDomain,
 	"roster.Owed":            OwedDomain,
 	"roster.Phone":           PhoneDomain,
+	"roster.ProfileProvider": ProfileProviderDomain,
+	"roster.ProfileSource":   ProfileSourceDomain,
 	"roster.Relation":        RelationDomain,
 	"roster.Role":            RoleDomain,
 	"roster.RowSeal":         RowSealDomain,
@@ -325,6 +334,8 @@ var Tables = []tables.Table{
 	{Name: "outbox", Domain: OutboxDomain, Of: tables.OfPayday},
 	{Name: "owed", Domain: OwedDomain, Of: tables.OfPayday},
 	{Name: "phone", Domain: PhoneDomain, Of: tables.OfTenant},
+	{Name: "profilesource", Domain: ProfileSourceDomain, Of: tables.OfTenant},
+	{Name: "profileprovider", Domain: ProfileProviderDomain, Of: tables.OfTenant},
 	{Name: "relation", Domain: RelationDomain, Of: tables.OfTenant},
 	{Name: "rowseal", Domain: RowSealDomain, Of: tables.OfPayday},
 	{Name: "session", Domain: SessionDomain, Of: tables.OfTenant},
@@ -731,6 +742,35 @@ func (wall) PhoneScope(ctx context.Context) (predicate.Phone, error) {
 	return entPhone.TenantIdIn(vs...), nil
 }
 
+// ProfileProviderScope: a row belongs to the tenant its "tenant" reaches.
+func (wall) ProfileProviderScope(ctx context.Context) (predicate.ProfileProvider, error) {
+	if _, ok := frame.AccountOf(ctx); ok {
+		return nothing[predicate.ProfileProvider](), nil
+	}
+
+	vs, all, err := frame.Narrow(ctx)
+	if all || err != nil {
+		return nil, err
+	}
+
+	return entProfileProvider.TenantIdIn(vs...), nil
+}
+
+// ProfileSourceScope: a row belongs to the tenant its "holder.tenant" reaches, read off "tenant_id" -- which the
+// server stamped when the row was written and no step of that path can move.
+func (wall) ProfileSourceScope(ctx context.Context) (predicate.ProfileSource, error) {
+	if _, ok := frame.AccountOf(ctx); ok {
+		return nothing[predicate.ProfileSource](), nil
+	}
+
+	vs, all, err := frame.Narrow(ctx)
+	if all || err != nil {
+		return nil, err
+	}
+
+	return entProfileSource.TenantIdIn(vs...), nil
+}
+
 // RelationScope: a row belongs to the tenant its "holder.tenant" reaches, read off "tenant_id" -- which the
 // server stamped when the row was written and no step of that path can move.
 func (wall) RelationScope(ctx context.Context) (predicate.Relation, error) {
@@ -1043,6 +1083,16 @@ func (x grouped) OwedScope(ctx context.Context) (predicate.Owed, error) {
 
 // PhoneScope: in no set -- it declared no field 3, so this narrows nothing.
 func (x grouped) PhoneScope(ctx context.Context) (predicate.Phone, error) {
+	return nil, nil
+}
+
+// ProfileProviderScope: in no set -- it declared no field 3, so this narrows nothing.
+func (x grouped) ProfileProviderScope(ctx context.Context) (predicate.ProfileProvider, error) {
+	return nil, nil
+}
+
+// ProfileSourceScope: in no set -- it declared no field 3, so this narrows nothing.
+func (x grouped) ProfileSourceScope(ctx context.Context) (predicate.ProfileSource, error) {
 	return nil, nil
 }
 
@@ -15851,6 +15901,1429 @@ func (s sinkPhone) decideList(ctx context.Context, req *rstr.PhoneListRequest) (
 	return ctx, req, nil
 }
 
+type sinkProfileProvider struct {
+	rstr.ProfileProviderServiceServer
+	store     bare.Store
+	w         *watch.Watch
+	namer     slug.Namer
+	joined    bool
+	relations *relation.Guard
+}
+
+func (s Sink) ProfileProvider() rstr.ProfileProviderServiceServer {
+	v := sinkProfileProvider{writtenProfileProvider{s.Server.ProfileProvider()}, s.Server.Store, s.w, s.namer, s.joined, s.relations}
+	v.ProfileProviderServiceServer = bare.ProfileProviderWithAddRule(v.ProfileProviderServiceServer, v.admit)
+	return v
+}
+
+// admit decides the name of a row an Add of ProfileProvider writes,
+// refusing one that was given and cannot be one.
+//
+// It is asked of an Add and of every item of an AddMany; see [Sink.ProfileProvider].
+//
+// The name goes through [Sink.WithNamer], which is unset in most
+// deployments and then means: fold what was given, and make a name up
+// when nothing was -- for the reason `bare.Minter` makes a key up. An app
+// whose rows have to be named says so with `slug.Required`; see
+// `slug.Names` for why that is the way round it is.
+func (s sinkProfileProvider) admit(ctx context.Context, req *rstr.ProfileProviderAddRequest) (*rstr.ProfileProviderAddRequest, error) {
+	// Copied rather than written to: the request belongs to whoever called,
+	// and for a call made in this process that is a message they may still
+	// be holding -- a server that changed a caller's own field would be
+	// changing a value they can read back.
+	r := proto.CloneOf(req)
+
+	v, err := slug.NameWith(ctx, s.namer, "roster.ProfileProvider", req.GetAlias(), req)
+	if err != nil {
+		return nil, pderr.At("alias", err)
+	}
+	r.SetAlias(v)
+
+	return r, nil
+}
+
+// writtenProfileProvider is the server behind, with the reason beside what it refuses a
+// write with; see [pderr.Written].
+type writtenProfileProvider struct {
+	rstr.ProfileProviderServiceServer
+}
+
+func (s writtenProfileProvider) Patch(ctx context.Context, req *rstr.ProfileProviderPatchRequest) (*rstr.ProfileProvider, error) {
+	v, err := s.ProfileProviderServiceServer.Patch(ctx, req)
+	return v, pderr.Written(err)
+}
+
+func (s writtenProfileProvider) Erase(ctx context.Context, req *rstr.ProfileProviderRef) (*rstr.ProfileProviderEraseResponse, error) {
+	v, err := s.ProfileProviderServiceServer.Erase(ctx, req)
+	return v, pderr.Written(err)
+}
+
+// Add tries again when the name it made up was taken.
+//
+// The name is [sinkProfileProvider.admit]'s, and every try goes through it, so a
+// name made up is made up again and a name given is the same each time.
+//
+// With relations, they are asked once, before the first try; see
+// [sinkProfileProvider.adds].
+func (s sinkProfileProvider) Add(ctx context.Context, req *rstr.ProfileProviderAddRequest) (*rstr.ProfileProvider, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, nf, _, err := s.adds(ctx, rstr.ProfileProviderService_Add_FullMethodName, req)
+		if err != nil {
+			return nil, err
+		}
+		req = named[0]
+		pdDecisionOf(ctx).unfound(nf)
+	}
+
+	// How many names to try. More than one only when the caller named
+	// nothing -- then the name is this server's and a collision is this
+	// server's to resolve. A name the caller gave is theirs, and quietly
+	// choosing a different one would write a row they did not ask for.
+	//
+	// And only when this Add opens its own transaction; see [Sink.joined].
+	tries := 1
+	if req.GetAlias() == "" && !s.joined {
+		tries = slug.Tries
+	}
+
+	for try := 0; ; try++ {
+		res, err := s.ProfileProviderServiceServer.Add(ctx, req)
+		if s.relations != nil {
+			err = pdAddAnswered(ctx, false, err)
+		}
+		if err == nil || try+1 >= tries || status.Code(err) != codes.AlreadyExists {
+			// Whatever it was, said in the words it was said in. Rewriting
+			// it into "no free name" would assert the one thing this cannot
+			// know -- a duplicate key is the same code -- and would say it
+			// loudest exactly when it is wrong.
+			return res, err
+		}
+	}
+}
+
+// Patch folds a name it was given, and says nothing about one it was not.
+//
+// The presence is the whole of the difference from [sinkProfileProvider.Add]: a patch
+// that does not mention the alias is not a patch setting it to the empty
+// string, and refusing one would make every patch of any other field carry
+// the name along.
+//
+// The namer is **not** asked here, and that is the second difference. It
+// decides the name of a row being made; a patch that cleared the alias is
+// a caller asking for something invalid, and answering that with an
+// invented name would hand them a row they did not ask for.
+//
+// And it forgets what the transaction was told about the row, before it
+// is written: a request may move it to a set the caller cannot see. See
+// [seen.Forget].
+func (s sinkProfileProvider) Patch(ctx context.Context, req *rstr.ProfileProviderPatchRequest) (*rstr.ProfileProvider, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ProfileProviderService_Patch_FullMethodName, "ref", req)
+		if err != nil {
+			return nil, err
+		}
+		edges, _, err := pdEdges(s.relations, "roster.ProfileProvider", named)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ProfileProviderService_Patch_FullMethodName, pdDeny, pdWrite{action: relation.Patch, edges: edges}, named.GetRef())
+		if err != nil {
+			return nil, err
+		}
+		named.SetRef(refs[0])
+		req = named
+	}
+
+	seen.Forget(s.store.Db.Driver(), "ProfileProvider", req.GetRef())
+
+	if !req.HasAlias() {
+		if s.relations != nil {
+			out, err := s.ProfileProviderServiceServer.Patch(ctx, req)
+			return out, pdAnswered(ctx, "roster.ProfileProvider", "ProfileProvider not found", err)
+		}
+		return s.ProfileProviderServiceServer.Patch(ctx, req)
+	}
+
+	v, err := slug.ParseAlias(req.GetAlias())
+	if err != nil {
+		return nil, pderr.At("alias", err)
+	}
+
+	req = proto.CloneOf(req)
+	req.SetAlias(v)
+
+	if s.relations != nil {
+		out, err := s.ProfileProviderServiceServer.Patch(ctx, req)
+		return out, pdAnswered(ctx, "roster.ProfileProvider", "ProfileProvider not found", err)
+	}
+	return s.ProfileProviderServiceServer.Patch(ctx, req)
+}
+
+// Erase forgets what the transaction was told about the row, before it is
+// erased: whether a frame may see it, and where a walk from it arrives.
+// Neither is true of a row that is gone, nor of another put under its
+// key. See [seen.Forget].
+func (s sinkProfileProvider) Erase(ctx context.Context, req *rstr.ProfileProviderRef) (*rstr.ProfileProviderEraseResponse, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ProfileProviderService_Erase_FullMethodName, "", req)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ProfileProviderService_Erase_FullMethodName, pdDeny, pdWrite{action: relation.Erase}, named)
+		if err != nil {
+			return nil, err
+		}
+		req = refs[0]
+	}
+
+	seen.Forget(s.store.Db.Driver(), "ProfileProvider", req)
+
+	return s.ProfileProviderServiceServer.Erase(ctx, req)
+}
+
+// orderProfileProvider is how ProfileProviders come back.
+//
+// The last column is the key, and it is not decoration: a cursor cannot
+// tell apart two rows equal in every column of the order, so the page after
+// the first of them either repeats the second or skips it. Rows written by
+// one request are stamped a moment apart at best.
+var orderProfileProvider = []sqlpage.Order{
+	{Column: entProfileProvider.FieldDateCreated, Desc: false},
+	{Column: entProfileProvider.FieldId, Desc: false},
+}
+
+func afterProfileProvider(v string, by []sqlpage.Order, tag string) (func(*sql.Selector), error) {
+	var (
+		at0 time.Time
+		at1 uuid.UUID
+	)
+	if err := pdAfter(v, tag, &at0, &at1); err != nil {
+		return nil, err
+	}
+
+	return sqlpage.After(by, []any{at0, at1})
+}
+
+func nextProfileProvider(last *ent.ProfileProvider, tag string) (string, error) {
+	return pdNext(tag, last.DateCreated, last.Id)
+}
+
+// orderByProfileProvider is an order as ent orders a query by it.
+func orderByProfileProvider(by []sqlpage.Order) []entProfileProvider.OrderOption {
+	out := make([]entProfileProvider.OrderOption, len(by))
+	for i, o := range by {
+		if o.Desc {
+			out[i] = sql.OrderByField(o.Column, sql.OrderDesc()).ToFunc()
+			continue
+		}
+
+		out[i] = sql.OrderByField(o.Column).ToFunc()
+	}
+
+	return out
+}
+
+const (
+	// ProfileProviderPageSize is what a request that did not say gets, and
+	// ProfileProviderPageLimit is the most it gets however loudly it asks.
+	ProfileProviderPageSize  = 20
+	ProfileProviderPageLimit = 100
+
+	// ProfileProviderFilterLimit is how many filters one request may carry. Each is a
+	// predicate in the same query, so it is what says how much of the
+	// database a request may ask to read -- and it is refused rather than
+	// clamped, because dropping half the filters would answer a question
+	// nobody asked.
+	ProfileProviderFilterLimit = 32
+)
+
+// List answers with the ProfileProviders that match any of the given filters, or with
+// every one there is if the request named none, a page at a time.
+func (s sinkProfileProvider) List(ctx context.Context, req *rstr.ProfileProviderListRequest) (*rstr.ProfileProviderListResponse, error) {
+	// Which rows it may match, decided before the query is built; see
+	// [sinkProfileProvider.decideList].
+	if s.relations != nil {
+		var err error
+		if ctx, req, err = s.decideList(ctx, req); err != nil {
+			return nil, err
+		}
+	}
+
+	q := s.store.Db.ProfileProvider.Query()
+
+	// Through the same narrowing every generated read goes through, and not
+	// by asking the scope alone: what narrows a read is the wall today and
+	// the wall and something else tomorrow, and a list that reached past it
+	// would be the one read that missed the something else.
+	if p, err := bare.ProfileProviderNarrow(ctx, s.store.Scope, nil); err != nil {
+		return nil, err
+	} else if p != nil {
+		q.Where(p)
+	}
+
+	if fs := req.GetFilters(); len(fs) > 0 {
+		if len(fs) > ProfileProviderFilterLimit {
+			return nil, pderr.Invalidf("filters",
+				"%d of them, and %d is the most one list carries", len(fs), ProfileProviderFilterLimit)
+		}
+
+		ps := make([]predicate.ProfileProvider, 0, len(fs))
+		for i, f := range fs {
+			p, err := filterProfileProvider(f)
+			if err != nil {
+				return nil, pderr.At(fmt.Sprintf("filters[%d]", i), err)
+			}
+
+			ps = append(ps, p)
+		}
+
+		q.Where(entProfileProvider.Or(ps...))
+	}
+
+	// Which order, and which way: one the schema declared, and never one a
+	// request makes up, since an order is a walk of an index.
+	by, after, next, tag := orderProfileProvider, afterProfileProvider, nextProfileProvider, ""
+	if req.GetReverse() {
+		// The same index, walked from the other end.
+		by, tag = pdReverse(by), tag+"/reverse"
+	}
+
+	if v := req.GetAfter(); v != "" {
+		p, err := after(v, by, tag)
+		if err != nil {
+			return nil, pderr.At("after", err)
+		}
+
+		q.Where(p)
+	}
+
+	if sel := req.GetSelect(); sel != nil {
+		if err := pdSelectDepthOf(sel.ProtoReflect()); err != nil {
+			return nil, err
+		}
+
+		// As a Get with it reads one row, each edge through the narrowing of
+		// the entity it reaches; one query for the rows and one for each
+		// edge, whatever the size of the page.
+		if err := bare.ProfileProviderSelect(ctx, s.store.Scope, q, sel); err != nil {
+			return nil, err
+		}
+		if !sel.GetAll() {
+			// And the columns the order walks, which the cursor is made of,
+			// whether or not the select asked for them.
+			have := bare.ProfileProviderSelectedFields(sel)
+			for _, o := range by {
+				if !slices.Contains(have, o.Column) {
+					q.Select(o.Column)
+					have = append(have, o.Column)
+				}
+			}
+		}
+	}
+
+	// One row more than the page, which is how "is there another" is answered
+	// without a second query and without a count. The extra is dropped before
+	// the answer is built; it was only ever asked for to see whether it was
+	// there -- so a full last page answers with no cursor rather than sending
+	// the caller back for an empty one.
+	size := sqlpage.Size(int(req.GetSize()), ProfileProviderPageSize, ProfileProviderPageLimit)
+	us, err := q.Order(orderByProfileProvider(by)...).Limit(size + 1).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	more := len(us) > size
+	if more {
+		us = us[:size]
+	}
+
+	items := make([]*rstr.ProfileProvider, len(us))
+	for i, u := range us {
+		items[i] = u.Proto()
+	}
+
+	res := rstr.ProfileProviderListResponse_builder{Items: items}.Build()
+	if more {
+		v, err := next(us[len(us)-1], tag)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "next: %s", err)
+		}
+
+		res.SetNext(v)
+	}
+
+	// And without what the select did not ask for, as a Get answers, now
+	// that the cursor -- which may be made of a column it did not ask
+	// for -- is made.
+	if m := req.GetSelect(); m != nil {
+		for _, v := range items {
+			pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+		}
+	}
+	if s.relations != nil {
+		rows := make([]proto.Message, len(items))
+		for i, v := range items {
+			rows[i] = v
+		}
+		if err := s.relations.Carried(ctx, rstr.ProfileProviderService_List_FullMethodName, rows...); err != nil {
+			return nil, err
+		}
+	}
+
+	return res, nil
+}
+
+// filterProfileProvider turns one filter into the predicate that selects what it
+// names. Naming nothing is refused, since the request asked for "these" and
+// did not say which.
+func filterProfileProvider(f *rstr.ProfileProviderFilter) (predicate.ProfileProvider, error) {
+	ps := make([]predicate.ProfileProvider, 0, 1)
+	if f.HasRef() {
+		p, err := bare.ProfileProviderPick(f.GetRef())
+		if err != nil {
+			return nil, pderr.At("ref", err)
+		}
+
+		ps = append(ps, p)
+	}
+	if f.HasTenant() {
+		w := f.GetTenant()
+		if b := w.GetId(); len(b) > 0 {
+			// The **foreign key column** on this row, which is what an
+			// edge is. A subquery for a comparison against an indexed
+			// column is work nobody asked for.
+			k, err := entuuid.FromBytes(b)
+			if err != nil {
+				return nil, pderr.At("tenant.id", err)
+			}
+
+			ps = append(ps, entProfileProvider.TenantIdEQ(k))
+		} else {
+			// Named some other way -- an alias, a slug. Resolving it
+			// would be a read, and a predicate is built without one, so
+			// it becomes a condition on the target instead. One hop,
+			// against whatever index that column has.
+			q, err := bare.TenantPick(w)
+			if err != nil {
+				return nil, pderr.At("tenant", err)
+			}
+
+			ps = append(ps, entProfileProvider.HasTenantWith(q))
+		}
+	}
+	if f.HasOwner() {
+		w := f.GetOwner()
+		if b := w.GetId(); len(b) > 0 {
+			// The **foreign key column** on this row, which is what an
+			// edge is. A subquery for a comparison against an indexed
+			// column is work nobody asked for.
+			k, err := entuuid.FromBytes(b)
+			if err != nil {
+				return nil, pderr.At("owner.id", err)
+			}
+
+			ps = append(ps, entProfileProvider.OwnerIdEQ(k))
+		} else {
+			// Named some other way -- an alias, a slug. Resolving it
+			// would be a read, and a predicate is built without one, so
+			// it becomes a condition on the target instead. One hop,
+			// against whatever index that column has.
+			q, err := bare.HolderPick(w)
+			if err != nil {
+				return nil, pderr.At("owner", err)
+			}
+
+			ps = append(ps, entProfileProvider.HasOwnerWith(q))
+		}
+	}
+	if len(ps) == 0 {
+		return nil, pderr.Invalidf("", "a filter that names nothing")
+	}
+
+	return entProfileProvider.And(ps...), nil
+}
+
+// Get answers with the ProfileProvider as the generated one reads it, and without
+// what its select did not ask for; see [pdUnselect].
+func (s sinkProfileProvider) Get(ctx context.Context, req *rstr.ProfileProviderGetRequest) (*rstr.ProfileProvider, error) {
+	if err := pdSelectDepthOf(req.GetSelect().ProtoReflect()); err != nil {
+		return nil, err
+	}
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ProfileProviderService_Get_FullMethodName, "ref", req)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ProfileProviderService_Get_FullMethodName, pdDeny, pdWrite{}, named.GetRef())
+		if err != nil {
+			return nil, err
+		}
+		named.SetRef(refs[0])
+		req = named
+	}
+
+	v, err := s.ProfileProviderServiceServer.Get(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if m := req.GetSelect(); m != nil {
+		pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+	}
+
+	if s.relations != nil {
+		if err := s.relations.Carried(ctx, rstr.ProfileProviderService_Get_FullMethodName, v); err != nil {
+			return nil, err
+		}
+	}
+
+	return v, nil
+}
+
+// adds asks the relations, in one Check, whether this caller may add each
+// row `reqs` would write, and answers them with the names they carry of
+// rows the relations decide resolved to keys -- so that the parent asked
+// about is the parent written. The first refused is PermissionDenied, at
+// its index; a failure is no item's, at -1. The names are resolved
+// whether or not this entity is asked about: a Patch's are.
+//
+// An item's object is the identifier the request supplies, or this
+// entity's pdid.None when the server will mint one -- and when what it
+// supplies is no identifier of this entity's, which the minter refuses.
+//
+// `unfound[i]` is the entity of the edge of item i a name was sent on as
+// pdid.None for, if any; see pdAddAnswered.
+func (s sinkProfileProvider) adds(ctx context.Context, by string, reqs ...*rstr.ProfileProviderAddRequest) (out []*rstr.ProfileProviderAddRequest, unfound []string, at int, err error) {
+	out, unfound = make([]*rstr.ProfileProviderAddRequest, len(reqs)), make([]string, len(reqs))
+	for i, v := range reqs {
+		named, err := pdNamed(ctx, s.store, s.relations, by, "", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		out[i], unfound[i] = named, pdUnfound("roster.ProfileProvider", v, named)
+	}
+	if !s.relations.Decides(ctx, by, "roster.ProfileProvider") {
+		return out, unfound, -1, nil
+	}
+
+	items := make([]relation.Item, len(out))
+	for i, v := range out {
+		id := pdid.None(ProfileProviderDomain)
+		if k, ok := s.relations.Identifies("roster.ProfileProvider", pdSupplied(v)); ok {
+			id = k
+		}
+		// An Add clears nothing: what it does not set it leaves unset.
+		edges, _, err := pdEdges(s.relations, "roster.ProfileProvider", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		items[i] = relation.Item{Action: relation.Add, Entity: "roster.ProfileProvider", Object: id, Edges: edges}
+	}
+	allowed, err := s.relations.Check(ctx, by, items)
+	if err != nil {
+		return nil, nil, -1, err
+	}
+	for i, ok := range allowed {
+		if !ok {
+			return nil, nil, i, s.relations.Refused(ctx, by, items[i])
+		}
+	}
+
+	return out, unfound, -1, nil
+}
+
+// own answers `refs` with each one that names its row by anything but its
+// key rewritten to a key, and decides each row they name before anything
+// of it is read: refused a read, it is PermissionDenied when `r` is pdDeny
+// -- a call that names one row -- and kept out of this call when it is
+// pdLeave, a List's; see [pdDecide]. Every identifier and every name is
+// asked about in one Check, whether or not a row has it -- and, for a
+// write, `w` asked about each beside its read, in the same Check; see
+// [pdExclude]. A key that is no identifier is left out unasked, and a
+// reference that names nothing is sent on as it is, for the server behind
+// to refuse.
+//
+// A name that names no row the wall lets this caller see is not refused:
+// it is sent on as pdid.None and answered as a name nobody has. One the
+// wall lets it see and the relations do not is refused as its key is, so
+// what a refusal of a name tells is that the name names a row in the
+// caller's own tenant -- never which row.
+//
+// A write the engine refuses of a row it lets the caller read is
+// PermissionDenied only when the caller can see the row -- when its Get
+// would answer it. An engine says read-yes of an object it holds tuples
+// about, and holds them from when the row was made: so read-yes,
+// write-no of a key the wall hides is, more often than not, a row of
+// another tenant's, or one erased, and saying PermissionDenied of it
+// would tell the caller what a Get of it never does. Such a key is kept
+// out of the call instead, and the server behind answers as for a row
+// behind the wall. Whether the caller can see it is one query, through
+// the scope and the call's decision, as a name is resolved; a key a name
+// was resolved to here was found that way already.
+func (s sinkProfileProvider) own(ctx context.Context, by string, r pdRefusal, w pdWrite, refs ...*rstr.ProfileProviderRef) ([]*rstr.ProfileProviderRef, error) {
+	if !s.relations.Decides(ctx, by, "roster.ProfileProvider") {
+		return refs, nil
+	}
+
+	d := pdDecisionOf(ctx)
+	none := pdid.None(ProfileProviderDomain).Bytes()
+	out := make([]*rstr.ProfileProviderRef, len(refs))
+	keys := [][]byte{}
+	named := []int{}
+	// seen[k] is whether k is the key of a row the wall let this caller see
+	// by a name of refs, whatever the relations say of it.
+	seen := map[string]bool{}
+	for _, v := range refs {
+		if k := v.GetId(); len(k) > 0 {
+			keys = append(keys, k)
+		}
+	}
+	for i, v := range refs {
+		out[i] = v
+		if len(v.GetId()) > 0 {
+			continue
+		}
+		at, err := d.lookup("roster.ProfileProviderRef", v, func() ([]byte, bool, error) { return pdKeyOfProfileProvider(ctx, s.store, v) })
+		if err != nil {
+			return nil, err
+		}
+		if !at.picked {
+			// It names nothing: sent on as it is, and refused by the server
+			// behind as with no Guard, by the same Pick, before any query.
+			continue
+		}
+		k := at.key
+		if _, ok := s.relations.Identifies("roster.ProfileProvider", k); !at.found || !ok {
+			// Nothing, or a row the engine cannot be told of: either way a
+			// name of no row it can answer for, asked about as one.
+			k = none
+		} else {
+			seen[string(k)] = true
+		}
+		out[i] = rstr.ProfileProviderRef_builder{Id: k}.Build()
+		keys = append(keys, k)
+		named = append(named, i)
+	}
+
+	refused, denied, err := pdExclude(ctx, s.relations, by, "roster.ProfileProvider", w, keys)
+	if err != nil {
+		return nil, err
+	}
+	if r == pdDeny {
+		for i, v := range refs {
+			k := out[i].GetId()
+			switch {
+			case len(v.GetId()) > 0 && refused[string(k)]:
+				// By key, the engine's verdict alone: the row was not looked
+				// for, so this is the answer whether or not it is there.
+			case seen[string(k)] && refused[string(k)]:
+				// By a name the wall let this caller see a row by.
+			default:
+				continue
+			}
+			return nil, s.relations.Unread()
+		}
+	}
+	for _, k := range keys {
+		if !denied[string(k)] {
+			continue
+		}
+		if !seen[string(k)] {
+			_, visible, err := pdKeyOfProfileProvider(ctx, s.store, rstr.ProfileProviderRef_builder{Id: k}.Build())
+			if err != nil && !errors.Is(err, pdUnpicked) {
+				return nil, err
+			}
+			if !visible {
+				// Behind the wall, erased, or not there: what the server
+				// behind answers of such a row, and kept out of the call
+				// so that a row that comes into sight meanwhile is not
+				// written either.
+				d.exclude("roster.ProfileProvider", k)
+				continue
+			}
+		}
+		v, _ := s.relations.Identifies("roster.ProfileProvider", k)
+		return nil, s.relations.Refused(ctx, by, relation.Item{Action: w.action, Entity: "roster.ProfileProvider", Object: v})
+	}
+	for _, i := range named {
+		if k := out[i].GetId(); refused[string(k)] || string(k) == string(none) {
+			out[i] = rstr.ProfileProviderRef_builder{Id: none}.Build()
+			d.unnamed("roster.ProfileProvider")
+		}
+	}
+
+	return out, nil
+}
+
+// decideList opens the call's decision and makes it, before the List's
+// query is built: the keys every filter names by `ref` asked about, or,
+// for a List that does not name its rows, what the Lister says the caller
+// may read. See [pdDecide].
+//
+// Before the request is validated, so a malformed one -- a bad `after`, an
+// order there is not -- may be answered Unimplemented, FailedPrecondition or
+// Unavailable by the relations where it was InvalidArgument. Which says
+// nothing about any row: the decision depends on the caller and the keys
+// it named, never on what the rows hold.
+func (s sinkProfileProvider) decideList(ctx context.Context, req *rstr.ProfileProviderListRequest) (context.Context, *rstr.ProfileProviderListRequest, error) {
+	ctx = pdDecide(ctx)
+	fs := req.GetFilters()
+	if len(fs) > ProfileProviderFilterLimit {
+		// Refused by the List, before anything is read.
+		return ctx, req, nil
+	}
+
+	open := len(fs) == 0
+	out := make([]*rstr.ProfileProviderFilter, len(fs))
+	refs := []*rstr.ProfileProviderRef{}
+	for i, f := range fs {
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ProfileProviderService_List_FullMethodName, "ref", f)
+		if err != nil {
+			return ctx, req, err
+		}
+		out[i] = named
+		if named.HasRef() {
+			refs = append(refs, named.GetRef())
+		} else {
+			open = true
+		}
+	}
+	refs, err := s.own(ctx, rstr.ProfileProviderService_List_FullMethodName, pdLeave, pdWrite{}, refs...)
+	if err != nil {
+		return ctx, req, err
+	}
+	for _, f := range out {
+		if f.HasRef() {
+			f.SetRef(refs[0])
+			refs = refs[1:]
+		}
+	}
+
+	req = proto.CloneOf(req)
+	req.SetFilters(out)
+	if open {
+		if err := pdLimit(ctx, s.relations, rstr.ProfileProviderService_List_FullMethodName, "roster.ProfileProvider"); err != nil {
+			return ctx, req, err
+		}
+	}
+
+	return ctx, req, nil
+}
+
+type sinkProfileSource struct {
+	rstr.ProfileSourceServiceServer
+	store     bare.Store
+	w         *watch.Watch
+	namer     slug.Namer
+	joined    bool
+	relations *relation.Guard
+}
+
+func (s Sink) ProfileSource() rstr.ProfileSourceServiceServer {
+	v := sinkProfileSource{writtenProfileSource{s.Server.ProfileSource()}, s.Server.Store, s.w, s.namer, s.joined, s.relations}
+	v.ProfileSourceServiceServer = bare.ProfileSourceWithAddRule(v.ProfileSourceServiceServer, v.admit)
+	return v
+}
+
+// admit is what is said of the tenancy of a row an Add of ProfileSource
+// writes: it stamps its tenant.
+//
+// It is asked of an Add and of every item of an AddMany; see [Sink.ProfileSource].
+func (s sinkProfileSource) admit(ctx context.Context, req *rstr.ProfileSourceAddRequest) (*rstr.ProfileSourceAddRequest, error) {
+	// Copied rather than written to: the request belongs to whoever called,
+	// and for a call made in this process that is a message they may still
+	// be holding -- a server that changed a caller's own field would be
+	// changing a value they can read back.
+	r := proto.CloneOf(req)
+
+	if err := s.tenancy(ctx, r); err != nil {
+		return nil, err
+	}
+
+	return r, nil
+}
+
+// writtenProfileSource is the server behind, with the reason beside what it refuses a
+// write with; see [pderr.Written].
+type writtenProfileSource struct {
+	rstr.ProfileSourceServiceServer
+}
+
+func (s writtenProfileSource) Patch(ctx context.Context, req *rstr.ProfileSourcePatchRequest) (*rstr.ProfileSource, error) {
+	v, err := s.ProfileSourceServiceServer.Patch(ctx, req)
+	return v, pderr.Written(err)
+}
+
+func (s writtenProfileSource) Erase(ctx context.Context, req *rstr.ProfileSourceRef) (*rstr.ProfileSourceEraseResponse, error) {
+	v, err := s.ProfileSourceServiceServer.Erase(ctx, req)
+	return v, pderr.Written(err)
+}
+
+// Erase forgets what the transaction was told about the row, before it is
+// erased: whether a frame may see it, and where a walk from it arrives.
+// Neither is true of a row that is gone, nor of another put under its
+// key. See [seen.Forget].
+func (s sinkProfileSource) Erase(ctx context.Context, req *rstr.ProfileSourceRef) (*rstr.ProfileSourceEraseResponse, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ProfileSourceService_Erase_FullMethodName, "", req)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ProfileSourceService_Erase_FullMethodName, pdDeny, pdWrite{action: relation.Erase}, named)
+		if err != nil {
+			return nil, err
+		}
+		req = refs[0]
+	}
+
+	seen.Forget(s.store.Db.Driver(), "ProfileSource", req)
+
+	return s.ProfileSourceServiceServer.Erase(ctx, req)
+}
+
+// Patch forgets what the transaction was told about the row, before it is
+// written: a request may move it to a set the caller cannot see. See
+// [seen.Forget].
+func (s sinkProfileSource) Patch(ctx context.Context, req *rstr.ProfileSourcePatchRequest) (*rstr.ProfileSource, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ProfileSourceService_Patch_FullMethodName, "ref", req)
+		if err != nil {
+			return nil, err
+		}
+		edges, _, err := pdEdges(s.relations, "roster.ProfileSource", named)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ProfileSourceService_Patch_FullMethodName, pdDeny, pdWrite{action: relation.Patch, edges: edges}, named.GetRef())
+		if err != nil {
+			return nil, err
+		}
+		named.SetRef(refs[0])
+		req = named
+	}
+
+	seen.Forget(s.store.Db.Driver(), "ProfileSource", req.GetRef())
+
+	if s.relations != nil {
+		out, err := s.ProfileSourceServiceServer.Patch(ctx, req)
+		return out, pdAnswered(ctx, "roster.ProfileSource", "ProfileSource not found", err)
+	}
+	return s.ProfileSourceServiceServer.Patch(ctx, req)
+}
+
+// tenantAtHolderTenant is the tenant "holder.tenant" arrives at.
+func (s sinkProfileSource) tenantAtHolderTenant(ctx context.Context, ref *rstr.HolderRef) ([]byte, error) {
+	if ref == nil {
+		return nil, pderr.Invalidf("holder", "required: it is what says which tenant this belongs to")
+	}
+
+	// Asked once a transaction: no step past the first can be repointed, so
+	// where this walk arrives from a row is decided until the row is
+	// written. See [seen.Tenant].
+	return seen.Tenant(s.store.Db.Driver(), "Holder", "tenant", ref, func() ([]byte, error) {
+		// The row the edge names, picked the way every other reference is.
+		pick, err := bare.HolderPick(ref)
+		if err != nil {
+			return nil, pderr.At("holder", err)
+		}
+
+		k, err := s.store.Db.Holder.Query().Where(pick).QueryTenant().OnlyId(ctx)
+		if err != nil {
+			// Not there, or more than one -- both are the reference being wrong,
+			// and both are the caller's to fix.
+			return nil, pderr.Invalidf("holder", "it does not name one row")
+		}
+
+		return k[:], nil
+	})
+}
+
+// tenancy fills what the schema says this row's tenant is, and refuses a
+// row whose other paths do not agree with it.
+//
+// The request is already this server's copy by the time it arrives, so it
+// is written to rather than cloned again.
+func (s sinkProfileSource) tenancy(ctx context.Context, req *rstr.ProfileSourceAddRequest) error {
+	want, err := s.tenantAtHolderTenant(ctx, req.GetHolder())
+	if err != nil {
+		return err
+	}
+
+	// Stamped, whatever the caller said. It is not a field of the request
+	// and a caller that reached this server another way does not get to
+	// keep what they put there.
+	req.SetTenantId(want)
+
+	return nil
+}
+
+// orderProfileSource is how ProfileSources come back.
+//
+// The last column is the key, and it is not decoration: a cursor cannot
+// tell apart two rows equal in every column of the order, so the page after
+// the first of them either repeats the second or skips it. Rows written by
+// one request are stamped a moment apart at best.
+var orderProfileSource = []sqlpage.Order{
+	{Column: entProfileSource.FieldDateCreated, Desc: false},
+	{Column: entProfileSource.FieldId, Desc: false},
+}
+
+func afterProfileSource(v string, by []sqlpage.Order, tag string) (func(*sql.Selector), error) {
+	var (
+		at0 time.Time
+		at1 uuid.UUID
+	)
+	if err := pdAfter(v, tag, &at0, &at1); err != nil {
+		return nil, err
+	}
+
+	return sqlpage.After(by, []any{at0, at1})
+}
+
+func nextProfileSource(last *ent.ProfileSource, tag string) (string, error) {
+	return pdNext(tag, last.DateCreated, last.Id)
+}
+
+// orderByProfileSource is an order as ent orders a query by it.
+func orderByProfileSource(by []sqlpage.Order) []entProfileSource.OrderOption {
+	out := make([]entProfileSource.OrderOption, len(by))
+	for i, o := range by {
+		if o.Desc {
+			out[i] = sql.OrderByField(o.Column, sql.OrderDesc()).ToFunc()
+			continue
+		}
+
+		out[i] = sql.OrderByField(o.Column).ToFunc()
+	}
+
+	return out
+}
+
+const (
+	// ProfileSourcePageSize is what a request that did not say gets, and
+	// ProfileSourcePageLimit is the most it gets however loudly it asks.
+	ProfileSourcePageSize  = 20
+	ProfileSourcePageLimit = 100
+
+	// ProfileSourceFilterLimit is how many filters one request may carry. Each is a
+	// predicate in the same query, so it is what says how much of the
+	// database a request may ask to read -- and it is refused rather than
+	// clamped, because dropping half the filters would answer a question
+	// nobody asked.
+	ProfileSourceFilterLimit = 32
+)
+
+// List answers with the ProfileSources that match any of the given filters, or with
+// every one there is if the request named none, a page at a time.
+func (s sinkProfileSource) List(ctx context.Context, req *rstr.ProfileSourceListRequest) (*rstr.ProfileSourceListResponse, error) {
+	// Which rows it may match, decided before the query is built; see
+	// [sinkProfileSource.decideList].
+	if s.relations != nil {
+		var err error
+		if ctx, req, err = s.decideList(ctx, req); err != nil {
+			return nil, err
+		}
+	}
+
+	q := s.store.Db.ProfileSource.Query()
+
+	// Through the same narrowing every generated read goes through, and not
+	// by asking the scope alone: what narrows a read is the wall today and
+	// the wall and something else tomorrow, and a list that reached past it
+	// would be the one read that missed the something else.
+	if p, err := bare.ProfileSourceNarrow(ctx, s.store.Scope, nil); err != nil {
+		return nil, err
+	} else if p != nil {
+		q.Where(p)
+	}
+
+	if fs := req.GetFilters(); len(fs) > 0 {
+		if len(fs) > ProfileSourceFilterLimit {
+			return nil, pderr.Invalidf("filters",
+				"%d of them, and %d is the most one list carries", len(fs), ProfileSourceFilterLimit)
+		}
+
+		ps := make([]predicate.ProfileSource, 0, len(fs))
+		for i, f := range fs {
+			p, err := filterProfileSource(f)
+			if err != nil {
+				return nil, pderr.At(fmt.Sprintf("filters[%d]", i), err)
+			}
+
+			ps = append(ps, p)
+		}
+
+		q.Where(entProfileSource.Or(ps...))
+	}
+
+	// Which order, and which way: one the schema declared, and never one a
+	// request makes up, since an order is a walk of an index.
+	by, after, next, tag := orderProfileSource, afterProfileSource, nextProfileSource, ""
+	if req.GetReverse() {
+		// The same index, walked from the other end.
+		by, tag = pdReverse(by), tag+"/reverse"
+	}
+
+	if v := req.GetAfter(); v != "" {
+		p, err := after(v, by, tag)
+		if err != nil {
+			return nil, pderr.At("after", err)
+		}
+
+		q.Where(p)
+	}
+
+	if sel := req.GetSelect(); sel != nil {
+		if err := pdSelectDepthOf(sel.ProtoReflect()); err != nil {
+			return nil, err
+		}
+
+		// As a Get with it reads one row, each edge through the narrowing of
+		// the entity it reaches; one query for the rows and one for each
+		// edge, whatever the size of the page.
+		if err := bare.ProfileSourceSelect(ctx, s.store.Scope, q, sel); err != nil {
+			return nil, err
+		}
+		if !sel.GetAll() {
+			// And the columns the order walks, which the cursor is made of,
+			// whether or not the select asked for them.
+			have := bare.ProfileSourceSelectedFields(sel)
+			for _, o := range by {
+				if !slices.Contains(have, o.Column) {
+					q.Select(o.Column)
+					have = append(have, o.Column)
+				}
+			}
+		}
+	}
+
+	// One row more than the page, which is how "is there another" is answered
+	// without a second query and without a count. The extra is dropped before
+	// the answer is built; it was only ever asked for to see whether it was
+	// there -- so a full last page answers with no cursor rather than sending
+	// the caller back for an empty one.
+	size := sqlpage.Size(int(req.GetSize()), ProfileSourcePageSize, ProfileSourcePageLimit)
+	us, err := q.Order(orderByProfileSource(by)...).Limit(size + 1).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	more := len(us) > size
+	if more {
+		us = us[:size]
+	}
+
+	items := make([]*rstr.ProfileSource, len(us))
+	for i, u := range us {
+		items[i] = u.Proto()
+	}
+
+	res := rstr.ProfileSourceListResponse_builder{Items: items}.Build()
+	if more {
+		v, err := next(us[len(us)-1], tag)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "next: %s", err)
+		}
+
+		res.SetNext(v)
+	}
+
+	// And without what the select did not ask for, as a Get answers, now
+	// that the cursor -- which may be made of a column it did not ask
+	// for -- is made.
+	if m := req.GetSelect(); m != nil {
+		for _, v := range items {
+			pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+		}
+	}
+	if s.relations != nil {
+		rows := make([]proto.Message, len(items))
+		for i, v := range items {
+			rows[i] = v
+		}
+		if err := s.relations.Carried(ctx, rstr.ProfileSourceService_List_FullMethodName, rows...); err != nil {
+			return nil, err
+		}
+	}
+
+	return res, nil
+}
+
+// filterProfileSource turns one filter into the predicate that selects what it
+// names. Naming nothing is refused, since the request asked for "these" and
+// did not say which.
+func filterProfileSource(f *rstr.ProfileSourceFilter) (predicate.ProfileSource, error) {
+	ps := make([]predicate.ProfileSource, 0, 1)
+	if f.HasRef() {
+		p, err := bare.ProfileSourcePick(f.GetRef())
+		if err != nil {
+			return nil, pderr.At("ref", err)
+		}
+
+		ps = append(ps, p)
+	}
+	if f.HasHolder() {
+		w := f.GetHolder()
+		if b := w.GetId(); len(b) > 0 {
+			// The **foreign key column** on this row, which is what an
+			// edge is. A subquery for a comparison against an indexed
+			// column is work nobody asked for.
+			k, err := entuuid.FromBytes(b)
+			if err != nil {
+				return nil, pderr.At("holder.id", err)
+			}
+
+			ps = append(ps, entProfileSource.HolderIdEQ(k))
+		} else {
+			// Named some other way -- an alias, a slug. Resolving it
+			// would be a read, and a predicate is built without one, so
+			// it becomes a condition on the target instead. One hop,
+			// against whatever index that column has.
+			q, err := bare.HolderPick(w)
+			if err != nil {
+				return nil, pderr.At("holder", err)
+			}
+
+			ps = append(ps, entProfileSource.HasHolderWith(q))
+		}
+	}
+	if f.HasProvider() {
+		w := f.GetProvider()
+		if b := w.GetId(); len(b) > 0 {
+			// The **foreign key column** on this row, which is what an
+			// edge is. A subquery for a comparison against an indexed
+			// column is work nobody asked for.
+			k, err := entuuid.FromBytes(b)
+			if err != nil {
+				return nil, pderr.At("provider.id", err)
+			}
+
+			ps = append(ps, entProfileSource.ProviderIdEQ(k))
+		} else {
+			// Named some other way -- an alias, a slug. Resolving it
+			// would be a read, and a predicate is built without one, so
+			// it becomes a condition on the target instead. One hop,
+			// against whatever index that column has.
+			q, err := bare.ProfileProviderPick(w)
+			if err != nil {
+				return nil, pderr.At("provider", err)
+			}
+
+			ps = append(ps, entProfileSource.HasProviderWith(q))
+		}
+	}
+	if f.HasTenantId() {
+		k, err := entuuid.FromBytes(f.GetTenantId())
+		if err != nil {
+			return nil, pderr.At("tenant_id", err)
+		}
+
+		ps = append(ps, entProfileSource.TenantIdEQ(k))
+	}
+	if f.HasWorkspace() {
+		ps = append(ps, entProfileSource.WorkspaceEQ(f.GetWorkspace()))
+	}
+	if f.HasSubject() {
+		ps = append(ps, entProfileSource.SubjectEQ(f.GetSubject()))
+	}
+	if len(ps) == 0 {
+		return nil, pderr.Invalidf("", "a filter that names nothing")
+	}
+
+	return entProfileSource.And(ps...), nil
+}
+
+// Get answers with the ProfileSource as the generated one reads it, and without
+// what its select did not ask for; see [pdUnselect].
+func (s sinkProfileSource) Get(ctx context.Context, req *rstr.ProfileSourceGetRequest) (*rstr.ProfileSource, error) {
+	if err := pdSelectDepthOf(req.GetSelect().ProtoReflect()); err != nil {
+		return nil, err
+	}
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ProfileSourceService_Get_FullMethodName, "ref", req)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ProfileSourceService_Get_FullMethodName, pdDeny, pdWrite{}, named.GetRef())
+		if err != nil {
+			return nil, err
+		}
+		named.SetRef(refs[0])
+		req = named
+	}
+
+	v, err := s.ProfileSourceServiceServer.Get(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if m := req.GetSelect(); m != nil {
+		pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+	}
+
+	if s.relations != nil {
+		if err := s.relations.Carried(ctx, rstr.ProfileSourceService_Get_FullMethodName, v); err != nil {
+			return nil, err
+		}
+	}
+
+	return v, nil
+}
+
+// adds asks the relations, in one Check, whether this caller may add each
+// row `reqs` would write, and answers them with the names they carry of
+// rows the relations decide resolved to keys -- so that the parent asked
+// about is the parent written. The first refused is PermissionDenied, at
+// its index; a failure is no item's, at -1. The names are resolved
+// whether or not this entity is asked about: a Patch's are.
+//
+// An item's object is the identifier the request supplies, or this
+// entity's pdid.None when the server will mint one -- and when what it
+// supplies is no identifier of this entity's, which the minter refuses.
+//
+// `unfound[i]` is the entity of the edge of item i a name was sent on as
+// pdid.None for, if any; see pdAddAnswered.
+func (s sinkProfileSource) adds(ctx context.Context, by string, reqs ...*rstr.ProfileSourceAddRequest) (out []*rstr.ProfileSourceAddRequest, unfound []string, at int, err error) {
+	out, unfound = make([]*rstr.ProfileSourceAddRequest, len(reqs)), make([]string, len(reqs))
+	for i, v := range reqs {
+		named, err := pdNamed(ctx, s.store, s.relations, by, "", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		out[i], unfound[i] = named, pdUnfound("roster.ProfileSource", v, named)
+	}
+	if !s.relations.Decides(ctx, by, "roster.ProfileSource") {
+		return out, unfound, -1, nil
+	}
+
+	items := make([]relation.Item, len(out))
+	for i, v := range out {
+		id := pdid.None(ProfileSourceDomain)
+		if k, ok := s.relations.Identifies("roster.ProfileSource", pdSupplied(v)); ok {
+			id = k
+		}
+		// An Add clears nothing: what it does not set it leaves unset.
+		edges, _, err := pdEdges(s.relations, "roster.ProfileSource", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		items[i] = relation.Item{Action: relation.Add, Entity: "roster.ProfileSource", Object: id, Edges: edges}
+	}
+	allowed, err := s.relations.Check(ctx, by, items)
+	if err != nil {
+		return nil, nil, -1, err
+	}
+	for i, ok := range allowed {
+		if !ok {
+			return nil, nil, i, s.relations.Refused(ctx, by, items[i])
+		}
+	}
+
+	return out, unfound, -1, nil
+}
+
+// Add asks the relations whether this caller may add the row; see [sinkProfileSource.adds].
+func (s sinkProfileSource) Add(ctx context.Context, req *rstr.ProfileSourceAddRequest) (*rstr.ProfileSource, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, nf, _, err := s.adds(ctx, rstr.ProfileSourceService_Add_FullMethodName, req)
+		if err != nil {
+			return nil, err
+		}
+		req = named[0]
+		pdDecisionOf(ctx).unfound(nf)
+	}
+
+	res, err := s.ProfileSourceServiceServer.Add(ctx, req)
+	if s.relations != nil {
+		err = pdAddAnswered(ctx, false, err)
+	}
+	return res, err
+}
+
+// own answers `refs` with each one that names its row by anything but its
+// key rewritten to a key, and decides each row they name before anything
+// of it is read: refused a read, it is PermissionDenied when `r` is pdDeny
+// -- a call that names one row -- and kept out of this call when it is
+// pdLeave, a List's; see [pdDecide]. Every identifier and every name is
+// asked about in one Check, whether or not a row has it -- and, for a
+// write, `w` asked about each beside its read, in the same Check; see
+// [pdExclude]. A key that is no identifier is left out unasked, and a
+// reference that names nothing is sent on as it is, for the server behind
+// to refuse.
+//
+// A name that names no row the wall lets this caller see is not refused:
+// it is sent on as pdid.None and answered as a name nobody has. One the
+// wall lets it see and the relations do not is refused as its key is, so
+// what a refusal of a name tells is that the name names a row in the
+// caller's own tenant -- never which row.
+//
+// A write the engine refuses of a row it lets the caller read is
+// PermissionDenied only when the caller can see the row -- when its Get
+// would answer it. An engine says read-yes of an object it holds tuples
+// about, and holds them from when the row was made: so read-yes,
+// write-no of a key the wall hides is, more often than not, a row of
+// another tenant's, or one erased, and saying PermissionDenied of it
+// would tell the caller what a Get of it never does. Such a key is kept
+// out of the call instead, and the server behind answers as for a row
+// behind the wall. Whether the caller can see it is one query, through
+// the scope and the call's decision, as a name is resolved; a key a name
+// was resolved to here was found that way already.
+func (s sinkProfileSource) own(ctx context.Context, by string, r pdRefusal, w pdWrite, refs ...*rstr.ProfileSourceRef) ([]*rstr.ProfileSourceRef, error) {
+	if !s.relations.Decides(ctx, by, "roster.ProfileSource") {
+		return refs, nil
+	}
+
+	d := pdDecisionOf(ctx)
+	none := pdid.None(ProfileSourceDomain).Bytes()
+	out := make([]*rstr.ProfileSourceRef, len(refs))
+	keys := [][]byte{}
+	named := []int{}
+	// seen[k] is whether k is the key of a row the wall let this caller see
+	// by a name of refs, whatever the relations say of it.
+	seen := map[string]bool{}
+	for _, v := range refs {
+		if k := v.GetId(); len(k) > 0 {
+			keys = append(keys, k)
+		}
+	}
+	for i, v := range refs {
+		out[i] = v
+		if len(v.GetId()) > 0 {
+			continue
+		}
+		at, err := d.lookup("roster.ProfileSourceRef", v, func() ([]byte, bool, error) { return pdKeyOfProfileSource(ctx, s.store, v) })
+		if err != nil {
+			return nil, err
+		}
+		if !at.picked {
+			// It names nothing: sent on as it is, and refused by the server
+			// behind as with no Guard, by the same Pick, before any query.
+			continue
+		}
+		k := at.key
+		if _, ok := s.relations.Identifies("roster.ProfileSource", k); !at.found || !ok {
+			// Nothing, or a row the engine cannot be told of: either way a
+			// name of no row it can answer for, asked about as one.
+			k = none
+		} else {
+			seen[string(k)] = true
+		}
+		out[i] = rstr.ProfileSourceRef_builder{Id: k}.Build()
+		keys = append(keys, k)
+		named = append(named, i)
+	}
+
+	refused, denied, err := pdExclude(ctx, s.relations, by, "roster.ProfileSource", w, keys)
+	if err != nil {
+		return nil, err
+	}
+	if r == pdDeny {
+		for i, v := range refs {
+			k := out[i].GetId()
+			switch {
+			case len(v.GetId()) > 0 && refused[string(k)]:
+				// By key, the engine's verdict alone: the row was not looked
+				// for, so this is the answer whether or not it is there.
+			case seen[string(k)] && refused[string(k)]:
+				// By a name the wall let this caller see a row by.
+			default:
+				continue
+			}
+			return nil, s.relations.Unread()
+		}
+	}
+	for _, k := range keys {
+		if !denied[string(k)] {
+			continue
+		}
+		if !seen[string(k)] {
+			_, visible, err := pdKeyOfProfileSource(ctx, s.store, rstr.ProfileSourceRef_builder{Id: k}.Build())
+			if err != nil && !errors.Is(err, pdUnpicked) {
+				return nil, err
+			}
+			if !visible {
+				// Behind the wall, erased, or not there: what the server
+				// behind answers of such a row, and kept out of the call
+				// so that a row that comes into sight meanwhile is not
+				// written either.
+				d.exclude("roster.ProfileSource", k)
+				continue
+			}
+		}
+		v, _ := s.relations.Identifies("roster.ProfileSource", k)
+		return nil, s.relations.Refused(ctx, by, relation.Item{Action: w.action, Entity: "roster.ProfileSource", Object: v})
+	}
+	for _, i := range named {
+		if k := out[i].GetId(); refused[string(k)] || string(k) == string(none) {
+			out[i] = rstr.ProfileSourceRef_builder{Id: none}.Build()
+			d.unnamed("roster.ProfileSource")
+		}
+	}
+
+	return out, nil
+}
+
+// decideList opens the call's decision and makes it, before the List's
+// query is built: the keys every filter names by `ref` asked about, or,
+// for a List that does not name its rows, what the Lister says the caller
+// may read. See [pdDecide].
+//
+// Before the request is validated, so a malformed one -- a bad `after`, an
+// order there is not -- may be answered Unimplemented, FailedPrecondition or
+// Unavailable by the relations where it was InvalidArgument. Which says
+// nothing about any row: the decision depends on the caller and the keys
+// it named, never on what the rows hold.
+func (s sinkProfileSource) decideList(ctx context.Context, req *rstr.ProfileSourceListRequest) (context.Context, *rstr.ProfileSourceListRequest, error) {
+	ctx = pdDecide(ctx)
+	fs := req.GetFilters()
+	if len(fs) > ProfileSourceFilterLimit {
+		// Refused by the List, before anything is read.
+		return ctx, req, nil
+	}
+
+	open := len(fs) == 0
+	out := make([]*rstr.ProfileSourceFilter, len(fs))
+	refs := []*rstr.ProfileSourceRef{}
+	for i, f := range fs {
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ProfileSourceService_List_FullMethodName, "ref", f)
+		if err != nil {
+			return ctx, req, err
+		}
+		out[i] = named
+		if named.HasRef() {
+			refs = append(refs, named.GetRef())
+		} else {
+			open = true
+		}
+	}
+	refs, err := s.own(ctx, rstr.ProfileSourceService_List_FullMethodName, pdLeave, pdWrite{}, refs...)
+	if err != nil {
+		return ctx, req, err
+	}
+	for _, f := range out {
+		if f.HasRef() {
+			f.SetRef(refs[0])
+			refs = refs[1:]
+		}
+	}
+
+	req = proto.CloneOf(req)
+	req.SetFilters(out)
+	if open {
+		if err := pdLimit(ctx, s.relations, rstr.ProfileSourceService_List_FullMethodName, "roster.ProfileSource"); err != nil {
+			return ctx, req, err
+		}
+	}
+
+	return ctx, req, nil
+}
+
 type sinkRelation struct {
 	rstr.RelationServiceServer
 	store     bare.Store
@@ -23282,6 +24755,66 @@ func (relationsScope) PhoneScope(ctx context.Context) (predicate.Phone, error) {
 	}
 }
 
+func (relationsScope) ProfileProviderScope(ctx context.Context) (predicate.ProfileProvider, error) {
+	out, only, limited := pdDecisionOf(ctx).of("roster.ProfileProvider")
+	// Never the identifier of no row, whatever was decided: it is what a
+	// name of no row is sent on as, so a row that holds it -- written
+	// around the servers, or before pdid.Mint refused it -- would be the
+	// row every such name landed on.
+	ps := []predicate.ProfileProvider{entProfileProvider.IdNEQ(pdid.None(ProfileProviderDomain).Uuid())}
+	if len(out) > 0 {
+		ks := make([]uuid.UUID, len(out))
+		for i, v := range out {
+			ks[i] = v.Uuid()
+		}
+		ps = append(ps, entProfileProvider.IdNotIn(ks...))
+	}
+	if limited {
+		// None is IN () -- FALSE -- and matches nothing.
+		ks := make([]uuid.UUID, len(only))
+		for i, v := range only {
+			ks[i] = v.Uuid()
+		}
+		ps = append(ps, entProfileProvider.IdIn(ks...))
+	}
+	switch len(ps) {
+	case 1:
+		return ps[0], nil
+	default:
+		return entProfileProvider.And(ps...), nil
+	}
+}
+
+func (relationsScope) ProfileSourceScope(ctx context.Context) (predicate.ProfileSource, error) {
+	out, only, limited := pdDecisionOf(ctx).of("roster.ProfileSource")
+	// Never the identifier of no row, whatever was decided: it is what a
+	// name of no row is sent on as, so a row that holds it -- written
+	// around the servers, or before pdid.Mint refused it -- would be the
+	// row every such name landed on.
+	ps := []predicate.ProfileSource{entProfileSource.IdNEQ(pdid.None(ProfileSourceDomain).Uuid())}
+	if len(out) > 0 {
+		ks := make([]uuid.UUID, len(out))
+		for i, v := range out {
+			ks[i] = v.Uuid()
+		}
+		ps = append(ps, entProfileSource.IdNotIn(ks...))
+	}
+	if limited {
+		// None is IN () -- FALSE -- and matches nothing.
+		ks := make([]uuid.UUID, len(only))
+		for i, v := range only {
+			ks[i] = v.Uuid()
+		}
+		ps = append(ps, entProfileSource.IdIn(ks...))
+	}
+	switch len(ps) {
+	case 1:
+		return ps[0], nil
+	default:
+		return entProfileSource.And(ps...), nil
+	}
+}
+
 func (relationsScope) RelationScope(ctx context.Context) (predicate.Relation, error) {
 	out, only, limited := pdDecisionOf(ctx).of("roster.Relation")
 	// Never the identifier of no row, whatever was decided: it is what a
@@ -24050,6 +25583,58 @@ func pdKeyOfPhone(ctx context.Context, st bare.Store, ref *rstr.PhoneRef) ([]byt
 	return k[:], true, nil
 }
 
+// pdKeyOfProfileProvider is the key of the ProfileProvider `ref` names, read through the
+// wall and the call's decision, and false when it names none. A name is
+// resolved by the rule the server behind resolves it by (`ProfileProviderPickWithin`).
+func pdKeyOfProfileProvider(ctx context.Context, st bare.Store, ref *rstr.ProfileProviderRef) ([]byte, bool, error) {
+	p, err := bare.ProfileProviderPick(ref)
+	if err != nil {
+		// Not a reference: it names nothing, and Pick read nothing to say
+		// so. The server behind says so in its own words.
+		return nil, false, pdUnpicked
+	}
+	// Resolved as the server behind resolves it: the row and every row the
+	// name goes through, each narrowed by its own scope.
+	if p, err = bare.ProfileProviderPickWithin(ctx, st.Scope, ref); err != nil {
+		return nil, false, err
+	}
+	k, err := st.Db.ProfileProvider.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+
+	return k[:], true, nil
+}
+
+// pdKeyOfProfileSource is the key of the ProfileSource `ref` names, read through the
+// wall and the call's decision, and false when it names none. A name is
+// resolved by the rule the server behind resolves it by (`ProfileSourcePickWithin`).
+func pdKeyOfProfileSource(ctx context.Context, st bare.Store, ref *rstr.ProfileSourceRef) ([]byte, bool, error) {
+	p, err := bare.ProfileSourcePick(ref)
+	if err != nil {
+		// Not a reference: it names nothing, and Pick read nothing to say
+		// so. The server behind says so in its own words.
+		return nil, false, pdUnpicked
+	}
+	// Resolved as the server behind resolves it: the row and every row the
+	// name goes through, each narrowed by its own scope.
+	if p, err = bare.ProfileSourcePickWithin(ctx, st.Scope, ref); err != nil {
+		return nil, false, err
+	}
+	k, err := st.Db.ProfileSource.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+
+	return k[:], true, nil
+}
+
 // pdKeyOfRelation is the key of the Relation `ref` names, read through the
 // wall and the call's decision, and false when it names none. A name is
 // resolved by the rule the server behind resolves it by (`RelationPickWithin`).
@@ -24785,6 +26370,58 @@ var pdNamers = map[protoreflect.FullName]func(context.Context, bare.Store, *rela
 		}
 		return to, ok, nil
 	},
+	"roster.ProfileProviderRef": func(ctx context.Context, st bare.Store, g *relation.Guard, by string, m proto.Message) ([]byte, bool, error) {
+		if !g.Decides(ctx, by, "roster.ProfileProvider") {
+			return nil, false, nil
+		}
+		ref := m.(*rstr.ProfileProviderRef)
+		to, ok, err := pdDecisionOf(ctx).rewritten("roster.ProfileProviderRef", ref, func() ([]byte, bool, error) { return pdKeyOfProfileProvider(ctx, st, ref) }, func(at pdResolved) ([]byte, error) {
+			none := pdid.None(ProfileProviderDomain)
+			id, named := g.Identifies("roster.ProfileProvider", at.key)
+			if !at.found || !named {
+				// Nothing, or a row the engine cannot be told of.
+				id = none
+			}
+			allowed, err := g.Check(ctx, by, []relation.Item{{Action: relation.Read, Entity: "roster.ProfileProvider", Object: id}})
+			if err != nil {
+				return nil, err
+			}
+			if id == none || !allowed[0] {
+				return none.Bytes(), nil
+			}
+			return at.key, nil
+		})
+		if err != nil {
+			return nil, false, err
+		}
+		return to, ok, nil
+	},
+	"roster.ProfileSourceRef": func(ctx context.Context, st bare.Store, g *relation.Guard, by string, m proto.Message) ([]byte, bool, error) {
+		if !g.Decides(ctx, by, "roster.ProfileSource") {
+			return nil, false, nil
+		}
+		ref := m.(*rstr.ProfileSourceRef)
+		to, ok, err := pdDecisionOf(ctx).rewritten("roster.ProfileSourceRef", ref, func() ([]byte, bool, error) { return pdKeyOfProfileSource(ctx, st, ref) }, func(at pdResolved) ([]byte, error) {
+			none := pdid.None(ProfileSourceDomain)
+			id, named := g.Identifies("roster.ProfileSource", at.key)
+			if !at.found || !named {
+				// Nothing, or a row the engine cannot be told of.
+				id = none
+			}
+			allowed, err := g.Check(ctx, by, []relation.Item{{Action: relation.Read, Entity: "roster.ProfileSource", Object: id}})
+			if err != nil {
+				return nil, err
+			}
+			if id == none || !allowed[0] {
+				return none.Bytes(), nil
+			}
+			return at.key, nil
+		})
+		if err != nil {
+			return nil, false, err
+		}
+		return to, ok, nil
+	},
 	"roster.RelationRef": func(ctx context.Context, st bare.Store, g *relation.Guard, by string, m proto.Message) ([]byte, bool, error) {
 		if !g.Decides(ctx, by, "roster.Relation") {
 			return nil, false, nil
@@ -25183,6 +26820,10 @@ func (s Gate) Holder() rstr.HolderServiceServer {
 func (s gateHolder) admit(ctx context.Context, req *rstr.HolderAddRequest) (*rstr.HolderAddRequest, error) {
 	if _, err := gate.Actor(ctx); err != nil {
 		return nil, err
+	}
+
+	if req.HasProfileProvider() {
+		return nil, pderr.Invalidf("profile_provider", "is established by this deployment and not asserted by a request")
 	}
 
 	if req.GetDirectoryStanding() != 0 {
@@ -26343,6 +27984,124 @@ func (s gatePhone) admit(ctx context.Context, req *rstr.PhoneAddRequest) (*rstr.
 		}); err != nil {
 			if status.Code(err) == codes.NotFound {
 				return nil, gate.ErrNotFound("Holder")
+			}
+
+			return nil, err
+		}
+	}
+
+	return req, nil
+}
+
+type gateProfileProvider struct {
+	Gate
+	rstr.ProfileProviderServiceServer
+}
+
+func (s Gate) ProfileProvider() rstr.ProfileProviderServiceServer {
+	v := gateProfileProvider{s, s.Next().ProfileProvider()}
+	v.ProfileProviderServiceServer = bare.ProfileProviderWithAddRule(v.ProfileProviderServiceServer, v.admit)
+	return guardedProfileProvider{v}
+}
+
+// admit refuses a ProfileProvider put into a Tenant this caller cannot see.
+//
+// The wall is a predicate and an Add has no query, so without this the
+// identifier in `tenant` becomes a foreign key with nothing consulted.
+// The row is then invisible to whoever planted it and visible to whoever
+// holds that Tenant, which is the shape of the bug rather than a
+// mitigation of it.
+//
+// NotFound rather than a refusal, for the reason on `gateHolder.admit`:
+// that a row exists is itself something a caller who may not see it
+// should not be told.
+//
+// It is what an Add is asked, and an AddMany of every item it carries;
+// see [Gate.ProfileProvider].
+func (s gateProfileProvider) admit(ctx context.Context, req *rstr.ProfileProviderAddRequest) (*rstr.ProfileProviderAddRequest, error) {
+	if ref := req.GetTenant(); ref != nil {
+		if err := seen.Visible(ctx, s.Gate.drv, "Tenant", ref, func() error {
+			_, err := s.Gate.Next().Tenant().Get(ctx, rstr.TenantGetRequest_builder{
+				Ref: ref,
+			}.Build())
+			return err
+		}); err != nil {
+			if status.Code(err) == codes.NotFound {
+				return nil, gate.ErrNotFound("Tenant")
+			}
+
+			return nil, err
+		}
+	}
+
+	if ref := req.GetOwner(); ref != nil {
+		if err := seen.Visible(ctx, s.Gate.drv, "Holder", ref, func() error {
+			_, err := s.Gate.Next().Holder().Get(ctx, rstr.HolderGetRequest_builder{
+				Ref: ref,
+			}.Build())
+			return err
+		}); err != nil {
+			if status.Code(err) == codes.NotFound {
+				return nil, gate.ErrNotFound("Holder")
+			}
+
+			return nil, err
+		}
+	}
+
+	return req, nil
+}
+
+type gateProfileSource struct {
+	Gate
+	rstr.ProfileSourceServiceServer
+}
+
+func (s Gate) ProfileSource() rstr.ProfileSourceServiceServer {
+	v := gateProfileSource{s, s.Next().ProfileSource()}
+	v.ProfileSourceServiceServer = bare.ProfileSourceWithAddRule(v.ProfileSourceServiceServer, v.admit)
+	return guardedProfileSource{v}
+}
+
+// admit refuses a ProfileSource put into a Holder this caller cannot see.
+//
+// The wall is a predicate and an Add has no query, so without this the
+// identifier in `holder` becomes a foreign key with nothing consulted.
+// The row is then invisible to whoever planted it and visible to whoever
+// holds that Holder, which is the shape of the bug rather than a
+// mitigation of it.
+//
+// NotFound rather than a refusal, for the reason on `gateHolder.admit`:
+// that a row exists is itself something a caller who may not see it
+// should not be told.
+//
+// It is what an Add is asked, and an AddMany of every item it carries;
+// see [Gate.ProfileSource].
+func (s gateProfileSource) admit(ctx context.Context, req *rstr.ProfileSourceAddRequest) (*rstr.ProfileSourceAddRequest, error) {
+	if ref := req.GetHolder(); ref != nil {
+		if err := seen.Visible(ctx, s.Gate.drv, "Holder", ref, func() error {
+			_, err := s.Gate.Next().Holder().Get(ctx, rstr.HolderGetRequest_builder{
+				Ref: ref,
+			}.Build())
+			return err
+		}); err != nil {
+			if status.Code(err) == codes.NotFound {
+				return nil, gate.ErrNotFound("Holder")
+			}
+
+			return nil, err
+		}
+	}
+
+	if ref := req.GetProvider(); ref != nil {
+		if err := seen.Visible(ctx, s.Gate.drv, "ProfileProvider", ref, func() error {
+			_, err := s.Gate.Next().ProfileProvider().Get(ctx, rstr.ProfileProviderGetRequest_builder{
+				Ref: ref,
+			}.Build())
+			return err
+		}); err != nil {
+			if status.Code(err) == codes.NotFound {
+				return nil, gate.ErrNotFound("ProfileProvider")
 			}
 
 			return nil, err
@@ -28452,6 +30211,144 @@ func (s guardedPhone) Update(ctx context.Context, req *rstr.PhoneUpdateRequest) 
 	return s.PhoneServiceServer.Update(ctx, req)
 }
 
+// guardedProfileProvider enforces method declarations on in-process calls too.
+type guardedProfileProvider struct {
+	rstr.ProfileProviderServiceServer
+}
+
+func (s guardedProfileProvider) Add(ctx context.Context, req *rstr.ProfileProviderAddRequest) (*rstr.ProfileProvider, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_Add_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.Add(ctx, req)
+}
+
+func (s guardedProfileProvider) Get(ctx context.Context, req *rstr.ProfileProviderGetRequest) (*rstr.ProfileProvider, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_Get_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.Get(ctx, req)
+}
+
+func (s guardedProfileProvider) Patch(ctx context.Context, req *rstr.ProfileProviderPatchRequest) (*rstr.ProfileProvider, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_Patch_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.Patch(ctx, req)
+}
+
+func (s guardedProfileProvider) Erase(ctx context.Context, req *rstr.ProfileProviderRef) (*rstr.ProfileProviderEraseResponse, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_Erase_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.Erase(ctx, req)
+}
+
+func (s guardedProfileProvider) List(ctx context.Context, req *rstr.ProfileProviderListRequest) (*rstr.ProfileProviderListResponse, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_List_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.List(ctx, req)
+}
+
+func (s guardedProfileProvider) Update(ctx context.Context, req *rstr.ProfileProviderUpdateRequest) (*rstr.ProfileProvider, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_Update_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.Update(ctx, req)
+}
+
+func (s guardedProfileProvider) Mine(ctx context.Context, req *rstr.ProfileProviderMineRequest) (*rstr.ProfileProviderMineResponse, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_Mine_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.Mine(ctx, req)
+}
+
+func (s guardedProfileProvider) Choose(ctx context.Context, req *rstr.ProfileProviderChooseRequest) (*emptypb.Empty, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_Choose_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.Choose(ctx, req)
+}
+
+func (s guardedProfileProvider) SaveMine(ctx context.Context, req *rstr.ProfileProviderSaveMineRequest) (*rstr.ProfileProvider, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_SaveMine_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.SaveMine(ctx, req)
+}
+
+func (s guardedProfileProvider) EraseMine(ctx context.Context, req *rstr.ProfileProviderEraseMineRequest) (*emptypb.Empty, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_EraseMine_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.EraseMine(ctx, req)
+}
+
+func (s guardedProfileProvider) Resolve(ctx context.Context, req *rstr.ProfileProviderResolveRequest) (*rstr.EffectiveProfile, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_Resolve_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.Resolve(ctx, req)
+}
+
+// guardedProfileSource enforces method declarations on in-process calls too.
+type guardedProfileSource struct {
+	rstr.ProfileSourceServiceServer
+}
+
+func (s guardedProfileSource) Add(ctx context.Context, req *rstr.ProfileSourceAddRequest) (*rstr.ProfileSource, error) {
+	if err := gate.Direct(ctx, rstr.ProfileSourceService_Add_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileSourceServiceServer.Add(ctx, req)
+}
+
+func (s guardedProfileSource) Get(ctx context.Context, req *rstr.ProfileSourceGetRequest) (*rstr.ProfileSource, error) {
+	if err := gate.Direct(ctx, rstr.ProfileSourceService_Get_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileSourceServiceServer.Get(ctx, req)
+}
+
+func (s guardedProfileSource) Patch(ctx context.Context, req *rstr.ProfileSourcePatchRequest) (*rstr.ProfileSource, error) {
+	if err := gate.Direct(ctx, rstr.ProfileSourceService_Patch_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileSourceServiceServer.Patch(ctx, req)
+}
+
+func (s guardedProfileSource) Erase(ctx context.Context, req *rstr.ProfileSourceRef) (*rstr.ProfileSourceEraseResponse, error) {
+	if err := gate.Direct(ctx, rstr.ProfileSourceService_Erase_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileSourceServiceServer.Erase(ctx, req)
+}
+
+func (s guardedProfileSource) List(ctx context.Context, req *rstr.ProfileSourceListRequest) (*rstr.ProfileSourceListResponse, error) {
+	if err := gate.Direct(ctx, rstr.ProfileSourceService_List_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileSourceServiceServer.List(ctx, req)
+}
+
 // guardedRelation enforces method declarations on in-process calls too.
 type guardedRelation struct{ rstr.RelationServiceServer }
 
@@ -29089,6 +30986,10 @@ func described(key pdid.Id) (protoreflect.MessageDescriptor, []protoreflect.Fiel
 		return describedOwed.md, describedOwed.secret, describedOwed.personal
 	case PhoneDomain:
 		return describedPhone.md, describedPhone.secret, describedPhone.personal
+	case ProfileProviderDomain:
+		return describedProfileProvider.md, describedProfileProvider.secret, describedProfileProvider.personal
+	case ProfileSourceDomain:
+		return describedProfileSource.md, describedProfileSource.secret, describedProfileSource.personal
 	case RelationDomain:
 		return describedRelation.md, describedRelation.secret, describedRelation.personal
 	case RoleDomain:
@@ -29181,7 +31082,7 @@ var (
 		[]protoreflect.FieldNumber{})
 	describedHolder = describe((*rstr.Holder)(nil),
 		[]protoreflect.FieldNumber{},
-		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 10, 17, 18, 19, 24, 25})
+		[]protoreflect.FieldNumber{4, 5, 6, 7, 9, 28, 10, 17, 18, 19, 24, 25})
 	describedHost = describe((*rstr.Host)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{})
@@ -29209,6 +31110,12 @@ var (
 	describedPhone = describe((*rstr.Phone)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{8})
+	describedProfileProvider = describe((*rstr.ProfileProvider)(nil),
+		[]protoreflect.FieldNumber{},
+		[]protoreflect.FieldNumber{5, 9})
+	describedProfileSource = describe((*rstr.ProfileSource)(nil),
+		[]protoreflect.FieldNumber{},
+		[]protoreflect.FieldNumber{10, 11, 12, 16})
 	describedRelation = describe((*rstr.Relation)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{7})
@@ -29280,6 +31187,8 @@ func added(by string) bool {
 		rstr.MailDomainService_Add_FullMethodName,
 		rstr.NominationService_Add_FullMethodName,
 		rstr.PhoneService_Add_FullMethodName,
+		rstr.ProfileProviderService_Add_FullMethodName,
+		rstr.ProfileSourceService_Add_FullMethodName,
 		rstr.RelationService_Add_FullMethodName,
 		rstr.RoleService_Add_FullMethodName,
 		rstr.SiteService_Add_FullMethodName,
@@ -30086,6 +31995,80 @@ func subject(ctx context.Context, s bare.Server, key pdid.Id, image proto.Messag
 
 		return k, b, nil
 
+	case ProfileProviderDomain:
+		row, ok := image.(*rstr.ProfileProvider)
+		if !ok {
+			return uuid.Nil(), []byte{}, nil
+		}
+
+		b := []byte{}
+		if keep {
+			kept := row
+			kept = proto.Clone(row).(*rstr.ProfileProvider)
+			_, secret, personal := described(key)
+			audit.Clear(kept, secret)
+			audit.Clear(kept, personal)
+
+			v, err := proto.Marshal(kept)
+			if err != nil {
+				return uuid.Nil(), nil, err
+			}
+			b = v
+		}
+
+		if !row.HasTenant() {
+			return uuid.Nil(), b, nil
+		}
+
+		k, err := entuuid.FromBytes(row.GetTenant().GetId())
+		if err != nil {
+			return uuid.Nil(), nil, err
+		}
+
+		return k, b, nil
+
+	case ProfileSourceDomain:
+		row, ok := image.(*rstr.ProfileSource)
+		if !ok {
+			return uuid.Nil(), []byte{}, nil
+		}
+
+		b := []byte{}
+		if keep {
+			kept := row
+			kept = proto.Clone(row).(*rstr.ProfileSource)
+			_, secret, personal := described(key)
+			audit.Clear(kept, secret)
+			audit.Clear(kept, personal)
+
+			v, err := proto.Marshal(kept)
+			if err != nil {
+				return uuid.Nil(), nil, err
+			}
+			b = v
+		}
+
+		if !row.HasHolder() {
+			return uuid.Nil(), b, nil
+		}
+
+		up, err := pdid.From(row.GetHolder().GetId())
+		if err != nil {
+			return uuid.Nil(), nil, err
+		}
+
+		parent, err := left(ctx, s, up, nil)
+		if err != nil {
+			return uuid.Nil(), nil, err
+		}
+
+		k, _, err := subject(ctx, s, up, parent, false)
+		if err != nil {
+			return uuid.Nil(), nil, err
+		}
+
+		return k, b, nil
+
 	case RelationDomain:
 		row, ok := image.(*rstr.Relation)
 		if !ok {
@@ -30408,6 +32391,10 @@ func left(ctx context.Context, s bare.Server, key pdid.Id, image proto.Message) 
 		vs, err = rowsNomination(ctx, s.Db, entNomination.IdEQ(uuid.UUID(key)))
 	case PhoneDomain:
 		vs, err = rowsPhone(ctx, s.Db, entPhone.IdEQ(uuid.UUID(key)))
+	case ProfileProviderDomain:
+		vs, err = rowsProfileProvider(ctx, s.Db, entProfileProvider.IdEQ(uuid.UUID(key)))
+	case ProfileSourceDomain:
+		vs, err = rowsProfileSource(ctx, s.Db, entProfileSource.IdEQ(uuid.UUID(key)))
 	case RelationDomain:
 		vs, err = rowsRelation(ctx, s.Db, entRelation.IdEQ(uuid.UUID(key)))
 	case RoleDomain:
@@ -30568,7 +32555,7 @@ func (v *keptTrail) write(ctx context.Context) error {
 // row's seal covers (payday#115).
 func isSealed(key pdid.Id) bool {
 	switch key.Domain() {
-	case ApiKeyDomain, BadgeDomain, BindingDomain, CredentialDomain, EmailDomain, HolderDomain, IdentityDomain, NominationDomain, PhoneDomain, RelationDomain:
+	case ApiKeyDomain, BadgeDomain, BindingDomain, CredentialDomain, EmailDomain, HolderDomain, IdentityDomain, NominationDomain, PhoneDomain, ProfileProviderDomain, ProfileSourceDomain, RelationDomain:
 		return true
 	}
 
@@ -30845,6 +32832,12 @@ func Digests(ctx context.Context, db *ent.Client, d *audit.Digest, p trail.Polic
 	}
 	if err := audit.CheckKind(ctx, d, checkedPhone(db), archived, &out); err != nil {
 		return out, fmt.Errorf("phone: %w", err)
+	}
+	if err := audit.CheckKind(ctx, d, checkedProfileProvider(db), archived, &out); err != nil {
+		return out, fmt.Errorf("profile-provider: %w", err)
+	}
+	if err := audit.CheckKind(ctx, d, checkedProfileSource(db), archived, &out); err != nil {
+		return out, fmt.Errorf("profile-source: %w", err)
 	}
 	if err := audit.CheckKind(ctx, d, checkedRelation(db), archived, &out); err != nil {
 		return out, fmt.Errorf("relation: %w", err)
@@ -31848,6 +33841,110 @@ func checkedPhone(db *ent.Client) audit.Kind {
 	}
 }
 
+// checkedProfileProvider is what a check of the rows reads of the profile-provider kind.
+func checkedProfileProvider(db *ent.Client) audit.Kind {
+	read := func(ctx context.Context, ps ...predicate.ProfileProvider) (audit.Page, error) {
+		var out audit.Page
+		err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+			rows, err := rowsProfileProvider(ctx, db, ps...)
+			if err != nil {
+				return err
+			}
+
+			recorded, err := newestDigests(ctx, db, objects(rows))
+			if err != nil {
+				return err
+			}
+
+			seals, err := sealsOf(ctx, db, objects(rows))
+			out = audit.Page{Rows: rows, Recorded: recorded, Seals: seals}
+			return err
+		})
+
+		return out, err
+	}
+
+	return audit.Kind{
+		Domain: ProfileProviderDomain,
+		Sealed: true,
+		After: func(ctx context.Context, after pdid.Id) (audit.Page, error) {
+			return read(ctx, entProfileProvider.IdGT(uuid.UUID(after)))
+		},
+		Of: func(ctx context.Context, ids []pdid.Id) (audit.Page, error) {
+			return read(ctx, entProfileProvider.IdIn(uuids(ids)...))
+		},
+		Trail: func(ctx context.Context, yield func([]pdid.Id) error) error {
+			return trailObjects(ctx, db, ProfileProviderDomain, yield)
+		},
+		Gone: func(ctx context.Context, ids []pdid.Id) (map[pdid.Id]*audit.Recorded, error) {
+			var out map[pdid.Id]*audit.Recorded
+			err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+				rows, err := rowsProfileProvider(ctx, db, entProfileProvider.IdIn(uuids(ids)...))
+				if err != nil {
+					return err
+				}
+
+				out, err = goneOf(ctx, db, ids, rows)
+				return err
+			})
+
+			return out, err
+		},
+	}
+}
+
+// checkedProfileSource is what a check of the rows reads of the profile-source kind.
+func checkedProfileSource(db *ent.Client) audit.Kind {
+	read := func(ctx context.Context, ps ...predicate.ProfileSource) (audit.Page, error) {
+		var out audit.Page
+		err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+			rows, err := rowsProfileSource(ctx, db, ps...)
+			if err != nil {
+				return err
+			}
+
+			recorded, err := newestDigests(ctx, db, objects(rows))
+			if err != nil {
+				return err
+			}
+
+			seals, err := sealsOf(ctx, db, objects(rows))
+			out = audit.Page{Rows: rows, Recorded: recorded, Seals: seals}
+			return err
+		})
+
+		return out, err
+	}
+
+	return audit.Kind{
+		Domain: ProfileSourceDomain,
+		Sealed: true,
+		After: func(ctx context.Context, after pdid.Id) (audit.Page, error) {
+			return read(ctx, entProfileSource.IdGT(uuid.UUID(after)))
+		},
+		Of: func(ctx context.Context, ids []pdid.Id) (audit.Page, error) {
+			return read(ctx, entProfileSource.IdIn(uuids(ids)...))
+		},
+		Trail: func(ctx context.Context, yield func([]pdid.Id) error) error {
+			return trailObjects(ctx, db, ProfileSourceDomain, yield)
+		},
+		Gone: func(ctx context.Context, ids []pdid.Id) (map[pdid.Id]*audit.Recorded, error) {
+			var out map[pdid.Id]*audit.Recorded
+			err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+				rows, err := rowsProfileSource(ctx, db, entProfileSource.IdIn(uuids(ids)...))
+				if err != nil {
+					return err
+				}
+
+				out, err = goneOf(ctx, db, ids, rows)
+				return err
+			})
+
+			return out, err
+		},
+	}
+}
+
 // checkedRelation is what a check of the rows reads of the relation kind.
 func checkedRelation(db *ent.Client) audit.Kind {
 	read := func(ctx context.Context, ps ...predicate.Relation) (audit.Page, error) {
@@ -32662,6 +34759,50 @@ func rowsPhone(ctx context.Context, db *ent.Client, ps ...predicate.Phone) ([]au
 	return out, nil
 }
 
+// rowsProfileProvider is the rows `ps` says of the profile-provider kind -- every row there is,
+// live or erased softly -- at most a page of them in identifier order, each as
+// a Get reads it.
+func rowsProfileProvider(ctx context.Context, db *ent.Client, ps ...predicate.ProfileProvider) ([]audit.Live, error) {
+	q := db.ProfileProvider.Query().Where(ps...)
+	if err := bare.ProfileProviderSelectInit(ctx, nil, q, nil); err != nil {
+		return nil, err
+	}
+
+	vs, err := q.Order(entProfileProvider.ById()).Limit(audit.RowsPage).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]audit.Live, len(vs))
+	for i, v := range vs {
+		out[i] = audit.Live{Object: pdid.Id(v.Id), Row: v.Proto()}
+	}
+
+	return out, nil
+}
+
+// rowsProfileSource is the rows `ps` says of the profile-source kind -- every row there is,
+// live or erased softly -- at most a page of them in identifier order, each as
+// a Get reads it.
+func rowsProfileSource(ctx context.Context, db *ent.Client, ps ...predicate.ProfileSource) ([]audit.Live, error) {
+	q := db.ProfileSource.Query().Where(ps...)
+	if err := bare.ProfileSourceSelectInit(ctx, nil, q, nil); err != nil {
+		return nil, err
+	}
+
+	vs, err := q.Order(entProfileSource.ById()).Limit(audit.RowsPage).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]audit.Live, len(vs))
+	for i, v := range vs {
+		out[i] = audit.Live{Object: pdid.Id(v.Id), Row: v.Proto()}
+	}
+
+	return out, nil
+}
+
 // rowsRelation is the rows `ps` says of the relation kind -- every row there is,
 // live or erased softly -- at most a page of them in identifier order, each as
 // a Get reads it.
@@ -33107,6 +35248,10 @@ func record(ctx context.Context, db *ent.Client, content audit.Contents, action 
 				rows, err = rowsNomination(ctx, db, entNomination.IdIn(uuids(page)...))
 			case PhoneDomain:
 				rows, err = rowsPhone(ctx, db, entPhone.IdIn(uuids(page)...))
+			case ProfileProviderDomain:
+				rows, err = rowsProfileProvider(ctx, db, entProfileProvider.IdIn(uuids(page)...))
+			case ProfileSourceDomain:
+				rows, err = rowsProfileSource(ctx, db, entProfileSource.IdIn(uuids(page)...))
 			case RelationDomain:
 				rows, err = rowsRelation(ctx, db, entRelation.IdIn(uuids(page)...))
 			case RoleDomain:
@@ -33313,6 +35458,10 @@ func (s trailStore) Carry(ctx context.Context, digest *audit.Digest, d pdid.Doma
 			rows, err = rowsNomination(ctx, s.db, entNomination.IdIn(uuids(ids)...))
 		case PhoneDomain:
 			rows, err = rowsPhone(ctx, s.db, entPhone.IdIn(uuids(ids)...))
+		case ProfileProviderDomain:
+			rows, err = rowsProfileProvider(ctx, s.db, entProfileProvider.IdIn(uuids(ids)...))
+		case ProfileSourceDomain:
+			rows, err = rowsProfileSource(ctx, s.db, entProfileSource.IdIn(uuids(ids)...))
 		case RelationDomain:
 			rows, err = rowsRelation(ctx, s.db, entRelation.IdIn(uuids(ids)...))
 		case RoleDomain:
@@ -35497,6 +37646,104 @@ func (s interceptPhone) Update(ctx context.Context, req *rstr.PhoneUpdateRequest
 		rstr.PhoneService_Update_FullMethodName, req, s.PhoneServiceServer.Update)
 }
 
+func (s Intercept) ProfileProvider() rstr.ProfileProviderServiceServer {
+	return interceptProfileProvider{s, s.Next().ProfileProvider()}
+}
+
+type interceptProfileProvider struct {
+	Intercept
+	rstr.ProfileProviderServiceServer
+}
+
+func (s interceptProfileProvider) Add(ctx context.Context, req *rstr.ProfileProviderAddRequest) (*rstr.ProfileProvider, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_Add_FullMethodName, req, s.ProfileProviderServiceServer.Add)
+}
+
+func (s interceptProfileProvider) Get(ctx context.Context, req *rstr.ProfileProviderGetRequest) (*rstr.ProfileProvider, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_Get_FullMethodName, req, s.ProfileProviderServiceServer.Get)
+}
+
+func (s interceptProfileProvider) Patch(ctx context.Context, req *rstr.ProfileProviderPatchRequest) (*rstr.ProfileProvider, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_Patch_FullMethodName, req, s.ProfileProviderServiceServer.Patch)
+}
+
+func (s interceptProfileProvider) Erase(ctx context.Context, req *rstr.ProfileProviderRef) (*rstr.ProfileProviderEraseResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_Erase_FullMethodName, req, s.ProfileProviderServiceServer.Erase)
+}
+
+func (s interceptProfileProvider) List(ctx context.Context, req *rstr.ProfileProviderListRequest) (*rstr.ProfileProviderListResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_List_FullMethodName, req, s.ProfileProviderServiceServer.List)
+}
+
+func (s interceptProfileProvider) Update(ctx context.Context, req *rstr.ProfileProviderUpdateRequest) (*rstr.ProfileProvider, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_Update_FullMethodName, req, s.ProfileProviderServiceServer.Update)
+}
+
+func (s interceptProfileProvider) Mine(ctx context.Context, req *rstr.ProfileProviderMineRequest) (*rstr.ProfileProviderMineResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_Mine_FullMethodName, req, s.ProfileProviderServiceServer.Mine)
+}
+
+func (s interceptProfileProvider) Choose(ctx context.Context, req *rstr.ProfileProviderChooseRequest) (*emptypb.Empty, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_Choose_FullMethodName, req, s.ProfileProviderServiceServer.Choose)
+}
+
+func (s interceptProfileProvider) SaveMine(ctx context.Context, req *rstr.ProfileProviderSaveMineRequest) (*rstr.ProfileProvider, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_SaveMine_FullMethodName, req, s.ProfileProviderServiceServer.SaveMine)
+}
+
+func (s interceptProfileProvider) EraseMine(ctx context.Context, req *rstr.ProfileProviderEraseMineRequest) (*emptypb.Empty, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_EraseMine_FullMethodName, req, s.ProfileProviderServiceServer.EraseMine)
+}
+
+func (s interceptProfileProvider) Resolve(ctx context.Context, req *rstr.ProfileProviderResolveRequest) (*rstr.EffectiveProfile, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_Resolve_FullMethodName, req, s.ProfileProviderServiceServer.Resolve)
+}
+
+func (s Intercept) ProfileSource() rstr.ProfileSourceServiceServer {
+	return interceptProfileSource{s, s.Next().ProfileSource()}
+}
+
+type interceptProfileSource struct {
+	Intercept
+	rstr.ProfileSourceServiceServer
+}
+
+func (s interceptProfileSource) Add(ctx context.Context, req *rstr.ProfileSourceAddRequest) (*rstr.ProfileSource, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileSourceServiceServer,
+		rstr.ProfileSourceService_Add_FullMethodName, req, s.ProfileSourceServiceServer.Add)
+}
+
+func (s interceptProfileSource) Get(ctx context.Context, req *rstr.ProfileSourceGetRequest) (*rstr.ProfileSource, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileSourceServiceServer,
+		rstr.ProfileSourceService_Get_FullMethodName, req, s.ProfileSourceServiceServer.Get)
+}
+
+func (s interceptProfileSource) Patch(ctx context.Context, req *rstr.ProfileSourcePatchRequest) (*rstr.ProfileSource, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileSourceServiceServer,
+		rstr.ProfileSourceService_Patch_FullMethodName, req, s.ProfileSourceServiceServer.Patch)
+}
+
+func (s interceptProfileSource) Erase(ctx context.Context, req *rstr.ProfileSourceRef) (*rstr.ProfileSourceEraseResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileSourceServiceServer,
+		rstr.ProfileSourceService_Erase_FullMethodName, req, s.ProfileSourceServiceServer.Erase)
+}
+
+func (s interceptProfileSource) List(ctx context.Context, req *rstr.ProfileSourceListRequest) (*rstr.ProfileSourceListResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileSourceServiceServer,
+		rstr.ProfileSourceService_List_FullMethodName, req, s.ProfileSourceServiceServer.List)
+}
+
 func (s Intercept) Relation() rstr.RelationServiceServer {
 	return interceptRelation{s, s.Next().Relation()}
 }
@@ -36897,6 +39144,7 @@ func init() {
 				fs.ByNumber(6),
 				fs.ByNumber(7),
 				fs.ByNumber(9),
+				fs.ByNumber(28),
 				fs.ByNumber(10),
 				fs.ByNumber(17),
 				fs.ByNumber(18),
@@ -36955,6 +39203,40 @@ func init() {
 			},
 		}
 		r := (&rstr.PhoneRef{}).ProtoReflect().Descriptor()
+		refs[r.FullName()] = r.Fields().ByName("id")
+	}
+	{
+		md := (&rstr.ProfileProvider{}).ProtoReflect().Descriptor()
+		fs := md.Fields()
+		personals[md.FullName()] = personal{
+			key: fs.ByNumber(1),
+			fields: []protoreflect.FieldDescriptor{
+				fs.ByNumber(5),
+				fs.ByNumber(9),
+			},
+			tenant: func(m protoreflect.Message) pdid.Id {
+				return accessKeyOf(m.Get(fs.ByName("tenant")).Message())
+			},
+		}
+		r := (&rstr.ProfileProviderRef{}).ProtoReflect().Descriptor()
+		refs[r.FullName()] = r.Fields().ByName("id")
+	}
+	{
+		md := (&rstr.ProfileSource{}).ProtoReflect().Descriptor()
+		fs := md.Fields()
+		personals[md.FullName()] = personal{
+			key: fs.ByNumber(1),
+			fields: []protoreflect.FieldDescriptor{
+				fs.ByNumber(10),
+				fs.ByNumber(11),
+				fs.ByNumber(12),
+				fs.ByNumber(16),
+			},
+			tenant: func(m protoreflect.Message) pdid.Id {
+				return accessIdOf(m.Get(fs.ByName("tenant_id")).Bytes())
+			},
+		}
+		r := (&rstr.ProfileSourceRef{}).ProtoReflect().Descriptor()
 		refs[r.FullName()] = r.Fields().ByName("id")
 	}
 	{
@@ -37233,6 +39515,10 @@ func (accessRecorder) Snapshots(method string) bare.SnapshotOptions {
 		rstr.NominationService_Patch_FullMethodName,
 		rstr.PhoneService_Add_FullMethodName,
 		rstr.PhoneService_Patch_FullMethodName,
+		rstr.ProfileProviderService_Add_FullMethodName,
+		rstr.ProfileProviderService_Patch_FullMethodName,
+		rstr.ProfileSourceService_Add_FullMethodName,
+		rstr.ProfileSourceService_Patch_FullMethodName,
 		rstr.RelationService_Add_FullMethodName,
 		rstr.RelationService_Patch_FullMethodName:
 		return bare.SnapshotOptions{Value: true}
@@ -37245,6 +39531,8 @@ func (accessRecorder) Snapshots(method string) bare.SnapshotOptions {
 		rstr.IdentityService_Erase_FullMethodName,
 		rstr.NominationService_Erase_FullMethodName,
 		rstr.PhoneService_Erase_FullMethodName,
+		rstr.ProfileProviderService_Erase_FullMethodName,
+		rstr.ProfileSourceService_Erase_FullMethodName,
 		rstr.RelationService_Erase_FullMethodName:
 		return bare.SnapshotOptions{Previous: true}
 	}
@@ -37411,6 +39699,8 @@ func Resources(w *watch.Watch, project resource.Project, opts ...resource.Option
 		&rstr.Outbox{},
 		&rstr.Owed{},
 		&rstr.Phone{},
+		&rstr.ProfileProvider{},
+		&rstr.ProfileSource{},
 		&rstr.Relation{},
 		&rstr.Role{},
 		&rstr.RowSeal{},
@@ -38107,6 +40397,7 @@ func resourceProjector(db *ent.Client, scope bare.Scope, guard resource.Guard, r
 				{Number: 13, Name: entHolder.FieldDateUpdated, Type: 65, Nullable: false, Key: 0},
 				{Number: 14, Name: entHolder.FieldDateErased, Type: 65, Nullable: true, Key: 0},
 				{Number: 15, Name: entHolder.FieldDateCreated, Type: 65, Nullable: false, Key: 0},
+				{Number: 28, Name: entHolder.FieldProfileProvider, Type: 9, Nullable: false, Key: 0},
 				{Number: 11, Name: entHolder.FieldDateInvalidated, Type: 65, Nullable: true, Key: 0},
 				{Number: 12, Name: entHolder.FieldDateDisabled, Type: 65, Nullable: true, Key: 0},
 				{Number: 26, Name: entHolder.FieldDateStarted, Type: 65, Nullable: true, Key: 0},
@@ -38431,6 +40722,93 @@ func resourceProjector(db *ent.Client, scope bare.Scope, guard resource.Guard, r
 			}
 			if relations != nil {
 				if ok, err := resourceReadable(ctx, relations, rstr.PhoneService_Get_FullMethodName, "roster.Phone", v.GetId()); err != nil || !ok {
+					return nil, err
+				}
+			}
+			return publicResource(v), nil
+		case *rstr.ProfileProvider:
+			ctx, err := guard.Allow(ctx, rstr.ProfileProviderService_Get_FullMethodName)
+			if err != nil {
+				if gate.IsRefusal(err) {
+					return nil, nil
+				}
+				return nil, err
+			}
+			pred, err := bare.ProfileProviderNarrow(ctx, scope, nil)
+			if err != nil {
+				switch status.Code(err) {
+				case codes.PermissionDenied, codes.Unauthenticated:
+					return nil, nil
+				}
+				return nil, err
+			}
+			row, err := resourcesql.Row(db.Dialect(), entProfileProvider.Table, []resourcesql.Column{
+				{Number: 1, Name: entProfileProvider.FieldId, Type: 64, Nullable: false, Key: 0},
+				{Number: 2, Name: entProfileProvider.TenantColumn, Type: 64, Nullable: false, Key: 1},
+				{Number: 4, Name: entProfileProvider.FieldAlias, Type: 9, Nullable: false, Key: 0},
+				{Number: 5, Name: entProfileProvider.FieldName, Type: 9, Nullable: false, Key: 0},
+				{Number: 8, Name: entProfileProvider.OwnerColumn, Type: 64, Nullable: true, Key: 1},
+				{Number: 13, Name: entProfileProvider.FieldDateUpdated, Type: 65, Nullable: false, Key: 0},
+				{Number: 14, Name: entProfileProvider.FieldDateErased, Type: 65, Nullable: true, Key: 0},
+				{Number: 15, Name: entProfileProvider.FieldDateCreated, Type: 65, Nullable: false, Key: 0},
+			}, v)
+			if err != nil {
+				return nil, err
+			}
+			query := db.ProfileProvider.Query()
+			if pred != nil {
+				query.Where(pred)
+			}
+			ok, err := query.Modify(func(q *sql.Selector) { q.From(row) }).Exist(ctx)
+			if err != nil || !ok {
+				return nil, err
+			}
+			if relations != nil {
+				if ok, err := resourceReadable(ctx, relations, rstr.ProfileProviderService_Get_FullMethodName, "roster.ProfileProvider", v.GetId()); err != nil || !ok {
+					return nil, err
+				}
+			}
+			return publicResource(v), nil
+		case *rstr.ProfileSource:
+			ctx, err := guard.Allow(ctx, rstr.ProfileSourceService_Get_FullMethodName)
+			if err != nil {
+				if gate.IsRefusal(err) {
+					return nil, nil
+				}
+				return nil, err
+			}
+			pred, err := bare.ProfileSourceNarrow(ctx, scope, nil)
+			if err != nil {
+				switch status.Code(err) {
+				case codes.PermissionDenied, codes.Unauthenticated:
+					return nil, nil
+				}
+				return nil, err
+			}
+			row, err := resourcesql.Row(db.Dialect(), entProfileSource.Table, []resourcesql.Column{
+				{Number: 1, Name: entProfileSource.FieldId, Type: 64, Nullable: false, Key: 0},
+				{Number: 2, Name: entProfileSource.HolderColumn, Type: 64, Nullable: false, Key: 1},
+				{Number: 8, Name: entProfileSource.ProviderColumn, Type: 64, Nullable: false, Key: 1},
+				{Number: 9, Name: entProfileSource.FieldTenantId, Type: 64, Nullable: false, Key: 0},
+				{Number: 10, Name: entProfileSource.FieldWorkspace, Type: 9, Nullable: false, Key: 0},
+				{Number: 11, Name: entProfileSource.FieldSubject, Type: 9, Nullable: false, Key: 0},
+				{Number: 13, Name: entProfileSource.FieldDateUpdated, Type: 65, Nullable: false, Key: 0},
+				{Number: 14, Name: entProfileSource.FieldDateErased, Type: 65, Nullable: true, Key: 0},
+				{Number: 15, Name: entProfileSource.FieldDateCreated, Type: 65, Nullable: false, Key: 0},
+			}, v)
+			if err != nil {
+				return nil, err
+			}
+			query := db.ProfileSource.Query()
+			if pred != nil {
+				query.Where(pred)
+			}
+			ok, err := query.Modify(func(q *sql.Selector) { q.From(row) }).Exist(ctx)
+			if err != nil || !ok {
+				return nil, err
+			}
+			if relations != nil {
+				if ok, err := resourceReadable(ctx, relations, rstr.ProfileSourceService_Get_FullMethodName, "roster.ProfileSource", v.GetId()); err != nil || !ok {
 					return nil, err
 				}
 			}
@@ -38962,6 +41340,18 @@ func resourceChangeKind(method string) pdpb.ChangeKind {
 		return pdpb.ChangeKind_CHANGE_KIND_UPDATED
 	case rstr.PhoneService_Erase_FullMethodName:
 		return pdpb.ChangeKind_CHANGE_KIND_DELETED
+	case rstr.ProfileProviderService_Add_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_CREATED
+	case rstr.ProfileProviderService_Patch_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_UPDATED
+	case rstr.ProfileProviderService_Erase_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_DELETED
+	case rstr.ProfileSourceService_Add_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_CREATED
+	case rstr.ProfileSourceService_Patch_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_UPDATED
+	case rstr.ProfileSourceService_Erase_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_DELETED
 	case rstr.RelationService_Add_FullMethodName:
 		return pdpb.ChangeKind_CHANGE_KIND_CREATED
 	case rstr.RelationService_Patch_FullMethodName:
@@ -39024,7 +41414,7 @@ func (r resourceRecorder) Record(ctx context.Context, s bare.Server, c bare.Chan
 		return nil
 	}
 	switch image.ProtoReflect().Descriptor().FullName() {
-	case "roster.Access", "roster.ApiKey", "roster.Audit", "roster.Badge", "roster.Binding", "roster.Connection", "roster.Consent", "roster.Continuation", "roster.Credential", "roster.Delegation", "roster.Email", "roster.Group", "roster.GroupExposure", "roster.GroupMembership", "roster.Holder", "roster.Host", "roster.HostProof", "roster.Identity", "roster.Link", "roster.MailDomain", "roster.Nomination", "roster.Phone", "roster.Relation", "roster.Role", "roster.Session", "roster.Site", "roster.SiteMembership", "roster.Team", "roster.TeamMembership", "roster.Tenant":
+	case "roster.Access", "roster.ApiKey", "roster.Audit", "roster.Badge", "roster.Binding", "roster.Connection", "roster.Consent", "roster.Continuation", "roster.Credential", "roster.Delegation", "roster.Email", "roster.Group", "roster.GroupExposure", "roster.GroupMembership", "roster.Holder", "roster.Host", "roster.HostProof", "roster.Identity", "roster.Link", "roster.MailDomain", "roster.Nomination", "roster.Phone", "roster.ProfileProvider", "roster.ProfileSource", "roster.Relation", "roster.Role", "roster.Session", "roster.Site", "roster.SiteMembership", "roster.Team", "roster.TeamMembership", "roster.Tenant":
 	default:
 		return nil
 	}
@@ -39105,6 +41495,8 @@ func Admission(policy admission.Policy, options admission.Options) bare.Option {
 			"roster.MailDomain",
 			"roster.Nomination",
 			"roster.Phone",
+			"roster.ProfileProvider",
+			"roster.ProfileSource",
 			"roster.Relation",
 			"roster.Role",
 			"roster.Session",
@@ -39225,6 +41617,16 @@ func Admission(policy admission.Policy, options admission.Options) bare.Option {
 				&rstr.PhoneRef{},
 				&rstr.PhoneAddRequest{},
 				&rstr.PhonePatchRequest{},
+			}},
+			{Row: &rstr.ProfileProvider{}, Requests: []proto.Message{
+				&rstr.ProfileProviderRef{},
+				&rstr.ProfileProviderAddRequest{},
+				&rstr.ProfileProviderPatchRequest{},
+			}},
+			{Row: &rstr.ProfileSource{}, Requests: []proto.Message{
+				&rstr.ProfileSourceRef{},
+				&rstr.ProfileSourceAddRequest{},
+				&rstr.ProfileSourcePatchRequest{},
 			}},
 			{Row: &rstr.Relation{}, Requests: []proto.Message{
 				&rstr.RelationRef{},
@@ -39561,6 +41963,30 @@ var RelationNames = relation.NewNames(
 		},
 	},
 	relation.Name{
+		Entity: "roster.ProfileProvider",
+		Type:   entProfileProvider.Table,
+		Domain: ProfileProviderDomain,
+		Edges: []relation.Edge{
+			{Field: "tenant", Entity: "roster.Tenant"},
+			{Field: "owner", Entity: "roster.Holder"},
+		},
+		Parents: []string{
+			"tenant",
+		},
+	},
+	relation.Name{
+		Entity: "roster.ProfileSource",
+		Type:   entProfileSource.Table,
+		Domain: ProfileSourceDomain,
+		Edges: []relation.Edge{
+			{Field: "holder", Entity: "roster.Holder"},
+			{Field: "provider", Entity: "roster.ProfileProvider"},
+		},
+		Parents: []string{
+			"holder",
+		},
+	},
+	relation.Name{
 		Entity: "roster.Relation",
 		Type:   entRelation.Table,
 		Domain: RelationDomain,
@@ -39700,6 +42126,8 @@ func NewRelations(checker relation.Checker, o relation.Options) (*relation.Guard
 		"roster.MailDomain",
 		"roster.Nomination",
 		"roster.Phone",
+		"roster.ProfileProvider",
+		"roster.ProfileSource",
 		"roster.Relation",
 		"roster.Role",
 		"roster.Session",

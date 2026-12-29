@@ -37,7 +37,7 @@
 // gone, and [subjects] says what it was read as once it named nothing.
 //
 // The `Holder` row itself **stays, blank**. Its identifier is referenced --
-// `Audit.actor_id` is it, and twenty-two foreign keys point at it -- and what makes
+// `Audit.actor_id` is it, and twenty-four foreign keys point at it -- and what makes
 // it personal data is that it resolves to a name. Emptied of the columns that
 // name somebody -- every one the schema declares personal, their picture and
 // what their directory called them among them -- it is a stable pseudonym
@@ -83,6 +83,8 @@ import (
 	"github.com/lesomnus/roster/internal/ent/nomination"
 	"github.com/lesomnus/roster/internal/ent/phone"
 	"github.com/lesomnus/roster/internal/ent/predicate"
+	"github.com/lesomnus/roster/internal/ent/profileprovider"
+	"github.com/lesomnus/roster/internal/ent/profilesource"
 	"github.com/lesomnus/roster/internal/ent/relation"
 	"github.com/lesomnus/roster/internal/ent/session"
 	"github.com/lesomnus/roster/internal/ent/sitemembership"
@@ -360,6 +362,7 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 		SetDesc("").
 		SetLabels(map[string]string{}).
 		ClearProfile().
+		SetProfileProvider("").
 		ClearData().
 		ClearPortrait().
 		ClearBanner().
@@ -903,6 +906,27 @@ func subjects() []subject {
 				return db.Link.Delete().Where(linked(k)).Exec(ctx)
 			},
 		},
+		// Every observation belongs to its holder, including those from a
+		// shared provider. Delete observations before their definitions.
+		// Only private definitions go with the holder.
+		{
+			name: "profile source",
+			ids: func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+				return db.ProfileSource.Query().Where(profilesource.HolderId(k)).Ids(ctx)
+			},
+			remove: func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+				return db.ProfileSource.Delete().Where(profilesource.HolderId(k)).Exec(ctx)
+			},
+		},
+		{
+			name: "profile provider",
+			ids: func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+				return db.ProfileProvider.Query().Where(profileprovider.OwnerId(k)).Ids(ctx)
+			},
+			remove: func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+				return db.ProfileProvider.Delete().Where(profileprovider.OwnerId(k)).Exec(ctx)
+			},
+		},
 		// The ways in. Each of these exists to say *this person reaches here* or
 		// *signs in there*, and each is worthless without them.
 		{
@@ -1014,19 +1038,19 @@ func subjects() []subject {
 		// waiting to be a surprise.
 		//
 		// And there is an asymmetry underneath worth knowing about, which
-		// nothing else states: of the twenty-two foreign keys into `holder`,
-		// seventeen are `NO ACTION`, `binding_holder_holder` is `SET NULL`,
+		// nothing else states: of the twenty-four foreign keys into `holder`,
+		// eighteen are `NO ACTION`, `binding_holder_holder` and
+		// `profileprovider_holder_owner` are `SET NULL`,
 		// and `binding_holder_app`, `role_holder_app`, `group_holder_app` and
 		// `apikey_holder_app` are `RESTRICT` -- see
 		// `internal/ent/migrate/schema.go`. Nothing depends on it today,
 		// because an erase is an UPDATE and no `ON DELETE` rule fires. It
 		// would matter the day somebody builds a **hard** erase of a person:
-		// twenty-one children would block it, and `Binding` would quietly keep
-		// a row whose holder is NULL. The four that name an app refuse rather
+		// twenty-two children would block it, a binding could lose its holder
+		// and a private provider could become shared. The four that name an app refuse rather
 		// than clear, since a role, a group, a binding or a key whose app is
-		// NULL is roster's own (#567). Removing the bindings here is what makes
-		// the one `SET NULL` irrelevant either way; the rest is the day's to
-		// settle.
+		// NULL is roster's own (#567). Both rows with nullable edges are
+		// removed here.
 		{
 			name: "binding",
 			ids: func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {

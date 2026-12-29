@@ -344,6 +344,7 @@ func TestTheManualsTableOfFailuresIsWhatIsAnswered(t *testing.T) {
 		failureCall{"somebody out of the caller's reach in a site", 1, sited, "/roster.GroupService/Update", `{"ref":` + failureRef(frankfurt.group) + `,"name":"named",` + stale + `}`},
 		failureCall{"somebody out of the caller's reach in a site", 1, sited, "/roster.GroupExposureService/Add", `{"group":` + failureRef(seoul.group) + `,"client":"kube"}`},
 		failureCall{"somebody out of the caller's reach in a site", 1, sited, "/roster.GroupExposureService/Erase", failureRef(pdid.New(2))},
+		failureCall{"somebody out of the caller's reach in a site", 1, sited, "/roster.ProfileProviderService/Erase", failureRef(pdid.New(2))},
 		failureCall{"somebody out of the caller's reach in a site", 1, sited, "/roster.SiteMembershipService/Add", `{"holder":` + failureRef(seoul.holder) + `,"site":` + failureRef(seoul.site) + `}`},
 		failureCall{"somebody out of the caller's reach in a site", 1, sited, "/roster.SiteMembershipService/Erase", failureRef(pdid.New(2))},
 	)

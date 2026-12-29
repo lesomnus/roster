@@ -62,6 +62,14 @@ type coreHolder struct {
 
 func (s Core) Holder() app.HolderServiceServer { return coreHolder{s, s.Next().Holder()} }
 
+// Only the holder's own validated choice writes this preference.
+func (s coreHolder) Patch(ctx context.Context, req *app.HolderPatchRequest) (*app.Holder, error) {
+	if req.HasProfileProvider() {
+		return nil, status.Error(codes.InvalidArgument, "profile_provider: use ProfileProviderService/Choose")
+	}
+	return s.HolderServiceServer.Patch(ctx, req)
+}
+
 func (s coreHolder) Update(ctx context.Context, req *app.HolderUpdateRequest) (*app.Holder, error) {
 	got, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
 		Ref: req.GetRef(), Select: app.HolderSelect_builder{

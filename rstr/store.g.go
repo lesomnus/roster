@@ -30,6 +30,7 @@ type Server interface {
 	Holder() HolderServiceServer
 	ApiKey() ApiKeyServiceServer
 	Consent() ConsentServiceServer
+	ProfileProvider() ProfileProviderServiceServer
 	Badge() BadgeServiceServer
 	Connection() ConnectionServiceServer
 	Continuation() ContinuationServiceServer
@@ -52,6 +53,7 @@ type Server interface {
 	GroupMembership() GroupMembershipServiceServer
 	Nomination() NominationServiceServer
 	Phone() PhoneServiceServer
+	ProfileSource() ProfileSourceServiceServer
 	Relation() RelationServiceServer
 	Session() SessionServiceServer
 	Access() AccessServiceServer
@@ -72,6 +74,7 @@ func RegisterServer(g grpc.ServiceRegistrar, s Server) {
 	RegisterHolderServiceServer(g, s.Holder())
 	RegisterApiKeyServiceServer(g, s.ApiKey())
 	RegisterConsentServiceServer(g, s.Consent())
+	RegisterProfileProviderServiceServer(g, s.ProfileProvider())
 	RegisterBadgeServiceServer(g, s.Badge())
 	RegisterConnectionServiceServer(g, s.Connection())
 	RegisterContinuationServiceServer(g, s.Continuation())
@@ -94,6 +97,7 @@ func RegisterServer(g grpc.ServiceRegistrar, s Server) {
 	RegisterGroupMembershipServiceServer(g, s.GroupMembership())
 	RegisterNominationServiceServer(g, s.Nomination())
 	RegisterPhoneServiceServer(g, s.Phone())
+	RegisterProfileSourceServiceServer(g, s.ProfileSource())
 	RegisterRelationServiceServer(g, s.Relation())
 	RegisterSessionServiceServer(g, s.Session())
 	RegisterAccessServiceServer(g, s.Access())
@@ -110,6 +114,7 @@ type UnimplementedServer struct {
 	HolderServer          HolderServiceServer
 	ApiKeyServer          ApiKeyServiceServer
 	ConsentServer         ConsentServiceServer
+	ProfileProviderServer ProfileProviderServiceServer
 	BadgeServer           BadgeServiceServer
 	ConnectionServer      ConnectionServiceServer
 	ContinuationServer    ContinuationServiceServer
@@ -132,6 +137,7 @@ type UnimplementedServer struct {
 	GroupMembershipServer GroupMembershipServiceServer
 	NominationServer      NominationServiceServer
 	PhoneServer           PhoneServiceServer
+	ProfileSourceServer   ProfileSourceServiceServer
 	RelationServer        RelationServiceServer
 	SessionServer         SessionServiceServer
 	AccessServer          AccessServiceServer
@@ -147,7 +153,10 @@ func (UnimplementedServer) Tenant() TenantServiceServer   { return Unimplemented
 func (UnimplementedServer) Holder() HolderServiceServer   { return UnimplementedHolderServiceServer{} }
 func (UnimplementedServer) ApiKey() ApiKeyServiceServer   { return UnimplementedApiKeyServiceServer{} }
 func (UnimplementedServer) Consent() ConsentServiceServer { return UnimplementedConsentServiceServer{} }
-func (UnimplementedServer) Badge() BadgeServiceServer     { return UnimplementedBadgeServiceServer{} }
+func (UnimplementedServer) ProfileProvider() ProfileProviderServiceServer {
+	return UnimplementedProfileProviderServiceServer{}
+}
+func (UnimplementedServer) Badge() BadgeServiceServer { return UnimplementedBadgeServiceServer{} }
 func (UnimplementedServer) Connection() ConnectionServiceServer {
 	return UnimplementedConnectionServiceServer{}
 }
@@ -193,6 +202,9 @@ func (UnimplementedServer) Nomination() NominationServiceServer {
 	return UnimplementedNominationServiceServer{}
 }
 func (UnimplementedServer) Phone() PhoneServiceServer { return UnimplementedPhoneServiceServer{} }
+func (UnimplementedServer) ProfileSource() ProfileSourceServiceServer {
+	return UnimplementedProfileSourceServiceServer{}
+}
 func (UnimplementedServer) Relation() RelationServiceServer {
 	return UnimplementedRelationServiceServer{}
 }
@@ -214,6 +226,7 @@ type StaticServer struct {
 	HolderServer          HolderServiceServer
 	ApiKeyServer          ApiKeyServiceServer
 	ConsentServer         ConsentServiceServer
+	ProfileProviderServer ProfileProviderServiceServer
 	BadgeServer           BadgeServiceServer
 	ConnectionServer      ConnectionServiceServer
 	ContinuationServer    ContinuationServiceServer
@@ -236,6 +249,7 @@ type StaticServer struct {
 	GroupMembershipServer GroupMembershipServiceServer
 	NominationServer      NominationServiceServer
 	PhoneServer           PhoneServiceServer
+	ProfileSourceServer   ProfileSourceServiceServer
 	RelationServer        RelationServiceServer
 	SessionServer         SessionServiceServer
 	AccessServer          AccessServiceServer
@@ -251,6 +265,7 @@ func (s StaticServer) Tenant() TenantServiceServer                   { return s.
 func (s StaticServer) Holder() HolderServiceServer                   { return s.HolderServer }
 func (s StaticServer) ApiKey() ApiKeyServiceServer                   { return s.ApiKeyServer }
 func (s StaticServer) Consent() ConsentServiceServer                 { return s.ConsentServer }
+func (s StaticServer) ProfileProvider() ProfileProviderServiceServer { return s.ProfileProviderServer }
 func (s StaticServer) Badge() BadgeServiceServer                     { return s.BadgeServer }
 func (s StaticServer) Connection() ConnectionServiceServer           { return s.ConnectionServer }
 func (s StaticServer) Continuation() ContinuationServiceServer       { return s.ContinuationServer }
@@ -273,6 +288,7 @@ func (s StaticServer) TeamMembership() TeamMembershipServiceServer   { return s.
 func (s StaticServer) GroupMembership() GroupMembershipServiceServer { return s.GroupMembershipServer }
 func (s StaticServer) Nomination() NominationServiceServer           { return s.NominationServer }
 func (s StaticServer) Phone() PhoneServiceServer                     { return s.PhoneServer }
+func (s StaticServer) ProfileSource() ProfileSourceServiceServer     { return s.ProfileSourceServer }
 func (s StaticServer) Relation() RelationServiceServer               { return s.RelationServer }
 func (s StaticServer) Session() SessionServiceServer                 { return s.SessionServer }
 func (s StaticServer) Access() AccessServiceServer                   { return s.AccessServer }
@@ -288,6 +304,7 @@ type Client interface {
 	Holder() HolderServiceClient
 	ApiKey() ApiKeyServiceClient
 	Consent() ConsentServiceClient
+	ProfileProvider() ProfileProviderServiceClient
 	Badge() BadgeServiceClient
 	Connection() ConnectionServiceClient
 	Continuation() ContinuationServiceClient
@@ -310,6 +327,7 @@ type Client interface {
 	GroupMembership() GroupMembershipServiceClient
 	Nomination() NominationServiceClient
 	Phone() PhoneServiceClient
+	ProfileSource() ProfileSourceServiceClient
 	Relation() RelationServiceClient
 	Session() SessionServiceClient
 	Access() AccessServiceClient
@@ -327,6 +345,7 @@ func NewClient(c *grpc.ClientConn) Client {
 		_Holder:          NewHolderServiceClient(c),
 		_ApiKey:          NewApiKeyServiceClient(c),
 		_Consent:         NewConsentServiceClient(c),
+		_ProfileProvider: NewProfileProviderServiceClient(c),
 		_Badge:           NewBadgeServiceClient(c),
 		_Connection:      NewConnectionServiceClient(c),
 		_Continuation:    NewContinuationServiceClient(c),
@@ -349,6 +368,7 @@ func NewClient(c *grpc.ClientConn) Client {
 		_GroupMembership: NewGroupMembershipServiceClient(c),
 		_Nomination:      NewNominationServiceClient(c),
 		_Phone:           NewPhoneServiceClient(c),
+		_ProfileSource:   NewProfileSourceServiceClient(c),
 		_Relation:        NewRelationServiceClient(c),
 		_Session:         NewSessionServiceClient(c),
 		_Access:          NewAccessServiceClient(c),
@@ -366,6 +386,7 @@ type client struct {
 	_Holder          HolderServiceClient
 	_ApiKey          ApiKeyServiceClient
 	_Consent         ConsentServiceClient
+	_ProfileProvider ProfileProviderServiceClient
 	_Badge           BadgeServiceClient
 	_Connection      ConnectionServiceClient
 	_Continuation    ContinuationServiceClient
@@ -388,6 +409,7 @@ type client struct {
 	_GroupMembership GroupMembershipServiceClient
 	_Nomination      NominationServiceClient
 	_Phone           PhoneServiceClient
+	_ProfileSource   ProfileSourceServiceClient
 	_Relation        RelationServiceClient
 	_Session         SessionServiceClient
 	_Access          AccessServiceClient
@@ -403,6 +425,7 @@ func (c *client) Tenant() TenantServiceClient                   { return c._Tena
 func (c *client) Holder() HolderServiceClient                   { return c._Holder }
 func (c *client) ApiKey() ApiKeyServiceClient                   { return c._ApiKey }
 func (c *client) Consent() ConsentServiceClient                 { return c._Consent }
+func (c *client) ProfileProvider() ProfileProviderServiceClient { return c._ProfileProvider }
 func (c *client) Badge() BadgeServiceClient                     { return c._Badge }
 func (c *client) Connection() ConnectionServiceClient           { return c._Connection }
 func (c *client) Continuation() ContinuationServiceClient       { return c._Continuation }
@@ -425,6 +448,7 @@ func (c *client) TeamMembership() TeamMembershipServiceClient   { return c._Team
 func (c *client) GroupMembership() GroupMembershipServiceClient { return c._GroupMembership }
 func (c *client) Nomination() NominationServiceClient           { return c._Nomination }
 func (c *client) Phone() PhoneServiceClient                     { return c._Phone }
+func (c *client) ProfileSource() ProfileSourceServiceClient     { return c._ProfileSource }
 func (c *client) Relation() RelationServiceClient               { return c._Relation }
 func (c *client) Session() SessionServiceClient                 { return c._Session }
 func (c *client) Access() AccessServiceClient                   { return c._Access }

@@ -36,6 +36,8 @@ import (
 	entoutbox "github.com/lesomnus/roster/internal/ent/outbox"
 	entowed "github.com/lesomnus/roster/internal/ent/owed"
 	entphone "github.com/lesomnus/roster/internal/ent/phone"
+	entprofileprovider "github.com/lesomnus/roster/internal/ent/profileprovider"
+	entprofilesource "github.com/lesomnus/roster/internal/ent/profilesource"
 	entrelation "github.com/lesomnus/roster/internal/ent/relation"
 	entrole "github.com/lesomnus/roster/internal/ent/role"
 	entrowseal "github.com/lesomnus/roster/internal/ent/rowseal"
@@ -105,6 +107,10 @@ type Client struct {
 	Owed *OwedClient
 	// Phone is the client for interacting with the Phone builders.
 	Phone *PhoneClient
+	// ProfileProvider is the client for interacting with the ProfileProvider builders.
+	ProfileProvider *ProfileProviderClient
+	// ProfileSource is the client for interacting with the ProfileSource builders.
+	ProfileSource *ProfileSourceClient
 	// Relation is the client for interacting with the Relation builders.
 	Relation *RelationClient
 	// Role is the client for interacting with the Role builders.
@@ -160,6 +166,8 @@ func (c *Client) init() {
 	c.Outbox = NewOutboxClient(c.config)
 	c.Owed = NewOwedClient(c.config)
 	c.Phone = NewPhoneClient(c.config)
+	c.ProfileProvider = NewProfileProviderClient(c.config)
+	c.ProfileSource = NewProfileSourceClient(c.config)
 	c.Relation = NewRelationClient(c.config)
 	c.Role = NewRoleClient(c.config)
 	c.RowSeal = NewRowSealClient(c.config)
@@ -287,6 +295,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Outbox:          NewOutboxClient(cfg),
 		Owed:            NewOwedClient(cfg),
 		Phone:           NewPhoneClient(cfg),
+		ProfileProvider: NewProfileProviderClient(cfg),
+		ProfileSource:   NewProfileSourceClient(cfg),
 		Relation:        NewRelationClient(cfg),
 		Role:            NewRoleClient(cfg),
 		RowSeal:         NewRowSealClient(cfg),
@@ -341,6 +351,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Outbox:          NewOutboxClient(cfg),
 		Owed:            NewOwedClient(cfg),
 		Phone:           NewPhoneClient(cfg),
+		ProfileProvider: NewProfileProviderClient(cfg),
+		ProfileSource:   NewProfileSourceClient(cfg),
 		Relation:        NewRelationClient(cfg),
 		Role:            NewRoleClient(cfg),
 		RowSeal:         NewRowSealClient(cfg),
@@ -429,9 +441,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Access, c.ApiKey, c.Archived, c.Audit, c.Badge, c.Binding, c.Connection,
 		c.Consent, c.Continuation, c.Credential, c.Delegation, c.Email, c.Group,
 		c.GroupExposure, c.GroupMembership, c.Holder, c.Host, c.HostProof, c.Identity,
-		c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed, c.Phone, c.Relation,
-		c.Role, c.RowSeal, c.Session, c.Site, c.SiteMembership, c.StoreMark, c.Team,
-		c.TeamMembership, c.Tenant,
+		c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed, c.Phone,
+		c.ProfileProvider, c.ProfileSource, c.Relation, c.Role, c.RowSeal, c.Session,
+		c.Site, c.SiteMembership, c.StoreMark, c.Team, c.TeamMembership, c.Tenant,
 	} {
 		n.Use(hooks...)
 	}
@@ -444,9 +456,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Access, c.ApiKey, c.Archived, c.Audit, c.Badge, c.Binding, c.Connection,
 		c.Consent, c.Continuation, c.Credential, c.Delegation, c.Email, c.Group,
 		c.GroupExposure, c.GroupMembership, c.Holder, c.Host, c.HostProof, c.Identity,
-		c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed, c.Phone, c.Relation,
-		c.Role, c.RowSeal, c.Session, c.Site, c.SiteMembership, c.StoreMark, c.Team,
-		c.TeamMembership, c.Tenant,
+		c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed, c.Phone,
+		c.ProfileProvider, c.ProfileSource, c.Relation, c.Role, c.RowSeal, c.Session,
+		c.Site, c.SiteMembership, c.StoreMark, c.Team, c.TeamMembership, c.Tenant,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -505,6 +517,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Owed.mutate(ctx, m)
 	case *PhoneMutation:
 		return c.Phone.mutate(ctx, m)
+	case *ProfileProviderMutation:
+		return c.ProfileProvider.mutate(ctx, m)
+	case *ProfileSourceMutation:
+		return c.ProfileSource.mutate(ctx, m)
 	case *RelationMutation:
 		return c.Relation.mutate(ctx, m)
 	case *RoleMutation:
@@ -4367,6 +4383,336 @@ func (c *PhoneClient) mutate(ctx context.Context, m *PhoneMutation) (Value, erro
 	}
 }
 
+// ProfileProviderClient is a client for the ProfileProvider schema.
+type ProfileProviderClient struct {
+	config
+}
+
+// NewProfileProviderClient returns a client for the ProfileProvider from the given config.
+func NewProfileProviderClient(c config) *ProfileProviderClient {
+	return &ProfileProviderClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `profileprovider.Hooks(f(g(h())))`.
+func (c *ProfileProviderClient) Use(hooks ...Hook) {
+	c.hooks.ProfileProvider = append(c.hooks.ProfileProvider, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `profileprovider.Intercept(f(g(h())))`.
+func (c *ProfileProviderClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProfileProvider = append(c.inters.ProfileProvider, interceptors...)
+}
+
+// Create returns a builder for creating a ProfileProvider entity.
+func (c *ProfileProviderClient) Create() *ProfileProviderCreate {
+	mutation := newProfileProviderMutation(c.config, OpCreate)
+	return &ProfileProviderCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProfileProvider entities.
+func (c *ProfileProviderClient) CreateBulk(builders ...*ProfileProviderCreate) *ProfileProviderCreateBulk {
+	return &ProfileProviderCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProfileProviderClient) MapCreateBulk(slice any, setFunc func(*ProfileProviderCreate, int)) *ProfileProviderCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProfileProviderCreateBulk{err: fmt.Errorf("calling to ProfileProviderClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProfileProviderCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProfileProviderCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProfileProvider.
+func (c *ProfileProviderClient) Update() *ProfileProviderUpdate {
+	mutation := newProfileProviderMutation(c.config, OpUpdate)
+	return &ProfileProviderUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProfileProviderClient) UpdateOne(_m *ProfileProvider) *ProfileProviderUpdateOne {
+	mutation := newProfileProviderMutation(c.config, OpUpdateOne, withProfileProvider(_m))
+	return &ProfileProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneId returns an update builder for the given id.
+func (c *ProfileProviderClient) UpdateOneId(id uuid.UUID) *ProfileProviderUpdateOne {
+	mutation := newProfileProviderMutation(c.config, OpUpdateOne, withProfileProviderId(id))
+	return &ProfileProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProfileProvider.
+func (c *ProfileProviderClient) Delete() *ProfileProviderDelete {
+	mutation := newProfileProviderMutation(c.config, OpDelete)
+	return &ProfileProviderDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProfileProviderClient) DeleteOne(_m *ProfileProvider) *ProfileProviderDeleteOne {
+	return c.DeleteOneId(_m.Id)
+}
+
+// DeleteOneId returns a builder for deleting the given entity by its id.
+func (c *ProfileProviderClient) DeleteOneId(id uuid.UUID) *ProfileProviderDeleteOne {
+	builder := c.Delete().Where(entprofileprovider.Id(id))
+	builder.mutation.id = &id
+	builder.mutation.SetOp(OpDeleteOne)
+	return &ProfileProviderDeleteOne{builder}
+}
+
+// Query returns a query builder for ProfileProvider.
+func (c *ProfileProviderClient) Query() *ProfileProviderQuery {
+	return &ProfileProviderQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProfileProvider},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProfileProvider entity by its id.
+func (c *ProfileProviderClient) Get(ctx context.Context, id uuid.UUID) (*ProfileProvider, error) {
+	return c.Query().Where(entprofileprovider.Id(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProfileProviderClient) GetX(ctx context.Context, id uuid.UUID) *ProfileProvider {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTenant queries the tenant edge of a ProfileProvider.
+func (c *ProfileProviderClient) QueryTenant(_m *ProfileProvider) *TenantQuery {
+	query := (&TenantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.Id
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entprofileprovider.Table, entprofileprovider.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entprofileprovider.TenantTable, entprofileprovider.TenantColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryOwner queries the owner edge of a ProfileProvider.
+func (c *ProfileProviderClient) QueryOwner(_m *ProfileProvider) *HolderQuery {
+	query := (&HolderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.Id
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entprofileprovider.Table, entprofileprovider.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entprofileprovider.OwnerTable, entprofileprovider.OwnerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ProfileProviderClient) Hooks() []Hook {
+	return c.hooks.ProfileProvider
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProfileProviderClient) Interceptors() []Interceptor {
+	return c.inters.ProfileProvider
+}
+
+func (c *ProfileProviderClient) mutate(ctx context.Context, m *ProfileProviderMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProfileProviderCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProfileProviderUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProfileProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProfileProviderDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProfileProvider mutation op: %q", m.Op())
+	}
+}
+
+// ProfileSourceClient is a client for the ProfileSource schema.
+type ProfileSourceClient struct {
+	config
+}
+
+// NewProfileSourceClient returns a client for the ProfileSource from the given config.
+func NewProfileSourceClient(c config) *ProfileSourceClient {
+	return &ProfileSourceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `profilesource.Hooks(f(g(h())))`.
+func (c *ProfileSourceClient) Use(hooks ...Hook) {
+	c.hooks.ProfileSource = append(c.hooks.ProfileSource, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `profilesource.Intercept(f(g(h())))`.
+func (c *ProfileSourceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProfileSource = append(c.inters.ProfileSource, interceptors...)
+}
+
+// Create returns a builder for creating a ProfileSource entity.
+func (c *ProfileSourceClient) Create() *ProfileSourceCreate {
+	mutation := newProfileSourceMutation(c.config, OpCreate)
+	return &ProfileSourceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProfileSource entities.
+func (c *ProfileSourceClient) CreateBulk(builders ...*ProfileSourceCreate) *ProfileSourceCreateBulk {
+	return &ProfileSourceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProfileSourceClient) MapCreateBulk(slice any, setFunc func(*ProfileSourceCreate, int)) *ProfileSourceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProfileSourceCreateBulk{err: fmt.Errorf("calling to ProfileSourceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProfileSourceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProfileSourceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProfileSource.
+func (c *ProfileSourceClient) Update() *ProfileSourceUpdate {
+	mutation := newProfileSourceMutation(c.config, OpUpdate)
+	return &ProfileSourceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProfileSourceClient) UpdateOne(_m *ProfileSource) *ProfileSourceUpdateOne {
+	mutation := newProfileSourceMutation(c.config, OpUpdateOne, withProfileSource(_m))
+	return &ProfileSourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneId returns an update builder for the given id.
+func (c *ProfileSourceClient) UpdateOneId(id uuid.UUID) *ProfileSourceUpdateOne {
+	mutation := newProfileSourceMutation(c.config, OpUpdateOne, withProfileSourceId(id))
+	return &ProfileSourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProfileSource.
+func (c *ProfileSourceClient) Delete() *ProfileSourceDelete {
+	mutation := newProfileSourceMutation(c.config, OpDelete)
+	return &ProfileSourceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProfileSourceClient) DeleteOne(_m *ProfileSource) *ProfileSourceDeleteOne {
+	return c.DeleteOneId(_m.Id)
+}
+
+// DeleteOneId returns a builder for deleting the given entity by its id.
+func (c *ProfileSourceClient) DeleteOneId(id uuid.UUID) *ProfileSourceDeleteOne {
+	builder := c.Delete().Where(entprofilesource.Id(id))
+	builder.mutation.id = &id
+	builder.mutation.SetOp(OpDeleteOne)
+	return &ProfileSourceDeleteOne{builder}
+}
+
+// Query returns a query builder for ProfileSource.
+func (c *ProfileSourceClient) Query() *ProfileSourceQuery {
+	return &ProfileSourceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProfileSource},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProfileSource entity by its id.
+func (c *ProfileSourceClient) Get(ctx context.Context, id uuid.UUID) (*ProfileSource, error) {
+	return c.Query().Where(entprofilesource.Id(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProfileSourceClient) GetX(ctx context.Context, id uuid.UUID) *ProfileSource {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryHolder queries the holder edge of a ProfileSource.
+func (c *ProfileSourceClient) QueryHolder(_m *ProfileSource) *HolderQuery {
+	query := (&HolderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.Id
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entprofilesource.Table, entprofilesource.FieldId, id),
+			sqlgraph.To(entholder.Table, entholder.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entprofilesource.HolderTable, entprofilesource.HolderColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryProvider queries the provider edge of a ProfileSource.
+func (c *ProfileSourceClient) QueryProvider(_m *ProfileSource) *ProfileProviderQuery {
+	query := (&ProfileProviderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.Id
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entprofilesource.Table, entprofilesource.FieldId, id),
+			sqlgraph.To(entprofileprovider.Table, entprofileprovider.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entprofilesource.ProviderTable, entprofilesource.ProviderColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ProfileSourceClient) Hooks() []Hook {
+	return c.hooks.ProfileSource
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProfileSourceClient) Interceptors() []Interceptor {
+	return c.inters.ProfileSource
+}
+
+func (c *ProfileSourceClient) mutate(ctx context.Context, m *ProfileSourceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProfileSourceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProfileSourceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProfileSourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProfileSourceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProfileSource mutation op: %q", m.Op())
+	}
+}
+
 // RelationClient is a client for the Relation schema.
 type RelationClient struct {
 	config
@@ -5927,14 +6273,16 @@ type (
 		Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent,
 		Continuation, Credential, Delegation, Email, Group, GroupExposure,
 		GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain,
-		Nomination, Outbox, Owed, Phone, Relation, Role, RowSeal, Session, Site,
-		SiteMembership, StoreMark, Team, TeamMembership, Tenant []ent.Hook
+		Nomination, Outbox, Owed, Phone, ProfileProvider, ProfileSource, Relation,
+		Role, RowSeal, Session, Site, SiteMembership, StoreMark, Team, TeamMembership,
+		Tenant []ent.Hook
 	}
 	inters struct {
 		Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent,
 		Continuation, Credential, Delegation, Email, Group, GroupExposure,
 		GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain,
-		Nomination, Outbox, Owed, Phone, Relation, Role, RowSeal, Session, Site,
-		SiteMembership, StoreMark, Team, TeamMembership, Tenant []ent.Interceptor
+		Nomination, Outbox, Owed, Phone, ProfileProvider, ProfileSource, Relation,
+		Role, RowSeal, Session, Site, SiteMembership, StoreMark, Team, TeamMembership,
+		Tenant []ent.Interceptor
 	}
 )

@@ -2550,6 +2550,10 @@ back is the copy of both databases taken before the upgrade.
 
 ### A picture from the directory
 
+To keep a picture or name up to date after sign-in, use
+[profile providers](profile-providers.md). The setting below only fills
+empty local fields.
+
 A tenant may have a sign-in fill what its people's profiles lack: a display
 name, and a picture, which roster keeps at the two sizes a screen draws
 (`portrait`, [entity.md](entity.md); § *Pictures*). It is the **tenant's** setting,
@@ -4240,7 +4244,7 @@ the rows that say what they may do, and any app's nomination to act as them. A l
 that names an address of theirs goes with the address, whoever it was mailed for:
 somebody else's claim of it has nothing left to prove, and is not left to be read as
 a link that signs its claimant in. The `Holder` row **stays, blank**: its
-identifier is `Audit.actor_id` and twenty-two foreign keys point at it, and what makes
+identifier is `Audit.actor_id` and twenty-four foreign keys point at it, and what makes
 it personal data is that it *resolves*. Emptied, it is a stable pseudonym reaching
 nothing.
 
