@@ -49,6 +49,9 @@ and picture where available. Erin may choose a different personal picture.
 The department and employee number always come from the local record,
 including any values supplied by SCIM.
 
+Save the following as a separate `resources.yaml`. The main deployment
+configuration takes file paths in its `resources` list.
+
 ```yaml
 resources:
   - kind: Tenant
@@ -94,6 +97,13 @@ under its control. Only a deployment operator can introduce the reference
 to a Slack credential. Share a workspace with personal Slack providers
 by configuring the tenant's `config.profile.slack` and allowing `slack`
 in `personal_types`.
+
+On an initialized deployment, review the plan before applying the file.
+
+```sh
+roster resources apply --file resources.yaml --dry-run
+roster resources apply --file resources.yaml
+```
 
 The example authorizes personal GitHub providers. These use the holder's
 existing verified link on the `github` connection. A person cannot supply

@@ -105,6 +105,10 @@ func (b *built) erasableRows(t *testing.T, ctx context.Context, tenant, site pdi
 		Tenant: at, Name: "erasable-" + sfx, Issuer: "https://" + sfx + ".erasable.example", ClientId: "the-app",
 	}.Build())
 	made("Connection", c.GetId(), err)
+	provider, err := b.Ungated.ProfileProvider().Add(ctx, app.ProfileProviderAddRequest_builder{
+		Tenant: at, Alias: "erasable-" + sfx, Name: "Office", Spec: app.ProfileProviderSpec_builder{Kind: "slack"}.Build(),
+	}.Build())
+	made("ProfileProvider", provider.GetId(), err)
 	h, err := b.Ungated.Host().Add(ctx, app.HostAddRequest_builder{Tenant: at, Name: sfx + ".erasable.example"}.Build())
 	made("Host", h.GetId(), err)
 	hp, err := b.Ungated.HostProof().Add(ctx, app.HostProofAddRequest_builder{Tenant: at, Name: sfx + ".proved.example"}.Build())
@@ -137,7 +141,7 @@ func erasedTogether(t *testing.T, ctx context.Context, conn *grpc.ClientConn, ro
 	for _, entity := range []string{
 		"TeamMembership", "Team", "GroupMembership", "GroupExposure", "Group", "Binding", "Role", "SiteMembership", "Site",
 		"Identity", "Email", "Phone", "ApiKey", "Credential", "Badge", "Delegation", "Relation", "Nomination",
-		"Connection", "Host", "HostProof", "MailDomain", "Holder",
+		"Connection", "ProfileProvider", "Host", "HostProof", "MailDomain", "Holder",
 	} {
 		method := "/roster." + entity + "Service/Erase"
 		in, out := failureMessages(t, method, failureRef(rows[entity]))
@@ -185,11 +189,10 @@ func TestAnEraseOfNothingIsDone(t *testing.T) {
 	x.Len(away, len(erase), "a row of every kind the page's Erase row names, and no other")
 
 	// What a verb about the whole tenant answers somebody who holds it in a
-	// site alone, whatever it is asked about: every write of these eight, as
-	// the table of failures lists them.
+	// site alone. The table of failures lists these tenant-wide operations.
 	tenantwide := map[string]bool{
 		"Connection": true, "Host": true, "HostProof": true, "MailDomain": true, "Nomination": true, "Site": true,
-		"SiteMembership": true, "GroupExposure": true,
+		"SiteMembership": true, "GroupExposure": true, "ProfileProvider": true,
 	}
 
 	for _, kind := range []struct {
