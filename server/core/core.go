@@ -18,6 +18,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	app "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/grants"
 	"github.com/lesomnus/roster/server/prove"
 	"github.com/lesomnus/roster/server/vouch"
 )
@@ -97,6 +98,9 @@ type Core struct {
 	// the row, whoever is at a screen.
 	operators  bool
 	endSession func(context.Context, pdid.Id, pdid.Id) error
+
+	// grantManager is optional and serves only the data plane's holders.
+	grantManager grants.GrantManager
 
 	// lockout is the deployment's numbers for `Credential.Set`'s own-row
 	// re-authentication, which counts a wrong current password the way a

@@ -19,35 +19,37 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	HolderService_Add_FullMethodName          = "/roster.HolderService/Add"
-	HolderService_Get_FullMethodName          = "/roster.HolderService/Get"
-	HolderService_Patch_FullMethodName        = "/roster.HolderService/Patch"
-	HolderService_Erase_FullMethodName        = "/roster.HolderService/Erase"
-	HolderService_List_FullMethodName         = "/roster.HolderService/List"
-	HolderService_Watch_FullMethodName        = "/roster.HolderService/Watch"
-	HolderService_Update_FullMethodName       = "/roster.HolderService/Update"
-	HolderService_Realias_FullMethodName      = "/roster.HolderService/Realias"
-	HolderService_Disable_FullMethodName      = "/roster.HolderService/Disable"
-	HolderService_Schedule_FullMethodName     = "/roster.HolderService/Schedule"
-	HolderService_Enable_FullMethodName       = "/roster.HolderService/Enable"
-	HolderService_Invalidate_FullMethodName   = "/roster.HolderService/Invalidate"
-	HolderService_SignsIn_FullMethodName      = "/roster.HolderService/SignsIn"
-	HolderService_Sessions_FullMethodName     = "/roster.HolderService/Sessions"
-	HolderService_EndSession_FullMethodName   = "/roster.HolderService/EndSession"
-	HolderService_Consents_FullMethodName     = "/roster.HolderService/Consents"
-	HolderService_Reaches_FullMethodName      = "/roster.HolderService/Reaches"
-	HolderService_Search_FullMethodName       = "/roster.HolderService/Search"
-	HolderService_Fill_FullMethodName         = "/roster.HolderService/Fill"
-	HolderService_Portray_FullMethodName      = "/roster.HolderService/Portray"
-	HolderService_Portrait_FullMethodName     = "/roster.HolderService/Portrait"
-	HolderService_ChangeBanner_FullMethodName = "/roster.HolderService/ChangeBanner"
-	HolderService_Banner_FullMethodName       = "/roster.HolderService/Banner"
-	HolderService_Original_FullMethodName     = "/roster.HolderService/Original"
-	HolderService_Provision_FullMethodName    = "/roster.HolderService/Provision"
-	HolderService_Deactivate_FullMethodName   = "/roster.HolderService/Deactivate"
-	HolderService_Activate_FullMethodName     = "/roster.HolderService/Activate"
-	HolderService_Tell_FullMethodName         = "/roster.HolderService/Tell"
-	HolderService_Invite_FullMethodName       = "/roster.HolderService/Invite"
+	HolderService_Add_FullMethodName           = "/roster.HolderService/Add"
+	HolderService_Get_FullMethodName           = "/roster.HolderService/Get"
+	HolderService_Patch_FullMethodName         = "/roster.HolderService/Patch"
+	HolderService_Erase_FullMethodName         = "/roster.HolderService/Erase"
+	HolderService_List_FullMethodName          = "/roster.HolderService/List"
+	HolderService_Watch_FullMethodName         = "/roster.HolderService/Watch"
+	HolderService_Update_FullMethodName        = "/roster.HolderService/Update"
+	HolderService_Realias_FullMethodName       = "/roster.HolderService/Realias"
+	HolderService_Disable_FullMethodName       = "/roster.HolderService/Disable"
+	HolderService_Schedule_FullMethodName      = "/roster.HolderService/Schedule"
+	HolderService_Enable_FullMethodName        = "/roster.HolderService/Enable"
+	HolderService_Invalidate_FullMethodName    = "/roster.HolderService/Invalidate"
+	HolderService_SignsIn_FullMethodName       = "/roster.HolderService/SignsIn"
+	HolderService_Sessions_FullMethodName      = "/roster.HolderService/Sessions"
+	HolderService_EndSession_FullMethodName    = "/roster.HolderService/EndSession"
+	HolderService_Consents_FullMethodName      = "/roster.HolderService/Consents"
+	HolderService_ConnectedApps_FullMethodName = "/roster.HolderService/ConnectedApps"
+	HolderService_RevokeGrant_FullMethodName   = "/roster.HolderService/RevokeGrant"
+	HolderService_Reaches_FullMethodName       = "/roster.HolderService/Reaches"
+	HolderService_Search_FullMethodName        = "/roster.HolderService/Search"
+	HolderService_Fill_FullMethodName          = "/roster.HolderService/Fill"
+	HolderService_Portray_FullMethodName       = "/roster.HolderService/Portray"
+	HolderService_Portrait_FullMethodName      = "/roster.HolderService/Portrait"
+	HolderService_ChangeBanner_FullMethodName  = "/roster.HolderService/ChangeBanner"
+	HolderService_Banner_FullMethodName        = "/roster.HolderService/Banner"
+	HolderService_Original_FullMethodName      = "/roster.HolderService/Original"
+	HolderService_Provision_FullMethodName     = "/roster.HolderService/Provision"
+	HolderService_Deactivate_FullMethodName    = "/roster.HolderService/Deactivate"
+	HolderService_Activate_FullMethodName      = "/roster.HolderService/Activate"
+	HolderService_Tell_FullMethodName          = "/roster.HolderService/Tell"
+	HolderService_Invite_FullMethodName        = "/roster.HolderService/Invite"
 )
 
 // HolderServiceClient is the client API for HolderService service.
@@ -215,6 +217,12 @@ type HolderServiceClient interface {
 	EndSession(ctx context.Context, in *HolderEndSessionRequest, opts ...grpc.CallOption) (*HolderEndSessionResponse, error)
 	// Operators can review one account across apps without changing app-scoped Consent.List.
 	Consents(ctx context.Context, in *HolderConsentsRequest, opts ...grpc.CallOption) (*HolderConsentsResponse, error)
+	// OAuth client grants at the configured issuer, independent of Roster API
+	// keys, agreements to documents and browser sessions.
+	ConnectedApps(ctx context.Context, in *HolderConnectedAppsRequest, opts ...grpc.CallOption) (*HolderConnectedAppsResponse, error)
+	// End grants for a single client or all clients of this holder. This
+	// does not change access policy or prevent a future authorization.
+	RevokeGrant(ctx context.Context, in *HolderRevokeGrantRequest, opts ...grpc.CallOption) (*HolderRevokeGrantResponse, error)
 	// Reaches is what somebody may call at an app, as the gate would decide it
 	// there -- at roster, the same answer `MeService.Get` gives about the
 	// caller, about somebody else.
@@ -706,6 +714,26 @@ func (c *holderServiceClient) Consents(ctx context.Context, in *HolderConsentsRe
 	return out, nil
 }
 
+func (c *holderServiceClient) ConnectedApps(ctx context.Context, in *HolderConnectedAppsRequest, opts ...grpc.CallOption) (*HolderConnectedAppsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderConnectedAppsResponse)
+	err := c.cc.Invoke(ctx, HolderService_ConnectedApps_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *holderServiceClient) RevokeGrant(ctx context.Context, in *HolderRevokeGrantRequest, opts ...grpc.CallOption) (*HolderRevokeGrantResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HolderRevokeGrantResponse)
+	err := c.cc.Invoke(ctx, HolderService_RevokeGrant_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *holderServiceClient) Reaches(ctx context.Context, in *HolderReachesRequest, opts ...grpc.CallOption) (*HolderReachesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HolderReachesResponse)
@@ -1001,6 +1029,12 @@ type HolderServiceServer interface {
 	EndSession(context.Context, *HolderEndSessionRequest) (*HolderEndSessionResponse, error)
 	// Operators can review one account across apps without changing app-scoped Consent.List.
 	Consents(context.Context, *HolderConsentsRequest) (*HolderConsentsResponse, error)
+	// OAuth client grants at the configured issuer, independent of Roster API
+	// keys, agreements to documents and browser sessions.
+	ConnectedApps(context.Context, *HolderConnectedAppsRequest) (*HolderConnectedAppsResponse, error)
+	// End grants for a single client or all clients of this holder. This
+	// does not change access policy or prevent a future authorization.
+	RevokeGrant(context.Context, *HolderRevokeGrantRequest) (*HolderRevokeGrantResponse, error)
 	// Reaches is what somebody may call at an app, as the gate would decide it
 	// there -- at roster, the same answer `MeService.Get` gives about the
 	// caller, about somebody else.
@@ -1371,6 +1405,12 @@ func (UnimplementedHolderServiceServer) EndSession(context.Context, *HolderEndSe
 func (UnimplementedHolderServiceServer) Consents(context.Context, *HolderConsentsRequest) (*HolderConsentsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Consents not implemented")
 }
+func (UnimplementedHolderServiceServer) ConnectedApps(context.Context, *HolderConnectedAppsRequest) (*HolderConnectedAppsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConnectedApps not implemented")
+}
+func (UnimplementedHolderServiceServer) RevokeGrant(context.Context, *HolderRevokeGrantRequest) (*HolderRevokeGrantResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeGrant not implemented")
+}
 func (UnimplementedHolderServiceServer) Reaches(context.Context, *HolderReachesRequest) (*HolderReachesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Reaches not implemented")
 }
@@ -1712,6 +1752,42 @@ func _HolderService_Consents_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HolderService_ConnectedApps_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderConnectedAppsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).ConnectedApps(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_ConnectedApps_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).ConnectedApps(ctx, req.(*HolderConnectedAppsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _HolderService_RevokeGrant_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HolderRevokeGrantRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HolderServiceServer).RevokeGrant(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HolderService_RevokeGrant_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HolderServiceServer).RevokeGrant(ctx, req.(*HolderRevokeGrantRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _HolderService_Reaches_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HolderReachesRequest)
 	if err := dec(in); err != nil {
@@ -2012,6 +2088,14 @@ var HolderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Consents",
 			Handler:    _HolderService_Consents_Handler,
+		},
+		{
+			MethodName: "ConnectedApps",
+			Handler:    _HolderService_ConnectedApps_Handler,
+		},
+		{
+			MethodName: "RevokeGrant",
+			Handler:    _HolderService_RevokeGrant_Handler,
 		},
 		{
 			MethodName: "Reaches",

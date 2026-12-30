@@ -72,6 +72,9 @@ func TestEveryAnswerThatNamesSomebodyIsOnTheRecordOrSaysWhy(t *testing.T) {
 	me := []string{app.MeService_Get_FullMethodName}
 
 	want := map[string]answers{
+		"ConnectedApp.name": {[]string{
+			app.HolderService_ConnectedApps_FullMethodName,
+		}, "The OAuth client name is the issuer's. The holder whose grants were read is recorded with access.Saw (TestConnectedAppsReadNamesTheHolder)."},
 		"ProfileProviderReadDirectoryResponse.values": {[]string{
 			app.ProfileProviderService_ReadDirectory_FullMethodName,
 		}, "ReadDirectory records the holder through access.Saw (TestSCIMProfileObservationsBelongToTheirDirectory)."},

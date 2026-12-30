@@ -45,6 +45,7 @@ import (
 	"github.com/lesomnus/roster/server/core"
 	"github.com/lesomnus/roster/server/forget"
 	"github.com/lesomnus/roster/server/front"
+	"github.com/lesomnus/roster/server/grants"
 	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/me"
 	"github.com/lesomnus/roster/server/pd"
@@ -57,6 +58,10 @@ import (
 // Server is a built app: the database it runs on and the two stacks it answers
 // through.
 type Server struct {
+	// Only the data plane manages external grants, including through
+	// the admin listener. The control plane has its own operator IDs.
+	grants grants.GrantManager
+
 	// PolicyFile is the deployment-owned source; accepted refreshes replace its
 	// snapshot while the source set stays fixed across all authorization paths.
 	PolicyFile    *rbacfile.File
@@ -484,9 +489,15 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// And the rest of the file ([Config.Meant]), after those two, whose words
 	// are their own. Once, where it is the deployment's: the nested build that
 	// raises the control plane is handed a config this one made.
+	var manager grants.GrantManager
 	if prefix == keys.PrefixTenant {
 		if err := c.Meant(); err != nil {
 			return nil, err
+		}
+		var err error
+		manager, err = c.Grants.manager()
+		if err != nil {
+			return nil, fmt.Errorf("grants: %w", err)
 		}
 	}
 	// A directory's key is a tenant key, and a deployment with no control
@@ -844,6 +855,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	}
 
 	walledOptions := []core.Option{
+		core.WithGrantManager(manager),
 		core.On(drv, Locking(client)),
 		core.WithBreached(core.Breached(leaked)),
 		core.WithKeyring(keyring),
@@ -900,6 +912,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	}
 
 	s = &Server{
+		grants:     manager,
 		PolicyFile: policyFile, policySources: policySources,
 		Db: db, Ent: client, Drv: drv, Dialect: dialect, Watch: w, broker: c.Watch.Broker, Queue: queue, sink: sink, narrow: narrow,
 		Walled: stacked, Ungated: ungated, Keyring: keyring, Breached: leaked, Lockout: lockout, Password: password, Badge: badge, DelegationLife: c.Delegation.Life,
@@ -1621,6 +1634,7 @@ func (s *Server) Grpc(ctx context.Context, c Config, opts ...grpc.ServerOption) 
 	// when somebody who left will be forgotten.
 	mine := me.New(s.Ent, Everything(s.Ent, s.policySources...), me.WithWrites(s.Walled), me.WithOwn(Own(s.Ent)),
 		me.WithProfiles(s.Ungated.ProfileProvider()),
+		me.WithConnectedApps(s.grants != nil),
 		me.WithForgetAfter(c.Holder.ForgetAfter))
 
 	// The one service that is not an entity: it answers yes or no about a row

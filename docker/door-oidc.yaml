@@ -16,6 +16,13 @@ x-door: &door
       target: /door.yaml
 
 services:
+  # Only the isolated integration rig gives the Roster server a grant
+  # manager. The primary issuer owns the demo client's authorizations.
+  roster:
+    environment:
+      ROSTER_GRANTS_ISSUER: http://hydra.test:4444
+      ROSTER_GRANTS_HYDRA_ADMIN: http://hydra:4445
+
   door-issuer:
     image: oryd/hydra:v26.2.0
     command: ["serve", "all", "--dev"]

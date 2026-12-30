@@ -697,4 +697,34 @@ begin
 [ "${began}" = "200" ] || die "hydra still remembers her after a confirmed logout (${began})"
 step "  and the form is asked for again" "${began}"
 
+# The compose walk with explicit consent can also manage the client's grant
+# through Roster. Start a new grant after the logout scenarios so their
+# assertions remain independent. Keep issuer responses out of the test log.
+if [ "${CHECK_GRANTS:-}" = 1 ]; then
+	sign_in
+	holder=$(printf '{"slug":{"alias":"%s","tenant":{"alias":"%s"}}}' "${SEED_USER}" "${SEED_CUSTOMER}")
+	connected_apps() {
+		apps=$(rpc HolderService/ConnectedApps "{\"ref\":${holder}}" | tr -d ' \t\r\n')
+		case "${apps}" in *'"enabled":true'*) ;; *) die "connected apps unavailable" ;; esac
+	}
+	connected_apps
+	case "${apps}" in
+	*"\"clientId\":\"${OAUTH_CLIENT}\""*) ;;
+	*) die "the client with explicit consent is missing from connected apps" ;;
+	esac
+	case "${apps}" in *'"offline"'*) ;; *) die "connected apps omitted the granted offline scope" ;; esac
+	step "connected apps" "client and granted scope"
+
+	spend
+	[ -n "${refresh}" ] || die "the grant did not refresh before revocation"
+	rpc HolderService/RevokeGrant \
+		"$(printf '{"ref":%s,"issuer":"%s","clientId":"%s"}' "${holder}" "${ISSUER}" "${OAUTH_CLIENT}")" >/dev/null
+	connected_apps
+	case "${apps}" in *"\"clientId\":\"${OAUTH_CLIENT}\""*) die "the revoked client is still listed" ;; esac
+	spend
+	case "${refreshed}" in *invalid_grant*) ;; *) die "the issuer did not reject refresh after revocation" ;; esac
+	remembered || die "revoking a client also ended the browser login"
+	step "revoke one connected app" "refresh refused, browser remembered"
+fi
+
 echo "flow: ok"

@@ -303,6 +303,10 @@ message MeGetResponse {
   // The display view when a profile policy is active. No external
   // provider can supply an authentication claim or a permission.
   EffectiveProfile effective_profile = 21;
+
+  // The deployment supports connected apps. The holder methods still
+  // require permission. Reading this flag never contacts an issuer.
+  bool connected_apps_enabled = 22;
 }
 
 // SignInKey is one API key that acts as somebody.

@@ -3,6 +3,7 @@ import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { HolderAvatar } from '#lib/holder-avatar.js'
 import { ProfileImage, providerPicture } from '#lib/profile-image.js'
 import { PersonalProfiles } from '#lib/profile-providers.js'
+import { ConnectedApps } from '#lib/connected-apps.js'
 import { ListClock } from '#lib/list-time.js'
 import { PageSkeleton } from './page-skeleton.js'
 import { useEffect, useRef, useState } from 'react'
@@ -79,6 +80,7 @@ export function Page(props: ConsoleProps): React.ReactNode {
 	if (state === 'error') return <Broken at={error} onSignOut={props.onSignOut} />
 	const may = (method: string) => {
 		if (props.mode === 'tenant' && operatorOnly.has(method)) return false
+		if (method === '/roster.HolderService/ConnectedApps' && !me?.connectedAppsEnabled) return false
 		return me?.methods.some(pattern => covers(pattern, method)) ?? false
 	}
 	const workspace = { ...props, me, pending: state === 'pending', may }
@@ -222,6 +224,8 @@ function Workspace(props: WorkspaceProps & { tenantName?: string }): React.React
 		>
 			{props.pending ? <PageSkeleton at={at.at} detail={detail} titleTarget={detailTitle} actionTarget={actionTarget} /> : !accessible ? <p className="none">Access denied</p> : <ListClock>
 				{local && at.at === 'you' && me?.effectiveProfile && <PersonalProfiles id={me.id} key={uuid(me.id)} may={may} />}
+				{local && at.at === 'you' && me?.connectedAppsEnabled && <ConnectedApps key={'apps-' + uuid(me.id)}
+					holder={me.id} may={method => may(method) || me.own.some(pattern => covers(pattern, method))} />}
 				{local && at.at === 'you' && <Personal tenant={me?.tenant} may={may} teams={me?.teams ?? []} methods={me?.methods ?? []} />}
 				{props.mode === 'operator' && at.at === 'tenants' && (
 					<Tenants

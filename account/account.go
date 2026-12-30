@@ -239,6 +239,8 @@ var Methods = []string{
 	rstr.ProfileProviderService_EraseMine_FullMethodName,
 	rstr.HolderService_Get_FullMethodName,
 	rstr.HolderService_Update_FullMethodName,
+	rstr.HolderService_ConnectedApps_FullMethodName,
+	rstr.HolderService_RevokeGrant_FullMethodName,
 	rstr.HolderService_Portray_FullMethodName,
 	rstr.HolderService_Portrait_FullMethodName,
 	rstr.HolderService_ChangeBanner_FullMethodName,

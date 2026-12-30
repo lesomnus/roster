@@ -14,12 +14,13 @@ import (
 // account app make is either a way in -- which no hook a deployment names is
 // asked about unless its file says `hook.ways_in`, so that one that is down
 // shuts nobody out -- or is named here
-// as a write a hook may refuse, with why. A write either app comes to call
+// as a write a hook may refuse or a deployment operation, with why. A write either app comes to call
 // tomorrow is neither until somebody says, and the one shape that would be
 // wrong silently is a sign-in a hook can stop.
 func TestEveryWayInIsOneNoHookIsAskedAbout(t *testing.T) {
 	// The writes those apps make that are not a way in.
 	notAWayIn := map[string]string{
+		rstr.HolderService_RevokeGrant_FullMethodName:        "revoking app access asks the issuer to end a grant and writes no local row",
 		rstr.MeService_SignOutEverywhere_FullMethodName:      "signing out everywhere ends sessions; it lets nobody in",
 		rstr.MeService_Leave_FullMethodName:                  "leaving erases somebody's account",
 		rstr.ProfileProviderService_Choose_FullMethodName:    "selecting a display profile",

@@ -28727,6 +28727,22 @@ func (s guardedHolder) Consents(ctx context.Context, req *rstr.HolderConsentsReq
 	return s.HolderServiceServer.Consents(ctx, req)
 }
 
+func (s guardedHolder) ConnectedApps(ctx context.Context, req *rstr.HolderConnectedAppsRequest) (*rstr.HolderConnectedAppsResponse, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_ConnectedApps_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.ConnectedApps(ctx, req)
+}
+
+func (s guardedHolder) RevokeGrant(ctx context.Context, req *rstr.HolderRevokeGrantRequest) (*rstr.HolderRevokeGrantResponse, error) {
+	if err := gate.Direct(ctx, rstr.HolderService_RevokeGrant_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.HolderServiceServer.RevokeGrant(ctx, req)
+}
+
 func (s guardedHolder) Reaches(ctx context.Context, req *rstr.HolderReachesRequest) (*rstr.HolderReachesResponse, error) {
 	if err := gate.Direct(ctx, rstr.HolderService_Reaches_FullMethodName); err != nil {
 		return nil, err
@@ -36568,6 +36584,16 @@ func (s interceptHolder) EndSession(ctx context.Context, req *rstr.HolderEndSess
 func (s interceptHolder) Consents(ctx context.Context, req *rstr.HolderConsentsRequest) (*rstr.HolderConsentsResponse, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
 		rstr.HolderService_Consents_FullMethodName, req, s.HolderServiceServer.Consents)
+}
+
+func (s interceptHolder) ConnectedApps(ctx context.Context, req *rstr.HolderConnectedAppsRequest) (*rstr.HolderConnectedAppsResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_ConnectedApps_FullMethodName, req, s.HolderServiceServer.ConnectedApps)
+}
+
+func (s interceptHolder) RevokeGrant(ctx context.Context, req *rstr.HolderRevokeGrantRequest) (*rstr.HolderRevokeGrantResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.HolderServiceServer,
+		rstr.HolderService_RevokeGrant_FullMethodName, req, s.HolderServiceServer.RevokeGrant)
 }
 
 func (s interceptHolder) Reaches(ctx context.Context, req *rstr.HolderReachesRequest) (*rstr.HolderReachesResponse, error) {

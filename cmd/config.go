@@ -131,6 +131,9 @@ type Config struct {
 	Ldap    LdapConfig    `yaml:"ldap"`
 	Login   LoginConfig   `yaml:"login"`
 
+	// Grants enables an external issuer for holder grant management.
+	Grants GrantsConfig `yaml:"grants"`
+
 	// Scim is the fourth: where a directory pushes the people it provisions.
 	Scim ScimConfig `yaml:"scim"`
 
@@ -798,6 +801,7 @@ func (c Config) Meant() error {
 		noEffect,
 		severalOverSqlite,
 		hookMeant,
+		grantsMeant,
 		templatesMeant,
 	} {
 		if err := v(c); err != nil {

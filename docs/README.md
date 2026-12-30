@@ -31,6 +31,7 @@ client for exactly the RPC of that name.
 | [usage/cli.md](usage/cli.md) | the two modes, how anything is named, what a reference looks like in JSON, and its short form as a string |
 | [usage/customers.md](usage/customers.md) | a tenant, the people in it, standing one up |
 | [profile-providers.md](profile-providers.md) | shared and personal display profiles, field preferences and synchronization |
+| [connected-apps.md](connected-apps.md) | review and revoke OAuth client grants at an external issuer |
 | [usage/ways-in.md](usage/ways-in.md) | passwords, keys, delegations, provider accounts, second factors -- and stopping one |
 | [usage/permissions.md](usage/permissions.md) | roles, bindings, groups, sites, teams, and what you may hand out |
 | [usage/permissions-by-example.md](usage/permissions-by-example.md) | one company, every way a grant is scoped to a site or an app, each run: what `site` and `app` mean on each row |

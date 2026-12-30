@@ -255,6 +255,7 @@ var hookReads = []string{
 	app.HolderService_SignsIn_FullMethodName,
 	app.HolderService_Sessions_FullMethodName,
 	app.HolderService_Consents_FullMethodName,
+	app.HolderService_ConnectedApps_FullMethodName,
 	app.MeService_Get_FullMethodName,
 	app.ProfileProviderService_Mine_FullMethodName,
 	app.ProfileProviderService_ReadDirectory_FullMethodName,
@@ -273,6 +274,8 @@ var hookReads = []string{
 // operator as the actor on the trail.
 var hookDeployments = []string{
 	app.HolderService_EndSession_FullMethodName,
+	// Revocation is an external issuer operation with no local row to admit.
+	app.HolderService_RevokeGrant_FullMethodName,
 	app.TenantService_Install_FullMethodName,
 }
 

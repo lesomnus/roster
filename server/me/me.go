@@ -85,10 +85,11 @@ type Own func(ctx context.Context, tenant pdid.Id) ([]string, error)
 type Server struct {
 	app.UnimplementedMeServiceServer
 
-	db       *ent.Client
-	held     Held
-	own      Own
-	profiles app.ProfileProviderServiceServer
+	db            *ent.Client
+	held          Held
+	own           Own
+	profiles      app.ProfileProviderServiceServer
+	connectedApps bool
 
 	// walled is the stack the writes go through: `SignOutEverywhere` and
 	// `Leave`, the waived ones. What a person does beyond those is the
@@ -120,6 +121,11 @@ func New(db *ent.Client, held Held, opts ...Option) *Server {
 
 // Option is how a deployment says what this service may do.
 type Option func(*Server)
+
+// WithConnectedApps advertises the integration without reading any grants.
+func WithConnectedApps(enabled bool) Option {
+	return func(s *Server) { s.connectedApps = enabled }
+}
 
 // WithWrites gives the service the stack its writes go through.
 func WithWrites(v app.Server) Option { return func(s *Server) { s.walled = v } }
@@ -174,11 +180,12 @@ func (s *Server) Get(ctx context.Context, _ *app.MeGetRequest) (*app.MeGetRespon
 	}
 
 	res := app.MeGetResponse_builder{
-		Id:          f.Actor.Bytes(),
-		Tenant:      f.Tenant.Bytes(),
-		Alias:       v.Alias,
-		Name:        called(v.Profile, v.Name),
-		DateUpdated: timestamppb.New(v.DateUpdated),
+		ConnectedAppsEnabled: s.connectedApps,
+		Id:                   f.Actor.Bytes(),
+		Tenant:               f.Tenant.Bytes(),
+		Alias:                v.Alias,
+		Name:                 called(v.Profile, v.Name),
+		DateUpdated:          timestamppb.New(v.DateUpdated),
 	}
 	if v.DateStarted != nil {
 		res.DateStarted = timestamppb.New(*v.DateStarted)
