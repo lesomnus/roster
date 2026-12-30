@@ -80,6 +80,12 @@ type hydra struct {
 	codes map[string]string
 	typed map[string]string
 
+	// Where a test says, the address of the issuer whose admin side this is, and
+	// what is answered next is then there, as a real Hydra's is: a verifier on
+	// its verification address, from where the browser is sent on
+	// (`terminal_test.go`). Paths that lead nowhere otherwise.
+	issuer string
+
 	// Audiences: what a challenge asks for, what a client is registered for,
 	// and what the app answered with -- granted, or the error it refused with.
 	audience   map[string][]string // challenge -> requested
@@ -195,7 +201,7 @@ func newHydra(t *testing.T) *hydra {
 		}
 		h.mu.Unlock()
 
-		writeJson(w, map[string]string{"redirect_to": "/consent?consent_challenge=" + c})
+		writeJson(w, map[string]string{"redirect_to": h.next("login_verifier", c, "/consent?consent_challenge="+c)})
 	})
 	m.HandleFunc("PUT /admin/oauth2/auth/requests/login/reject", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -276,7 +282,7 @@ func newHydra(t *testing.T) *hydra {
 		h.typed[c] = body.UserCode
 		h.mu.Unlock()
 
-		if !ok || want != body.UserCode {
+		if !ok || want != body.UserCode && want != anyCode {
 			http.Error(w, `{"error":"invalid_request","error_description":"The 'user_code' session could not be found or has expired or is otherwise malformed."}`,
 				http.StatusBadRequest)
 
@@ -285,7 +291,7 @@ func newHydra(t *testing.T) *hydra {
 
 		// Into the ordinary flow, which is the whole point: everything after this
 		// is `/login` and `/consent`, unchanged.
-		writeJson(w, map[string]string{"redirect_to": "https://issuer.test/oauth2/device/verify?login_challenge=" + c})
+		writeJson(w, map[string]string{"redirect_to": h.next("device_verifier", c, "https://issuer.test/oauth2/device/verify?login_challenge="+c)})
 	})
 
 	// What a client registered, which a flow with no redirect in its request is
@@ -368,13 +374,29 @@ func newHydra(t *testing.T) *hydra {
 		h.grants[r.URL.Query().Get("consent_challenge")]++
 		h.mu.Unlock()
 
-		writeJson(w, map[string]string{"redirect_to": "/done"})
+		writeJson(w, map[string]string{"redirect_to": h.next("consent_verifier", r.URL.Query().Get("consent_challenge"), "/done")})
 	})
 
 	h.Server = httptest.NewServer(m)
 	t.Cleanup(h.Close)
 
 	return h
+}
+
+// anyCode is a device flow whose code this does not know, since another handed
+// it out ([hydra.printed]); [hydra.sent] says which came.
+const anyCode = "*"
+
+// next is where a browser is sent once an answer was taken: `otherwise`, but for
+// a test with an issuer in front.
+func (h *hydra) next(verifier, challenge, otherwise string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.issuer == "" {
+		return otherwise
+	}
+
+	return h.issuer + "/device?" + verifier + "=" + challenge
 }
 
 func (h *hydra) raised(w http.ResponseWriter, r *http.Request, param string) {

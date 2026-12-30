@@ -1,0 +1,323 @@
+package signin
+
+import (
+	"context"
+	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/lesomnus/roster/terminal"
+)
+
+// TestTheClientTouchesNoTerminal: the package asks nobody anything and draws
+// nothing, so nothing in it may name a standard stream, print, read a terminal,
+// or start a program -- a browser among them, which is payday's opener and a
+// caller's to hand over.
+func TestTheClientTouchesNoTerminal(t *testing.T) {
+	x := require.New(t)
+	files := token.NewFileSet()
+	pkgs, err := parser.ParseDir(files, ".", func(v fs.FileInfo) bool { return !strings.HasSuffix(v.Name(), "_test.go") }, 0)
+	x.NoError(err)
+	x.NotEmpty(pkgs["signin"].Files)
+
+	never := map[string]bool{
+		"os.Stdin": true, "os.Stdout": true, "os.Stderr": true, "os.NewFile": true, "os.OpenFile": true, "os.Open": true,
+		"fmt.Print": true, "fmt.Println": true, "fmt.Printf": true, "fmt.Scan": true, "fmt.Scanln": true, "fmt.Scanf": true,
+		"authoidc.OpenBrowser": true, "authoidc.Headless": true,
+	}
+	for name, f := range pkgs["signin"].Files {
+		for _, v := range f.Imports {
+			path, _ := strconv.Unquote(v.Path.Value)
+			switch path {
+			case "golang.org/x/term", "github.com/lesomnus/xli", "os/exec", "syscall", "log", "log/slog", "bufio":
+				t.Errorf("%s imports %s", name, path)
+			}
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch v := n.(type) {
+			case *ast.SelectorExpr:
+				if on, ok := v.X.(*ast.Ident); ok && never[on.Name+"."+v.Sel.Name] {
+					t.Errorf("%s: %s.%s", files.Position(v.Pos()), on.Name, v.Sel.Name)
+				}
+			case *ast.CallExpr:
+				if on, ok := v.Fun.(*ast.Ident); ok && (on.Name == "print" || on.Name == "println") {
+					t.Errorf("%s: %s", files.Position(v.Pos()), on.Name)
+				}
+			}
+
+			return true
+		})
+	}
+}
+
+// TestTheClientLinksNoneOfRosterButItsTerminal: an app's command line takes
+// this without roster, and without `rstr`, which registers every message
+// roster has when a program starts.
+func TestTheClientLinksNoneOfRosterButItsTerminal(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", ".").Output()
+	require.NoError(t, err)
+	var of []string
+	for _, v := range strings.Fields(string(out)) {
+		if strings.HasPrefix(v, "github.com/lesomnus/roster/") {
+			of = append(of, v)
+		}
+	}
+	require.Equal(t, []string{"github.com/lesomnus/roster/terminal", "github.com/lesomnus/roster/signin"}, of)
+}
+
+// accountApp is a made-up account app that ends keys, and remembers which.
+type accountApp struct {
+	*httptest.Server
+	status int
+	ended  []string
+}
+
+func newAccountApp(t *testing.T) *accountApp {
+	a := &accountApp{status: http.StatusNoContent}
+	m := http.NewServeMux()
+	m.HandleFunc("POST /device/end", func(w http.ResponseWriter, r *http.Request) {
+		a.ended = append(a.ended, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		w.WriteHeader(a.status)
+	})
+	a.Server = httptest.NewServer(m)
+	t.Cleanup(a.Close)
+
+	return a
+}
+
+func clientOf(t *testing.T, server, file string) *Client {
+	t.Helper()
+	c, err := New(Config{Server: server, File: file})
+	require.NoError(t, err)
+
+	return c
+}
+
+// TestAKeyIsPresentedToTheServerItWasMadeForUntilItEnds: the key a sign-in left
+// is what is presented, to that server and to no other, and not past its end;
+// a sign-out ends it at the account app, and one that could not be asked has
+// signed nobody out.
+func TestAKeyIsPresentedToTheServerItWasMadeForUntilItEnds(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	a := newAccountApp(t)
+	file := filepath.Join(t.TempDir(), "widget", "sign-in.json")
+	c := clientOf(t, "https://widget.example.com", file)
+
+	_, err := c.Token(ctx)
+	x.ErrorIs(err, ErrNotSignedIn)
+	_, err = c.State()
+	x.ErrorIs(err, ErrNotSignedIn)
+	ended, err := c.Logout(ctx)
+	x.NoError(err, "nobody to sign out is no error")
+	x.False(ended)
+
+	way := terminal.Way{Account: a.URL, App: "widget"}
+	k := kept{Road: Key, Way: way, Key: "rt_one", Name: "widget-laptop", Allow: []string{"/widget.S/Get"}, Ends: time.Now().Add(time.Hour), Subject: "erin"}
+	x.NoError(c.keep(ctx, k))
+	st, err := os.Stat(file)
+	x.NoError(err)
+	x.Equal(os.FileMode(0o600), st.Mode().Perm())
+
+	got, err := c.Token(ctx)
+	x.NoError(err)
+	x.Equal("rt_one", got)
+	s, err := c.State()
+	x.NoError(err)
+	x.Equal(State{Road: Key, Subject: "erin", Ends: s.Ends, Account: a.URL, Name: "widget-laptop", Allow: k.Allow}, s)
+	x.False(s.Ends.IsZero())
+
+	_, err = clientOf(t, "https://other.example.com", file).Token(ctx)
+	x.ErrorIs(err, ErrNotSignedIn, "a key was handed to a server it was not made for")
+
+	// The next one takes its place, and it is ended.
+	k.Key = "rt_two"
+	x.NoError(c.keep(ctx, k))
+	x.Equal([]string{"rt_one"}, a.ended)
+
+	// Past its end it is nobody's.
+	k.Key, k.Ends = "rt_three", time.Now().Add(-time.Second)
+	x.NoError(c.keep(ctx, k))
+	_, err = c.Token(ctx)
+	x.ErrorIs(err, ErrNotSignedIn)
+
+	k.Key, k.Ends = "rt_four", time.Now().Add(time.Hour)
+	x.NoError(c.keep(ctx, k))
+	ended, err = c.Logout(ctx)
+	x.NoError(err)
+	x.True(ended)
+	x.Equal([]string{"rt_one", "rt_two", "rt_three", "rt_four"}, a.ended)
+	x.NoFileExists(file)
+
+	// Roster could not be asked: the key may be alive, and is kept to try again.
+	x.NoError(c.keep(ctx, k))
+	a.status = http.StatusServiceUnavailable
+	ended, err = c.Logout(ctx)
+	x.Error(err)
+	x.NotContains(err.Error(), "rt_four")
+	x.False(ended)
+	got, err = c.Token(ctx)
+	x.NoError(err)
+	x.Equal("rt_four", got)
+
+	// An account app that will never end it leaves nobody signed in here, and
+	// that is said.
+	for _, status := range []int{http.StatusUnauthorized, http.StatusNotFound} {
+		a.status = status
+		x.NoError(c.keep(ctx, k))
+		ended, err = c.Logout(ctx)
+		x.NoError(err)
+		x.False(ended)
+		x.NoFileExists(file)
+	}
+
+	// Nor could the account app itself be reached; and a key past its end has
+	// nobody to be asked about it.
+	x.NoError(c.keep(ctx, k))
+	a.Close()
+	_, err = c.Logout(ctx)
+	x.Error(err)
+	x.FileExists(file)
+	k.Ends = time.Now().Add(-time.Second)
+	b, err := json.Marshal(kept{Server: c.c.Server, Road: Key, Way: way, Key: k.Key, Ends: k.Ends})
+	x.NoError(err)
+	x.NoError(os.WriteFile(file, b, 0o600))
+	_, err = c.Logout(ctx)
+	x.NoError(err)
+	x.NoFileExists(file)
+}
+
+// TestAKeptSignInOthersMayReadIsNotPassedOver: neither used, nor taken for
+// nobody being signed in.
+func TestAKeptSignInOthersMayReadIsNotPassedOver(t *testing.T) {
+	x := require.New(t)
+	a := newAccountApp(t)
+	file := filepath.Join(t.TempDir(), "sign-in.json")
+	c := clientOf(t, "https://widget.example.com", file)
+	x.NoError(c.keep(t.Context(), kept{Road: Key, Way: terminal.Way{Account: a.URL, App: "widget"}, Key: "rt_sekret", Ends: time.Now().Add(time.Hour)}))
+	x.NoError(os.Chmod(file, 0o644))
+	_, err := c.Token(t.Context())
+	x.ErrorContains(err, "read by others")
+	x.NotErrorIs(err, ErrNotSignedIn)
+	x.NotContains(err.Error(), "sekret")
+}
+
+// TestAPasswordIsSentNowhereInTheClear: whoever names the address, the server
+// itself or the issuer by a redirect.
+func TestAPasswordIsSentNowhereInTheClear(t *testing.T) {
+	x := require.New(t)
+	for _, v := range []string{"http://widget.example.com", "widget.example.com", "ftp://widget.example.com", ""} {
+		_, err := New(Config{Server: v, File: "f"})
+		x.Error(err, v)
+	}
+	c := clientOf(t, "https://widget.example.com", "f")
+	w, err := c.walk()
+	x.NoError(err)
+	_, err = w.post(t.Context(), &url.URL{Scheme: "http", Host: "login.example.com", Path: "/session"}, map[string]string{"password": "sekret"})
+	x.ErrorContains(err, "not https")
+
+	on := httptest.NewServer(http.RedirectHandler("http://login.example.com/login", http.StatusFound))
+	t.Cleanup(on.Close)
+	_, err = w.follow(t.Context(), on.URL, "login_challenge")
+	x.ErrorContains(err, "not https")
+}
+
+// TestWhatASignInIsRefusedForIsSaidApart, on a made-up front door: what a
+// deployment configures, and a test of the real one would have to be set up
+// for.
+func TestWhatASignInIsRefusedForIsSaidApart(t *testing.T) {
+	var answer func(w http.ResponseWriter)
+	password := true
+	m := http.NewServeMux()
+	m.HandleFunc("GET /providers", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"tenant": map[string]string{"alias": "contoso"}, "password": password, "terminal": true,
+			"providers": []map[string]string{{"name": "entra", "issuer": "https://login.example.com"}},
+		})
+	})
+	m.HandleFunc("POST /session", func(w http.ResponseWriter, _ *http.Request) { answer(w) })
+	m.HandleFunc("POST /session/enrol", func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no", http.StatusForbidden) })
+	srv := httptest.NewServer(m)
+	t.Cleanup(srv.Close)
+	m.Handle(terminal.WayPath, terminal.Way{Account: srv.URL, App: "widget"}.Handler())
+
+	try := func(t *testing.T) (Step, error) {
+		in, err := clientOf(t, srv.URL, filepath.Join(t.TempDir(), "f")).Open(t.Context(), Asking{})
+		require.NoError(t, err)
+
+		return in.Password(t.Context(), "erin", "sekret")
+	}
+
+	t.Run("too many tries", func(t *testing.T) {
+		answer = func(w http.ResponseWriter) {
+			w.Header().Set("Retry-After", "7")
+			http.Error(w, "too many tries", http.StatusTooManyRequests)
+		}
+		_, err := try(t)
+		var many *TooMany
+		require.ErrorAs(t, err, &many)
+		require.Equal(t, 7*time.Second, many.After)
+	})
+	t.Run("the front door is down", func(t *testing.T) {
+		answer = func(w http.ResponseWriter) { http.Error(w, "cannot sign in", http.StatusInternalServerError) }
+		_, err := try(t)
+		var no *Refused
+		require.ErrorAs(t, err, &no)
+		require.Equal(t, http.StatusInternalServerError, no.Status)
+		require.NotErrorIs(t, err, ErrPassword)
+	})
+	t.Run("a security key is a browser's", func(t *testing.T) {
+		answer = func(w http.ResponseWriter) {
+			_, _ = w.Write([]byte(`{"satisfied":["password"],"factors":[{"kind":"webauthn","name":"yubi"},{"kind":"totp","name":"phone"}]}`))
+		}
+		step, err := try(t)
+		require.NoError(t, err)
+		require.Equal(t, Step{Next: Prove, Factors: []Factor{{Kind: Webauthn, Name: "yubi"}, {Kind: Totp, Name: "phone", Here: true}}}, step)
+	})
+	t.Run("none can be set up here", func(t *testing.T) {
+		answer = func(w http.ResponseWriter) { _, _ = w.Write([]byte(`{"factors":[],"enrol":["totp"]}`)) }
+		_, err := try(t)
+		require.ErrorIs(t, err, ErrSetUp)
+	})
+	t.Run("no password", func(t *testing.T) {
+		password = false
+		defer func() { password = true }()
+		in, err := clientOf(t, srv.URL, filepath.Join(t.TempDir(), "f")).Open(context.Background(), Asking{})
+		require.NoError(t, err)
+		ways, err := in.Ways(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, []Way{{Kind: Directory, Name: "entra", Issuer: "https://login.example.com"}, {Kind: Browser}}, ways)
+		require.Equal(t, "contoso", in.Tenant)
+		_, err = in.Password(t.Context(), "erin", "sekret")
+		require.ErrorIs(t, err, ErrNoPassword)
+	})
+	t.Run("nowhere to be narrowed", func(t *testing.T) {
+		at := httptest.NewServer(terminal.Way{Issuer: "https://sso.example.com", ClientId: "widget-cli"}.Handler())
+		t.Cleanup(at.Close)
+		_, err := clientOf(t, at.URL, "f").Open(t.Context(), Asking{Allow: []string{"/widget.S/Get"}})
+		require.ErrorIs(t, err, ErrNoKeys)
+	})
+}
+
+// TestANameForAKeyIsOne: whatever the machine is called, it is an alias, and
+// another each time.
+func TestANameForAKeyIsOne(t *testing.T) {
+	a, b := nameOf("widget"), nameOf("widget")
+	require.NotEqual(t, a, b)
+	require.Regexp(t, `^widget[a-z0-9-]*-[a-z0-9]{5}$`, a)
+	require.LessOrEqual(t, len(a), 63)
+}
