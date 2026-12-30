@@ -1,0 +1,245 @@
+package signin_test
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"os"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
+
+	"github.com/lesomnus/payday/pdcmd"
+
+	"github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/vouch"
+)
+
+// person is somebody at a terminal: what they see, the command's words and what
+// they type where it is echoed, and their hands.
+type person struct {
+	t   *testing.T
+	pty *os.File
+	out bytes.Buffer // standard output, which is no part of the screen here
+
+	mu     sync.Mutex
+	screen strings.Builder
+	read   int
+	ended  chan error
+}
+
+// at runs the command with somebody at it.
+func (p *place) at(args ...string) *person {
+	p.t.Helper()
+	x := require.New(p.t)
+	pty, err := os.OpenFile("/dev/ptmx", os.O_RDWR|unix.O_NOCTTY, 0)
+	x.NoError(err)
+	p.t.Cleanup(func() { pty.Close() })
+	x.NoError(unix.IoctlSetPointerInt(int(pty.Fd()), unix.TIOCSPTLCK, 0))
+	n, err := unix.IoctlGetInt(int(pty.Fd()), unix.TIOCGPTN)
+	x.NoError(err)
+	tty, err := os.OpenFile(fmt.Sprintf("/dev/pts/%d", n), os.O_RDWR|unix.O_NOCTTY, 0)
+	x.NoError(err)
+	p.t.Cleanup(func() { tty.Close() })
+
+	v := &person{t: p.t, pty: pty, ended: make(chan error, 1)}
+	go func() {
+		b := make([]byte, 4096)
+		for {
+			n, err := pty.Read(b)
+			v.mu.Lock()
+			v.screen.Write(b[:n])
+			v.mu.Unlock()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	cmd := p.loft()
+	cmd.ReadCloser, cmd.Writer, cmd.ErrWriter = tty, &v.out, io.Writer(tty)
+	go func() { v.ended <- cmd.Run(p.t.Context(), append([]string{"auth"}, args...)) }()
+
+	return v
+}
+
+// sees waits for words that were not there when it was last asked, and answers
+// what came with them.
+func (v *person) sees(words string) string {
+	v.t.Helper()
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		v.mu.Lock()
+		all := v.screen.String()
+		v.mu.Unlock()
+		if i := strings.Index(all[v.read:], words); i >= 0 {
+			came := all[v.read : v.read+i+len(words)]
+			v.read += i + len(words)
+
+			return came
+		}
+		select {
+		case err := <-v.ended:
+			v.t.Fatalf("it ended before %q: %v", words, err)
+		default:
+		}
+	}
+	v.t.Fatalf("never saw %q", words)
+
+	return ""
+}
+
+func (v *person) types(s string) {
+	v.t.Helper()
+	// Once the echo is off, where it is to be: a person is slower than this.
+	time.Sleep(100 * time.Millisecond)
+	_, err := v.pty.WriteString(s + "\n")
+	require.NoError(v.t, err)
+}
+
+func (v *person) ends() error {
+	v.t.Helper()
+	select {
+	case err := <-v.ended:
+		return err
+	case <-time.After(30 * time.Second):
+		v.t.Fatal("it did not end")
+
+		return nil
+	}
+}
+
+func (v *person) saw(s string) bool {
+	time.Sleep(50 * time.Millisecond)
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	return strings.Contains(v.screen.String()+v.out.String(), s)
+}
+
+// TestAPersonAtATerminalIsAskedHowAndSignsIn: the ways, a name, a password that
+// is not echoed, asked again where it was wrong, and a code.
+func TestAPersonAtATerminalIsAskedHowAndSignsIn(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	seed := p.app()
+	password := p.kim()
+
+	v := p.at("login")
+	ways := v.sees("Which [1]: ")
+	x.Contains(ways, "Sign in at ")
+	x.Contains(ways, "1  with a password, here")
+	x.Contains(ways, "2  in a browser")
+	v.types("9")
+	v.sees("A number from 1 to 2.")
+	v.sees("Which [1]: ")
+	v.types("")
+	v.sees("Name or address: ")
+	v.types("kim")
+	v.sees("Password: ")
+	v.types("not-hers")
+	v.sees("not a name and a password")
+	v.sees("Name or address: ")
+	v.types("kim")
+	v.sees("Password: ")
+	v.types(password)
+	v.sees("Code from your authenticator app: ")
+	v.types(codeOf(seed))
+	x.NoError(v.ends())
+	x.Equal("signed in\n", v.out.String())
+	x.False(v.saw(password), "the password is on the screen")
+	x.False(v.saw("not-hers"), "the password is on the screen")
+	p.introspects(p.client())
+}
+
+// TestAPersonSetsAnAuthenticatorAppUpAtATerminal: shown what the app needs, and
+// the recovery codes once its first code was good and not before.
+func TestAPersonSetsAnAuthenticatorAppUpAtATerminal(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.tenant(rstr.TenantConfig_builder{SecondFactor: true, RecoveryCodes: true}.Build())
+
+	v := p.at("login", "--user", "kim")
+	v.sees("Password: ")
+	v.types(p.kim())
+	shown := v.sees("The code it shows: ")
+	x.NotContains(shown, "Recovery codes")
+	m := regexp.MustCompile(`authenticator app:\s+([A-Z2-7]+)\s`).FindStringSubmatch(shown)
+	x.Len(m, 2)
+	v.types(codeOf(seedOf(t, m[1])))
+	codes := v.sees("Recovery codes")
+	x.NotEmpty(codes)
+	x.NoError(v.ends())
+	time.Sleep(50 * time.Millisecond)
+	v.mu.Lock()
+	after := v.screen.String()[v.read:]
+	v.mu.Unlock()
+	x.Len(regexp.MustCompile(`(?m)^  [a-z2-7]{5}-[a-z2-7]{5}\r?$`).FindAllString(after, -1), vouch.RecoveryCodes)
+	p.introspects(p.client())
+}
+
+// TestAPersonWithSeveralAppsSaysWhich, before the code, which does not last.
+func TestAPersonWithSeveralAppsSaysWhich(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.app()
+	seed := p.app("work")
+
+	v := p.at("login", "--user", "kim")
+	v.sees("Password: ")
+	v.types(p.kim())
+	list := v.sees("Which authenticator app [1]: ")
+	m := regexp.MustCompile(`(\d)  work`).FindStringSubmatch(list)
+	x.Len(m, 2)
+	v.types(m[1])
+	v.sees("Code from your authenticator app: ")
+	v.types(codeOf(seed))
+	x.NoError(v.ends())
+	p.introspects(p.client())
+}
+
+// TestAPersonIsNotAskedForEver: three wrong passwords end it, as wrong.
+func TestAPersonIsNotAskedForEver(t *testing.T) {
+	p := newPlace(t)
+	v := p.at("login", "--user", "kim")
+	for range 3 {
+		v.sees("Password: ")
+		v.types("not-hers")
+	}
+	require.Equal(t, 4, pdcmd.ExitCode(v.ends()))
+}
+
+// TestATokenIsPastedUnseen.
+func TestATokenIsPastedUnseen(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	v := p.at("login", "--with-token")
+	v.sees("Token: ")
+	v.types("rt_pasted")
+	x.NoError(v.ends())
+	x.False(v.saw("rt_pasted"))
+	x.FileExists(p.file + ".token")
+}
+
+// TestAnInterruptedPromptLeavesATerminalThatEchoes, which the read it leaves
+// behind had turned off.
+func TestAnInterruptedPromptLeavesATerminalThatEchoes(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	v := p.at("login", "--user", "kim")
+	v.sees("Password: ")
+	time.Sleep(100 * time.Millisecond)
+	echoes := func() bool {
+		s, err := unix.IoctlGetTermios(int(v.pty.Fd()), unix.TCGETS)
+		x.NoError(err)
+
+		return s.Lflag&unix.ECHO != 0
+	}
+	x.False(echoes())
+	x.NoError(unix.Kill(os.Getpid(), unix.SIGINT))
+	x.Equal(1, pdcmd.ExitCode(v.ends()))
+	x.True(echoes())
+}

@@ -1,0 +1,556 @@
+package authcmd_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/lesomnus/xli"
+	"github.com/lesomnus/xli/flg"
+	"github.com/lesomnus/xli/xlitest"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
+
+	"github.com/lesomnus/payday/auth"
+	"github.com/lesomnus/payday/auth/authoidc/oidctest"
+	"github.com/lesomnus/payday/pdcmd"
+
+	"github.com/lesomnus/roster/authcmd"
+	"github.com/lesomnus/roster/signin"
+	"github.com/lesomnus/roster/terminal"
+)
+
+const tokenEnv = "WIDGET_TOKEN"
+
+// widget is an app's command line, its server and its issuer, and the files it keeps.
+type widget struct {
+	t      *testing.T
+	is     *oidctest.Issuer
+	server string
+	login  string
+	token  string
+	made   int
+
+	// change is made to each [authcmd.Auth] before it is used.
+	change func(*authcmd.Auth)
+}
+
+// newWidget is one whose server names an issuer and nothing else.
+func newWidget(t *testing.T) *widget {
+	t.Setenv(tokenEnv, "")
+	is := oidctest.New(t)
+	is.Interval(1)
+	is.SignInAs("alice")
+	is.Register(oidctest.Client{Id: "widget-cli", Audiences: []string{"widget"}})
+	m := http.NewServeMux()
+	m.Handle(terminal.WayPath, terminal.Way{Issuer: is.URL, ClientId: "widget-cli", Audience: "widget"}.Handler())
+	s := httptest.NewServer(m)
+	t.Cleanup(s.Close)
+	dir := filepath.Join(t.TempDir(), "widget")
+
+	return &widget{t: t, is: is, server: s.URL, login: filepath.Join(dir, "sign-in.json"), token: filepath.Join(dir, "token")}
+}
+
+func (w *widget) of(context.Context) (*authcmd.Auth, error) {
+	w.made++
+	c, err := signin.New(signin.Config{Server: w.server, File: w.login})
+	if err != nil {
+		return nil, err
+	}
+	a := &authcmd.Auth{SignIn: c, TokenFile: w.token, Env: tokenEnv}
+	if w.change != nil {
+		w.change(a)
+	}
+
+	return a, nil
+}
+
+func (w *widget) auth() *authcmd.Auth {
+	v, err := w.of(w.t.Context())
+	require.NoError(w.t, err)
+
+	return v
+}
+
+// run is one process: a command tree is run once.
+func (w *widget) run(stdin string, args ...string) xlitest.Result {
+	app := &xli.Command{Name: "widget", Commands: xli.Commands{
+		authcmd.NewCmdAuth(w.of),
+	}}
+	return xlitest.Harness{Cmd: app, Ctx: w.t.Context(), Stdin: stdin}.Run(w.t, append([]string{"auth"}, args...)...)
+}
+
+// signIn is a sign-in through the issuer, approved at its first poll.
+func (w *widget) signIn() {
+	w.is.ApproveAfter(1)
+	require.NoError(w.t, w.run("", "login", "--device").Err)
+	w.is.ApproveAfter(0)
+}
+
+func (w *widget) keepToken(v string) {
+	require.NoError(w.t, pdcmd.WriteSecretFile(w.token, []byte(v)))
+}
+
+// object is stdout as the one JSON object it has to be.
+func (w *widget) object(got xlitest.Result) map[string]any {
+	w.t.Helper()
+	var v map[string]any
+	require.NoError(w.t, json.Unmarshal([]byte(got.Stdout), &v), "%q", got.Stdout)
+	require.Equal(w.t, 1, strings.Count(got.Stdout, "\n"), "one line")
+	return v
+}
+
+func sent(t *testing.T, c credentials.PerRPCCredentials) string {
+	md, err := c.GetRequestMetadata(t.Context())
+	require.NoError(t, err)
+	return strings.TrimPrefix(md[auth.Header], auth.BearerScheme+" ")
+}
+
+// TestLoginAndLogoutKeepAndForgetTheSignIn: `auth login` signs in and keeps it,
+// telling the person what to do on stderr and printing no token anywhere; `auth
+// logout` forgets it here and revokes it at the issuer, and says when there was
+// nothing to forget.
+func TestLoginAndLogoutKeepAndForgetTheSignIn(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	w.is.ApproveAfter(1)
+
+	got := w.run("", "login", "--device")
+	x.NoError(got.Err)
+	x.Equal("signed in\n", got.Stdout)
+	x.Len(w.is.DeviceAuthorizations(), 1)
+	x.Contains(got.Stderr, w.is.URL, "the person is shown where to approve the code")
+	x.Contains(got.Stderr, "approve the code")
+	secrets := []string{sent(t, w.auth().Credentials())}
+	for _, r := range w.is.TokenRequests() {
+		secrets = append(secrets, r.Form.Get("device_code"))
+	}
+	for _, out := range []string{got.Stdout, got.Stderr} {
+		x.NotContains(out, "eyJ", "no token is printed")
+		for _, v := range secrets {
+			x.False(strings.Contains(out, v), "a secret is printed")
+		}
+	}
+
+	got = w.run("", "logout")
+	x.NoError(got.Err)
+	x.Equal("signed out\n", got.Stdout)
+	x.NoFileExists(w.login)
+	x.NotEmpty(w.is.Revocations())
+
+	got = w.run("", "logout")
+	x.NoError(got.Err)
+	x.Equal("not signed in\n", got.Stdout)
+}
+
+func TestLogoutSaysWhatItDid(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+
+	// A kept token is forgotten, and nobody is there to be told.
+	w.keepToken("kept")
+	got := w.run("", "logout")
+	x.NoError(got.Err)
+	x.Equal("signed out\n", got.Stdout)
+	x.NoFileExists(w.token)
+
+	// The issuer is down.
+	w.signIn()
+	w.is.Intercept(func(rw http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/revoke" {
+			return false
+		}
+		rw.WriteHeader(http.StatusServiceUnavailable)
+		return true
+	})
+	got = w.run("", "logout")
+	x.NoError(got.Err)
+	x.Equal("signed out here; the issuer was not told, and the sign-in lasts there until it expires\n", got.Stdout)
+	x.NoFileExists(w.login)
+
+	// What is set in the environment is not this command's to take away.
+	t.Setenv(tokenEnv, "from-env")
+	got = w.run("", "logout")
+	x.NoError(got.Err)
+	x.Equal("not signed in\nWIDGET_TOKEN is still set, and the commands are still sent with it\n", got.Stdout)
+}
+
+func TestLoginKeepsATokenFromStandardInput(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	got := w.run("  pasted-token\r\n", "login", "--with-token")
+	x.NoError(got.Err)
+	x.Equal("signed in\n", got.Stdout)
+	x.Empty(got.Stderr)
+	x.Equal("pasted-token", sent(t, w.auth().Credentials()))
+	st, err := os.Stat(w.token)
+	x.NoError(err)
+	x.Equal(os.FileMode(0o600), st.Mode().Perm())
+	x.NoError(os.Remove(w.token))
+
+	// As long as it may be, and a byte longer.
+	got = w.run(strings.Repeat("a", 16<<10), "login", "--with-token")
+	x.NoError(got.Err)
+	x.Len(sent(t, w.auth().Credentials()), 16<<10)
+	x.NoError(os.Remove(w.token))
+
+	for name, in := range map[string]string{
+		"empty":        "",
+		"blank":        " \n\t\n",
+		"too long":     strings.Repeat("a", 16<<10+1),
+		"two lines":    "sekret\nsekret",
+		"with Bearer":  "Bearer sekret",
+		"control text": "sek\x1bret",
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			got := w.run(in, "login", "--with-token")
+			x.Error(got.Err)
+			x.Equal(2, pdcmd.ExitCode(got.Err))
+			x.NotContains(got.Err.Error(), "ret", "the token is not said back")
+			x.Empty(got.Stdout)
+			x.NoFileExists(w.token)
+		})
+	}
+}
+
+func TestLoginRefusesWhatItCannotBeAsked(t *testing.T) {
+	for _, args := range [][]string{
+		{"--with-token", "--device"},
+		{"--with-token", "--no-browser"},
+		{"--with-token", "--no-wait"},
+		{"--with-token", "--wait", "5"},
+		{"--with-token", "--json"},
+		{"--no-wait", "--wait", "5"},
+		{"--wait", "0"},
+		{"--wait", "-1"},
+		{"--wait", "soon"},
+		{"--with-token", "--user", "erin"},
+		{"--with-token", "--allow", "/widget.S/Get"},
+		{"--user", "erin", "--device"},
+		{"--user", "erin", "--wait", "5"},
+		{"--user", " "},
+		{"--browser", "--device"},
+		{"--browser", "--no-browser"},
+		{"--password-file", "-"},
+		{"--code-file", "-"},
+		{"--recovery"},
+		{"--code-name", "phone"},
+		{"--user", "erin", "--recovery", "--code-name", "phone"},
+		{"--agree"},
+		{"--device", "--days", "0"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			x := require.New(t)
+			w := newWidget(t)
+			got := w.run("pasted", append([]string{"login"}, args...)...)
+			x.Error(got.Err)
+			x.Equal(2, pdcmd.ExitCode(got.Err), "%v", got.Err)
+			x.Zero(w.made, "before the app is asked for anything")
+			x.NoFileExists(w.token)
+		})
+	}
+
+	for name, c := range map[string]struct {
+		change func(*authcmd.Auth)
+		args   []string
+		says   string
+	}{
+		"no issuer":            {func(l *authcmd.Auth) { l.SignIn = nil }, nil, "--with-token"},
+		"no issuer, in two":    {func(l *authcmd.Auth) { l.SignIn = nil }, []string{"--no-wait"}, "--with-token"},
+		"no token file":        {func(l *authcmd.Auth) { l.TokenFile = "" }, []string{"--with-token"}, "keeps no token"},
+		"neither":              {func(l *authcmd.Auth) { *l = authcmd.Auth{} }, nil, "nothing to sign in with"},
+		"nobody to ask how":    {func(*authcmd.Auth) {}, nil, "--password-file"},
+		"nor for a password":   {func(*authcmd.Auth) {}, []string{"--user", "erin"}, "--password-file"},
+		"nor for a yes":        {func(*authcmd.Auth) {}, []string{"--user", "erin", "--password-file", "-"}, "--agree"},
+		"the variable":         {func(*authcmd.Auth) { t.Setenv(tokenEnv, "from-env") }, nil, tokenEnv},
+		"the variable, pasted": {func(*authcmd.Auth) { t.Setenv(tokenEnv, "from-env") }, []string{"--with-token"}, tokenEnv},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			w := newWidget(t)
+			w.change = c.change
+			got := w.run("pasted", append([]string{"login"}, c.args...)...)
+			x.ErrorContains(got.Err, c.says)
+			x.NotContains(got.Err.Error(), "from-env")
+			x.Equal(2, pdcmd.ExitCode(got.Err))
+			x.Empty(w.is.DeviceAuthorizations())
+			x.NoFileExists(w.token)
+		})
+	}
+}
+
+func TestOneSignInTakesThePlaceOfTheOther(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	w.signIn()
+	x.NoError(w.run("pasted", "login", "--with-token").Err)
+	x.NoFileExists(w.login)
+	x.FileExists(w.token)
+	x.NotEmpty(w.is.Revocations())
+
+	w.signIn()
+	x.FileExists(w.login)
+	x.NoFileExists(w.token)
+
+	// The issuer that will not hear of it is no failure of the token's.
+	w.is.Intercept(func(rw http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path == "/revoke" {
+			rw.WriteHeader(http.StatusServiceUnavailable)
+			return true
+		}
+		return false
+	})
+	x.NoError(w.run("pasted", "login", "--with-token").Err)
+	x.NoFileExists(w.login)
+
+	// A sign-in that did not come to be takes no one's place.
+	w.is.Intercept(nil)
+	w.is.Fault(oidctest.Deny)
+	x.Error(w.run("", "login", "--device").Err)
+	x.FileExists(w.token)
+}
+
+func TestASignInIsDoneWhenTheServerTookIt(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	var asked []string
+	var refuse error
+	w.change = func(l *authcmd.Auth) {
+		l.Who = func(ctx context.Context, c credentials.PerRPCCredentials) (string, error) {
+			asked = append(asked, sent(t, c))
+			return "ali\x1bce", refuse
+		}
+	}
+
+	// Taken. The kept token is still there when the server is asked, and is
+	// not whom it is asked about.
+	w.keepToken("kept")
+	w.is.ApproveAfter(1)
+	got := w.run("", "login", "--device")
+	x.NoError(got.Err)
+	x.Equal("signed in as alice\n", got.Stdout, "and nothing in the name moves the cursor")
+	x.True(strings.HasPrefix(asked[0], "eyJ"))
+
+	got = w.run("pasted", "login", "--with-token")
+	x.NoError(got.Err)
+	x.Equal("signed in as alice\n", got.Stdout)
+	x.Equal("pasted", asked[1])
+
+	// Not taken: a pasted token is not kept, and leaves what was.
+	refuse = status.Error(codes.PermissionDenied, "nobody here")
+	got = w.run("another", "login", "--with-token")
+	x.ErrorContains(got.Err, "the server did not take the sign-in")
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	x.Equal("pasted", sent(t, w.auth().Credentials()))
+
+	// An issuer's sign-in is signed out again.
+	revoked := len(w.is.Revocations())
+	got = w.run("", "login", "--device")
+	x.ErrorContains(got.Err, "the server did not take the sign-in")
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	x.Empty(got.Stdout)
+	x.NoFileExists(w.login)
+	x.Greater(len(w.is.Revocations()), revoked)
+	x.FileExists(w.token)
+
+	refuse = status.Error(codes.Unavailable, "down")
+	x.Equal(7, pdcmd.ExitCode(w.run("another", "login", "--with-token").Err))
+}
+
+func TestLoginInTwoRuns(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+
+	got := w.run("", "login", "--no-wait")
+	x.NoError(got.Err)
+	x.Empty(got.Stdout)
+	x.Contains(got.Stderr, w.is.URL+"/device?user_code=")
+	x.Contains(got.Stderr, "widget auth login --wait")
+	x.Zero(w.is.Polls())
+
+	// Again, and it is the same one, said again.
+	again := w.run("", "login", "--no-wait")
+	x.NoError(again.Err)
+	x.Equal(got.Stderr, again.Stderr)
+	x.Len(w.is.DeviceAuthorizations(), 1)
+
+	// Nobody approved it yet.
+	got = w.run("", "login", "--wait", "1")
+	x.ErrorIs(got.Err, signin.ErrPending)
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	x.Empty(got.Stdout)
+	x.Empty(got.Stderr, "it was said where by the run that began it")
+
+	x.True(w.is.Approve(""))
+	got = w.run("", "login", "--wait", "5")
+	x.NoError(got.Err)
+	x.Equal("signed in\n", got.Stdout)
+	x.Len(w.is.DeviceAuthorizations(), 1)
+
+	// One that begins it says where, and does not wait past what it was told.
+	began := time.Now()
+	got = w.run("", "login", "--wait", "1")
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	x.Contains(got.Stderr, "approve the code")
+	x.Less(time.Since(began), 10*time.Second)
+	x.Len(w.is.DeviceAuthorizations(), 2)
+}
+
+func TestLoginSaysWhatCameOfItAsOneObject(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	w.change = func(l *authcmd.Auth) {
+		l.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "alice", nil }
+	}
+
+	got := w.run("", "login", "--no-wait", "--json")
+	x.NoError(got.Err)
+	v := w.object(got)
+	x.Equal("pending", v["status"])
+	x.Equal(w.is.URL+"/device", v["verificationUri"])
+	x.Contains(v["verificationUriComplete"], v["userCode"])
+	at, err := time.Parse(time.RFC3339, v["expiresAt"].(string))
+	x.NoError(err)
+	x.WithinDuration(time.Now().Add(10*time.Minute), at, time.Minute)
+	x.Len(v, 5)
+	x.Contains(got.Stderr, "approve the code")
+
+	got = w.run("", "login", "--wait", "1", "--json")
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	x.Equal(v, w.object(got), "the same sign-in, still pending")
+
+	x.True(w.is.Approve(""))
+	got = w.run("", "login", "--wait", "5", "--json")
+	x.NoError(got.Err)
+	x.Equal(map[string]any{"status": "signed_in", "account": "alice"}, w.object(got))
+
+	for name, c := range map[string]struct {
+		change func(*testing.T)
+		args   []string
+		code   int
+	}{
+		"turned away":  {func(*testing.T) { w.is.Fault(oidctest.Deny) }, []string{"--wait", "5"}, 1},
+		"a wrong line": {func(*testing.T) {}, []string{"--with-token"}, 2},
+		"the variable": {func(t *testing.T) { t.Setenv(tokenEnv, "from-env") }, nil, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			c.change(t)
+			got := w.run("", append([]string{"login", "--json"}, c.args...)...)
+			x.Error(got.Err)
+			x.Equal(c.code, pdcmd.ExitCode(got.Err))
+			v := w.object(got)
+			x.Equal("failed", v["status"])
+			x.Equal(got.Err.Error(), v["error"])
+			x.Len(v, 2)
+		})
+	}
+}
+
+func TestStatusSaysHowItIsSignedIn(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+
+	got := w.run("", "status")
+	x.ErrorIs(got.Err, signin.ErrNotSignedIn)
+	x.ErrorContains(got.Err, "not signed in")
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	got = w.run("", "status", "--json")
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	x.Equal(map[string]any{"status": "signed_out"}, w.object(got))
+
+	w.signIn()
+	got = w.run("", "status")
+	x.NoError(got.Err)
+	x.Contains(got.Stdout, "signed in through "+w.is.URL+", as its client widget-cli")
+	x.Contains(got.Stdout, "the access token ends at ")
+	x.Contains(got.Stdout, "renews itself")
+	x.NotContains(got.Stdout, "eyJ")
+	got = w.run("", "status", "--json")
+	x.NoError(got.Err)
+	v := w.object(got)
+	_, err := time.Parse(time.RFC3339, v["expiresAt"].(string))
+	x.NoError(err)
+	delete(v, "expiresAt")
+	x.Equal(map[string]any{"status": "signed_in", "source": "issuer", "issuer": w.is.URL, "renews": true}, v)
+
+	w.keepToken("kept-sekret")
+	got = w.run("", "status")
+	x.NoError(got.Err)
+	x.Equal("signed in with the token kept in "+w.token+"\n", got.Stdout)
+	x.Equal(map[string]any{"status": "signed_in", "source": "token"}, w.object(w.run("", "status", "--json")))
+
+	t.Setenv(tokenEnv, "env-sekret")
+	got = w.run("", "status")
+	x.NoError(got.Err)
+	x.Equal("signed in with the token in WIDGET_TOKEN\n", got.Stdout)
+	x.Equal(map[string]any{"status": "signed_in", "source": "env"}, w.object(w.run("", "status", "--json")))
+
+	// With somebody to ask.
+	var refuse error
+	w.change = func(l *authcmd.Auth) {
+		l.Who = func(ctx context.Context, c credentials.PerRPCCredentials) (string, error) {
+			return sent(t, c)[:3] + "'s", refuse
+		}
+	}
+	got = w.run("", "status")
+	x.NoError(got.Err)
+	x.Contains(got.Stdout, "the server knows it as env's\n")
+	x.Equal("env's", w.object(w.run("", "status", "--json"))["account"])
+
+	refuse = status.Error(codes.Unauthenticated, "who?")
+	got = w.run("", "status")
+	x.ErrorContains(got.Err, "the server did not take")
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	x.Contains(got.Stdout, "WIDGET_TOKEN")
+	got = w.run("", "status", "--json")
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	x.Equal("failed", w.object(got)["status"])
+	refuse = status.Error(codes.Unavailable, "down")
+	x.Equal(7, pdcmd.ExitCode(w.run("", "status").Err))
+}
+
+// TestTheLoginIsMadeWithTheRunningCommandInHand: an app's `login` has words of
+// its own -- which server -- appended to the command authcmd answers, and reads
+// them where it makes its [authcmd.Auth]. xli puts no command in a context, so
+// each of the three hands its own over; without that the flag is taken on the
+// line and read as empty, and the person is signed in to a server they did not
+// name.
+func TestTheLoginIsMadeWithTheRunningCommandInHand(t *testing.T) {
+	stop := errors.New("made, and that is all this asks")
+	for _, name := range []string{"login", "logout", "status"} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(tokenEnv, "")
+			read := "never asked"
+			of := func(ctx context.Context) (*authcmd.Auth, error) {
+				read, _ = flg.Find[string](xli.From(ctx), "server")
+				return nil, stop
+			}
+			var cmd *xli.Command
+			switch name {
+			case "login":
+				cmd = authcmd.NewCmdLogin(of)
+			case "logout":
+				cmd = authcmd.NewCmdLogout(of)
+			case "status":
+				cmd = authcmd.NewCmdStatus(of)
+			}
+			cmd.Flags = append(cmd.Flags, &flg.String{Name: "server"})
+
+			app := &xli.Command{Name: "widget", Commands: xli.Commands{cmd}}
+			got := xlitest.Harness{Cmd: app, Ctx: t.Context()}.Run(t, name, "--server", "https://widget.example.com")
+			require.ErrorIs(t, got.Err, stop)
+			require.Equal(t, "https://widget.example.com", read)
+		})
+	}
+}

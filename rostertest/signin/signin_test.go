@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -82,19 +83,20 @@ func (p *place) tenant(c *rstr.TenantConfig) {
 // app gives Kim an authenticator app that was confirmed, which is when it is
 // asked for, and answers its seed. It is confirmed with the step before, so that
 // this one's code is unspent.
-func (p *place) app() []byte {
+func (p *place) app(name ...string) []byte {
 	p.t.Helper()
 	x := require.New(p.t)
+	called := strings.Join(name, "")
 	ctx, err := p.e.As(p.t.Context())
 	x.NoError(err)
 	res, err := p.e.Server.Ungated.Credential().Enrol(p.t.Context(), rstr.CredentialEnrolRequest_builder{
-		Holder: rstr.HolderRef_builder{Id: p.e.Kim.Bytes()}.Build(), Kind: vouch.KindTotp,
+		Holder: rstr.HolderRef_builder{Id: p.e.Kim.Bytes()}.Build(), Kind: vouch.KindTotp, Name: called,
 	}.Build())
 	x.NoError(err)
 	seed := seedOf(p.t, res.GetSeed())
 	got, err := rstr.NewVouchServiceClient(p.e.Dial(p.t)).Verify(ctx, rstr.VouchVerifyRequest_builder{
 		Who:  rstr.VouchWho_builder{Id: p.e.Kim.Bytes()}.Build(),
-		Kind: vouch.KindTotp, Secret: []byte(vouchtest.CodeBefore(seed)),
+		Kind: vouch.KindTotp, Name: called, Secret: []byte(vouchtest.CodeBefore(seed)),
 	}.Build())
 	x.NoError(err)
 	x.Contains(got.GetSatisfied(), vouch.KindTotp)

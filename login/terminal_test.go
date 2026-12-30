@@ -1,6 +1,7 @@
 package login_test
 
 import (
+	"context"
 	"encoding/base32"
 	"net/http"
 	"net/http/httptest"
@@ -10,10 +11,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lesomnus/xli"
+	"github.com/lesomnus/xli/xlitest"
 	"github.com/stretchr/testify/require"
 
 	"github.com/lesomnus/payday/auth/authoidc/oidctest"
+	"github.com/lesomnus/payday/pdcmd"
 
+	"github.com/lesomnus/roster/authcmd"
 	"github.com/lesomnus/roster/server/vouch"
 	"github.com/lesomnus/roster/signin"
 	"github.com/lesomnus/roster/terminal"
@@ -244,4 +249,38 @@ func TestANoAtATerminalSignsNobodyIn(t *testing.T) {
 	s, err := c.State()
 	x.NoError(err)
 	x.Equal("somebody", s.Subject)
+}
+
+// TestTheCommandSignsInAtTheIssuerWithNobodyAtIt: `auth login` with everything
+// given ahead, the consent among it, and nothing of it printed.
+func TestTheCommandSignsInAtTheIssuerWithNobodyAtIt(t *testing.T) {
+	x := require.New(t)
+	l := serve(t).commandLine(t)
+	run := func(stdin string, args ...string) xlitest.Result {
+		cmd := &xli.Command{Name: "widget", Commands: xli.Commands{authcmd.NewCmdAuth(func(context.Context) (*authcmd.Auth, error) {
+			c, err := signin.New(signin.Config{Server: l.server, File: l.file})
+
+			return &authcmd.Auth{SignIn: c, Env: "WIDGET_TOKEN"}, err
+		})}}
+
+		return xlitest.Harness{Cmd: cmd, Ctx: t.Context(), Stdin: stdin}.Run(t, append([]string{"auth"}, args...)...)
+	}
+
+	got := run(password, "login", "--user", "erin", "--password-file", "-")
+	x.ErrorContains(got.Err, "--agree")
+	x.Equal(2, pdcmd.ExitCode(got.Err))
+	x.Empty(l.is.DeviceAuthorizations(), "a password was on its way before anybody could agree")
+
+	got = run(password, "login", "--user", "erin", "--password-file", "-", "--agree")
+	x.NoError(got.Err)
+	x.Equal("signed in\n", got.Stdout)
+	x.Empty(got.Stderr)
+	got = run("", "status")
+	x.NoError(got.Err)
+	x.Contains(got.Stdout, "signed in through "+l.is.URL+", as its client contoso-cli")
+	x.Contains(got.Stdout, "renews itself")
+	x.NotContains(got.Stdout, "eyJ")
+	got = run("", "logout")
+	x.NoError(got.Err)
+	x.Equal("signed out\n", got.Stdout)
 }

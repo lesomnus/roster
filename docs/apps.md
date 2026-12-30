@@ -1208,14 +1208,24 @@ loft   ─ as itself ─▶ TokenService/Introspect {token: rt_…}
 loft   ─ Reaches(erin) covers it, and so does the key; the share lists the asset → served
 ```
 
-**A command line of the app's** signs in one of two ways. A terminal's sign-in
-naming the app is the second road above, and what it holds afterwards is an
-`rt_` for the app, checked as any. Or it sends somebody's browser through the
-issuer and back to a loopback address, and holds the issuer's access token for
-the app's audience (§ *People's tokens*); a loopback redirect says nothing of
-the tenant, so the client registers its loopback address beside a redirect at
-the tenant's own host ([login.md](login.md) § *What changes when Hydra is in
-front*).
+**A command line of the app's** mounts one command and says its server's
+address: `authcmd` is `<app> auth login`, `logout` and `status`, ready made, and
+`signin` under it is the same with nothing printed, for one drawn otherwise
+([usage/command-line.md](usage/command-line.md)). The app writes no sign-in and
+decides none. Its server says where its people sign in, one document
+(`terminal.Way`), and the person gives a password at the terminal, with a code
+where one is asked for, or opens a browser for what a terminal cannot do. What it
+holds afterwards is one of two credentials, and the server checks it as it checks
+any:
+
+- **where the document names an issuer**, the issuer's access token for the app's
+  audience (§ *People's tokens*), which renews. The client is a public one,
+  registered with a loopback address beside a redirect at the tenant's own host,
+  since a loopback redirect says nothing of the tenant
+  ([login.md](login.md) § *What changes when Hydra is in front*);
+- **where it names the account app**, an `rt_` for the app, by the second road
+  above. It allows nothing of its own unless the sign-in was narrowed
+  (`--allow`), and it has an end.
 
 ### Checking one over HTTP: `bearer`
 

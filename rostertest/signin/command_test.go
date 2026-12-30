@@ -1,0 +1,221 @@
+package signin_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/lesomnus/xli"
+	"github.com/lesomnus/xli/xlitest"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/credentials"
+
+	"github.com/lesomnus/payday/pdcmd"
+
+	"github.com/lesomnus/roster/authcmd"
+	"github.com/lesomnus/roster/rstr"
+)
+
+// loft is the app's command line, with `auth` mounted.
+func (p *place) loft(change ...func(*authcmd.Auth)) *xli.Command {
+	return &xli.Command{Name: "loft", Commands: xli.Commands{
+		authcmd.NewCmdAuth(func(context.Context) (*authcmd.Auth, error) {
+			a := &authcmd.Auth{SignIn: p.client(), TokenFile: p.file + ".token", Env: "LOFT_TOKEN"}
+			for _, f := range change {
+				f(a)
+			}
+
+			return a, nil
+		}),
+	}}
+}
+
+// run is one run of it with nobody at it.
+func (p *place) run(stdin string, args ...string) xlitest.Result {
+	p.t.Helper()
+
+	return xlitest.Harness{Cmd: p.loft(), Ctx: p.t.Context(), Stdin: stdin}.Run(p.t, append([]string{"auth"}, args...)...)
+}
+
+// quiet holds what was printed to have none of the secrets in it, nor the key
+// that is kept.
+func (p *place) quiet(got xlitest.Result, secrets ...string) {
+	p.t.Helper()
+	if key, err := p.client().Token(p.t.Context()); err == nil {
+		secrets = append(secrets, key)
+	}
+	text := got.Stdout + got.Stderr
+	if got.Err != nil {
+		text += got.Err.Error()
+	}
+	for _, v := range secrets {
+		// Without the text: a failure of this is not to print it again.
+		require.NotEmpty(p.t, v)
+		if strings.Contains(text, v) {
+			p.t.Fatal("a secret was printed")
+		}
+	}
+}
+
+// TestTheCommandSignsInWithNobodyAtIt: everything asked is given ahead, the
+// password and the code on standard input or from a file, and what is missing is
+// refused by its flag's name.
+func TestTheCommandSignsInWithNobodyAtIt(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	seed := p.app()
+	password := p.kim()
+
+	got := p.run(password+"\n", "login", "--user", "kim", "--password-file", "-")
+	x.ErrorContains(got.Err, "--code-file")
+	x.Equal(2, pdcmd.ExitCode(got.Err))
+	p.quiet(got, password)
+	got = p.run("not it\n", "login", "--user", "kim", "--password-file", "-", "--json")
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	x.JSONEq(`{"status":"failed","error":"that is not a name and a password of anybody here"}`, got.Stdout)
+	x.NotContains(got.Stderr, "Password")
+	got = p.run("", "status", "--json")
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	x.JSONEq(`{"status":"signed_out"}`, got.Stdout)
+
+	got = p.run(password+"\n"+codeOf(seed)+"\n", "login", "--user", "kim", "--password-file", "-", "--code-file", "-", "--name", "laptop", "--days", "7")
+	x.NoError(got.Err)
+	x.Equal("signed in\n", got.Stdout)
+	x.Empty(got.Stderr)
+	p.quiet(got, password)
+	p.introspects(p.client())
+
+	got = p.run("", "status", "--json")
+	x.NoError(got.Err)
+	var v map[string]any
+	x.NoError(json.Unmarshal([]byte(got.Stdout), &v))
+	delete(v, "expiresAt")
+	x.Equal(map[string]any{"status": "signed_in", "source": "key", "keyName": "laptop", "keyAt": p.a.At, "renews": false}, v)
+	p.quiet(got)
+	got = p.run("", "status")
+	x.NoError(got.Err)
+	x.Contains(got.Stdout, "signed in with the key laptop, made at "+p.a.At)
+	x.Contains(got.Stdout, "and is not renewed")
+	p.quiet(got)
+}
+
+// TestTheCommandTakesAPasswordFromAFileAndARecoveryCode.
+func TestTheCommandTakesAPasswordFromAFileAndARecoveryCode(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.app()
+	p.tenant(recoveryCodes)
+	set := p.recovery()
+	password := p.kim()
+	file := filepath.Join(t.TempDir(), "password")
+	x.NoError(os.WriteFile(file, []byte(password+"\n"), 0o600))
+
+	got := p.run(set[0], "login", "--user", "kim", "--password-file", file, "--code-file", "-", "--recovery")
+	x.NoError(got.Err)
+	p.quiet(got, password, set[0])
+	p.introspects(p.client())
+}
+
+// TestWhichOfSeveralAppsACodeIsFromIsSaid: by the flag, or by the person.
+func TestWhichOfSeveralAppsACodeIsFromIsSaid(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.app()
+	seed := p.app("work")
+	password := p.kim()
+	login := []string{"login", "--user", "kim", "--password-file", "-", "--code-file", "-"}
+
+	got := p.run(password+"\n000000\n", login...)
+	x.Equal(2, pdcmd.ExitCode(got.Err))
+	x.ErrorContains(got.Err, "--code-name")
+	x.ErrorContains(got.Err, "work")
+	got = p.run(password+"\n000000\n", append(login, "--code-name", "home")...)
+	x.Equal(2, pdcmd.ExitCode(got.Err))
+	got = p.run(password+"\n"+codeOf(seed)+"\n", append(login, "--code-name", "work")...)
+	x.NoError(got.Err)
+	p.introspects(p.client())
+}
+
+// TestASecondProofIsNotSetUpWithNobodyAtIt: its secret would be printed to a
+// log, and nobody would have an app to add it to.
+func TestASecondProofIsNotSetUpWithNobodyAtIt(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.tenant(rstr.TenantConfig_builder{SecondFactor: true}.Build())
+	got := p.run(p.kim(), "login", "--user", "kim", "--password-file", "-")
+	x.Equal(6, pdcmd.ExitCode(got.Err))
+	x.ErrorContains(got.Err, "set one up")
+	x.NotContains(got.Stdout+got.Stderr, "otpauth")
+}
+
+// TestTheCommandNarrowsAndWaitsInTwoRuns: `--no-wait` with what the key may do,
+// and `--wait` in another run that says nothing of it again.
+func TestTheCommandNarrowsAndWaitsInTwoRuns(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.e.Bind(t, p.e.Role(t, "staff", get), p.e.Kim, nil)
+
+	got := p.run("", "login", "--no-wait", "--allow", get, "--json")
+	x.NoError(got.Err)
+	var v struct{ Status, UserCode string }
+	x.NoError(json.Unmarshal([]byte(got.Stdout), &v))
+	x.Equal("pending", v.Status)
+	x.Contains(got.Stderr, "loft auth login --wait 60")
+
+	got = p.run("", "login", "--wait", "1")
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	p.a.Approve(t, v.UserCode, p.e.Kim)
+	got = p.run("", "login", "--wait", "30")
+	x.NoError(got.Err)
+	p.quiet(got)
+	p.introspects(p.client(), get)
+	x.Contains(p.run("", "status").Stdout, "it may call "+get+", and nothing else")
+}
+
+// TestALogoutThatCouldNotEndTheKeyIsNone: no answer yet, and still signed in.
+func TestALogoutThatCouldNotEndTheKeyIsNone(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	x.NoError(p.run(p.kim(), "login", "--user", "kim", "--password-file", "-").Err)
+
+	was := p.a.Http
+	p.a.Http = &http.Client{Transport: down{}}
+	got := p.run("", "logout")
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	x.ErrorContains(got.Err, "could not be ended")
+	x.Empty(got.Stdout)
+	p.quiet(got)
+	p.a.Http = was
+	p.introspects(p.client())
+}
+
+// down is an account app that answers as one that could not ask roster.
+type down struct{}
+
+func (down) RoundTrip(r *http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("try again")), Request: r}, nil
+}
+
+// TestAServerThatDoesNotTakeTheSignInUndoesIt, on the road that ends in a key.
+func TestAServerThatDoesNotTakeTheSignInUndoesIt(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	cmd := p.loft(func(a *authcmd.Auth) {
+		a.Who = func(ctx context.Context, c credentials.PerRPCCredentials) (string, error) {
+			_, err := c.GetRequestMetadata(ctx)
+			require.NoError(t, err)
+
+			return "", errors.New("nobody here")
+		}
+	})
+	got := xlitest.Harness{Cmd: cmd, Ctx: t.Context(), Stdin: p.kim()}.Run(t, "auth", "login", "--user", "kim", "--password-file", "-")
+	x.ErrorContains(got.Err, "the server did not take the sign-in: nobody here")
+	x.Empty(got.Stdout)
+	x.NoFileExists(p.file)
+}
