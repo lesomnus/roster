@@ -7,7 +7,7 @@ what each asks, what is kept and how it ends are roster's.
 
 ```console
 $ widget auth login
-Sign in at Contoso:
+Sign in at Contoso (sso.contoso.com):
 
   1  with a password, here
   2  with entra (https://login.microsoftonline.com/…), in a browser
@@ -201,7 +201,10 @@ A wrong code is `ErrCode`, and what is asked after it is the password: the two
 are one attempt, which is what a lockout counts. `ErrPassword`, `ErrNoPassword`,
 `*TooMany`, `*Routed` and `ErrTerminalOff` are the refusals a person is told
 apart. Every name in an answer was chosen by somebody else: take the control
-characters out before printing one.
+characters out before printing one. `in.Tenant` is what the far side says it is,
+and `in.Host` where it is -- the account app, or the issuer's Login App, which the
+password and the code are sent to -- known once `Ways` was asked; `login` shows
+both before it asks anything.
 
 `*signin.Client` is a `pdcmd.SignIn`, so `pdcmd.Login{SignIn: c}` is what the
 app's commands are sent as, with a token and a variable ahead of it.

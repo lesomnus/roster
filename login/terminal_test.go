@@ -162,6 +162,12 @@ func TestAPasswordTypedAtATerminalEndsInTheIssuersTokens(t *testing.T) {
 	ways, err := in.Ways(t.Context())
 	x.NoError(err)
 	x.Equal([]signin.Way{{Kind: signin.Password, Here: true}, {Kind: signin.Browser}}, ways)
+	app, err := url.Parse(l.app.URL)
+	x.NoError(err)
+	issuer, err := url.Parse(l.is.URL)
+	x.NoError(err)
+	x.Equal(app.Host, in.Host, "what is typed goes to the Login App")
+	x.NotEqual(issuer.Host, in.Host)
 
 	_, err = in.Password(t.Context(), "erin", "not it")
 	x.ErrorIs(err, signin.ErrPassword)

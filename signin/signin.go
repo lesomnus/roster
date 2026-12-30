@@ -385,6 +385,12 @@ type SignIn struct {
 	// is known once [SignIn.Ways] or [SignIn.Password] was asked.
 	Tenant string
 
+	// Host is where what the person types is sent, with its port where it has
+	// one -- the account app's, or the issuer's Login App's -- known when
+	// Tenant is. Tenant is what the far side says it is; this is where the far
+	// side is, which the app's server named and nobody else checked.
+	Host string
+
 	c      *Client
 	way    terminal.Way
 	asking Asking
@@ -411,7 +417,7 @@ func (s *SignIn) Ways(ctx context.Context) ([]Way, error) {
 		return nil, err
 	}
 
-	s.Tenant = v.tenant
+	s.Tenant, s.Host = v.tenant, s.w.base.Host
 	if v.password {
 		s.ways = append(s.ways, Way{Kind: Password, Here: true})
 	}

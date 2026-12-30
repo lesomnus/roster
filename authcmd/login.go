@@ -133,6 +133,8 @@ type login struct {
 	user, passwordFile, codeFile, codeName string
 	asking                                 signin.Asking
 	wait                                   time.Duration
+
+	told bool // where the person signs in was said ([login.where])
 }
 
 func (l *login) usage(format string, vs ...any) error {
@@ -280,7 +282,8 @@ func (l *login) ask1(ctx context.Context, in *signin.SignIn) error {
 	if err != nil {
 		return err
 	}
-	l.say("Sign in at %s:\n\n", clean(in.Tenant))
+	l.say("Sign in at %s (%s):\n\n", clean(in.Tenant), clean(in.Host))
+	l.told = true
 	for i, w := range ways {
 		words := "in a browser, with a security key or any other way"
 		switch w.Kind {
@@ -322,6 +325,23 @@ func (l *login) ask1(ctx context.Context, in *signin.SignIn) error {
 		l.say("%s\n", clean(routed.Said))
 		l.user = ""
 	}
+}
+
+// where says where the person signs in, by the name the far side gives and by
+// the host what they type is sent to, before the first thing they are asked at
+// a terminal; once a run, and not where nothing is asked. [login.ask1] says it
+// at the head of its list.
+func (l *login) where(ctx context.Context, in *signin.SignIn) error {
+	if l.told || l.tty == nil {
+		return nil
+	}
+	if _, err := in.Ways(ctx); err != nil {
+		return err
+	}
+	l.told = true
+	l.say("Sign in at %s (%s):\n", clean(in.Tenant), clean(in.Host))
+
+	return nil
 }
 
 // here is a password, and what is asked after it.
@@ -375,6 +395,11 @@ func (l *login) here(ctx context.Context, in *signin.SignIn) error {
 
 func (l *login) password(ctx context.Context, in *signin.SignIn) (signin.Step, error) {
 	var err error
+	if l.user == "" || !l.fromFile(l.passwordFile) {
+		if err := l.where(ctx, in); err != nil {
+			return signin.Step{}, err
+		}
+	}
 	if l.user == "" {
 		if l.user, err = l.ask(ctx, "Name or address"); err != nil {
 			return signin.Step{}, err
@@ -423,7 +448,7 @@ func (l *login) prove(ctx context.Context, in *signin.SignIn, fs []signin.Factor
 	if only {
 		apps = nil
 	}
-	apps, err := l.app(ctx, apps, recovery)
+	apps, err := l.app(ctx, in, apps, recovery)
 	if err != nil {
 		return no, err
 	}
@@ -436,6 +461,9 @@ func (l *login) prove(ctx context.Context, in *signin.SignIn, fs []signin.Factor
 	} else if l.tty == nil {
 		return no, l.usage("--code-file: where the second proof is, since nobody can be asked here; - is standard input")
 	} else {
+		if err := l.where(ctx, in); err != nil {
+			return no, err
+		}
 		what := "A recovery code"
 		switch {
 		case len(apps) > 0 && recovery:
@@ -463,7 +491,7 @@ func (l *login) prove(ctx context.Context, in *signin.SignIn, fs []signin.Factor
 
 // app is the one of the person's authenticator apps the code is to be from,
 // asked before the code is, which is good for half a minute.
-func (l *login) app(ctx context.Context, apps []signin.Factor, recovery bool) ([]signin.Factor, error) {
+func (l *login) app(ctx context.Context, in *signin.SignIn, apps []signin.Factor, recovery bool) ([]signin.Factor, error) {
 	names := make([]string, 0, len(apps))
 	for _, f := range apps {
 		if l.codeName != "" && f.Name == l.codeName {
@@ -484,6 +512,9 @@ func (l *login) app(ctx context.Context, apps []signin.Factor, recovery bool) ([
 		return nil, l.usage("--code-name: you have several authenticator apps, %s; say which the code is from", strings.Join(names, ", "))
 	}
 
+	if err := l.where(ctx, in); err != nil {
+		return nil, err
+	}
 	for i, v := range names {
 		l.say("  %d  %s\n", i+1, v)
 	}
@@ -526,6 +557,9 @@ func (l *login) setUp(ctx context.Context, in *signin.SignIn, step signin.Step) 
 	if l.tty == nil || why != "" || len(step.Factors) == 0 {
 		return signin.Step{}, exitError{errors.New("a second proof is asked for here and you have none yet" + why + ": sign in once at a terminal, or with --device, and set one up"), 6}
 	}
+	if err := l.where(ctx, in); err != nil {
+		return signin.Step{}, err
+	}
 	l.say("\nA second proof is asked for here, and you have none yet. Add this to an authenticator app:\n\n  %s\n\nor open this address on the device the app is on:\n\n  %s\n\n",
 		clean(step.SetUp.Secret), clean(step.SetUp.Uri))
 	code, err := l.hidden(ctx, "The code it shows")
@@ -542,6 +576,9 @@ func (l *login) agree(ctx context.Context, in *signin.SignIn, step signin.Step) 
 		return signin.Step{}, l.usage("--agree: the issuer asks, and nobody can be asked here")
 	}
 	if !yes {
+		if err := l.where(ctx, in); err != nil {
+			return signin.Step{}, err
+		}
 		scopes := make([]string, 0, len(step.Scopes))
 		for _, v := range step.Scopes {
 			scopes = append(scopes, clean(v))

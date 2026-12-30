@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -69,6 +70,15 @@ func (p *place) open(a signin.Asking) (*signin.Client, *signin.SignIn) {
 	require.NoError(p.t, err)
 
 	return c, in
+}
+
+// host is where the account app is, as what is typed is sent there.
+func (p *place) host() string {
+	p.t.Helper()
+	u, err := url.Parse(p.a.At)
+	require.NoError(p.t, err)
+
+	return u.Host
 }
 
 // kim is Kim's password, issued now, and tenant what acme says of its people.
@@ -157,6 +167,7 @@ func TestAPasswordTypedAtATerminalEndsInAKey(t *testing.T) {
 	x.NoError(err)
 	x.Equal([]signin.Way{{Kind: signin.Password, Here: true}, {Kind: signin.Browser}}, ways)
 	x.NotEmpty(in.Tenant)
+	x.Equal(p.host(), in.Host, "what is typed goes to the account app")
 
 	// A wrong one is said as one, and leaves the sign-in to go on with.
 	password := p.kim()
