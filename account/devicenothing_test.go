@@ -119,14 +119,19 @@ func TestTheCommandSignsATerminalInForAnAppAndAsksForNothing(t *testing.T) {
 	defer stop()
 	key, err := cli.SignIn(ctx, say, &http.Client{Transport: hostIs{name: "contoso.test"}}, d.app.URL, "laptop", "loft", scope, nil)
 	x.NoError(err)
-	var pending struct{ App, Scope string }
+	var pending struct {
+		App, Scope string
+		SignIn     bool `json:"sign_in"`
+	}
 	x.NoError(json.Unmarshal([]byte(<-shown), &pending))
 	x.Equal("loft", pending.App)
 	x.Equal(scope, pending.Scope)
+	x.True(pending.SignIn)
 	k, err := d.ungated.ApiKey().Get(context.Background(), rstr.ApiKeyGetRequest_builder{
 		Ref: rstr.ApiKeyRef_builder{Secret: keys.Sum(key)}.Build(),
 	}.Build())
 	x.NoError(err)
 	x.Empty(k.GetMethods())
+	x.True(k.GetSignIn(), "the command signs somebody in")
 	x.Equal(scope, k.GetScope())
 }

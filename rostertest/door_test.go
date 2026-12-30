@@ -194,10 +194,12 @@ func atTheBox(t *testing.T, e *rostertest.External, line string) string {
 
 // TestWhatTheDoorSaysToDoGetsAKeyItTakes: each request sent as the refusal
 // writes it, a person who holds nothing at the door saying yes at the front
-// door, and the key the poll answers passes at that host, for reading.
+// door, and the key the poll answers passes at that host, for reading, until they
+// sign out everywhere: it is them signed in, as a browser there is.
 func TestWhatTheDoorSaysToDoGetsAKeyItTakes(t *testing.T) {
 	x := require.New(t)
-	e, a, d := aDoor(t, &clock{at: time.Now()})
+	k := &clock{at: time.Now()}
+	e, a, d := aDoor(t, k)
 
 	w := forwarded(d, wiki, "GET", "")
 	x.Equal(http.StatusUnauthorized, w.Code)
@@ -224,6 +226,10 @@ func TestWhatTheDoorSaysToDoGetsAKeyItTakes(t *testing.T) {
 	x.Equal(e.Kim.String(), w.Header().Get("X-Auth-Request-User"))
 	x.Equal(http.StatusForbidden, forwarded(d, wiki, "POST", key).Code)
 	x.Equal(http.StatusForbidden, forwarded(d, "other.example.com", "GET", key).Code)
+
+	e.SignOutEverywhere(t, e.Kim)
+	k.turn(bearer.Ttl)
+	x.Equal(http.StatusUnauthorized, forwarded(d, wiki, "GET", key).Code)
 }
 
 // TestTheDoorNamesAKeyAsRosterSpellsOne: whatever the host is, since a name

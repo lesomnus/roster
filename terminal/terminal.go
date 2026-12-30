@@ -72,6 +72,12 @@ type Account struct {
 // alone: it says who its person is at the app, and Scope, and an app that holds
 // a key to its methods refuses it every call. For no app, and with Delegate, the
 // account app refuses it.
+//
+// SignIn is that a person is signing in at whatever asks, and the key is their
+// being signed in there (`ApiKey.sign_in`): it ends when they sign out
+// everywhere, and an app may take one with no Allow as them. A key made for
+// anything that is to go on after that, a script's, leaves it unset. The person
+// approving is told which it is, and with Delegate the account app refuses it.
 type Asking struct {
 	Name        string
 	App         string
@@ -79,6 +85,7 @@ type Asking struct {
 	Scope       string
 	DateExpired time.Time // zero is none
 	Delegate    bool
+	SignIn      bool
 }
 
 // Begun is what the account app answered a begin with.
@@ -177,6 +184,9 @@ func (a Account) Begin(ctx context.Context, v Asking) (Begun, error) {
 	}
 	if v.Delegate {
 		body["delegate"] = true
+	}
+	if v.SignIn {
+		body["sign_in"] = true
 	}
 
 	res, err := a.post(ctx, "/device/begin", body)

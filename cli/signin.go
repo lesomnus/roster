@@ -41,7 +41,8 @@ import (
 // So `--at` is an account app's base URL, and there is no `client.addr` in this
 // command at all. What comes back is an ordinary tenant key: it belongs to the
 // person who approved it, is never wider than they are, and is revoked from the
-// same page as an app password. With `--app` it is a key for that app
+// same page as an app password; and it is a sign-in, so *sign out everywhere*
+// ends it. With `--app` it is a key for that app
 // (`ApiKey.app`), spent there and refused at roster; without, one of roster's.
 func NewCmdSignIn(c *cmd.Config) *xli.Command {
 	return &xli.Command{
@@ -176,10 +177,14 @@ func keep(out, key string) error {
 // about the key (`ApiKey.scope`), sent as it is given, and not sent when empty;
 // the front door refuses one with no app. It sends no `date_expired` or
 // `delegate`; `terminal.Asking` has them.
+//
+// It always sends `sign_in`: this is somebody signing in at the terminal they
+// are at, so the key ends when they sign out everywhere (`ApiKey.sign_in`). A
+// key for a script is `roster me issue-key`, which says nothing of the kind.
 func SignIn(ctx context.Context, say func(string, ...any) (int, error), cl *http.Client, at, name, app, scope string, allow []string) (string, error) {
 	door := terminal.Account{At: at, Http: cl}
 
-	v, err := door.Begin(ctx, terminal.Asking{Name: name, App: app, Allow: allow, Scope: scope})
+	v, err := door.Begin(ctx, terminal.Asking{Name: name, App: app, Allow: allow, Scope: scope, SignIn: true})
 	if no := (*terminal.Refused)(nil); errors.As(err, &no) {
 		return "", fmt.Errorf("%s: %s", at, no.Words)
 	}

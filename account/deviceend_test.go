@@ -31,12 +31,12 @@ func browserOf(t *testing.T, d *deployment) *browser {
 	return her
 }
 
-// terminalOf is a terminal erin approved for loft, by its key.
+// terminalOf is a terminal erin signed in for loft, by its key.
 func terminalOf(t *testing.T, d *deployment, her *browser, name string) string {
 	t.Helper()
 	x := require.New(t)
 	term := d.browser(t, "contoso.test")
-	device, user := scopedTerminal(t, term, `{"name":"`+name+`","app":"loft"}`)
+	device, user := scopedTerminal(t, term, `{"name":"`+name+`","app":"loft","sign_in":true}`)
 	code, body := her.do(t, http.MethodPost, "/device/approve", `{"user_code":"`+user+`"}`, nil)
 	x.Equal(http.StatusOK, code, body)
 	code, body = asked(t, term, device)

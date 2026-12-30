@@ -121,6 +121,10 @@ type device struct {
 	// for it to act as the person at roster, and not a key.
 	delegate bool
 
+	// signIn is that what asks is somebody signing in, so that the key is
+	// marked as their sign-in (`ApiKey.sign_in`). False is any other key.
+	signIn bool
+
 	// token is the key, once somebody approved it, and is handed over once.
 	token  string
 	denied bool
@@ -232,11 +236,12 @@ type asking struct {
 	scope    string
 	ends     time.Time
 	delegate bool
+	signIn   bool
 	expires  time.Time
 }
 
 // waiting is what the terminal a `user_code` names asked for: its name, the
-// app, the methods, whether it is a delegation, and when the code runs out.
+// app, the methods, whether it is a delegation or a sign-in, and when the code runs out.
 func (d *devices) waiting(user, tenant string) (asking, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -246,7 +251,7 @@ func (d *devices) waiting(user, tenant string) (asking, bool) {
 		return asking{}, false
 	}
 
-	return asking{name: v.name, app: v.app, methods: v.methods, scope: v.scope, ends: v.ends, delegate: v.delegate, expires: v.expires}, true
+	return asking{name: v.name, app: v.app, methods: v.methods, scope: v.scope, ends: v.ends, delegate: v.delegate, signIn: v.signIn, expires: v.expires}, true
 }
 
 // claim takes the row a `user_code` names for one answer, so that a second
@@ -486,6 +491,18 @@ func (a *App) offered(w http.ResponseWriter) bool {
 // administrator asks this way, and presents what it is handed beside its own
 // key in `roster-as`. So `app` is required, and refused at once without one.
 //
+// # Or it asks to be signed in
+//
+// With `sign_in`, the key is its person's being signed in where it is kept
+// (`ApiKey.sign_in`): it ends when they sign out everywhere, and an app may
+// take one that names no method as them. Said by whoever begins, since nothing
+// else tells the two apart -- a terminal somebody works at and an app's page
+// making a key for a script (`relay.Minting`) send the same request -- and
+// false when it is left out, which is the reading that hands out less: a key
+// wrongly taken for a sign-in is ended under a script and is its whole person at
+// an app, and one wrongly taken for a script's opens nothing there. The person
+// approving is shown which it is.
+//
 // # A key's scope and its end
 //
 // A key for an app may carry the app's own word about it, `scope` -- an
@@ -521,6 +538,7 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 		Scope       string   `json:"scope"`
 		DateExpired string   `json:"date_expired"`
 		Delegate    bool     `json:"delegate"`
+		SignIn      bool     `json:"sign_in"`
 	}
 	if err := strictly(http.MaxBytesReader(w, r.Body, 8<<10), &in); err != nil {
 		if name, ok := unknownField(err); ok {
@@ -561,6 +579,14 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Delegate && in.DateExpired != "" {
 		http.Error(w, "date_expired: a delegation lasts delegation.life, which is what the person approving is told", http.StatusBadRequest)
+		return
+	}
+
+	// A delegation is no key to mark, and signing out everywhere ends every one
+	// of them already. Refused and not passed over: whoever says both means one
+	// of two things that are approved in different words.
+	if in.Delegate && in.SignIn {
+		http.Error(w, "sign_in: a delegation is no key, and signing out everywhere ends it already; ask for one or the other", http.StatusBadRequest)
 		return
 	}
 
@@ -635,6 +661,7 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 			scope:    in.Scope,
 			ends:     ends,
 			delegate: in.Delegate,
+			signIn:   in.SignIn,
 			expires:  time.Now().Add(deviceFor),
 		})
 		if full {
@@ -838,12 +865,15 @@ func (a *App) devicePending(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("cache-control", "no-store")
 	// And the app the key is for, which is part of what they approve: empty
 	// is a key of roster's. And whether it is that app acting as them, which
-	// is not a key at all: a page draws it in words of its own.
+	// is not a key at all: a page draws it in words of its own. And whether it
+	// is their signing in, which is what a key that names nothing turns on: an
+	// app may take a sign-in as them, and any other such key opens nothing.
 	out := map[string]any{
 		"name":     v.name,
 		"app":      v.app,
 		"methods":  v.methods,
 		"delegate": v.delegate,
+		"sign_in":  v.signIn,
 		"expires":  v.expires.UTC().Format(time.RFC3339),
 	}
 	if !v.delegate {
@@ -971,12 +1001,10 @@ func (a *App) deviceApprove(w http.ResponseWriter, r *http.Request) {
 		Methods: v.methods,
 		Scope:   v.scope,
 
-		// A terminal signed in, and so signed out with everything else of
-		// theirs when they sign out everywhere (`ApiKey.sign_in`). Every key
-		// approved here, whatever began it: a begin says nothing of what it
-		// is for, and an app's page that asks for one the same way
-		// (`relay.Minting`) is handed a sign-in too.
-		SignIn: true,
+		// The begin's word and what they were shown, and nothing decided
+		// here: a sign-in ends when they sign out everywhere, and no other key
+		// of theirs does (`ApiKey.sign_in`).
+		SignIn: v.signIn,
 	}
 	if !v.ends.IsZero() {
 		req.DateExpired = timestamppb.New(v.ends)

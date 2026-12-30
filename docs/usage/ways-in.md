@@ -433,8 +433,8 @@ first one:
   can see who is signed in. `account/device.go` says why roster itself answers
   none of it.
 
-**It is a sign-in, and says so** (`ApiKey.sign_in`), where a key somebody made
-for a script is not. Two things follow:
+**It is a sign-in, and says so** (`ApiKey.sign_in`): the command asks for one,
+where a key somebody made for a script is not one. Two things follow:
 
 - **It ends when they sign out everywhere**, and with a password changed or
   issued and with a restore, as every sign-in of theirs does -- and no other key
@@ -449,10 +449,12 @@ for a script is not. Two things follow:
 Which is why nobody may say it but the person, of a key of their own, while
 signed in: `ApiKeyService/Issue` refuses `sign_in` for somebody else's key, and
 from a caller whose own credential is a key, `PermissionDenied`. A front door
-says it of **every** key approved at `/device/approve`, whoever began it -- a key
-an app's page began for the person in front of it (`relay`'s minting) among
-them, which therefore ends with their sign-ins too. A key that is to outlive
-them is made on the account page, or by `Issue`.
+says it of the keys whose `begin` asked for a sign-in (`sign_in`, below) **and of
+no other** (`TestOnlyABeginThatAsksForASignInIsOne`), and the page says to the
+person approving which of the two it is, since the same empty list of methods is
+them at the app in one and nothing in the other. So a key an app's page began for
+a script (`relay`'s minting) goes on when they sign out everywhere, as one made on
+the account page does.
 
 #### Signing a terminal out
 
@@ -497,11 +499,17 @@ for that app: held to what they hold **at that app**, or refused as a terminal
 asking more than its approver holds is; answered to that app at `Introspect`,
 and no credential at roster.
 
-**It may ask to be allowed nothing**: with an app, `allow` may be empty or left
-out, and so may `--allow`. The person approving is told so in words, that the
-key names nothing and tells the app it is them, signed in there
-(`/device/pending` answers `methods` as `[]`), and may be anybody of the tenant, whatever they hold
-at the app.
+**It may name nothing**: with an app, `allow` may be empty or left out, and so
+may `--allow`, and whoever approves may be anybody of the tenant, whatever they
+hold at the app. What that is depends on `sign_in`, and the page says which
+(`/device/pending` answers `methods` as `[]`, and `sign_in`):
+
+- a sign-in that names nothing, which `roster sign-in --app` without `--allow`
+  is: the app is told it is them, signed in there, and may let it do what they
+  can;
+- any other key that names nothing: the key allows nothing there, and says who
+  they are;
+- a sign-in that names methods: signed in as them, and only for those.
 
 **It may carry the app's scope, and it may end.** A terminal asks for both as
 `ApiKeyService/Issue` takes them, `scope` and `date_expired`; `roster sign-in`
@@ -530,11 +538,12 @@ writes against:
 | field | what it is |
 | --- | --- |
 | `name` | what the key will be called, in the spelling a key's name is kept in; empty is `terminal` |
-| `allow` | the methods it may call, in full: of the app's where `app` names one, of roster's where it does not; empty or absent, only with `app` and without `delegate`, is a key that allows nothing |
+| `allow` | the methods it may call, in full: of the app's where `app` names one, of roster's where it does not; empty or absent, only with `app` and without `delegate`, is a key that names nothing, which is its person where `sign_in` is said and opens nothing where it is not |
 | `app` | the app the key is for, by its alias in the tenant the request arrived at; absent or empty is a key of roster's |
 | `scope` | the app's own word about the key, kept as it is sent and answered to the app by `Introspect` (§ *A key for an app*); only with `app`, at most 256 bytes; absent or empty is a key that carries none |
 | `date_expired` | when the key stops working, as RFC 3339 writes a time, and after now; absent is a key that does not end |
 | `delegate` | `true`: what is asked for is a delegation issued to `app`, for that app to act as the person at roster, and not a key; `allow` is then roster's methods, and `app` is required |
+| `sign_in` | `true`: a person is signing in at what asks, so the key ends when they sign out everywhere, and an app may take one that names nothing as them; absent or `false` is any other key; not with `delegate` |
 
 and answered RFC 8628 §3.2's `device_code`, `user_code`, `verification_uri`,
 `verification_uri_complete`, `expires_in` and `interval`; a poll is `POST
@@ -564,6 +573,7 @@ What `begin` refuses, each in these words:
 | `501` | `this deployment does not let an app act for somebody here: delegation.life is not set for this front door` | `delegate` is said, and the front door was handed no `delegation.life` |
 | `400` | `scope: a delegation carries none; a scope is the word of the app a key is for` | `delegate` is said, with a `scope` |
 | `400` | `date_expired: a delegation lasts delegation.life, which is what the person approving is told` | `delegate` is said, with a `date_expired` |
+| `400` | `sign_in: a delegation is no key, and signing out everywhere ends it already; ask for one or the other` | `delegate` is said, with `sign_in` |
 | `400` | `scope: this key is roster's own and for no app, so no app is there to read a scope; a scope is the word of the app a key is for, and nothing here reads it` | a `scope`, and no `app` |
 | `400` | `scope: at most … bytes, and this is …` | a `scope` of more than 256 bytes, and how many |
 | `400` | `date_expired: when the key stops working, as RFC 3339 writes a time` | a `date_expired` that is not a time |
@@ -585,7 +595,10 @@ fills in.
 body that wrote `scopes` for `scope` began a terminal whose key would carry no
 scope, which at the app that narrows by one is a key wider than its client
 meant. The approval is held to the same rule (`deny` misspelled was a yes); a
-poll is not, since nothing it carries changes what is minted.
+poll is not, since nothing it carries changes what is minted. An account app from
+before `sign_in` refuses it so too, and `roster sign-in` and what a
+[door](../relying-party.md) proposes both send it: the account app is updated
+before either.
 
 **An app may ask to act for the person instead** (`delegate`): what its page
 writes for them -- putting somebody into its group because they pressed the
@@ -656,6 +669,7 @@ person approving, who is signed in here by their cookie.
 | `app` | the app it is for, by its alias; empty is a key of roster's |
 | `methods` | what it may call; `[]` is a key that names nothing |
 | `delegate` | `true`: the app acting as them, and not a key |
+| `sign_in` | `true`: a sign-in, which ends when they sign out everywhere, and which an app may take as them where `methods` is `[]`; `false` is any other key, and with `delegate` |
 | `expires` | when the **code** lapses |
 | `scope` | the app's own word about the key, empty for none; absent with `delegate` |
 | `date_expired` | when the **key** ends; absent for one that does not, and with `delegate` |

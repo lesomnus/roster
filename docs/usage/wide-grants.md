@@ -584,8 +584,10 @@ everybody holds it over their own, in the tenant's `self-service` role.
 It is meant. A terminal is signed in this way: the account page's delegation
 lists the dozen methods the page calls, and when somebody approves
 `roster sign-in` it mints the key the terminal asked for, as wide as the
-person approving and no wider
-(`TestATerminalIsNeverAllowedMoreThanWhoeverApprovesIt`). So a key that has to
+person approving and no wider, or, for an app and naming no method, as their
+sign-in there, which the page says before they approve it
+(`TestATerminalIsNeverAllowedMoreThanWhoeverApprovesIt`,
+`TestOnlyABeginThatAsksForASignInIsOne`). So a key that has to
 be narrow does not list `Issue`, and a key that has to mint is put on a holder
 bound only what it should hand out -- which is the bound that is asked
 (`TestAKeyThatMintsKeysMintsWhatItsHolderHolds`).

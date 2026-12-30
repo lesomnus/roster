@@ -394,7 +394,7 @@ export function start() {
 			return response(202, { address: body.address, date_expired: new Date(Date.now() + 900_000).toISOString() })
 		}
 		if (path === '/device/pending') return device && url.searchParams.get('user_code') === 'DEMO-CODE'
-			? response(200, { name: 'demo laptop', app: '', methods: ['/roster.MeService/Get'] }) : response(404, 'that code is not waiting')
+			? response(200, { name: 'demo laptop', app: '', methods: ['/roster.MeService/Get'], delegate: false, sign_in: true }) : response(404, 'that code is not waiting')
 		if (path === '/device/approve' && req.method === 'POST') { device = false; return response(204) }
 		return response(501, `the sandbox does not implement ${req.method} ${path}`)
 	}

@@ -463,7 +463,8 @@ func TestARefusalSaysWhatToDoWhole(t *testing.T) {
 		SignIn struct{ Begin struct{ Json map[string]any } } `json:"sign_in"`
 	}
 	x.NoError(json.Unmarshal(w.Body.Bytes(), &sent))
-	x.ElementsMatch([]string{"name", "app", "scope", "date_expired"}, slices.Collect(maps.Keys(sent.SignIn.Begin.Json)),
+	x.Equal(true, sent.SignIn.Begin.Json["sign_in"], "it is somebody signing in")
+	x.ElementsMatch([]string{"name", "app", "scope", "date_expired", "sign_in"}, slices.Collect(maps.Keys(sent.SignIn.Begin.Json)),
 		"it asks for no method, not even as an empty list")
 	x.Equal("2027-03-25T00:30:15Z", b.Json.DateExpired)
 	x.Equal("verification_uri_complete", v.SignIn.Show)

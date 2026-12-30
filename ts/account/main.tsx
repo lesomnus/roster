@@ -61,6 +61,7 @@ import { ErrorPopover } from '#lib/presentation.js'
 import { caller } from '#lib/caller.js'
 import { letGo, open, stillHere } from '#lib/store.js'
 import { Button, Section, CopyButton, Form, PageToolbar, SectionHeading, SectionLayout, Skeleton, Table, TableBody, TableRow, TableCell } from '@lesomnus/nox'
+import { type Asked, ending, mayCall } from './asked.js'
 import { AccountUI, ChoiceField, Field, signInControls } from './ui.js'
 import { EmployeeBadge } from './badge.js'
 import '@lesomnus/nox/styles.css'
@@ -1133,7 +1134,8 @@ const appPasswordMethods = ['/roster.MeService/Get']
  * list cannot be said to have approved it. So is what the app says of the key,
  * its scope, as it will be kept -- said to be the app's own word, which roster
  * does not read -- and when the key ends, or that it does not. A key for an app
- * may allow nothing, and is said to: it says who they are there.
+ * may name nothing, and what that is depends on what asked: nothing at all, or
+ * them, signed in there (`sign_in`, `mayCall`). It is said which.
  *
  * An app may ask the same way to **act as them** at roster (`delegate`), and
  * then it is no key at all: what is drawn says the app will act as them, in
@@ -1141,7 +1143,7 @@ const appPasswordMethods = ['/roster.MeService/Get']
  */
 function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 	const [code, setCode] = useState(waiting ?? '')
-	const [asked, setAsked] = useState<{ name: string; app: string; methods: string[]; scope?: string; date_expired?: string; delegate?: boolean; life?: number } | null>(null)
+	const [asked, setAsked] = useState<Asked | null>(null)
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
 
 	const look = (v: string): void => {
@@ -1150,7 +1152,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 		void request(`/device/pending?user_code=${encodeURIComponent(v)}`)
 			.then(async (res) =>
 				res.ok
-					? setAsked((await res.json()) as { name: string; app: string; methods: string[]; scope?: string; date_expired?: string; delegate?: boolean; life?: number })
+					? setAsked((await res.json()) as Asked)
 					: setNote({ ok: false, text: await why(res) }),
 			)
 			.catch(() => setNote({ ok: false, text: 'that could not be looked up' }))
@@ -1241,11 +1243,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 							</TableRow>
 							<TableRow>
 								<TableCell>it may call</TableCell>
-								{asked.methods.length === 0 ? (
-									<TableCell>it names nothing: {asked.app} is told it is you, signed in there, and may let it do what you can</TableCell>
-								) : (
-									<TableCell className="mono">{asked.methods.join(', ')}</TableCell>
-								)}
+								<TableCell className={asked.methods.length === 0 ? '' : 'mono'}>{mayCall(asked)}</TableCell>
 							</TableRow>
 							{asked.app !== '' && (
 								<TableRow>
@@ -1267,9 +1265,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 							<TableRow>
 								<TableCell>it ends</TableCell>
 								<TableCell className={asked.date_expired === undefined ? 'none' : ''}>
-									{asked.date_expired === undefined
-										? 'when you revoke it, or sign out everywhere'
-										: new Date(asked.date_expired).toLocaleString()}
+									{ending(asked)}
 								</TableCell>
 							</TableRow>
 						</TableBody>

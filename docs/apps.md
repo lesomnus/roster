@@ -1019,9 +1019,12 @@ such a key opens is the app's to say, by what the app asks:
   ([relying-app.md](relying-app.md) § *A server called from a terminal:
   `relying.Api`*).
 
-**Every key approved at a terminal's sign-in is a sign-in**, one an app's page
-began (`relay`'s `Minting`, below) among them: it ends when its person signs out
-everywhere. One minted through a delegation is not, and is ended by name.
+**A key is a sign-in only where what asks for it says so** (`sign_in`), by either
+road. An app's own command line does (`terminal.Asking.SignIn`), since a person
+signs in at it. A page making a key for a script does not, and `relay`'s
+`Minting`, below, never does: that key goes on when its person signs out
+everywhere, is ended by name, and opens nothing at `relying.Api` where it names
+nothing (`TestAKeyAPageMakesIsNoSignInAndATerminalsIs`).
 
 Nothing is minted without the person's yes at the front door, and the switch
 that opens both is the deployment's `account.terminal`.
@@ -1061,8 +1064,8 @@ the sentence, in plain text, of what it refuses. `401` is nobody signed in at th
 `502` a front door or a roster that could not be asked, and `501` an app that
 named no front door.
 
-- **The page names no app.** The key is for `Config.App`, and `app` or
-  `delegate` in the body is refused, as any field not named above is
+- **The page names no app.** The key is for `Config.App`, and `app`,
+  `delegate` or `sign_in` in the body is refused, as any field not named above is
   (`TestTheKeyIsForTheAppWhateverThePageSent`).
 - **The device code stays on the server**, in this process's memory or in the
   store an app with several replicas hands (`Config.Pending`). The page holds a

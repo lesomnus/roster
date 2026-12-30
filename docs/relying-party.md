@@ -817,7 +817,8 @@ gets a key, whole:
         "name": "wiki-behind-test-cb4444",
         "app": "door",
         "scope": "wiki.behind.test read-only",
-        "date_expired": "2027-03-25T17:08:18Z"
+        "date_expired": "2027-03-25T17:08:18Z",
+        "sign_in": true
       }
     },
     "show": "verification_uri_complete",
@@ -835,8 +836,14 @@ It sends `begin` as it is written, shows its person the address that answers, an
 sends `poll` until it answers a token. The person signs in at the account front
 door, is shown where the key is good and until when, and says yes. The key then
 passes at that host, for reading. A write with it, or another host, is `403` with
-the same steps. The person ends it at the account page, and it is refused within
-thirty seconds (`bearer.Ttl`).
+the same steps. The person ends it at the account page, or by signing out
+everywhere, and it is refused within thirty seconds (`bearer.Ttl`).
+
+It is a sign-in (`sign_in`; [usage/ways-in.md](usage/ways-in.md) § *A terminal,
+signed in from a browser*), because the door passes its person on to the app as it
+does one with a session: what they may do there is theirs and not the key's. A
+script that has to go on after its person signs out everywhere is handed a key
+instead (`roster key add`, `roster me issue-key`, each with `--app`).
 
 ### Keeping the sign-in proxy
 
