@@ -33,7 +33,7 @@ client for exactly the RPC of that name.
 | [profile-providers.md](profile-providers.md) | shared and personal display profiles, field preferences and synchronization |
 | [connected-apps.md](connected-apps.md) | review and revoke OAuth client grants at an external issuer |
 | [usage/ways-in.md](usage/ways-in.md) | passwords, keys, delegations, provider accounts, second factors -- and stopping one |
-| [usage/command-line.md](usage/command-line.md) | an app's command line: the `auth` command to mount, where its server says people sign in, and drawing one of your own |
+| [usage/command-line.md](usage/command-line.md) | an app's command line: the `auth` command to mount, where its server says people sign in, and drawing one of your own; `examples/widget` is one, run |
 | [usage/permissions.md](usage/permissions.md) | roles, bindings, groups, sites, teams, and what you may hand out |
 | [usage/permissions-by-example.md](usage/permissions-by-example.md) | one company, every way a grant is scoped to a site or an app, each run: what `site` and `app` mean on each row |
 | [usage/rules.md](usage/rules.md) | every rule a call is held to, one line each, with the test that holds it -- and what roster leaves to a deployment |
