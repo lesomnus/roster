@@ -6,6 +6,6 @@ package rstr
 // schema it was generated against. `pd doctor`, in an app that links this
 // package, reads them to say whether it fits the payday that app links.
 const (
-	paydayGenerated = "v0.2.2-0.20261229101122-029b55ce1076"
+	paydayGenerated = "v0.2.2-0.20261230142324-68f97c475955"
 	paydaySchema    = 1
 )

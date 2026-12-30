@@ -1284,6 +1284,7 @@ is not a request* -- which survives because the generated check sits in the
 | #888 | [Door assertions](door-assertions.md) | **done** — a service can request a signed, short-lived identity for scoped keys. The proxy component signs locally or through OpenBao Transit and serves a separate public key set. |
 | #890 | [Downstream authorization](door-assertions.md#let-the-site-decide-entry) | **done** — a signed service can let its upstream decide entry for an identity-only key. Other services keep the entry permission check. |
 | #892 | [Profile providers](profile-providers.md) | **done** — shared and personal providers, field-by-field composition with tenant enforcement, Slack and GitHub observations, the effective profile API, console controls and a refresh worker. |
+| — | [payday `68f97c47`](development.md#upgrading-payday) | **done** — the pages' store, queries and hooks are the ORM's runtime, inside `@lesomnus/payday` 0.3.0, and `protoc-gen-orm-ts` is a tool of this module. A browser's mirror is thrown away once, at the first page after the deploy. An app that runs roster in its own process links this payday. Nothing stored and nothing on the wire changes. |
 
 ## Open, for whoever picks this up next
 

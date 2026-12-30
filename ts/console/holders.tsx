@@ -353,7 +353,7 @@ export function HolderDetails(props: TenantScope & { who: string; listFilter: st
 						records: badge => <HolderRecords tenant={props.tenant} holder={holder.id} alias={props.alias!} may={props.may} badge={badge} />,
 					})}
 					onDetailsReady={setDetailsReady} onErased={() => {
-					store.apply('roster.Holder', [{ id: holder.id }])
+					store.apply('roster.Holder', [{ key: holder.id }])
 					goAdmin(holders, { replace: true, search: props.listFilter })
 				}} />)}
 		</ScrollArea>

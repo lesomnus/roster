@@ -8,518 +8,252 @@
  * run time -- and implements reading, writing, normalizing and reconciling
  * once, for every entity there is.
  *
+ * What the ORM's schema says of an entity is in `entities.g.ts`; what is added
+ * here is payday's.
+ *
  * @module
  */
 
 import type { EntityDesc } from '@lesomnus/payday/store'
 
-import { AccessSchema } from './roster/payday/access_pb.js'
-import { ApiKeySchema } from './app/apikey_pb.js'
-import { ArchivedSchema } from './roster/payday/archived_pb.js'
-import { AuditSchema } from './roster/payday/audit_pb.js'
-import { BadgeSchema } from './app/badge_pb.js'
-import { BindingSchema, RoleSchema } from './app/role_pb.js'
-import { ConnectionSchema } from './app/connection_pb.js'
-import { ConsentSchema } from './app/consent_pb.js'
-import { ContinuationSchema } from './app/continuation_pb.js'
-import { CredentialSchema } from './app/credential_pb.js'
-import { DelegationSchema } from './app/delegation_pb.js'
-import { EmailSchema } from './app/email_pb.js'
-import { GroupSchema, GroupExposureSchema } from './app/group_pb.js'
-import { GroupMembershipSchema, SiteMembershipSchema, TeamMembershipSchema } from './app/membership_pb.js'
-import { HolderSchema } from './roster/payday/holder_pb.js'
-import { HostSchema, HostProofSchema, MailDomainSchema } from './app/host_pb.js'
-import { IdentitySchema } from './app/identity_pb.js'
-import { LinkSchema } from './app/link_pb.js'
-import { NominationSchema } from './app/nomination_pb.js'
-import { OutboxSchema } from './roster/payday/outbox_pb.js'
-import { OwedSchema } from './roster/payday/owed_pb.js'
-import { PhoneSchema } from './app/phone_pb.js'
-import { ProfileProviderSchema } from './app/profile_provider_pb.js'
-import { ProfileSourceSchema } from './app/profile_source_pb.js'
-import { RelationSchema } from './app/relation_pb.js'
-import { RowSealSchema } from './roster/payday/rowseal_pb.js'
-import { SessionSchema } from './app/session_pb.js'
-import { SiteSchema } from './app/site_pb.js'
-import { StoreMarkSchema } from './roster/payday/storemark_pb.js'
-import { TeamSchema } from './app/team_pb.js'
-import { TenantSchema } from './roster/payday/tenant_pb.js'
-import { AccessService } from './roster/payday/access_svc_pb.js'
-import { ApiKeyService } from './app/apikey_svc_pb.js'
-import { ArchivedService } from './roster/payday/archived_svc_pb.js'
-import { AuditService } from './roster/payday/audit_svc_pb.js'
-import { BadgeService } from './app/badge_svc_pb.js'
-import { BindingService, RoleService } from './app/role_svc_pb.js'
-import { ConnectionService } from './app/connection_svc_pb.js'
-import { ConsentService } from './app/consent_svc_pb.js'
-import { ContinuationService } from './app/continuation_svc_pb.js'
-import { CredentialService } from './app/credential_svc_pb.js'
-import { DelegationService } from './app/delegation_svc_pb.js'
-import { EmailService } from './app/email_svc_pb.js'
-import { GroupService, GroupExposureService } from './app/group_svc_pb.js'
-import { GroupMembershipService, SiteMembershipService, TeamMembershipService } from './app/membership_svc_pb.js'
-import { HolderService } from './roster/payday/holder_svc_pb.js'
-import { HostService, HostProofService, MailDomainService } from './app/host_svc_pb.js'
-import { IdentityService } from './app/identity_svc_pb.js'
-import { LinkService } from './app/link_svc_pb.js'
-import { NominationService } from './app/nomination_svc_pb.js'
-import { OutboxService } from './roster/payday/outbox_svc_pb.js'
-import { OwedService } from './roster/payday/owed_svc_pb.js'
-import { PhoneService } from './app/phone_svc_pb.js'
-import { ProfileProviderService } from './app/profile_provider_svc_pb.js'
-import { ProfileSourceService } from './app/profile_source_svc_pb.js'
-import { RelationService } from './app/relation_svc_pb.js'
-import { RowSealService } from './roster/payday/rowseal_svc_pb.js'
-import { SessionService } from './app/session_svc_pb.js'
-import { SiteService } from './app/site_svc_pb.js'
-import { StoreMarkService } from './roster/payday/storemark_svc_pb.js'
-import { TeamService } from './app/team_svc_pb.js'
-import { TenantService } from './roster/payday/tenant_svc_pb.js'
+import * as orm from './entities.g.js'
 
 /** roster.Access, as the store holds it. */
 export const Access = {
-	typeName: "roster.Access",
-	schema: AccessSchema,
+	...orm.Access,
 	domain: 6,
-	key: "id",
-	ids: ["id", "tenantId", "actorId", "actorTenantId", "subjects"],
-	service: AccessService,
 } as const satisfies EntityDesc
 
 /** roster.ApiKey, as the store holds it. */
 export const ApiKey = {
-	typeName: "roster.ApiKey",
-	schema: ApiKeySchema,
+	...orm.ApiKey,
 	domain: 14,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }, { field: "app", to: "roster.Holder" }],
-	alias: "alias",
-	key: "id",
-	ids: ["id"],
-	secrets: ["secret"],
-	service: ApiKeyService,
+	alias: 'alias',
+	secrets: ['secret'],
 } as const satisfies EntityDesc
 
 /** roster.Archived, as the store holds it. */
 export const Archived = {
-	typeName: "roster.Archived",
-	schema: ArchivedSchema,
+	...orm.Archived,
 	domain: 5,
-	version: "dateUpdated",
-	key: "id",
-	ids: ["id"],
-	service: ArchivedService,
 } as const satisfies EntityDesc
 
 /** roster.Audit, as the store holds it. */
 export const Audit = {
-	typeName: "roster.Audit",
-	schema: AuditSchema,
+	...orm.Audit,
 	domain: 3,
-	key: "id",
-	ids: ["id", "tenantId", "actorId", "callerId", "callerTenantId", "objectId", "actorTenantId", "counterpartTenantId"],
-	service: AuditService,
 } as const satisfies EntityDesc
 
 /** roster.Badge, as the store holds it. */
 export const Badge = {
-	typeName: "roster.Badge",
-	schema: BadgeSchema,
+	...orm.Badge,
 	domain: 32,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id", "tenantId"],
-	secrets: ["secret"],
-	service: BadgeService,
+	secrets: ['secret'],
 } as const satisfies EntityDesc
 
 /** roster.Binding, as the store holds it. */
 export const Binding = {
-	typeName: "roster.Binding",
-	schema: BindingSchema,
+	...orm.Binding,
 	domain: 18,
-	version: "dateUpdated",
-	refs: [{ field: "role", to: "roster.Role" }, { field: "site", to: "roster.Site" }, { field: "holder", to: "roster.Holder" }, { field: "group", to: "roster.Group" }, { field: "app", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id"],
-	service: BindingService,
 } as const satisfies EntityDesc
 
 /** roster.Connection, as the store holds it. */
 export const Connection = {
-	typeName: "roster.Connection",
-	schema: ConnectionSchema,
+	...orm.Connection,
 	domain: 25,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }],
-	key: "id",
-	ids: ["id"],
-	secrets: ["secret"],
-	service: ConnectionService,
+	secrets: ['secret'],
 } as const satisfies EntityDesc
 
 /** roster.Consent, as the store holds it. */
 export const Consent = {
-	typeName: "roster.Consent",
-	schema: ConsentSchema,
+	...orm.Consent,
 	domain: 29,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id", "app", "tenantId"],
-	service: ConsentService,
 } as const satisfies EntityDesc
 
 /** roster.Continuation, as the store holds it. */
 export const Continuation = {
-	typeName: "roster.Continuation",
-	schema: ContinuationSchema,
+	...orm.Continuation,
 	domain: 22,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id", "meteredBy"],
-	secrets: ["secret"],
-	service: ContinuationService,
+	secrets: ['secret'],
 } as const satisfies EntityDesc
 
 /** roster.Credential, as the store holds it. */
 export const Credential = {
-	typeName: "roster.Credential",
-	schema: CredentialSchema,
+	...orm.Credential,
 	domain: 13,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id"],
-	secrets: ["secret", "previous"],
-	service: CredentialService,
+	secrets: ['secret', 'previous'],
 } as const satisfies EntityDesc
 
 /** roster.Delegation, as the store holds it. */
 export const Delegation = {
-	typeName: "roster.Delegation",
-	schema: DelegationSchema,
+	...orm.Delegation,
 	domain: 19,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id"],
-	secrets: ["secret"],
-	service: DelegationService,
+	secrets: ['secret'],
 } as const satisfies EntityDesc
 
 /** roster.Email, as the store holds it. */
 export const Email = {
-	typeName: "roster.Email",
-	schema: EmailSchema,
+	...orm.Email,
 	domain: 9,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }, { field: "vouchedBy", to: "roster.Identity" }],
-	key: "id",
-	ids: ["id", "tenantId"],
-	service: EmailService,
 } as const satisfies EntityDesc
 
 /** roster.Group, as the store holds it. */
 export const Group = {
-	typeName: "roster.Group",
-	schema: GroupSchema,
+	...orm.Group,
 	domain: 16,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }, { field: "site", to: "roster.Site" }, { field: "app", to: "roster.Holder" }],
-	alias: "alias",
-	key: "id",
-	ids: ["id"],
-	service: GroupService,
+	alias: 'alias',
 } as const satisfies EntityDesc
 
 /** roster.GroupExposure, as the store holds it. */
 export const GroupExposure = {
-	typeName: "roster.GroupExposure",
-	schema: GroupExposureSchema,
+	...orm.GroupExposure,
 	domain: 28,
-	version: "dateUpdated",
-	refs: [{ field: "group", to: "roster.Group" }],
-	key: "id",
-	ids: ["id"],
-	service: GroupExposureService,
 } as const satisfies EntityDesc
 
 /** roster.GroupMembership, as the store holds it. */
 export const GroupMembership = {
-	typeName: "roster.GroupMembership",
-	schema: GroupMembershipSchema,
+	...orm.GroupMembership,
 	domain: 17,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }, { field: "group", to: "roster.Group" }, { field: "role", to: "roster.Role" }],
-	key: "id",
-	ids: ["id"],
-	service: GroupMembershipService,
 } as const satisfies EntityDesc
 
 /** roster.Holder, as the store holds it. */
 export const Holder = {
-	typeName: "roster.Holder",
-	schema: HolderSchema,
+	...orm.Holder,
 	domain: 2,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }],
-	alias: "alias",
-	key: "id",
-	ids: ["id"],
-	service: HolderService,
+	alias: 'alias',
 } as const satisfies EntityDesc
 
 /** roster.Host, as the store holds it. */
 export const Host = {
-	typeName: "roster.Host",
-	schema: HostSchema,
+	...orm.Host,
 	domain: 20,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }],
-	key: "id",
-	ids: ["id"],
-	service: HostService,
 } as const satisfies EntityDesc
 
 /** roster.HostProof, as the store holds it. */
 export const HostProof = {
-	typeName: "roster.HostProof",
-	schema: HostProofSchema,
+	...orm.HostProof,
 	domain: 26,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }],
-	key: "id",
-	ids: ["id"],
-	service: HostProofService,
 } as const satisfies EntityDesc
 
 /** roster.Identity, as the store holds it. */
 export const Identity = {
-	typeName: "roster.Identity",
-	schema: IdentitySchema,
+	...orm.Identity,
 	domain: 8,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id", "tenantId"],
-	service: IdentityService,
 } as const satisfies EntityDesc
 
 /** roster.Link, as the store holds it. */
 export const Link = {
-	typeName: "roster.Link",
-	schema: LinkSchema,
+	...orm.Link,
 	domain: 23,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }, { field: "email", to: "roster.Email" }],
-	key: "id",
-	ids: ["id"],
-	secrets: ["secret"],
-	service: LinkService,
+	secrets: ['secret'],
 } as const satisfies EntityDesc
 
 /** roster.MailDomain, as the store holds it. */
 export const MailDomain = {
-	typeName: "roster.MailDomain",
-	schema: MailDomainSchema,
+	...orm.MailDomain,
 	domain: 21,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }],
-	key: "id",
-	ids: ["id"],
-	service: MailDomainService,
 } as const satisfies EntityDesc
 
 /** roster.Nomination, as the store holds it. */
 export const Nomination = {
-	typeName: "roster.Nomination",
-	schema: NominationSchema,
+	...orm.Nomination,
 	domain: 27,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }, { field: "actsAs", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id", "borrowerId"],
-	service: NominationService,
 } as const satisfies EntityDesc
 
 /** roster.Outbox, as the store holds it. */
 export const Outbox = {
-	typeName: "roster.Outbox",
-	schema: OutboxSchema,
+	...orm.Outbox,
 	domain: 4,
-	key: "id",
-	ids: ["id", "tenantId", "actorId", "objectId"],
-	service: OutboxService,
 } as const satisfies EntityDesc
 
 /** roster.Owed, as the store holds it. */
 export const Owed = {
-	typeName: "roster.Owed",
-	schema: OwedSchema,
+	...orm.Owed,
 	domain: 254,
-	key: "id",
-	ids: ["id", "object", "heldBy"],
-	service: OwedService,
 } as const satisfies EntityDesc
 
 /** roster.Phone, as the store holds it. */
 export const Phone = {
-	typeName: "roster.Phone",
-	schema: PhoneSchema,
+	...orm.Phone,
 	domain: 30,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id", "tenantId"],
-	service: PhoneService,
 } as const satisfies EntityDesc
 
 /** roster.ProfileProvider, as the store holds it. */
 export const ProfileProvider = {
-	typeName: "roster.ProfileProvider",
-	schema: ProfileProviderSchema,
+	...orm.ProfileProvider,
 	domain: 33,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }, { field: "owner", to: "roster.Holder" }],
-	alias: "alias",
-	key: "id",
-	ids: ["id"],
-	service: ProfileProviderService,
+	alias: 'alias',
 } as const satisfies EntityDesc
 
 /** roster.ProfileSource, as the store holds it. */
 export const ProfileSource = {
-	typeName: "roster.ProfileSource",
-	schema: ProfileSourceSchema,
+	...orm.ProfileSource,
 	domain: 34,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }, { field: "provider", to: "roster.ProfileProvider" }],
-	key: "id",
-	ids: ["id", "tenantId", "anchorId"],
-	service: ProfileSourceService,
 } as const satisfies EntityDesc
 
 /** roster.Relation, as the store holds it. */
 export const Relation = {
-	typeName: "roster.Relation",
-	schema: RelationSchema,
+	...orm.Relation,
 	domain: 31,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }, { field: "other", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id", "tenantId"],
-	service: RelationService,
 } as const satisfies EntityDesc
 
 /** roster.Role, as the store holds it. */
 export const Role = {
-	typeName: "roster.Role",
-	schema: RoleSchema,
+	...orm.Role,
 	domain: 15,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }, { field: "site", to: "roster.Site" }, { field: "app", to: "roster.Holder" }],
-	alias: "alias",
-	key: "id",
-	ids: ["id"],
-	service: RoleService,
+	alias: 'alias',
 } as const satisfies EntityDesc
 
 /** roster.RowSeal, as the store holds it. */
 export const RowSeal = {
-	typeName: "roster.RowSeal",
-	schema: RowSealSchema,
+	...orm.RowSeal,
 	domain: 255,
-	key: "id",
-	ids: ["id", "tenantId"],
-	service: RowSealService,
 } as const satisfies EntityDesc
 
 /** roster.Session, as the store holds it. */
 export const Session = {
-	typeName: "roster.Session",
-	schema: SessionSchema,
+	...orm.Session,
 	domain: 24,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }],
-	key: "id",
-	ids: ["id"],
-	secrets: ["secret"],
-	service: SessionService,
+	secrets: ['secret'],
 } as const satisfies EntityDesc
 
 /** roster.Site, as the store holds it. */
 export const Site = {
-	typeName: "roster.Site",
-	schema: SiteSchema,
+	...orm.Site,
 	domain: 7,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }],
-	alias: "alias",
-	key: "id",
-	ids: ["id"],
-	service: SiteService,
+	alias: 'alias',
 } as const satisfies EntityDesc
 
 /** roster.SiteMembership, as the store holds it. */
 export const SiteMembership = {
-	typeName: "roster.SiteMembership",
-	schema: SiteMembershipSchema,
+	...orm.SiteMembership,
 	domain: 11,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }, { field: "site", to: "roster.Site" }],
-	key: "id",
-	ids: ["id"],
-	service: SiteMembershipService,
 } as const satisfies EntityDesc
 
 /** roster.StoreMark, as the store holds it. */
 export const StoreMark = {
-	typeName: "roster.StoreMark",
-	schema: StoreMarkSchema,
+	...orm.StoreMark,
 	domain: 253,
-	key: "id",
-	ids: ["id"],
-	service: StoreMarkService,
 } as const satisfies EntityDesc
 
 /** roster.Team, as the store holds it. */
 export const Team = {
-	typeName: "roster.Team",
-	schema: TeamSchema,
+	...orm.Team,
 	domain: 10,
-	version: "dateUpdated",
-	refs: [{ field: "tenant", to: "roster.Tenant" }, { field: "site", to: "roster.Site" }],
-	alias: "alias",
-	key: "id",
-	ids: ["id"],
-	service: TeamService,
+	alias: 'alias',
 } as const satisfies EntityDesc
 
 /** roster.TeamMembership, as the store holds it. */
 export const TeamMembership = {
-	typeName: "roster.TeamMembership",
-	schema: TeamMembershipSchema,
+	...orm.TeamMembership,
 	domain: 12,
-	version: "dateUpdated",
-	refs: [{ field: "holder", to: "roster.Holder" }, { field: "team", to: "roster.Team" }, { field: "role", to: "roster.Role" }],
-	key: "id",
-	ids: ["id"],
-	service: TeamMembershipService,
 } as const satisfies EntityDesc
 
 /** roster.Tenant, as the store holds it. */
 export const Tenant = {
-	typeName: "roster.Tenant",
-	schema: TenantSchema,
+	...orm.Tenant,
 	domain: 1,
-	version: "dateUpdated",
-	alias: "alias",
-	key: "id",
-	ids: ["id"],
-	service: TenantService,
+	alias: 'alias',
 } as const satisfies EntityDesc
 
 /** Every entity of this app, which is what a store is opened over. */
