@@ -32,8 +32,9 @@
 // Where it names none, or the sign-in is narrowed ([Asking.Allow]), it is the
 // account app: a key for the app is asked for as any terminal asks
 // (`terminal.Account.Begin`), and approved by the person this has just signed
-// in. It ends with that key, which allows nothing unless it was narrowed to
-// something, and has an end.
+// in. It ends with that key, which says it is a sign-in (`ApiKey.sign_in`) and
+// so is its person at the app's server (`relying.Api`), names no method unless it
+// was narrowed to some, and has an end.
 //
 // Which it is, and at which addresses, the app does not say and need not know
 // ([terminal.Way]).

@@ -16,6 +16,7 @@ import (
 	"github.com/lesomnus/payday/pdpb"
 
 	"github.com/lesomnus/roster/account"
+	"github.com/lesomnus/roster/relying"
 	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/vouch"
@@ -39,7 +40,7 @@ type place struct {
 func newPlace(t *testing.T, with ...func(*account.Config)) *place {
 	t.Helper()
 	e := rostertest.NewExternal(t,
-		rostertest.Allow(pdpb.TokenService_Introspect_FullMethodName, rstr.VouchService_Verify_FullMethodName),
+		rostertest.Allow(append([]string{rstr.VouchService_Verify_FullMethodName}, relying.ApiMethods...)...),
 		rostertest.Serves("/loft.*/*"),
 		rostertest.VouchKeys("one:"+base64.StdEncoding.EncodeToString(make([]byte, 32))))
 	a := e.Account(t, with...)
@@ -143,7 +144,7 @@ func (p *place) introspects(c *signin.Client, methods ...string) {
 }
 
 // TestAPasswordTypedAtATerminalEndsInAKey: from a terminal, with no browser
-// anywhere, Kim's name and password are a key for the app that allows nothing
+// anywhere, Kim's name and password are a key for the app that names nothing
 // and has an end, and is hers to roster.
 func TestAPasswordTypedAtATerminalEndsInAKey(t *testing.T) {
 	x := require.New(t)
@@ -316,9 +317,15 @@ func TestABrowsersWayIsBegunInOneRunAndFinishedInAnother(t *testing.T) {
 	code, err = in.Browser(t.Context())
 	x.NoError(err)
 	x.True(code.Fresh)
+	was, err := c.Token(t.Context())
+	x.NoError(err)
 	p.a.Deny(t, code.Code, p.e.Kim)
 	x.ErrorIs(in.Wait(t.Context(), time.Time{}), signin.ErrDeclined)
-	p.introspects(c) // the sign-in that was there is there
+	// The sign-in that was there is there. At roster it is over, since `Deny`
+	// signs Kim in by a password issued now, which ends what was before it.
+	is, err := c.Token(t.Context())
+	x.NoError(err)
+	x.Equal(was, is)
 }
 
 // TestALocalBrowserIsHandedTheAddress, and nothing opens one but the caller.

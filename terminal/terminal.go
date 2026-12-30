@@ -74,10 +74,10 @@ type Account struct {
 // does not know, and reads one that is absent as unset, so what is sent is
 // exactly what is said here.
 //
-// Allow left out is a key that allows nothing, which is asked for with App
-// alone: it says who its person is at the app, and Scope, and an app that holds
-// a key to its methods refuses it every call. For no app, and with Delegate, the
-// account app refuses it.
+// Allow left out is a key that names nothing, which is asked for with App
+// alone: it says who its person is at the app, and Scope. Without SignIn an app
+// that holds a key to its methods refuses it every call. For no app, and with
+// Delegate, the account app refuses it.
 //
 // SignIn is that a person is signing in at whatever asks, and the key is their
 // being signed in there (`ApiKey.sign_in`): it ends when they sign out
