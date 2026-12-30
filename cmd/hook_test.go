@@ -762,6 +762,7 @@ func TestEveryVerbIsAReadAWayInOrAWriteAHookIsAskedAbout(t *testing.T) {
 		"/roster.ProfileProviderService/EraseMine",
 		"/roster.ProfileProviderService/SaveMine",
 		"/roster.ProfileProviderService/Update",
+		"/roster.ProfileProviderService/WriteDirectory",
 		"/roster.RelationService/Update",
 		"/roster.RoleService/HandsOver",
 		"/roster.RoleService/Narrow",

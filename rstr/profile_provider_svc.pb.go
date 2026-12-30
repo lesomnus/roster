@@ -2291,6 +2291,310 @@ func (b0 ProfileProviderResolveRequest_builder) Build() *ProfileProviderResolveR
 	return m0
 }
 
+type ProfileProviderReadDirectoryRequest struct {
+	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Holder     *HolderRef             `protobuf:"bytes,1,opt,name=holder"`
+	xxx_hidden_Connection []byte                 `protobuf:"bytes,2,opt,name=connection"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ProfileProviderReadDirectoryRequest) Reset() {
+	*x = ProfileProviderReadDirectoryRequest{}
+	mi := &file_app_profile_provider_svc_g_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProfileProviderReadDirectoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProfileProviderReadDirectoryRequest) ProtoMessage() {}
+
+func (x *ProfileProviderReadDirectoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_profile_provider_svc_g_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ProfileProviderReadDirectoryRequest) GetHolder() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_Holder
+	}
+	return nil
+}
+
+func (x *ProfileProviderReadDirectoryRequest) GetConnection() []byte {
+	if x != nil {
+		return x.xxx_hidden_Connection
+	}
+	return nil
+}
+
+func (x *ProfileProviderReadDirectoryRequest) SetHolder(v *HolderRef) {
+	x.xxx_hidden_Holder = v
+}
+
+func (x *ProfileProviderReadDirectoryRequest) SetConnection(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Connection = v
+}
+
+func (x *ProfileProviderReadDirectoryRequest) HasHolder() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Holder != nil
+}
+
+func (x *ProfileProviderReadDirectoryRequest) ClearHolder() {
+	x.xxx_hidden_Holder = nil
+}
+
+type ProfileProviderReadDirectoryRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Holder     *HolderRef
+	Connection []byte
+}
+
+func (b0 ProfileProviderReadDirectoryRequest_builder) Build() *ProfileProviderReadDirectoryRequest {
+	m0 := &ProfileProviderReadDirectoryRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Holder = b.Holder
+	x.xxx_hidden_Connection = b.Connection
+	return m0
+}
+
+type ProfileProviderReadDirectoryResponse struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Values      *ProfileValues         `protobuf:"bytes,1,opt,name=values"`
+	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=date_updated,json=dateUpdated"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ProfileProviderReadDirectoryResponse) Reset() {
+	*x = ProfileProviderReadDirectoryResponse{}
+	mi := &file_app_profile_provider_svc_g_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProfileProviderReadDirectoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProfileProviderReadDirectoryResponse) ProtoMessage() {}
+
+func (x *ProfileProviderReadDirectoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_profile_provider_svc_g_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ProfileProviderReadDirectoryResponse) GetValues() *ProfileValues {
+	if x != nil {
+		return x.xxx_hidden_Values
+	}
+	return nil
+}
+
+func (x *ProfileProviderReadDirectoryResponse) GetDateUpdated() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_DateUpdated
+	}
+	return nil
+}
+
+func (x *ProfileProviderReadDirectoryResponse) SetValues(v *ProfileValues) {
+	x.xxx_hidden_Values = v
+}
+
+func (x *ProfileProviderReadDirectoryResponse) SetDateUpdated(v *timestamppb.Timestamp) {
+	x.xxx_hidden_DateUpdated = v
+}
+
+func (x *ProfileProviderReadDirectoryResponse) HasValues() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Values != nil
+}
+
+func (x *ProfileProviderReadDirectoryResponse) HasDateUpdated() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_DateUpdated != nil
+}
+
+func (x *ProfileProviderReadDirectoryResponse) ClearValues() {
+	x.xxx_hidden_Values = nil
+}
+
+func (x *ProfileProviderReadDirectoryResponse) ClearDateUpdated() {
+	x.xxx_hidden_DateUpdated = nil
+}
+
+type ProfileProviderReadDirectoryResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Values      *ProfileValues
+	DateUpdated *timestamppb.Timestamp
+}
+
+func (b0 ProfileProviderReadDirectoryResponse_builder) Build() *ProfileProviderReadDirectoryResponse {
+	m0 := &ProfileProviderReadDirectoryResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Values = b.Values
+	x.xxx_hidden_DateUpdated = b.DateUpdated
+	return m0
+}
+
+type ProfileProviderWriteDirectoryRequest struct {
+	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Holder     *HolderRef             `protobuf:"bytes,1,opt,name=holder"`
+	xxx_hidden_Connection []byte                 `protobuf:"bytes,2,opt,name=connection"`
+	xxx_hidden_Values     *ProfileValues         `protobuf:"bytes,3,opt,name=values"`
+	xxx_hidden_Fields     []string               `protobuf:"bytes,4,rep,name=fields"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) Reset() {
+	*x = ProfileProviderWriteDirectoryRequest{}
+	mi := &file_app_profile_provider_svc_g_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProfileProviderWriteDirectoryRequest) ProtoMessage() {}
+
+func (x *ProfileProviderWriteDirectoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_profile_provider_svc_g_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) GetHolder() *HolderRef {
+	if x != nil {
+		return x.xxx_hidden_Holder
+	}
+	return nil
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) GetConnection() []byte {
+	if x != nil {
+		return x.xxx_hidden_Connection
+	}
+	return nil
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) GetValues() *ProfileValues {
+	if x != nil {
+		return x.xxx_hidden_Values
+	}
+	return nil
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) GetFields() []string {
+	if x != nil {
+		return x.xxx_hidden_Fields
+	}
+	return nil
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) SetHolder(v *HolderRef) {
+	x.xxx_hidden_Holder = v
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) SetConnection(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Connection = v
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) SetValues(v *ProfileValues) {
+	x.xxx_hidden_Values = v
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) SetFields(v []string) {
+	x.xxx_hidden_Fields = v
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) HasHolder() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Holder != nil
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) HasValues() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Values != nil
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) ClearHolder() {
+	x.xxx_hidden_Holder = nil
+}
+
+func (x *ProfileProviderWriteDirectoryRequest) ClearValues() {
+	x.xxx_hidden_Values = nil
+}
+
+type ProfileProviderWriteDirectoryRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Holder     *HolderRef
+	Connection []byte
+	Values     *ProfileValues
+	// Names from ProfileValues. An empty value for a named field clears it.
+	// Omitted fields are preserved. Portraits are outside the SCIM mapping.
+	Fields []string
+}
+
+func (b0 ProfileProviderWriteDirectoryRequest_builder) Build() *ProfileProviderWriteDirectoryRequest {
+	m0 := &ProfileProviderWriteDirectoryRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Holder = b.Holder
+	x.xxx_hidden_Connection = b.Connection
+	x.xxx_hidden_Values = b.Values
+	x.xxx_hidden_Fields = b.Fields
+	return m0
+}
+
 var File_app_profile_provider_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_profile_provider_svc_g_proto_rawDesc = "" +
@@ -2380,7 +2684,22 @@ const file_app_profile_provider_svc_g_proto_rawDesc = "" +
 	"\x1fProfileProviderEraseMineRequest\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\x02id\"J\n" +
 	"\x1dProfileProviderResolveRequest\x12)\n" +
-	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder2\xca\x06\n" +
+	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\"}\n" +
+	"#ProfileProviderReadDirectoryRequest\x12)\n" +
+	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12+\n" +
+	"\n" +
+	"connection\x18\x02 \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\n" +
+	"connection\"\x94\x01\n" +
+	"$ProfileProviderReadDirectoryResponse\x12-\n" +
+	"\x06values\x18\x01 \x01(\v2\x15.roster.ProfileValuesR\x06values\x12=\n" +
+	"\fdate_updated\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\"\xc5\x01\n" +
+	"$ProfileProviderWriteDirectoryRequest\x12)\n" +
+	"\x06holder\x18\x01 \x01(\v2\x11.roster.HolderRefR\x06holder\x12+\n" +
+	"\n" +
+	"connection\x18\x02 \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\n" +
+	"connection\x12-\n" +
+	"\x06values\x18\x03 \x01(\v2\x15.roster.ProfileValuesR\x06values\x12\x16\n" +
+	"\x06fields\x18\x04 \x03(\tR\x06fields2\x8e\b\n" +
 	"\x16ProfileProviderService\x12A\n" +
 	"\x03Add\x12!.roster.ProfileProviderAddRequest\x1a\x17.roster.ProfileProvider\x12A\n" +
 	"\x03Get\x12!.roster.ProfileProviderGetRequest\x1a\x17.roster.ProfileProvider\x12E\n" +
@@ -2392,98 +2711,113 @@ const file_app_profile_provider_svc_g_proto_rawDesc = "" +
 	"\x06Choose\x12$.roster.ProfileProviderChooseRequest\x1a\x16.google.protobuf.Empty\x12K\n" +
 	"\bSaveMine\x12&.roster.ProfileProviderSaveMineRequest\x1a\x17.roster.ProfileProvider\x12L\n" +
 	"\tEraseMine\x12'.roster.ProfileProviderEraseMineRequest\x1a\x16.google.protobuf.Empty\x12J\n" +
-	"\aResolve\x12%.roster.ProfileProviderResolveRequest\x1a\x18.roster.EffectiveProfileB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
+	"\aResolve\x12%.roster.ProfileProviderResolveRequest\x1a\x18.roster.EffectiveProfile\x12j\n" +
+	"\rReadDirectory\x12+.roster.ProfileProviderReadDirectoryRequest\x1a,.roster.ProfileProviderReadDirectoryResponse\x12V\n" +
+	"\x0eWriteDirectory\x12,.roster.ProfileProviderWriteDirectoryRequest\x1a\x16.google.protobuf.EmptyB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_app_profile_provider_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_app_profile_provider_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_app_profile_provider_svc_g_proto_goTypes = []any{
-	(*ProfileProviderAddRequest)(nil),       // 0: roster.ProfileProviderAddRequest
-	(*ProfileProviderGetRequest)(nil),       // 1: roster.ProfileProviderGetRequest
-	(*ProfileProviderRef)(nil),              // 2: roster.ProfileProviderRef
-	(*ProfileProviderRefBySlug)(nil),        // 3: roster.ProfileProviderRefBySlug
-	(*ProfileProviderSelect)(nil),           // 4: roster.ProfileProviderSelect
-	(*ProfileProviderPatchRequest)(nil),     // 5: roster.ProfileProviderPatchRequest
-	(*ProfileProviderEraseResponse)(nil),    // 6: roster.ProfileProviderEraseResponse
-	(*ProfileProviderListRequest)(nil),      // 7: roster.ProfileProviderListRequest
-	(*ProfileProviderListResponse)(nil),     // 8: roster.ProfileProviderListResponse
-	(*ProfileProviderFilter)(nil),           // 9: roster.ProfileProviderFilter
-	(*ProfileProviderUpdateRequest)(nil),    // 10: roster.ProfileProviderUpdateRequest
-	(*ProfileProviderMineRequest)(nil),      // 11: roster.ProfileProviderMineRequest
-	(*ProfileProviderMineResponse)(nil),     // 12: roster.ProfileProviderMineResponse
-	(*ProfileProviderChooseRequest)(nil),    // 13: roster.ProfileProviderChooseRequest
-	(*ProfileProviderSaveMineRequest)(nil),  // 14: roster.ProfileProviderSaveMineRequest
-	(*ProfileProviderEraseMineRequest)(nil), // 15: roster.ProfileProviderEraseMineRequest
-	(*ProfileProviderResolveRequest)(nil),   // 16: roster.ProfileProviderResolveRequest
-	nil,                                     // 17: roster.ProfileProviderAddRequest.LabelsEntry
-	nil,                                     // 18: roster.ProfileProviderPatchRequest.LabelsEntry
-	(*TenantRef)(nil),                       // 19: roster.TenantRef
-	(*HolderRef)(nil),                       // 20: roster.HolderRef
-	(*ProfileProviderSpec)(nil),             // 21: roster.ProfileProviderSpec
-	(*timestamppb.Timestamp)(nil),           // 22: google.protobuf.Timestamp
-	(*TenantSelect)(nil),                    // 23: roster.TenantSelect
-	(*HolderSelect)(nil),                    // 24: roster.HolderSelect
-	(*ProfileProvider)(nil),                 // 25: roster.ProfileProvider
-	(*TenantProfile)(nil),                   // 26: roster.TenantProfile
-	(*EffectiveProfile)(nil),                // 27: roster.EffectiveProfile
-	(*emptypb.Empty)(nil),                   // 28: google.protobuf.Empty
+	(*ProfileProviderAddRequest)(nil),            // 0: roster.ProfileProviderAddRequest
+	(*ProfileProviderGetRequest)(nil),            // 1: roster.ProfileProviderGetRequest
+	(*ProfileProviderRef)(nil),                   // 2: roster.ProfileProviderRef
+	(*ProfileProviderRefBySlug)(nil),             // 3: roster.ProfileProviderRefBySlug
+	(*ProfileProviderSelect)(nil),                // 4: roster.ProfileProviderSelect
+	(*ProfileProviderPatchRequest)(nil),          // 5: roster.ProfileProviderPatchRequest
+	(*ProfileProviderEraseResponse)(nil),         // 6: roster.ProfileProviderEraseResponse
+	(*ProfileProviderListRequest)(nil),           // 7: roster.ProfileProviderListRequest
+	(*ProfileProviderListResponse)(nil),          // 8: roster.ProfileProviderListResponse
+	(*ProfileProviderFilter)(nil),                // 9: roster.ProfileProviderFilter
+	(*ProfileProviderUpdateRequest)(nil),         // 10: roster.ProfileProviderUpdateRequest
+	(*ProfileProviderMineRequest)(nil),           // 11: roster.ProfileProviderMineRequest
+	(*ProfileProviderMineResponse)(nil),          // 12: roster.ProfileProviderMineResponse
+	(*ProfileProviderChooseRequest)(nil),         // 13: roster.ProfileProviderChooseRequest
+	(*ProfileProviderSaveMineRequest)(nil),       // 14: roster.ProfileProviderSaveMineRequest
+	(*ProfileProviderEraseMineRequest)(nil),      // 15: roster.ProfileProviderEraseMineRequest
+	(*ProfileProviderResolveRequest)(nil),        // 16: roster.ProfileProviderResolveRequest
+	(*ProfileProviderReadDirectoryRequest)(nil),  // 17: roster.ProfileProviderReadDirectoryRequest
+	(*ProfileProviderReadDirectoryResponse)(nil), // 18: roster.ProfileProviderReadDirectoryResponse
+	(*ProfileProviderWriteDirectoryRequest)(nil), // 19: roster.ProfileProviderWriteDirectoryRequest
+	nil,                           // 20: roster.ProfileProviderAddRequest.LabelsEntry
+	nil,                           // 21: roster.ProfileProviderPatchRequest.LabelsEntry
+	(*TenantRef)(nil),             // 22: roster.TenantRef
+	(*HolderRef)(nil),             // 23: roster.HolderRef
+	(*ProfileProviderSpec)(nil),   // 24: roster.ProfileProviderSpec
+	(*timestamppb.Timestamp)(nil), // 25: google.protobuf.Timestamp
+	(*TenantSelect)(nil),          // 26: roster.TenantSelect
+	(*HolderSelect)(nil),          // 27: roster.HolderSelect
+	(*ProfileProvider)(nil),       // 28: roster.ProfileProvider
+	(*TenantProfile)(nil),         // 29: roster.TenantProfile
+	(*EffectiveProfile)(nil),      // 30: roster.EffectiveProfile
+	(*ProfileValues)(nil),         // 31: roster.ProfileValues
+	(*emptypb.Empty)(nil),         // 32: google.protobuf.Empty
 }
 var file_app_profile_provider_svc_g_proto_depIdxs = []int32{
-	19, // 0: roster.ProfileProviderAddRequest.tenant:type_name -> roster.TenantRef
-	17, // 1: roster.ProfileProviderAddRequest.labels:type_name -> roster.ProfileProviderAddRequest.LabelsEntry
-	20, // 2: roster.ProfileProviderAddRequest.owner:type_name -> roster.HolderRef
-	21, // 3: roster.ProfileProviderAddRequest.spec:type_name -> roster.ProfileProviderSpec
-	22, // 4: roster.ProfileProviderAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	22, // 0: roster.ProfileProviderAddRequest.tenant:type_name -> roster.TenantRef
+	20, // 1: roster.ProfileProviderAddRequest.labels:type_name -> roster.ProfileProviderAddRequest.LabelsEntry
+	23, // 2: roster.ProfileProviderAddRequest.owner:type_name -> roster.HolderRef
+	24, // 3: roster.ProfileProviderAddRequest.spec:type_name -> roster.ProfileProviderSpec
+	25, // 4: roster.ProfileProviderAddRequest.date_created:type_name -> google.protobuf.Timestamp
 	2,  // 5: roster.ProfileProviderGetRequest.ref:type_name -> roster.ProfileProviderRef
 	4,  // 6: roster.ProfileProviderGetRequest.select:type_name -> roster.ProfileProviderSelect
 	3,  // 7: roster.ProfileProviderRef.slug:type_name -> roster.ProfileProviderRefBySlug
-	19, // 8: roster.ProfileProviderRefBySlug.tenant:type_name -> roster.TenantRef
-	23, // 9: roster.ProfileProviderSelect.tenant:type_name -> roster.TenantSelect
-	24, // 10: roster.ProfileProviderSelect.owner:type_name -> roster.HolderSelect
+	22, // 8: roster.ProfileProviderRefBySlug.tenant:type_name -> roster.TenantRef
+	26, // 9: roster.ProfileProviderSelect.tenant:type_name -> roster.TenantSelect
+	27, // 10: roster.ProfileProviderSelect.owner:type_name -> roster.HolderSelect
 	2,  // 11: roster.ProfileProviderPatchRequest.ref:type_name -> roster.ProfileProviderRef
-	18, // 12: roster.ProfileProviderPatchRequest.labels:type_name -> roster.ProfileProviderPatchRequest.LabelsEntry
-	21, // 13: roster.ProfileProviderPatchRequest.spec:type_name -> roster.ProfileProviderSpec
-	22, // 14: roster.ProfileProviderPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	21, // 12: roster.ProfileProviderPatchRequest.labels:type_name -> roster.ProfileProviderPatchRequest.LabelsEntry
+	24, // 13: roster.ProfileProviderPatchRequest.spec:type_name -> roster.ProfileProviderSpec
+	25, // 14: roster.ProfileProviderPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
 	9,  // 15: roster.ProfileProviderListRequest.filters:type_name -> roster.ProfileProviderFilter
 	4,  // 16: roster.ProfileProviderListRequest.select:type_name -> roster.ProfileProviderSelect
-	25, // 17: roster.ProfileProviderListResponse.items:type_name -> roster.ProfileProvider
+	28, // 17: roster.ProfileProviderListResponse.items:type_name -> roster.ProfileProvider
 	2,  // 18: roster.ProfileProviderFilter.ref:type_name -> roster.ProfileProviderRef
-	19, // 19: roster.ProfileProviderFilter.tenant:type_name -> roster.TenantRef
-	20, // 20: roster.ProfileProviderFilter.owner:type_name -> roster.HolderRef
+	22, // 19: roster.ProfileProviderFilter.tenant:type_name -> roster.TenantRef
+	23, // 20: roster.ProfileProviderFilter.owner:type_name -> roster.HolderRef
 	2,  // 21: roster.ProfileProviderUpdateRequest.ref:type_name -> roster.ProfileProviderRef
-	21, // 22: roster.ProfileProviderUpdateRequest.spec:type_name -> roster.ProfileProviderSpec
-	22, // 23: roster.ProfileProviderUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	25, // 24: roster.ProfileProviderMineResponse.providers:type_name -> roster.ProfileProvider
-	26, // 25: roster.ProfileProviderMineResponse.policy:type_name -> roster.TenantProfile
-	27, // 26: roster.ProfileProviderMineResponse.effective:type_name -> roster.EffectiveProfile
-	21, // 27: roster.ProfileProviderSaveMineRequest.spec:type_name -> roster.ProfileProviderSpec
-	22, // 28: roster.ProfileProviderSaveMineRequest.date_updated:type_name -> google.protobuf.Timestamp
-	20, // 29: roster.ProfileProviderResolveRequest.holder:type_name -> roster.HolderRef
-	0,  // 30: roster.ProfileProviderService.Add:input_type -> roster.ProfileProviderAddRequest
-	1,  // 31: roster.ProfileProviderService.Get:input_type -> roster.ProfileProviderGetRequest
-	5,  // 32: roster.ProfileProviderService.Patch:input_type -> roster.ProfileProviderPatchRequest
-	2,  // 33: roster.ProfileProviderService.Erase:input_type -> roster.ProfileProviderRef
-	7,  // 34: roster.ProfileProviderService.List:input_type -> roster.ProfileProviderListRequest
-	10, // 35: roster.ProfileProviderService.Update:input_type -> roster.ProfileProviderUpdateRequest
-	11, // 36: roster.ProfileProviderService.Mine:input_type -> roster.ProfileProviderMineRequest
-	13, // 37: roster.ProfileProviderService.Choose:input_type -> roster.ProfileProviderChooseRequest
-	14, // 38: roster.ProfileProviderService.SaveMine:input_type -> roster.ProfileProviderSaveMineRequest
-	15, // 39: roster.ProfileProviderService.EraseMine:input_type -> roster.ProfileProviderEraseMineRequest
-	16, // 40: roster.ProfileProviderService.Resolve:input_type -> roster.ProfileProviderResolveRequest
-	25, // 41: roster.ProfileProviderService.Add:output_type -> roster.ProfileProvider
-	25, // 42: roster.ProfileProviderService.Get:output_type -> roster.ProfileProvider
-	25, // 43: roster.ProfileProviderService.Patch:output_type -> roster.ProfileProvider
-	6,  // 44: roster.ProfileProviderService.Erase:output_type -> roster.ProfileProviderEraseResponse
-	8,  // 45: roster.ProfileProviderService.List:output_type -> roster.ProfileProviderListResponse
-	25, // 46: roster.ProfileProviderService.Update:output_type -> roster.ProfileProvider
-	12, // 47: roster.ProfileProviderService.Mine:output_type -> roster.ProfileProviderMineResponse
-	28, // 48: roster.ProfileProviderService.Choose:output_type -> google.protobuf.Empty
-	25, // 49: roster.ProfileProviderService.SaveMine:output_type -> roster.ProfileProvider
-	28, // 50: roster.ProfileProviderService.EraseMine:output_type -> google.protobuf.Empty
-	27, // 51: roster.ProfileProviderService.Resolve:output_type -> roster.EffectiveProfile
-	41, // [41:52] is the sub-list for method output_type
-	30, // [30:41] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	24, // 22: roster.ProfileProviderUpdateRequest.spec:type_name -> roster.ProfileProviderSpec
+	25, // 23: roster.ProfileProviderUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	28, // 24: roster.ProfileProviderMineResponse.providers:type_name -> roster.ProfileProvider
+	29, // 25: roster.ProfileProviderMineResponse.policy:type_name -> roster.TenantProfile
+	30, // 26: roster.ProfileProviderMineResponse.effective:type_name -> roster.EffectiveProfile
+	24, // 27: roster.ProfileProviderSaveMineRequest.spec:type_name -> roster.ProfileProviderSpec
+	25, // 28: roster.ProfileProviderSaveMineRequest.date_updated:type_name -> google.protobuf.Timestamp
+	23, // 29: roster.ProfileProviderResolveRequest.holder:type_name -> roster.HolderRef
+	23, // 30: roster.ProfileProviderReadDirectoryRequest.holder:type_name -> roster.HolderRef
+	31, // 31: roster.ProfileProviderReadDirectoryResponse.values:type_name -> roster.ProfileValues
+	25, // 32: roster.ProfileProviderReadDirectoryResponse.date_updated:type_name -> google.protobuf.Timestamp
+	23, // 33: roster.ProfileProviderWriteDirectoryRequest.holder:type_name -> roster.HolderRef
+	31, // 34: roster.ProfileProviderWriteDirectoryRequest.values:type_name -> roster.ProfileValues
+	0,  // 35: roster.ProfileProviderService.Add:input_type -> roster.ProfileProviderAddRequest
+	1,  // 36: roster.ProfileProviderService.Get:input_type -> roster.ProfileProviderGetRequest
+	5,  // 37: roster.ProfileProviderService.Patch:input_type -> roster.ProfileProviderPatchRequest
+	2,  // 38: roster.ProfileProviderService.Erase:input_type -> roster.ProfileProviderRef
+	7,  // 39: roster.ProfileProviderService.List:input_type -> roster.ProfileProviderListRequest
+	10, // 40: roster.ProfileProviderService.Update:input_type -> roster.ProfileProviderUpdateRequest
+	11, // 41: roster.ProfileProviderService.Mine:input_type -> roster.ProfileProviderMineRequest
+	13, // 42: roster.ProfileProviderService.Choose:input_type -> roster.ProfileProviderChooseRequest
+	14, // 43: roster.ProfileProviderService.SaveMine:input_type -> roster.ProfileProviderSaveMineRequest
+	15, // 44: roster.ProfileProviderService.EraseMine:input_type -> roster.ProfileProviderEraseMineRequest
+	16, // 45: roster.ProfileProviderService.Resolve:input_type -> roster.ProfileProviderResolveRequest
+	17, // 46: roster.ProfileProviderService.ReadDirectory:input_type -> roster.ProfileProviderReadDirectoryRequest
+	19, // 47: roster.ProfileProviderService.WriteDirectory:input_type -> roster.ProfileProviderWriteDirectoryRequest
+	28, // 48: roster.ProfileProviderService.Add:output_type -> roster.ProfileProvider
+	28, // 49: roster.ProfileProviderService.Get:output_type -> roster.ProfileProvider
+	28, // 50: roster.ProfileProviderService.Patch:output_type -> roster.ProfileProvider
+	6,  // 51: roster.ProfileProviderService.Erase:output_type -> roster.ProfileProviderEraseResponse
+	8,  // 52: roster.ProfileProviderService.List:output_type -> roster.ProfileProviderListResponse
+	28, // 53: roster.ProfileProviderService.Update:output_type -> roster.ProfileProvider
+	12, // 54: roster.ProfileProviderService.Mine:output_type -> roster.ProfileProviderMineResponse
+	32, // 55: roster.ProfileProviderService.Choose:output_type -> google.protobuf.Empty
+	28, // 56: roster.ProfileProviderService.SaveMine:output_type -> roster.ProfileProvider
+	32, // 57: roster.ProfileProviderService.EraseMine:output_type -> google.protobuf.Empty
+	30, // 58: roster.ProfileProviderService.Resolve:output_type -> roster.EffectiveProfile
+	18, // 59: roster.ProfileProviderService.ReadDirectory:output_type -> roster.ProfileProviderReadDirectoryResponse
+	32, // 60: roster.ProfileProviderService.WriteDirectory:output_type -> google.protobuf.Empty
+	48, // [48:61] is the sub-list for method output_type
+	35, // [35:48] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_app_profile_provider_svc_g_proto_init() }
@@ -2505,7 +2839,7 @@ func file_app_profile_provider_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_profile_provider_svc_g_proto_rawDesc), len(file_app_profile_provider_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

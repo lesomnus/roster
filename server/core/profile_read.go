@@ -130,7 +130,9 @@ func profileChoice(ctx context.Context, at app.Server, h *app.Holder, preview st
 		return c, nil, err
 	}
 	var sources []*app.ProfileSource
-	if len(c.Providers) > 0 {
+	if slices.ContainsFunc(c.Providers, func(p *app.ProfileProvider) bool {
+		return p.GetSpec().GetKind() != "composed" && !p.GetSpec().GetScimInactive()
+	}) {
 		sources, err = currentProfileSources(ctx, at, h, c)
 		if err != nil {
 			return c, nil, err
@@ -186,7 +188,7 @@ func (s coreProfileProvider) Mine(ctx context.Context, req *app.ProfileProviderM
 	// connect a personal provider. Keep the owner's own definitions
 	// available for repair and removal.
 	c.Providers = slices.DeleteFunc(c.Providers, func(p *app.ProfileProvider) bool {
-		return !p.HasOwner() && p.GetSpec().GetKind() == "slack" && !profiles.SharedSlack(p)
+		return p.GetSpec().GetScimInactive() || !p.HasOwner() && p.GetSpec().GetKind() == "slack" && !profiles.SharedSlack(p)
 	})
 	for _, p := range c.Providers {
 		p.SetLabels(nil)

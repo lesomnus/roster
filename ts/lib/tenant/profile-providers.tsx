@@ -8,7 +8,7 @@ import type { ProfileProvider } from '#gen/app/profile_provider_pb.js'
 import type { TenantProfile } from '#gen/roster/payday/tenant_pb.js'
 import { useAccessList } from '#lib/list-pages.js'
 import { ChoiceField } from '#lib/presentation.js'
-import { FieldSources, kinds, personal, ProviderManager, sharedSlack, Sources, type Rule } from '#lib/profile-provider-fields.js'
+import { FieldSources, kinds, personal, ProviderManager, sharedSlack, Sources, unavailable, type Rule } from '#lib/profile-provider-fields.js'
 import { by, ref, uuid, type May } from './parts.js'
 
 type Policy = { defaultProvider: string; personalTypes: string[]; enforced: Rule[] }
@@ -109,6 +109,8 @@ function ProfilePolicy({ profile, providers, may, files, save }: Props & { provi
 				<option value={current.defaultProvider} disabled>Unavailable provider</option>}
 			<Sources providers={providers} />
 		</ChoiceField>
+		{unavailable(providers, current.defaultProvider) &&
+			<p className="note">The default provider is unavailable. Roster uses the original profile until the provider is available again.</p>}
 		<fieldset className="provider-types" disabled={locked('personal_types')}>
 			<legend>Allowed personal providers</legend>
 			{Object.entries(kinds).map(([kind, name]) => <label key={kind}>

@@ -30308,6 +30308,22 @@ func (s guardedProfileProvider) Resolve(ctx context.Context, req *rstr.ProfilePr
 	return s.ProfileProviderServiceServer.Resolve(ctx, req)
 }
 
+func (s guardedProfileProvider) ReadDirectory(ctx context.Context, req *rstr.ProfileProviderReadDirectoryRequest) (*rstr.ProfileProviderReadDirectoryResponse, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_ReadDirectory_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.ReadDirectory(ctx, req)
+}
+
+func (s guardedProfileProvider) WriteDirectory(ctx context.Context, req *rstr.ProfileProviderWriteDirectoryRequest) (*emptypb.Empty, error) {
+	if err := gate.Direct(ctx, rstr.ProfileProviderService_WriteDirectory_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ProfileProviderServiceServer.WriteDirectory(ctx, req)
+}
+
 // guardedProfileSource enforces method declarations on in-process calls too.
 type guardedProfileSource struct {
 	rstr.ProfileSourceServiceServer
@@ -37712,6 +37728,16 @@ func (s interceptProfileProvider) EraseMine(ctx context.Context, req *rstr.Profi
 func (s interceptProfileProvider) Resolve(ctx context.Context, req *rstr.ProfileProviderResolveRequest) (*rstr.EffectiveProfile, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
 		rstr.ProfileProviderService_Resolve_FullMethodName, req, s.ProfileProviderServiceServer.Resolve)
+}
+
+func (s interceptProfileProvider) ReadDirectory(ctx context.Context, req *rstr.ProfileProviderReadDirectoryRequest) (*rstr.ProfileProviderReadDirectoryResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_ReadDirectory_FullMethodName, req, s.ProfileProviderServiceServer.ReadDirectory)
+}
+
+func (s interceptProfileProvider) WriteDirectory(ctx context.Context, req *rstr.ProfileProviderWriteDirectoryRequest) (*emptypb.Empty, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ProfileProviderServiceServer,
+		rstr.ProfileProviderService_WriteDirectory_FullMethodName, req, s.ProfileProviderServiceServer.WriteDirectory)
 }
 
 func (s Intercept) ProfileSource() rstr.ProfileSourceServiceServer {

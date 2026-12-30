@@ -72,6 +72,9 @@ func TestEveryAnswerThatNamesSomebodyIsOnTheRecordOrSaysWhy(t *testing.T) {
 	me := []string{app.MeService_Get_FullMethodName}
 
 	want := map[string]answers{
+		"ProfileProviderReadDirectoryResponse.values": {[]string{
+			app.ProfileProviderService_ReadDirectory_FullMethodName,
+		}, "ReadDirectory records the holder through access.Saw (TestSCIMProfileObservationsBelongToTheirDirectory)."},
 		"EffectiveProfile.values": {[]string{
 			app.MeService_Get_FullMethodName,
 			app.ProfileProviderService_Mine_FullMethodName,

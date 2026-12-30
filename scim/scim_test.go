@@ -49,10 +49,11 @@ const (
 // deployment is roster on the wire, a tenant whose directory provisions
 // through `entra`, and the SCIM endpoint in front of it.
 type deployment struct {
-	s       *cmd.Server
-	contoso pdid.Id
-	key     string // the directory's
-	scim    *httptest.Server
+	s          *cmd.Server
+	contoso    pdid.Id
+	connection []byte
+	key        string // the directory's
+	scim       *httptest.Server
 
 	// rpc is where roster itself answers, which the endpoint is in front of
 	// and a key that leaked would be presented to directly.
@@ -124,11 +125,13 @@ func stand(t *testing.T, opts ...grpc.ServerOption) *deployment {
 	x.NoError(err)
 	at := rstr.TenantRef_builder{Id: tn.GetId()}.Build()
 
-	_, err = s.Ungated.Connection().Add(ctx, rstr.ConnectionAddRequest_builder{
+	connection, err := s.Ungated.Connection().Add(ctx, rstr.ConnectionAddRequest_builder{
 		Tenant: at, Name: "entra", Issuer: "https://login.microsoftonline.com/contoso/v2.0", ClientId: "the-app",
 		SubjectClaim: "oid", Provisions: true,
 	}.Build())
 	x.NoError(err)
+
+	d.connection = connection.GetId()
 
 	// The directory: what `roster scim provision` writes.
 	h, err := s.Ungated.Holder().Add(ctx, rstr.HolderAddRequest_builder{Tenant: at, Alias: "scim"}.Build())
@@ -239,6 +242,16 @@ func (d *deployment) holder(t *testing.T, id string) *rstr.Holder {
 	return v
 }
 
+// directory reads exactly the observation that belongs to this connection.
+func (d *deployment) directory(t *testing.T, id string) *rstr.ProfileValues {
+	t.Helper()
+	v, err := d.s.Ungated.ProfileProvider().ReadDirectory(t.Context(), rstr.ProfileProviderReadDirectoryRequest_builder{
+		Holder: rstr.HolderById(mustId(t, id)), Connection: d.connection,
+	}.Build())
+	require.NoError(t, err)
+	return v.GetValues()
+}
+
 const enterprise = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
 
 // erin is the body Entra creates somebody with.
@@ -280,6 +293,10 @@ func TestADirectoryProvisionsSomebodyTheWayEntraDoes(t *testing.T) {
 
 	h := d.holder(t, id)
 	x.Equal("erin", h.GetAlias())
+	x.Empty(h.GetName())
+	x.Empty(h.GetProfile().GetDisplayName())
+	x.Empty(h.GetProfile().GetDepartment())
+	x.Empty(h.GetProfile().GetEmployeeNo())
 
 	code, got, _ = d.call(t, d.key, http.MethodGet, filter("externalId", erinOid), nil)
 	x.Equal(http.StatusOK, code)
@@ -362,6 +379,8 @@ func TestSomebodyAlreadyHereIsMatchedAndNotMadeAgain(t *testing.T) {
 	x.Equal(http.StatusOK, code)
 	x.EqualValues(1, got["totalResults"])
 	found := got["Resources"].([]any)[0].(map[string]any)
+	x.NotContains(found, "displayName", "an existing holder name is not a SCIM observation")
+	x.NotContains(found, "name")
 	id := found["id"].(string)
 
 	body := erin()
@@ -376,7 +395,9 @@ func TestSomebodyAlreadyHereIsMatchedAndNotMadeAgain(t *testing.T) {
 		"Operations": []map[string]any{{"op": "replace", "path": "displayName", "value": "Fred Park"}},
 	})
 	x.Equal(http.StatusOK, code, "%v", got)
-	x.Equal("Fred Park", d.holder(t, id).GetProfile().GetDisplayName())
+	x.Equal("Fred Park", d.directory(t, id).GetDisplayName())
+	x.Equal("Fred", d.holder(t, id).GetName())
+	x.Empty(d.holder(t, id).GetProfile().GetDisplayName())
 }
 
 // TestSomebodyErasedHereIsNeitherFoundNorMadeUntilForgotten: an erase is not
@@ -425,18 +446,46 @@ func TestWhatTheDirectoryDoesNotSendIsLeftAlone(t *testing.T) {
 	code, got, _ := d.call(t, d.key, http.MethodPost, scim.Base+"/Users", erin())
 	x.Equal(http.StatusCreated, code, "%v", got)
 	id := got["id"].(string)
+	h := d.holder(t, id)
+	original := rstr.Profile_builder{
+		DisplayName: "My own name", Picture: "https://example.org/me", TimeZone: "UTC",
+		Department: "Local", EmployeeNo: "Local number", Title: "Local title", Locale: "es-ES",
+	}.Build()
+	_, err := d.s.Ungated.Holder().Update(t.Context(), rstr.HolderUpdateRequest_builder{
+		Ref: h.Ref(), DateUpdated: h.GetDateUpdated(), Profile: original,
+	}.Build())
+	x.NoError(err)
 
 	code, got, _ = d.call(t, d.key, http.MethodPut, scim.Base+"/Users/"+id, map[string]any{
 		"schemas": []string{"urn:ietf:params:scim:schemas:core:2.0:User"}, "userName": "erin@contoso.example", "active": true,
 	})
 	x.Equal(http.StatusOK, code, "%v", got)
-	x.Equal("Erin Kim", d.holder(t, id).GetProfile().GetDisplayName())
+	x.Equal("Erin Kim", d.directory(t, id).GetDisplayName())
+	x.Equal("Erin Kim", got["displayName"])
 
 	code, got, _ = d.call(t, d.key, http.MethodPatch, scim.Base+"/Users/"+id, map[string]any{
 		"Operations": []map[string]any{{"op": "remove", "path": "displayName"}},
 	})
 	x.Equal(http.StatusOK, code, "%v", got)
-	x.Empty(d.holder(t, id).GetProfile().GetDisplayName())
+	x.Empty(d.directory(t, id).GetDisplayName())
+	check := func(u map[string]any) {
+		t.Helper()
+		for _, field := range []string{"displayName", "name", "photos", "title", "preferredLanguage", "timezone"} {
+			x.NotContains(u, field)
+		}
+		x.Equal(map[string]any{"department": "R&D", "employeeNumber": "1001"}, u[enterprise])
+	}
+	check(got)
+	code, got, _ = d.call(t, d.key, http.MethodGet, scim.Base+"/Users/"+id, nil)
+	x.Equal(http.StatusOK, code)
+	check(got)
+	for _, path := range []string{scim.Base + "/Users", filter("externalId", erinOid)} {
+		code, got, _ = d.call(t, d.key, http.MethodGet, path, nil)
+		x.Equal(http.StatusOK, code)
+		x.Len(got["Resources"], 1)
+		check(got["Resources"].([]any)[0].(map[string]any))
+	}
+	x.True(proto.Equal(original, d.holder(t, id).GetProfile()), "directory updates changed the local profile")
 }
 
 // TestTheDirectoryDoesNotLiftAnOperatorsSuspension: one way, so restarting its

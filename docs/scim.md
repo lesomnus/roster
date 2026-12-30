@@ -1,7 +1,7 @@
 # A directory provisioning people, over SCIM
 
 Without this, roster learns about a person in two ways only: they sign in
-(`enrol`, a tenant's `config.profile`), or an operator writes them down. Nothing
+through a connection (`enrol`), or an operator writes them down. Nothing
 tells it about somebody who has not signed in yet, about what changed about
 somebody, or about somebody who **left** -- the one that matters, because a
 leaver is refused at their directory and goes on holding whatever they held here
@@ -258,25 +258,23 @@ reaches, and one that can write any record of the zone: the environment is of
 | `userName`, `emails` | an `Email` row, written **unverified** when they are made, and what the directory last said after that (`Holder.directory_address`); a lookup by `userName` finds a person by any address of theirs, or by the one it last said. Answered, one address is their `work` one and the primary -- the one a directory said, which is what it reads back by `emails[type eq "work"]` -- and any they have here beside it are `other` |
 | `externalId` | their `Identity` at the provisioning connection when they are made; written onto somebody already here, kept as said and believed by nothing (`Holder.directory_subject`) |
 | `userName` | what the directory looks them up by, kept where it is not their address (`Holder.directory_name`) |
-| `displayName` | `Holder.name` and `profile.display_name` when made, `profile.display_name` after; `name.formatted` is read as it where a directory says no `displayName` |
-| enterprise `department`, `employeeNumber` | `profile.department`, `profile.employee_no` |
-| `title` | `profile.title`: the core User's (RFC 7643 §4.1.1), not the enterprise extension's |
+| `displayName` | SCIM display name. When omitted, `name.formatted` can supply it |
+| enterprise `department`, `employeeNumber` | SCIM department and employee number |
+| `title` | SCIM title, from the core User schema |
 | enterprise `manager` | a `Relation` from them to their manager, labelled `manager` |
-| `preferredLanguage`, `locale` | `profile.locale`, returned as `preferredLanguage`. In one User or one PATCH operation, `preferredLanguage` wins when both are present. A later operation can change or remove the value by either name. |
-| `timezone` | `profile.time_zone`: a name the time zone database knows, or the User is refused `400 invalidValue` |
+| `preferredLanguage`, `locale` | SCIM locale, returned as `preferredLanguage`. In one User or one PATCH operation, `preferredLanguage` wins when both are present. A later operation can change or remove the value by either name. |
+| `timezone` | SCIM time zone, a name the time zone database knows, or the User is refused `400 invalidValue` |
 | `phoneNumbers` | a `Phone` row each, one number a kind (`type`) |
 | `active` | a suspension of the directory's, and its lifting |
 
-**The directory owns what it sends.** A value it sends is written over what was
-there; a value it does not send is left, because a tenant that keeps names
-somewhere else takes them out of the mapping and must not have them wiped every
-cycle. Taking a value away is a `remove`. The person it is about is told so: the
-account page says, on the form somebody a directory provisions edits their
-profile in, that what the directory says of them is written over what is there.
-Of that, their department, employee number and title are not theirs to change
-on their own profile at all: they are what their organisation says of them,
-written by the directory and by the tenant's administrators
-([usage/permissions.md](usage/permissions.md)).
+**The directory owns its SCIM observation.** Roster creates a managed
+[SCIM profile provider](profile-providers.md#scim) for the connection
+when provisioning is enabled. The first push starts with empty directory
+fields. Every profile value already stored in Roster stays where it was.
+An update replaces only the fields it sends. A `remove` clears only the
+directory value. SCIM responses return what the directory supplied, even
+when another provider supplies the name that a person sees on screen.
+
 What it sends that is not kept here --
 a postal address, a nickname -- is answered as accepted and written to the log.
 An attribute written behind its schema's URN, as RFC 7644 §3.10 allows --
@@ -691,13 +689,28 @@ not accept is in roster's own log, as the call that was denied. Nor does a
 request whose asker hung up before it was answered, and nothing is written to
 it.
 
+## Switching an existing directory to managed profiles
+
+The server creates the managed definition automatically for existing active
+connections on startup. Stop the old endpoint and run `roster scim provision`
+again for each affected tenant to rotate the key and replace the directory
+role. Configure the new key at the directory before restarting pushes. The
+new endpoint needs the two methods in the table below. Review any custom
+roles that still grant general holder updates.
+
+Request a fresh sync if the directory only sends changes. Historical profile
+values remain local and are never inferred to have come from SCIM.
+The display policy stays as configured. Existing assignments and account
+standing carry on independently.
+
 ## What its key may do, and why not more
 
 | method | what for |
 | --- | --- |
 | `HolderService/Provision` | somebody new: the person, their identity, their address, in one write |
 | `HolderService/Deactivate`, `Activate` | a suspension of the directory's, for people who sign in through the connection |
-| `HolderService/Update`, `Get` | a profile, and reading it back: anybody's of the tenant no file declares, an administrator's among them |
+| `HolderService/Get` | find the holder and read directory identifiers |
+| `ProfileProviderService/ReadDirectory`, `WriteDirectory` | read and update only the active provisioning connection's profile data |
 | `HolderService/Tell` | what it calls somebody, kept beside them: reaches anybody but its own holder, a front door's and an app's, and is believed by nothing |
 | `PhoneService/Add`, `Erase`, `List` | where somebody is reached: written onto whoever holds no more than this key does, which is everybody it provisions |
 | `RelationService/Add`, `Update`, `Erase`, `List` | who somebody reports to: a record no rule reads |
@@ -718,9 +731,9 @@ the people who sign in through the provisioning connection -- not an app's holde
 not a front door's.
 
 **What it reaches besides is decided, and is more than the people it makes.**
-`Update` asks no reach ([rules.md](usage/rules.md) § *What is not a rule*), so
-the key writes the profile of anybody of the tenant no file declares, an
-administrator's among them, and who they report to. It makes groups, manages
+A directory writes its own profile observations for people in the tenant
+and can update reporting relationships. Its standard grant excludes the
+general `HolderService/Update` method. It makes groups, manages
 the ones its holder made, puts anybody of the tenant in them, and erases them
 with what was bound to them. It reads every person's addresses, accounts at
 providers and numbers. And the directory is whoever holds these verbs: nothing
@@ -787,7 +800,7 @@ answered `403`.
 | and a request that needs a method the key lacks is `403` naming it, and nobody is said gone; the table above is what the key lists and the role holds | `TestAKeyThatLacksAMethodIsRefusedAndNobodyIsSaidGone` · `TestTheEndpointsKeyIsTheManualsList` |
 | the directory lifts only its own suspensions | `TestADirectoryLiftsOnlyItsOwnSuspension` · `TestTheDirectoryDoesNotLiftAnOperatorsSuspension` |
 | its key writes a way in only into the people it makes | `TestADirectoryMakesPeopleAndOnlyNewOnes` · `TestTheEndpointTakesATenantKeyAndNothingElse` |
-| and what else it reaches: anybody's profile no file declares, anybody into a group it made, everybody's addresses, accounts and numbers; and the directory is whoever holds the verbs | `TestADirectorysKeyWritesTheProfileOfAnybodyNoFileDeclares` · `TestADirectorysKeyPutsAnybodyOfTheTenantInTheGroupsItMakes` · `TestADirectorysKeyReadsEveryPersonsAddressesAccountsAndNumbers` · `TestTheDirectoryIsWhoeverHoldsItsVerbs` |
+| and what else it reaches: its own profile observations, anybody into a group it made, everybody's addresses, accounts and numbers; and the directory is whoever holds the verbs | `TestADirectorysKeyWritesOnlyTheDirectoryProfile` · `TestADirectorysKeyPutsAnybodyOfTheTenantInTheGroupsItMakes` · `TestADirectorysKeyReadsEveryPersonsAddressesAccountsAndNumbers` · `TestTheDirectoryIsWhoeverHoldsItsVerbs` |
 | and makes them only at the organisation's own door | `TestADirectoryProvisionsThroughItsOrganisationsOwnDoor` |
 | somebody erased is neither found nor made again until forgotten, or until an administrator erases the identity and the address they left, and its people do not leave on their own | `TestSomebodyErasedHereIsNeitherFoundNorMadeUntilForgotten` · `TestSomebodyTheirDirectoryProvisionsDoesNotLeaveOnTheirOwn` |
 | a group's whole life at the endpoint, in Entra's order and dialect | `TestADirectoryProvisionsAGroupTheWayEntraDoes` · `TestAGroupsMembersAreSaidTheRFCsWayToo` |

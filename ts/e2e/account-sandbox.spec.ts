@@ -93,7 +93,8 @@ test('account sandbox previews MFA, empty, directory and limited states', async 
 	await expect(section(page, 'addresses').getByText('none — a link has nowhere to go')).toBeVisible()
 	await expect(section(page, 'keys').getByText('none — nothing of yours calls this deployment')).toBeVisible()
 	await page.getByRole('combobox', { name: 'preview state' }).selectOption('directory')
-	await expect(page.locator('.directory')).toBeVisible()
+	await expect(page.locator('.directory')).toContainText('Your organisation provisions this account through entra.')
+	await expect(page.locator('.directory')).toContainText('Directory updates keep your original Roster profile intact.')
 	await expect(page.getByRole('heading', { name: 'delete your account', exact: true })).toHaveCount(0)
 	await page.getByRole('combobox', { name: 'preview state' }).selectOption('limited')
 	await expect(page).toHaveURL(/sandbox=limited/)
@@ -288,7 +289,7 @@ test('account sandbox keeps a banner, draws it by the call, and takes it away', 
 	await expect(banner.getByRole('button', { name: 'add a banner', exact: true })).toBeVisible()
 })
 
-test('the employee ID respects read-only access and explains directory-managed edits', async ({ page }) => {
+test('the employee ID respects read-only access and keeps directory and Roster names separate', async ({ page }) => {
 	await page.goto(`${base}/?sandbox=limited`)
 	const scene = page.getByRole('region', { name: 'Your employee ID', exact: true })
 	await expect(scene).toHaveAttribute('data-badge-arrived', 'true', { timeout: 30_000 })
@@ -300,7 +301,7 @@ test('the employee ID respects read-only access and explains directory-managed e
 	await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
 	await expect.poll(async () => JSON.parse(await scene.getAttribute('data-badge-pose') ?? '[]') as number[]).toEqual([0, 0, 0, 0])
 	await badge.getByRole('button', { name: 'Edit employee ID display name', exact: true }).click()
-	await expect(badge.getByRole('textbox', { name: 'Employee ID display name', exact: true })).toHaveAttribute('aria-description', 'Your directory may overwrite this change.')
+	await expect(badge.getByRole('textbox', { name: 'Employee ID display name', exact: true })).toHaveAttribute('aria-description', 'This edits your Roster name. Your directory profile stays unchanged.')
 	await expect(badge.locator('.badge-alias')).toHaveText('@grace')
 	await badge.getByRole('textbox', { name: 'Employee ID display name', exact: true }).press('Escape')
 })

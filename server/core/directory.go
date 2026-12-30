@@ -89,8 +89,8 @@ func (s Core) speaksFor(ctx context.Context, holder []byte, tenant pdid.Id) erro
 	}
 }
 
-// Provision makes somebody a directory says exists, with their identity and
-// their address, in one write or none.
+// Provision makes somebody a directory says exists, with their identity,
+// address and directory observation, in one write or none.
 //
 // Every write goes through this layer's own rules -- the identity is held to
 // its connection's claim, the address to its normal form, both to
@@ -131,6 +131,9 @@ func (s coreHolder) Provision(ctx context.Context, req *app.HolderProvisionReque
 		return nil, pderr.Invalidf("provider",
 			"%s is not the connection this tenant provisions through, which is %q", quote.Sent(req.GetProvider()), c.GetName())
 	}
+	if id := req.GetConnection(); len(id) != 0 && !bytesEq(id, c.GetId()) {
+		return nil, status.Error(codes.FailedPrecondition, "the provisioning connection has changed")
+	}
 	if err := subjectIsStable(req.GetSubject()); err != nil {
 		return nil, err
 	}
@@ -151,13 +154,25 @@ func (s coreHolder) Provision(ctx context.Context, req *app.HolderProvisionReque
 		return nil, err
 	}
 
+	// A posted name is the directory's word. It must disappear with the
+	// connection, leaving local fields free for the person to edit.
+	profile := req.GetProfile()
+	if profile.GetPicture() != "" || len(profile.GetAccounts()) > 0 || len(profile.GetLinks()) > 0 {
+		return nil, pderr.Invalidf("profile", "a directory can supply only its mapped profile fields")
+	}
+	name := profile.GetDisplayName()
+	if name == "" {
+		name = req.GetName()
+	}
+	values := app.ProfileValues_builder{
+		DisplayName: name, Department: profile.GetDepartment(), Title: profile.GetTitle(),
+		EmployeeNo: profile.GetEmployeeNo(), Locale: profile.GetLocale(), TimeZone: profile.GetTimeZone(),
+	}.Build()
 	var out *app.Holder
 	run := func(at Core) error {
 		h, err := coreHolder{at, at.Next().Holder()}.add(ctx, app.HolderAddRequest_builder{
-			Tenant:  app.TenantRef_builder{Id: t.GetId()}.Build(),
-			Alias:   alias,
-			Name:    req.GetName(),
-			Profile: req.GetProfile(),
+			Tenant: app.TenantRef_builder{Id: t.GetId()}.Build(),
+			Alias:  alias,
 		}.Build())
 		if err != nil {
 			return err
@@ -182,8 +197,10 @@ func (s coreHolder) Provision(ctx context.Context, req *app.HolderProvisionReque
 		}
 
 		out = h
-
-		return nil
+		return at.writeDirectory(ctx, h, app.ProfileProviderWriteDirectoryRequest_builder{
+			Holder: ref, Connection: c.GetId(), Values: values,
+			Fields: []string{"display_name", "department", "title", "employee_no", "locale", "time_zone"},
+		}.Build(), c)
 	}
 
 	if s.drv == nil {

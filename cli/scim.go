@@ -138,7 +138,9 @@ const ScimHolder = core.ScimRole
 func newCmdScimProvision(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "provision",
-		Brief: "let a tenant's directory provision its people through one connection, and mint the key it presents; printed once",
+		Brief: "configure the tenant's provisioning connection and print its new SCIM key once",
+		Synop: "The connection manages its own profile provider. Run roster profile-provider scim @tenant to read its UUID. " +
+			"Run provision again to replace a previous key and update the directory's role.",
 		Flags: flg.Flags{
 			&flg.String{Name: "tenant", Brief: "the tenant, by alias"},
 			&flg.String{Name: "connection", Brief: "the connection its people sign in through, by name; the directory links them there"},
@@ -219,7 +221,10 @@ func provisionScim(ctx context.Context, s *cmd.Server, tenant, connection string
 		Ref: rstr.ConnectionRef_builder{At: rstr.ConnectionRefByAt_builder{
 			Tenant: at, Name: z.Ptr(connection),
 		}.Build()}.Build(),
-		Select: rstr.ConnectionSelect_builder{All: z.Ptr(true)}.Build(),
+		Select: rstr.ConnectionSelect_builder{
+			Tenant: &rstr.TenantSelect{}, Name: z.Ptr(true), Labels: z.Ptr(true),
+			Provisions: z.Ptr(true), DateUpdated: z.Ptr(true),
+		}.Build(),
 	}.Build())
 	if status.Code(err) == codes.NotFound {
 		return "", fmt.Errorf("--connection %s: %s has no connection of that name", connection, tenant)
@@ -227,7 +232,13 @@ func provisionScim(ctx context.Context, s *cmd.Server, tenant, connection string
 	if err != nil {
 		return "", err
 	}
-	if !conn.GetProvisions() {
+	if conn.GetProvisions() {
+		// A key can be rotated before the upgraded server has started.
+		// Repair just this connection before replacing any grants.
+		if err := s.EnsureSCIMProvider(ctx, conn); err != nil {
+			return "", fmt.Errorf("--connection %s: %w", connection, err)
+		}
+	} else {
 		if conn.GetLabels()[cmd.Declared] != "" {
 			return "", fmt.Errorf("--connection %s: a file declares it, so the file says it is the one the directory provisions "+
 				"through -- `provisions: true` on it -- or the next start takes this back", connection)

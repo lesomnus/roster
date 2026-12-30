@@ -19,6 +19,7 @@ import (
 )
 
 var noProvider = status.Error(codes.NotFound, "profile provider not found")
+var managedSCIM = status.Error(codes.PermissionDenied, "SCIM profile providers are managed by provisioning connections")
 
 // Serialize edits of the graph and its default on the tenant row. A user's
 // edit takes the holder's lock first, in the same order as holder erasure.
@@ -159,6 +160,11 @@ func (s coreProfileProvider) changeDefinition(ctx context.Context, next app.Serv
 }
 
 func (s coreProfileProvider) checkDefinition(ctx context.Context, next app.Server, t *app.Tenant, old, p *app.ProfileProvider) error {
+	// Only the connection lifecycle creates and changes SCIM definitions.
+	// This also covers a kind change in either direction and personal edits.
+	if old.GetSpec().GetKind() == "scim" || p.GetSpec().GetKind() == "scim" || p.GetSpec().GetScimInactive() {
+		return managedSCIM
+	}
 	if p.GetAlias() == "roster" || p.GetAlias() == "default" {
 		return pderr.Invalidf("alias", "reserved profile provider name")
 	}
@@ -182,7 +188,7 @@ func (s coreProfileProvider) checkDefinition(ctx context.Context, next app.Serve
 		c.Providers = slices.DeleteFunc(c.Providers, func(v *app.ProfileProvider) bool { return bytes.Equal(v.GetId(), old.GetId()) })
 	}
 	c.Providers = append(c.Providers, p)
-	if err := c.ValidateEdit(p); err != nil {
+	if err := c.ValidateProviderChange(old, p); err != nil {
 		return pderr.Invalidf("spec", "%s", err)
 	}
 	return nil

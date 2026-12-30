@@ -90,7 +90,7 @@ func (s coreConnection) Apply(ctx context.Context, req *app.ConnectionApplyReque
 		return nil, err
 	}
 
-	return s.ConnectionServiceServer.Apply(ctx, req)
+	return s.applyConnection(ctx, req)
 }
 
 func (s coreHostProof) Erase(ctx context.Context, req *app.HostProofRef) (*app.HostProofEraseResponse, error) {

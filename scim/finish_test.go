@@ -37,7 +37,8 @@ func TestACreateThatMeetsThePersonItWasMakingFinishesThem(t *testing.T) {
 	provisioned := func(t *testing.T, alias, oid string) string {
 		t.Helper()
 		h, err := d.s.Ungated.Holder().Provision(ctx, rstr.HolderProvisionRequest_builder{
-			Tenant: at, Alias: alias, Name: alias, Provider: "entra", Subject: oid, Address: alias + "@contoso.example",
+			Tenant: at, Alias: alias, Profile: rstr.Profile_builder{DisplayName: alias}.Build(),
+			Provider: "entra", Connection: d.connection, Subject: oid, Address: alias + "@contoso.example",
 		}.Build())
 		require.NoError(t, err)
 		k, err := pdid.From(h.GetId())

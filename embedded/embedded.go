@@ -164,6 +164,10 @@ func Open(ctx context.Context, c Config) (*Roster, error) {
 
 		return nil, err
 	}
+	if err := s.EnsureSCIMProviders(ctx); err != nil {
+		s.Close()
+		return nil, err
+	}
 
 	// Believed: nothing outside this process reaches the listener, and that
 	// is the whole of why Plain is allowed here.

@@ -169,11 +169,17 @@ func (s *Server) phonesOf(ctx context.Context, holder []byte) ([]*rstr.Phone, er
 	}
 }
 
-// shownUser is a person as SCIM writes one, with what is kept of them in rows
-// of their own: their numbers, and who they report to. `seen` is the managers
-// the request has asked about, handed to each person it shows.
+// shownUser reads the directory profile only for people returned to the
+// caller. Counting a page or validating a reference needs no display data.
+// The holder's local and effective profiles are never fallbacks here.
 func (s *Server) shownUser(ctx context.Context, t *tenancy, seen bosses, p *person) (map[string]any, error) {
-	u := p.user()
+	profile, err := s.roster.ProfileProvider().ReadDirectory(ctx, rstr.ProfileProviderReadDirectoryRequest_builder{
+		Holder: p.holder.Ref(), Connection: t.connection,
+	}.Build())
+	if err != nil {
+		return nil, err
+	}
+	u := p.user(profile)
 
 	vs, err := s.phonesOf(ctx, p.holder.GetId())
 	if err != nil {

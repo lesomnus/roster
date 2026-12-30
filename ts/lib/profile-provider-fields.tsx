@@ -5,6 +5,8 @@ import { ChoiceField, Field } from '#lib/presentation.js'
 import { said, uuid } from '#lib/tenant/parts.js'
 import './profile-providers.css'
 
+// Only kinds people can define belong here. A SCIM source follows a
+// directory's provisioning connection for its entire lifetime.
 export const kinds = { slack: 'Slack', github: 'GitHub', composed: 'Composed' }
 export const fields = {
 	display_name: 'Display name', portrait: 'Portrait', time_zone: 'Time zone', locale: 'Language',
@@ -21,6 +23,9 @@ export type ProviderInput = {
 export const title = (p: ProfileProvider) => p.name || p.alias
 export const personal = (p: ProfileProvider) => p.owner !== undefined
 export const sharedSlack = (p: ProfileProvider) => !personal(p) && p.spec?.kind === 'slack'
+export const inactive = (p: ProfileProvider) => p.spec?.kind === 'scim' && p.spec.scimInactive
+export const unavailable = (providers: ProfileProvider[], id: string) => !!id && id !== 'roster' && id !== 'default' &&
+	!providers.some(p => uuid(p.id) === id && !inactive(p))
 export const slackAvailable = (p: ProfileProvider, providers: ProfileProvider[]) =>
 	!personal(p) || p.spec?.kind !== 'slack' ||
 	providers.some(shared => sharedSlack(shared) && uuid(shared.id) === p.spec?.slackProvider)
@@ -28,7 +33,8 @@ export const kindName = (kind: string) => kinds[kind as keyof typeof kinds] ?? k
 export const sourceName = (providers: ProfileProvider[], id: string) => {
 	if (id === 'roster' || !id) return 'Roster'
 	const provider = providers.find(p => uuid(p.id) === id)
-	return provider ? title(provider) : 'Unavailable provider'
+	if (!provider) return 'Unavailable provider'
+	return inactive(provider) ? title(provider) + ' · Unavailable' : title(provider)
 }
 
 // Names can change. A choice and every fallback keep the provider's UUID.
@@ -37,8 +43,9 @@ export function Sources({ providers, omit = [] }: { providers: ProfileProvider[]
 		{!omit.includes('roster') && <option value="roster">Roster</option>}
 		{providers.map(p => {
 			const id = uuid(p.id)
-			return omit.includes(id) ? null : <option key={id} value={id}>
-				{title(p)}{personal(p) ? ' · Personal' : p.name && p.name !== p.alias ? ' · ' + p.alias : ''}
+			return omit.includes(id) ? null : <option key={id} value={id} disabled={inactive(p)}>
+				{title(p)}{personal(p) ? ' · Personal' : p.spec?.kind === 'scim'
+					? (inactive(p) ? ' · Unavailable' : '') : p.name && p.name !== p.alias ? ' · ' + p.alias : ''}
 			</option>
 		})}
 	</>
@@ -62,9 +69,11 @@ export function FieldSources({ providers, rules, onChange, own = false, enforced
 				? rules.map(r => r === rule ? { field: rule.field, providers: next } : r)
 				: rules.filter(r => r !== rule))
 			const locked = enforced.some(r => r.field === rule.field)
+			const more = !order.includes('roster') || providers.some(p => !inactive(p) && !order.includes(uuid(p.id)))
 			return <fieldset key={rule.field} className="provider-rule">
 				<legend>{label}</legend>
 				{locked && <p className="note">The tenant’s rule takes precedence.</p>}
+				{order.some(id => unavailable(providers, id)) && <p className="note">Unavailable sources are skipped. The next available value is used.</p>}
 				{order.map((id, i) => <div key={i} className="provider-row">
 					<ChoiceField label={`${label} source ${i + 1}`} value={id}
 						onChange={e => set(order.map((value, index) => index === i ? e.currentTarget.value : value))}>
@@ -77,7 +86,7 @@ export function FieldSources({ providers, rules, onChange, own = false, enforced
 					<Button type="button" aria-label={`Remove ${label} source ${i + 1}`}
 						onClick={() => set(order.filter((_, at) => at !== i))}>Remove</Button>
 				</div>)}
-				{order.length < providers.length + 1 &&
+				{more &&
 					<ChoiceField label={`Add ${label} fallback`} value="" onChange={e => set([...order, e.currentTarget.value])}>
 						<option value="" disabled>Choose another source</option>
 						<Sources providers={providers} omit={order} />
@@ -102,6 +111,9 @@ function ProviderForm({ row, providers, types, own, enforced, save, cancel }: {
 	cancel(): void
 }) {
 	const [kind, setKind] = useState(row?.spec?.kind ?? types[0]!)
+	// A disabled option is omitted from FormData. Keep a saved reference
+	// even when the directory is inactive or hidden from a personal read.
+	const [base, setBase] = useState(row?.spec?.base ?? (own ? 'default' : 'roster'))
 	const [rules, setRules] = useState<Rule[]>(row?.spec?.rules ?? [])
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string>()
@@ -123,7 +135,7 @@ function ProviderForm({ row, providers, types, own, enforced, save, cancel }: {
 				alias: row?.alias ?? text('alias'),
 				name: text('name'),
 				spec: {
-					kind, base: text('base'), rules: kind === 'composed' ? rules : [],
+					kind, base: kind === 'composed' ? base : '', rules: kind === 'composed' ? rules : [],
 					connection: own && kind === 'github' ? row?.spec?.connection ?? '' : text('connection'),
 					...(needsWorkspace && { slackProvider: workspace }),
 				},
@@ -149,11 +161,14 @@ function ProviderForm({ row, providers, types, own, enforced, save, cancel }: {
 			{!own && <Field label="GitHub identity provider alias" name="connection" defaultValue={row?.spec?.connection ?? ''} placeholder="github" disabled={busy} />}
 		</>}
 		{kind === 'composed' && <fieldset className="provider-compose" disabled={busy}>
-			<ChoiceField label="Base profile" name="base" defaultValue={row?.spec?.base ?? (own ? 'default' : 'roster')}>
+			<ChoiceField label="Base profile" name="base" value={base} onChange={e => setBase(e.currentTarget.value)}>
 				{own && <option value="default">Tenant default</option>}
 				<option value="">No base</option>
+				{unavailable(choices, base) && !choices.some(p => uuid(p.id) === base) &&
+					<option value={base} disabled>Unavailable provider</option>}
 				<Sources providers={choices} />
 			</ChoiceField>
+			{unavailable(choices, base) && <p className="note">This base is unavailable. Roster keeps the reference and uses fallback values.</p>}
 			<p className="note">For each field, the first source with a value wins. The base profile fills any gaps.</p>
 			{own && <p className="note">Your organisation manages title, department and employee number.</p>}
 			<FieldSources providers={choices} rules={rules} onChange={setRules} own={own} enforced={enforced} />
@@ -194,14 +209,17 @@ export function ProviderManager({ providers, types, own = false, enforced = [], 
 		{rows.map(row => {
 			const declared = !!row.labels['roster.declared']
 			const kind = row.spec?.kind ?? ''
+			const scim = kind === 'scim'
 			return <div className="provider-row" key={uuid(row.id)}>
-				<div><strong>{title(row)}</strong><small>{kindName(kind)}
+				<div><strong>{title(row)}</strong><small>{scim
+					? (inactive(row) ? 'Unavailable · Provisioning disabled' : 'SCIM · Read-only · Managed by directory provisioning')
+					: kindName(kind)}
 					{own && kind === 'slack' && ' · ' + (slackAvailable(row, providers)
 						? sourceName(providers, row.spec?.slackProvider ?? '') : 'Workspace unavailable')}
 					{declared && ' · Managed by configuration'}</small></div>
-				{!declared && edit && types.includes(kind) && <Button type="button" disabled={!!editing || !!removing}
+				{!scim && !declared && edit && types.includes(kind) && <Button type="button" disabled={!!editing || !!removing}
 					aria-label={`Edit ${title(row)}`} onClick={() => { reset(); setEditing(row) }}>Edit</Button>}
-				{!declared && erase && <Button type="button" disabled={!!editing || !!removing}
+				{!scim && !declared && erase && <Button type="button" disabled={!!editing || !!removing}
 					aria-label={`Delete ${title(row)}`} onClick={() => { reset(); setRemoving(row) }}>Delete</Button>}
 			</div>
 		})}

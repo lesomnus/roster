@@ -209,6 +209,12 @@ func NewCmdServe(c *cmd.Config) *xli.Command {
 					slog.Int("added", len(v.Added)), slog.Int("changed", len(v.Changed)), slog.Int("same", len(v.Same)))
 			}
 
+			// Reconcile after declarations and before serving. Ready is also
+			// used by read-only plans, which must never create a provider.
+			if err := s.EnsureSCIMProviders(ctx); err != nil {
+				return err
+			}
+
 			l, err := cmd.Listen(ctx, c.Server.ListenAddr())
 			if err != nil {
 				return err

@@ -12,7 +12,7 @@ option features.field_presence = IMPLICIT;
 option go_package = "github.com/lesomnus/roster/rstr";
 
 // One last successful observation per holder and provider. The anchor is
-// the verified address or identity row that established the association.
+// the verified address, linked identity or provisioning connection.
 message ProfileSource {
   bytes id = 1 [(orm.field) = {type: TYPE_UUID, key: true, default: ""}];
   Holder holder = 2 [(orm.edge) = {immutable: true}];

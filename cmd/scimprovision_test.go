@@ -19,6 +19,7 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/scim"
+	"github.com/lesomnus/roster/server/bare"
 )
 
 // TestADirectorysKeyIsMintedForOneTenantAndOneConnection: `roster scim
@@ -76,7 +77,7 @@ func TestADirectorysKeyIsMintedForOneTenantAndOneConnection(t *testing.T) {
 	}
 
 	first := provision("entra")
-	x.True(strings.HasPrefix(first, "rt_"), "a tenant key, printed: %q", first)
+	x.True(strings.HasPrefix(first, "rt_"), "expected a tenant key")
 
 	s, err = cmd.Build(ctx, c)
 	x.NoError(err)
@@ -93,7 +94,12 @@ func TestADirectorysKeyIsMintedForOneTenantAndOneConnection(t *testing.T) {
 	}.Build())
 	x.NoError(err)
 	x.ElementsMatch(scim.Bound(), role.GetMethods())
+	directoryReads := app.ProfileProviderService_ReadDirectory_FullMethodName
+	directoryWrites := app.ProfileProviderService_WriteDirectory_FullMethodName
+	x.Contains(role.GetMethods(), directoryReads)
+	x.Contains(role.GetMethods(), directoryWrites)
 	for _, m := range []string{
+		app.HolderService_Update_FullMethodName,
 		app.IdentityService_Add_FullMethodName, app.EmailService_Add_FullMethodName,
 		app.EmailService_Attest_FullMethodName, app.HolderService_Add_FullMethodName, app.HolderService_Erase_FullMethodName,
 		app.GroupService_Erase_FullMethodName,
@@ -108,10 +114,36 @@ func TestADirectorysKeyIsMintedForOneTenantAndOneConnection(t *testing.T) {
 	was := keysOf(s)
 	x.Len(was, 1)
 	x.ElementsMatch(scim.Methods, was[0].GetMethods())
+	x.NotContains(was[0].GetMethods(), app.HolderService_Update_FullMethodName)
+	x.Contains(was[0].GetMethods(), directoryReads)
+	x.Contains(was[0].GetMethods(), directoryWrites)
+
+	// Recreate the directory role an installation had before SCIM
+	// observations were stored separately from the local profile.
+	oldMethods := slices.DeleteFunc(slices.Clone(role.GetMethods()), func(m string) bool {
+		return m == directoryReads || m == directoryWrites
+	})
+	_, err = s.Ungated.Role().Patch(ctx, app.RolePatchRequest_builder{
+		Ref: role.Ref(), DateUpdated: role.GetDateUpdated(),
+		Methods: append(oldMethods, app.HolderService_Update_FullMethodName),
+	}.Build())
+	x.NoError(err)
+	methodsOf := func(s *cmd.Server) []string {
+		t.Helper()
+		v, err := s.Ungated.Role().Get(ctx, app.RoleGetRequest_builder{
+			Ref: role.Ref(), Select: app.RoleSelect_builder{Methods: proto.Bool(true)}.Build(),
+		}.Build())
+		x.NoError(err)
+		return v.GetMethods()
+	}
+	legacy := methodsOf(s)
+	x.Contains(legacy, app.HolderService_Update_FullMethodName)
+	x.NotContains(legacy, directoryReads)
+	x.NotContains(legacy, directoryWrites)
 	x.NoError(s.Close())
 
 	second := provision("entra")
-	x.NotEqual(first, second)
+	x.True(first != second, "the directory key was not rotated")
 
 	s, err = cmd.Build(ctx, c)
 	x.NoError(err)
@@ -119,6 +151,10 @@ func TestADirectorysKeyIsMintedForOneTenantAndOneConnection(t *testing.T) {
 	now := keysOf(s)
 	x.Len(now, 1, "a second run added a key rather than replacing it")
 	x.NotEqual(was[0].GetId(), now[0].GetId())
+	x.ElementsMatch(scim.Methods, now[0].GetMethods())
+	updated := methodsOf(s)
+	x.ElementsMatch(scim.Bound(), updated)
+	x.NotContains(updated, app.HolderService_Update_FullMethodName)
 
 	err = cli.NewCmdScim(cfg.New(cmd.Name, &c), &c).Run(ctx, []string{"provision", "--tenant", "acme", "--connection", "okta"})
 	x.ErrorContains(err, "declares")
@@ -257,11 +293,74 @@ func TestTheMarkProvisionWroteComesOffByConnectionUpdate(t *testing.T) {
 	}
 	v := connection()
 	x.True(v.GetProvisions())
+	id, err := entities(t, &c, "profile-provider", "scim", "@acme")
+	x.NoError(err)
+	provider, err := pdid.Parse(strings.TrimSpace(id))
+	x.NoError(err)
+	x.NotEqual(v.GetId(), provider.Bytes(), "the provider and the connection are distinct rows")
+
 	k, err := pdid.From(v.GetId())
 	x.NoError(err)
 
 	out, err = entities(t, &c, "connection", "update", k.String(),
 		fmt.Sprintf(`{"date_updated":%q,"provisions":false}`, v.GetDateUpdated().AsTime().Format(time.RFC3339Nano)))
 	x.NoError(err, out)
-	x.False(connection().GetProvisions())
+	off := connection()
+	x.False(off.GetProvisions())
+	missing, err := entities(t, &c, "profile-provider", "scim", "@acme")
+	x.ErrorContains(err, "no active SCIM profile provider")
+	x.Empty(missing)
+
+	out, err = entities(t, &c, "connection", "update", k.String(),
+		fmt.Sprintf(`{"date_updated":%q,"provisions":true}`, off.GetDateUpdated().AsTime().Format(time.RFC3339Nano)))
+	x.NoError(err, out)
+	again, err := entities(t, &c, "profile-provider", "scim", pdid.Id(acme.GetId()).String())
+	x.NoError(err)
+	x.Equal(id, again, "reactivating the same connection changed its provider UUID")
+}
+
+// An operator can rotate the key after upgrading the binary, before the
+// first serve has reconciled the deployment's existing connections.
+func TestSCIMProvisionRepairsAnOlderDirectory(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	c := seedbed(t)
+	out, err := initRun(t, c)
+	x.NoError(err, out)
+	c.Client.As = "admin"
+	s, err := cmd.Build(ctx, c)
+	x.NoError(err)
+	tn, err := s.Ungated.Tenant().Add(ctx, app.TenantAddRequest_builder{Alias: "studio"}.Build())
+	x.NoError(err)
+	conn, err := s.Ungated.Connection().Add(ctx, app.ConnectionAddRequest_builder{
+		Tenant: tn.Ref(), Name: "entra", Issuer: "https://issuer.example.com", ClientId: "studio",
+	}.Build())
+	x.NoError(err)
+
+	// The old installation has a provisioning connection and no system
+	// provider. Ordinary definitions, including one with the obvious alias,
+	// occupy the first page of the list.
+	id := mustId(t, conn.GetId())
+	x.NoError(s.Ent.Connection.UpdateOneId(id.Uuid()).SetProvisions(true).Exec(bare.TrustAdmission(ctx)))
+	for n := range 20 {
+		alias := fmt.Sprintf("existing-%d", n)
+		if n == 0 {
+			alias = "scim-" + id.String()
+		}
+		_, err := s.Ungated.ProfileProvider().Add(ctx, app.ProfileProviderAddRequest_builder{
+			Tenant: tn.Ref(), Alias: alias, Name: "Existing", Spec: app.ProfileProviderSpec_builder{Kind: "github"}.Build(),
+		}.Build())
+		x.NoError(err)
+	}
+	x.NoError(s.Close())
+
+	_, err = entities(t, &c, "profile-provider", "scim", "@studio")
+	x.ErrorContains(err, "no active SCIM profile provider")
+	stdoutOf(t, cli.NewCmdScim(cfg.New(cmd.Name, &c), &c), "provision", "--tenant", "studio", "--connection", "entra")
+	got, err := entities(t, &c, "profile-provider", "scim", "@studio")
+	x.NoError(err)
+	provider, err := entities(t, &c, "profile-provider", "get", "-o", "json", strings.TrimSpace(got))
+	x.NoError(err)
+	x.Contains(provider, id.String())
+	x.Contains(provider, `"kind": "scim"`)
 }

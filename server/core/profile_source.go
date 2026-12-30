@@ -142,6 +142,9 @@ func (s coreProfileSource) sourceEdit(ctx context.Context, h *app.Holder, fn fun
 }
 
 func validateObservation(ctx context.Context, next app.Server, h *app.Holder, p *app.ProfileProvider, row *app.ProfileSource) error {
+	if p.GetSpec().GetKind() == "scim" {
+		return pderr.Invalidf("provider", "directory observations are written through WriteDirectory")
+	}
 	if !bytes.Equal(h.GetTenant().GetId(), p.GetTenant().GetId()) || p.HasOwner() && !bytes.Equal(p.GetOwner().GetId(), h.GetId()) {
 		return pderr.Invalidf("provider", "must belong to this tenant and be available to this holder")
 	}
@@ -181,6 +184,15 @@ func profileAnchor(ctx context.Context, next app.Server, h *app.Holder, p *app.P
 		return false, nil
 	}
 	switch spec.GetKind() {
+	case "scim":
+		if !directoryAnchor(h, p, row) {
+			return false, nil
+		}
+		_, err := directoryConnection(ctx, next, h.GetTenant().GetId(), row.GetAnchorId())
+		if status.Code(err) == codes.FailedPrecondition {
+			return false, nil
+		}
+		return err == nil, err
 	case "slack":
 		shared := p
 		if p.HasOwner() {
@@ -233,6 +245,9 @@ func currentProfileSources(ctx context.Context, next app.Server, h *app.Holder, 
 	ctx = context.WithValue(ctx, profileReadKey{}, profileRead{holder: k})
 	byID := map[string]*app.ProfileProvider{}
 	for _, p := range c.Providers {
+		if p.GetSpec().GetKind() == "scim" && !profiles.ActiveSCIM(p) {
+			continue
+		}
 		byID[string(p.GetId())] = p
 	}
 	q := app.ProfileSourceListRequest_builder{

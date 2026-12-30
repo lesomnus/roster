@@ -54,7 +54,7 @@ func TestAPathBehindItsSchemasUrnIsTheAttributeItNames(t *testing.T) {
 	x.Nil(d.holder(t, id).GetDateDisabled())
 
 	patch(map[string]any{"op": "remove", "path": coreUser + ":displayName"})
-	x.Empty(d.holder(t, id).GetProfile().GetDisplayName(), "and a remove")
+	x.Empty(d.directory(t, id).GetDisplayName(), "and a remove")
 
 	d.log.lines()
 	patch(map[string]any{"op": "replace", "path": "urn:example:scim:schemas:extension:acme:2.0:User:costCenter", "value": "4100"})

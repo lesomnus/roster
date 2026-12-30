@@ -308,11 +308,8 @@ type ProfileProps = {
 	alias: string
 	providers: boolean
 
-	// The connection this person's directory provisions them through, or empty
-	// (`MeGetResponse.provisioned_through`). Where it is one, the directory
-	// owns what it sends of a profile and writes it over what is here
-	// (`docs/scim.md`), which is two rules for one form -- so it is said on the
-	// form, where the person whose edit would be written over can see it.
+	// Directory provisioning governs the account lifecycle. Its SCIM values
+	// are a separate read-only profile source.
 	provisioned: string
 	may: (m: string) => boolean
 }
@@ -324,6 +321,10 @@ function Profile(props: ProfileProps): React.ReactNode {
 	return <Section className="account-section">
 		<SectionHeading title="you" />
 		<p><code>{props.alias}</code></p>
+		{props.provisioned !== '' && <p className="note directory">
+			Your organisation provisions this account through <code>{props.provisioned}</code>.
+			Directory updates keep your original Roster profile intact.
+		</p>}
 		{missing ? <Needs method={missing} /> : <RosterProfile {...props} />}
 	</Section>
 }
@@ -356,7 +357,7 @@ function RosterProfile(props: ProfileProps): React.ReactNode {
 		<>
 			{props.providers && <>
 				<h3>Original Roster profile</h3>
-				<p className="note">Changes here update Roster only. A value supplied by Slack or GitHub stays the same until you change it there.</p>
+				<p className="note">Changes here update Roster only. Values supplied by a directory, Slack or GitHub are read-only here.</p>
 			</>}
 			{row.state === 'error' && <p role="alert" className="bad">Could not load your Roster profile.</p>}
 			{row.state === 'ok' && row.data !== undefined && <Picture Button={Button} holder={row.data} may={props.may} />}
@@ -418,22 +419,14 @@ function RosterProfile(props: ProfileProps): React.ReactNode {
 				</Form>
 			)}
 			{row.state === 'ok' && row.data !== undefined && <Organisation profile={row.data.profile} />}
-			{props.provisioned !== '' && (
-				<p className="note directory">
-					your organisation's directory says some of this too. What it says of you — a name, a language — is
-					written over what is here the next time it says it
-				</p>
-			)}
 			<ErrorPopover anchor={saveButton} message={error} onDismiss={() => setError(null)} />
 		</>
 	)
 }
 
 /**
- * Organisation is what somebody's organisation says of them, shown and not
- * offered to change: each only where it has a value. They are written by an
- * administrator of the tenant's people or by its directory, and the server
- * refuses the person changing them on their own row (#368).
+ * Show the original organisation fields, where present. Only an administrator
+ * can edit these values. The displayed profile can instead use a directory.
  */
 function Organisation(props: { profile: { department: string; employeeNo: string; title: string } | undefined }): React.ReactNode {
 	const p = props.profile
@@ -457,7 +450,7 @@ function Organisation(props: { profile: { department: string; employeeNo: string
 				))}
 			</dl>
 			<p className="note organisation">
-				your organisation writes these: an administrator of its people, or its directory
+				Your organisation manages these Roster fields.
 			</p>
 		</>
 	)

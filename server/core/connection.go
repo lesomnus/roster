@@ -54,8 +54,7 @@ func (s Core) Connection() app.ConnectionServiceServer {
 // may change everything else about the connection, and a connection with no
 // secret -- a public client, which PKCE is for -- is entirely theirs.
 //
-// The same answer `TenantProfile.slack_secret_ref` gives, for the same reason:
-// a reference is the deployment naming its own secret.
+// A shared Slack profile provider uses the same rule for its reference.
 func (s Core) maySend(ctx context.Context, was *app.Connection, ref, issuer string) error {
 	if ref == "" || s.deployment(ctx) {
 		return nil
@@ -524,8 +523,8 @@ func (s Core) oneProvisions(ctx context.Context, next app.Server, tenant []byte,
 
 // oneMarked makes `write`, which marks a connection of `tenant` as the one its
 // directory provisions through when `marks`, and refuses it where another is
-// marked already ([Core.oneProvisions]); `self` is the connection written, nil
-// for one being made. A write that does not mark is made as it always was.
+// marked already ([Core.oneProvisions]). Edits take this lock when removing
+// a mark too, so that provider retirement and activation share the same lock.
 //
 // # Why behind the tenant's row
 //
@@ -545,13 +544,15 @@ func (s Core) oneProvisions(ctx context.Context, next app.Server, tenant []byte,
 // `write` is handed the server to write through: inside the transaction, the
 // one under this layer bound to it.
 func (s Core) oneMarked(ctx context.Context, tenant, self []byte, marks bool, write func(next app.Server) error) error {
-	if !marks {
+	if !marks && len(self) == 0 {
 		return write(s.Next())
 	}
 
 	return s.only(ctx, tenant, func(next app.Server, _ dialect.Driver) error {
-		if err := s.oneProvisions(ctx, next, tenant, self); err != nil {
-			return err
+		if marks {
+			if err := s.oneProvisions(ctx, next, tenant, self); err != nil {
+				return err
+			}
 		}
 
 		return write(next)
@@ -702,7 +703,9 @@ func (s coreConnection) Add(ctx context.Context, req *app.ConnectionAddRequest) 
 	err := s.oneMarked(ctx, tenant, nil, req.GetProvisions(), func(next app.Server) error {
 		var err error
 		out, err = next.Connection().Add(ctx, req)
-
+		if err == nil && out.GetProvisions() {
+			_, err = EnsureSCIMProvider(ctx, next, out)
+		}
 		return err
 	})
 	if err != nil {
@@ -805,26 +808,7 @@ func (s coreConnection) Patch(ctx context.Context, req *app.ConnectionPatchReque
 			}
 		}
 	}
-	var tenant, self []byte
-	if req.GetProvisions() {
-		var err error
-		if tenant, self, err = s.tenantOfConnection(ctx, req.GetRef()); err != nil {
-			return nil, err
-		}
-	}
-
-	var out *app.Connection
-	err := s.oneMarked(ctx, tenant, self, req.GetProvisions(), func(next app.Server) error {
-		var err error
-		out, err = next.Connection().Patch(ctx, req)
-
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return out, nil
+	return s.patchConnection(ctx, req, false)
 }
 
 // Update is `Patch` with the name held back -- and refused outright on a row a
@@ -924,13 +908,6 @@ func (s coreConnection) Update(ctx context.Context, req *app.ConnectionUpdateReq
 			return nil, err
 		}
 	}
-	var tenant, self []byte
-	if req.GetProvisions() {
-		if tenant, self, err = s.tenantOfConnection(ctx, req.GetRef()); err != nil {
-			return nil, err
-		}
-	}
-
 	patch := app.ConnectionPatchRequest_builder{
 		Ref:         req.GetRef(),
 		DateUpdated: req.GetDateUpdated(),
@@ -968,18 +945,7 @@ func (s coreConnection) Update(ctx context.Context, req *app.ConnectionUpdateReq
 
 	// The generated one, not [coreConnection.Patch]: what that holds a patch to
 	// is said above, against the row as read.
-	var out *app.Connection
-	err = s.oneMarked(ctx, tenant, self, req.GetProvisions(), func(next app.Server) error {
-		var err error
-		out, err = versioned(next.Connection().Patch(ctx, patch.Build()))
-
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return out, nil
+	return s.patchConnection(ctx, patch.Build(), true)
 }
 
 // Reveal answers the client secret a connection keeps, to a front door about
@@ -1084,4 +1050,110 @@ func (s Core) mayReveal(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// Changes of issuer and subject meaning retire old directory observations,
+// even if the connection keeps both its name and its provisioning mark.
+func (s coreConnection) patchConnection(ctx context.Context, req *app.ConnectionPatchRequest, update bool) (*app.Connection, error) {
+	// Only the store's version test is a stale update. A second marked
+	// connection is a failed business precondition, even for Update.
+	write := func(at app.ConnectionServiceServer, patch *app.ConnectionPatchRequest) (*app.Connection, error) {
+		if update {
+			return versioned(at.Patch(ctx, patch))
+		}
+		return at.Patch(ctx, patch)
+	}
+	if !req.HasProvisions() && !req.HasIssuer() && !req.HasSubjectClaim() && !req.HasName() {
+		return write(s.ConnectionServiceServer, req)
+	}
+	return s.editConnection(ctx, req.GetRef(), req.GetProvisions(), func(next app.Server, old *app.Connection) (*app.Connection, error) {
+		q := proto.CloneOf(req)
+		q.SetRef(old.Ref())
+		return write(next.Connection(), q)
+	})
+}
+
+// The deployment uses Apply to clear a list of scopes. A general document
+// may also affect the connection's provisioning settings. Check the resulting
+// row inside the transaction before committing any part of the change.
+func (s coreConnection) applyConnection(ctx context.Context, req *app.ConnectionApplyRequest) (*app.Connection, error) {
+	return s.editConnection(ctx, req.GetRef(), false, func(next app.Server, old *app.Connection) (*app.Connection, error) {
+		if err := s.mayWriteDeclared(ctx, "ref", old.GetLabels()); err != nil {
+			return nil, err
+		}
+		q := proto.CloneOf(req)
+		q.SetRef(old.Ref())
+		v, err := next.Connection().Apply(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		if err := named("name", v.GetName()); err != nil {
+			return nil, err
+		}
+		if err := addressed("issuer", v.GetIssuer()); err != nil {
+			return nil, err
+		}
+		if err := called("client_id", v.GetClientId()); err != nil {
+			return nil, err
+		}
+		if err := connected(v.GetIssuer(), v.GetClientId(), v.GetSecretRef(), v.GetScopes()); err != nil {
+			return nil, err
+		}
+		if err := referenced("secret_ref", v.GetSecretRef()); err != nil {
+			return nil, err
+		}
+		if !bytesEq(v.GetSecret(), old.GetSecret()) || v.GetSecretRef() != old.GetSecretRef() {
+			return nil, pderr.Invalidf("secret", "change a connection's credential through Update")
+		}
+		if err := unmoved(old.GetSecretRef() == app.SecretKept, v.GetSecretRef() == app.SecretKept, old.GetIssuer(), v.GetIssuer()); err != nil {
+			return nil, err
+		}
+		if err := s.maySend(ctx, old, v.GetSecretRef(), v.GetIssuer()); err != nil {
+			return nil, err
+		}
+		if err := s.maySubject(ctx, old.GetSubjectClaim(), v.GetSubjectClaim()); err != nil {
+			return nil, err
+		}
+		if err := mayNameBy("subject_claim", v.GetSubjectClaim(), v.GetIssuer()); err != nil {
+			return nil, err
+		}
+		if err := mayProvision("provisions", v.GetProvisions(), v.GetIssuer()); err != nil {
+			return nil, err
+		}
+		return v, nil
+	})
+}
+
+func (s coreConnection) editConnection(ctx context.Context, ref *app.ConnectionRef, mark bool, write func(app.Server, *app.Connection) (*app.Connection, error)) (*app.Connection, error) {
+	tenant, id, err := s.tenantOfConnection(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	var out *app.Connection
+	err = s.oneMarked(ctx, tenant, id, mark, func(next app.Server) error {
+		old, err := next.Connection().Get(ctx, app.ConnectionGetById(id))
+		if err != nil {
+			return err
+		}
+		out, err = write(next, old)
+		if err != nil {
+			return err
+		}
+		if !old.GetProvisions() && !out.GetProvisions() {
+			return nil
+		}
+		if !mark && !old.GetProvisions() && out.GetProvisions() {
+			// Apply's resulting mark was not known before the write.
+			if err := s.oneProvisions(ctx, next, tenant, id); err != nil {
+				return err
+			}
+		}
+		reset := old.GetIssuer() != out.GetIssuer() || subjectClaimOf(old.GetSubjectClaim()) != subjectClaimOf(out.GetSubjectClaim())
+		_, err = setSCIMProvider(ctx, next, out, out.GetProvisions(), reset)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }

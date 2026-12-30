@@ -58,19 +58,18 @@ const Base = "/scim/v2"
 // would give somebody who already exists a way in, or take them away, from a
 // key a directory's cloud presents from the internet.
 //
-// What is here reaches more than the people the directory makes and signs
-// in, and is meant to. It writes the profile of anybody of the tenant no file
-// declares (`Holder.Update`), and who they report to; it reads every
-// person's addresses, accounts and numbers. Only making (`Provision`),
-// suspending (`Deactivate`, `Activate`) and telling (`Tell`) are held to the
-// connection the tenant provisions through: none is made where there is no
-// such connection, a suspension reaches only who signs in through it, and
-// what `Tell` writes is believed by nothing.
+// A directory can describe people it matched by address before they have
+// signed in. This endpoint reads and writes only the profile of its
+// provisioning connection.
+// It also records who they report to and reads addresses, accounts and
+// numbers. Provision, Deactivate, Activate and Tell keep their separate
+// rules about who may be made, suspended or named at this connection.
 var Methods = []string{
 	rstr.MeService_Get_FullMethodName,
 	rstr.ConnectionService_List_FullMethodName,
 	rstr.HolderService_Get_FullMethodName,
-	rstr.HolderService_Update_FullMethodName,
+	rstr.ProfileProviderService_ReadDirectory_FullMethodName,
+	rstr.ProfileProviderService_WriteDirectory_FullMethodName,
 	rstr.HolderService_Provision_FullMethodName,
 	rstr.HolderService_Deactivate_FullMethodName,
 	rstr.HolderService_Activate_FullMethodName,
@@ -203,6 +202,10 @@ type tenancy struct {
 	// provider is the connection the tenant provisions through: the provider
 	// of every identity this links.
 	provider string
+
+	// The immutable connection ID binds profile operations to this directory,
+	// even if a later connection takes its name.
+	connection []byte
 
 	// claim is the claim that connection names its people by
 	// (`Connection.subject_claim`), which says how an `externalId` is spelled
@@ -532,7 +535,10 @@ func (s *Server) tenancyOf(ctx context.Context, token string, fresh bool) (*tena
 		}
 		for _, c := range vs.GetItems() {
 			if c.GetProvisions() {
-				t.provider, t.claim = c.GetName(), c.GetSubjectClaim()
+				if len(c.GetId()) == 0 {
+					return nil, status.Error(codes.FailedPrecondition, "the provisioning connection has no identifier")
+				}
+				t.provider, t.claim, t.connection = c.GetName(), c.GetSubjectClaim(), c.GetId()
 			}
 		}
 

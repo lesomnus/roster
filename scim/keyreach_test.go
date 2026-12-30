@@ -2,9 +2,8 @@ package scim_test
 
 // What a directory's key reaches, past the people it makes and signs in: what
 // the rules page says a tenant gives a directory when it provisions one
-// (`docs/usage/rules.md` § *What a directory may do*). Each of these is
-// decided -- `HolderService/Update` asks no reach -- and was said nowhere a
-// tenant reads; the tests hold what the page now says.
+// (`docs/usage/rules.md` § *What a directory may do*). The local profile
+// stays outside the methods this key is issued.
 
 import (
 	"net/http"
@@ -38,14 +37,15 @@ func (d *deployment) aliased(t *testing.T, alias string) string {
 	return k.String()
 }
 
-// TestADirectorysKeyWritesTheProfileOfAnybodyNoFileDeclares: the key writes
-// the profile of anybody of the tenant whose row no file declares -- the
-// tenant's administrator among them, whom it neither made nor signs in -- and
-// who they report to. A declared row it does not.
-func TestADirectorysKeyWritesTheProfileOfAnybodyNoFileDeclares(t *testing.T) {
+// A directory can describe a person an operator created and say who
+// they report to. Its key cannot change the original profile.
+func TestADirectorysKeyWritesOnlyTheDirectoryProfile(t *testing.T) {
 	d := stand(t)
 	x := require.New(t)
 	admin := d.aliased(t, "admin")
+	before := d.holder(t, admin)
+	x.NotContains(scim.Methods, rstr.HolderService_Update_FullMethodName)
+	x.NotContains(scim.Bound(), rstr.HolderService_Update_FullMethodName)
 	erin := d.someone(t, "erin", erinOid)
 
 	code, got, _ := d.call(t, d.key, http.MethodPatch, scim.Base+"/Users/"+admin, patchOf(
@@ -54,9 +54,12 @@ func TestADirectorysKeyWritesTheProfileOfAnybodyNoFileDeclares(t *testing.T) {
 		map[string]any{"op": "replace", "path": enterprise + ":manager", "value": erin},
 	))
 	x.Equal(http.StatusOK, code, "%v", got)
-	h := d.holder(t, admin)
-	x.Equal("Renamed By The Directory", h.GetProfile().GetDisplayName())
-	x.Equal("Nowhere", h.GetProfile().GetDepartment())
+	after := d.holder(t, admin)
+	x.Equal(before.GetName(), after.GetName())
+	x.True(proto.Equal(before.GetProfile(), after.GetProfile()))
+	directory := d.directory(t, admin)
+	x.Equal("Renamed By The Directory", directory.GetDisplayName())
+	x.Equal("Nowhere", directory.GetDepartment())
 	x.NotEmpty(d.relationsOf(t, admin), "who they report to is kept")
 
 	door, err := d.s.Ungated.Holder().Add(t.Context(), rstr.HolderAddRequest_builder{

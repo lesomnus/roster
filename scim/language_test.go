@@ -18,7 +18,7 @@ func TestPreferredLanguageWinsWithinOneOperation(t *testing.T) {
 	x.Equal(http.StatusCreated, code, "%v", got)
 	id := got["id"].(string)
 	x.Equal("ko-KR", got["preferredLanguage"])
-	x.Equal("ko-KR", d.holder(t, id).GetProfile().GetLocale())
+	x.Equal("ko-KR", d.directory(t, id).GetLocale())
 
 	write := func(method string, body any, want string) {
 		t.Helper()
@@ -30,7 +30,7 @@ func TestPreferredLanguageWinsWithinOneOperation(t *testing.T) {
 		} else {
 			x.Equal(want, got["preferredLanguage"])
 		}
-		x.Equal(want, d.holder(t, id).GetProfile().GetLocale())
+		x.Equal(want, d.directory(t, id).GetLocale())
 	}
 
 	u["preferredLanguage"] = "fr-FR"

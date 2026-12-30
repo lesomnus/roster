@@ -456,7 +456,7 @@ func TestWhatSomebodyIsCalledIsTheirDisplayName(t *testing.T) {
 		code, got, _ := d.call(t, d.key, http.MethodPost, scim.Base+"/Users", u)
 		x.Equal(http.StatusCreated, code, "%v", got)
 		x.Equal(u["displayName"], got["displayName"])
-		x.Equal(u["displayName"], d.holder(t, got["id"].(string)).GetProfile().GetDisplayName())
+		x.Equal(u["displayName"], d.directory(t, got["id"].(string)).GetDisplayName())
 
 		code, got, _ = d.call(t, d.key, http.MethodPut, scim.Base+"/Users/"+got["id"].(string), u)
 		x.Equal(http.StatusOK, code, "%v", got)

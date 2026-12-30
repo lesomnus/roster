@@ -158,6 +158,9 @@ func applyProfileProvider(ctx context.Context, s app.Server, r Resource) (string
 	if got.HasOwner() {
 		return "", nil, errors.New("a personal profile provider cannot be declared")
 	}
+	if got.GetSpec().GetKind() == "scim" {
+		return "", nil, errors.New("a connection manages this SCIM provider. Change provisions on its Connection row")
+	}
 	if id != nil && !bytes.Equal(id, got.GetId()) {
 		return "", nil, fmt.Errorf("id: %s already has a different profile provider UUID", named(r))
 	}

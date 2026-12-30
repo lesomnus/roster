@@ -10,7 +10,7 @@ import (
 )
 
 // TestADirectorySaysSomebodysTitle: the core User's `title` (RFC 7643
-// §4.1.1) is `Profile.title`, taken in wherever a department is -- a create,
+// §4.1.1) is `ProfileValues.title`, taken in wherever a department is -- a create,
 // a replace, each `PATCH` operation that sets or removes it -- and answered
 // with the User.
 //
@@ -29,8 +29,8 @@ func TestADirectorySaysSomebodysTitle(t *testing.T) {
 	x.Equal(http.StatusCreated, code, "%v", got)
 	id := got["id"].(string)
 	x.Equal("Engineer", got["title"], "the User made is answered with no title")
-	x.Equal("Engineer", d.holder(t, id).GetProfile().GetTitle(), "a title made with somebody was not kept")
-	x.Equal("R&D", d.holder(t, id).GetProfile().GetDepartment())
+	x.Equal("Engineer", d.directory(t, id).GetTitle(), "a title made with somebody was not kept")
+	x.Equal("R&D", d.directory(t, id).GetDepartment())
 
 	t.Run("a replace", func(t *testing.T) {
 		x := require.New(t)
@@ -39,7 +39,7 @@ func TestADirectorySaysSomebodysTitle(t *testing.T) {
 		code, got, _ := d.call(t, d.key, http.MethodPut, scim.Base+"/Users/"+id, body)
 		x.Equal(http.StatusOK, code, "%v", got)
 		x.Equal("Staff Engineer", got["title"])
-		x.Equal("Staff Engineer", d.holder(t, id).GetProfile().GetTitle())
+		x.Equal("Staff Engineer", d.directory(t, id).GetTitle())
 	})
 
 	t.Run("a patch that sets it, in each dialect", func(t *testing.T) {
@@ -59,7 +59,7 @@ func TestADirectorySaysSomebodysTitle(t *testing.T) {
 				want = v["title"]
 			}
 			x.Equal(want, got["title"], "%v", op)
-			x.Equal(want, d.holder(t, id).GetProfile().GetTitle(), "%v", op)
+			x.Equal(want, d.directory(t, id).GetTitle(), "%v", op)
 		}
 	})
 
@@ -70,8 +70,8 @@ func TestADirectorySaysSomebodysTitle(t *testing.T) {
 		})
 		x.Equal(http.StatusOK, code, "%v", got)
 		x.NotContains(got, "title", "a User with no title is answered with one")
-		x.Empty(d.holder(t, id).GetProfile().GetTitle())
-		x.Equal("R&D", d.holder(t, id).GetProfile().GetDepartment(), "taking the title away took the department with it")
+		x.Empty(d.directory(t, id).GetTitle())
+		x.Equal("R&D", d.directory(t, id).GetDepartment(), "taking the title away took the department with it")
 	})
 
 	t.Run("and the schema says it is kept", func(t *testing.T) {
