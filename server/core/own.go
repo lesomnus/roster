@@ -108,6 +108,8 @@ var Owning = []string{
 	app.ApiKeyService_Erase_FullMethodName,
 	app.DelegationService_List_FullMethodName,
 	app.DelegationService_Erase_FullMethodName,
+	app.HolderService_ConnectedApps_FullMethodName,
+	app.HolderService_RevokeGrant_FullMethodName,
 
 	// And an app handed a delegation of their own, to act as them
 	// (`delegation.go`, [coreDelegation.Issue]).

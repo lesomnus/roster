@@ -831,6 +831,10 @@ root, and a role on it is not a fence* is the whole of it.
 
 ## What somebody does to their own account
 
+For [Connected apps](../connected-apps.md), the two holder methods below
+let a person review or revoke their own OAuth grants when the deployment
+has an issuer integration. Existing tenants keep their current role.
+
 Their address, their numbers, their keys, their password, their profile:
 somebody changes their own with **no role bound to them**. Every tenant is made
 with a role called `self-service`, and everybody of the tenant holds it -- over
@@ -842,7 +846,7 @@ roster --as admin role get @newco/self-service
 
 ```
 …
-methods      (26)
+methods      (28)
   /roster.HolderService/Get
   /roster.HolderService/Update
   /roster.HolderService/Portray
@@ -868,6 +872,8 @@ methods      (26)
   /roster.ApiKeyService/Erase
   /roster.DelegationService/List
   /roster.DelegationService/Erase
+  /roster.HolderService/ConnectedApps
+  /roster.HolderService/RevokeGrant
   /roster.DelegationService/Issue
 …
 ```

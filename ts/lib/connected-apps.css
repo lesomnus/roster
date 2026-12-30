@@ -1,0 +1,43 @@
+.connected-apps, .grant-confirm {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.connected-apps { container-type: inline-size; }
+.connected-apps :is(ul, p, dl, dd), .grant-confirm p { margin: 0; }
+.connected-apps ul { padding: 0; list-style: none; }
+.connected-apps .grant-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+}
+.connected-apps .grant-row > :first-child { flex: 1 1 160px; min-width: 0; }
+.connected-apps li.grant-row {
+	align-items: start;
+	padding-block: 14px;
+	border-top: 1px solid var(--ui-shade-48);
+}
+.connected-apps li:last-child { padding-bottom: 0; }
+.connected-apps .grant-summary code,
+.connected-apps .grant-hint,
+.connected-apps dt {
+	color: var(--ui-muted);
+	font-size: 12px;
+}
+.connected-apps .grant-summary code { display: block; margin-top: 3px; white-space: normal; }
+.connected-apps dl {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	align-items: baseline;
+	gap: 4px 14px;
+	font-size: 13px;
+}
+.connected-apps dl:not(:empty) { margin-top: 10px; }
+.connected-apps .grant-all { justify-self: start; align-self: start; }
+.grant-confirm { display: grid; gap: 12px; max-width: 420px; }
+.grant-confirm [role="alert"], .connected-apps [role="alert"], button.grant-danger {
+	color: var(--ui-action-error-color);
+}
+@container (max-width: 320px) {
+	.connected-apps li.grant-row > :first-child { flex-basis: 100%; }
+}

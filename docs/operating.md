@@ -1579,6 +1579,10 @@ before `ExecStart` on a box. `deploy/` is that, as manifests.
 
 ### Granting and withdrawing client access
 
+For existing OAuth grants, see [Connected apps](connected-apps.md).
+The optional management integration can revoke grants for a holder
+without changing which clients they may sign in to next.
+
 For [the wiki and reports example](login.md#who-may-sign-in-to-a-hydra-client),
 start with the provisioned Login App in `acme` and two existing holders.
 Copy the tenant UUID into `login.admission`. Check the holder IDs before

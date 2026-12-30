@@ -61,6 +61,7 @@ import type { Holder } from '#gen/roster/payday/holder_pb.js'
 import type { Tenant } from '#gen/roster/payday/tenant_pb.js'
 import type { EffectiveProfile } from '#gen/app/profile_provider_pb.js'
 import { ProfileProviderService } from '#gen/app/profile_provider_svc_pb.js'
+import { ConnectedApps } from '#lib/connected-apps.js'
 import { providerPicture } from '#lib/profile-image.js'
 import { HolderService, type SignInBadge } from '#gen/roster/payday/holder_svc_pb.js'
 import { EmailService } from '#gen/app/email_svc_pb.js'
@@ -777,6 +778,8 @@ export function Person(props: {
 						{controls}
 						{signInMethods}
 						{keys}
+						{!props.operator && !props.holder.labels['roster.app'] && !props.holder.labels['roster.declared'] &&
+							<ConnectedApps key={'apps-' + uuid(id)} holder={id} alias={props.holder.alias} may={props.may} />}
 						{props.operator ? props.records?.(vs.data?.badge) :
 							<HolderTeams key={uuid(id)} holder={id} tenant={props.detailTenant} may={props.may} link={props.teamResourceLink} />}
 					</SectionColumn>

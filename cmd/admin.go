@@ -128,6 +128,7 @@ func Admin(s *Server) (app.Server, error) {
 			// deployment makes -- a connection's secret, a tenant's Slack --
 			// are theirs to make here.
 			core.WithSessionEnd(session.New(s.Ent, s.contents).EndForHolder),
+			core.WithGrantManager(s.grants),
 			core.Operated()),
 		pd.AuditBuild())
 }
@@ -284,7 +285,7 @@ func writes(method string) bool {
 
 	switch method[i+1:] {
 	// Generated reads and read-only holder overlays.
-	case "Get", "List", "Watch", "SignsIn", "Sessions", "Consents":
+	case "Get", "List", "Watch", "SignsIn", "Sessions", "Consents", "ConnectedApps":
 		return false
 	}
 
@@ -437,6 +438,7 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 	app.RegisterAuthServiceServer(g, console.Auth(s.Control.Ungated, s.Control.Ent, s.Sessions,
 		console.WithVouch(vouch.WithLockout(s.Control.Lockout), vouch.WithKeys(s.Control.Keyring))))
 	app.RegisterMeServiceServer(g, me.New(s.Control.Ent, Everything(s.Control.Ent),
+		me.WithConnectedApps(s.grants != nil),
 		me.WithWrites(s.Control.Walled)))
 
 	// And the credential writes, which is what an operator with no mail has

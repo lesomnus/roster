@@ -162,7 +162,7 @@ case "${asked}" in
 	;;
 esac
 
-# A key that may sign her out and give her an authenticator, for the steps of
+# A key that may manage her grants, sign her out and give her an authenticator, for the steps of
 # the walk that are about her rather than about a flow. `erin` holds the seeded
 # `everything` role and `mayReach` passes for your own row, so this is her doing
 # both to herself -- which is the same write an operator makes and needs nobody
@@ -174,7 +174,7 @@ gate="hydra-gate-${RANDOM}${RANDOM}"
 invalidate="$(docker compose exec -T -e "GATE=${gate}" -e "OPERATOR=${ROSTER_ROOT_USER:-admin}" roster sh -lc \
 	'roster --as "${OPERATOR}" key add --tenant "${SEED_CUSTOMER:-contoso}" --holder "${SEED_USER:-erin}" \
 		--name "${GATE}" \
-		--allow /roster.HolderService/Invalidate,/roster.CredentialService/Enrol,/roster.VouchService/Verify \
+		--allow /roster.HolderService/Invalidate,/roster.CredentialService/Enrol,/roster.VouchService/Verify,/roster.HolderService/ConnectedApps,/roster.HolderService/RevokeGrant \
 		2>/dev/null' | tr -d "\r\n")"
 case "${invalidate}" in rt_*) ;; *) echo "no key to sign her out with: ${invalidate}" >&2; exit 1;; esac
 
@@ -215,7 +215,7 @@ walk() {
 	echo "== the flow, consent=$1"
 	docker compose run --rm --no-deps --entrypoint /usr/local/bin/flow.sh \
 		-e "EXPECT_SUB=${sub}" -e "CONSENT=$1" -e "INVALIDATE_KEY=${invalidate}" \
-		-e "FACTOR=${FACTOR:-}" login "${@:2}"
+		-e "FACTOR=${FACTOR:-}" -e "CHECK_GRANTS=${CHECK_GRANTS:-}" login "${@:2}"
 }
 
 walk skip "$@"
@@ -249,7 +249,7 @@ docker compose run --rm --no-deps --entrypoint /usr/local/bin/terminal.sh \
 echo
 echo "== again, with the consent screen on"
 LOGIN_CONSENT=ask docker compose up -d --no-deps login >/dev/null
-walk ask "$@"
+CHECK_GRANTS=1 walk ask "$@"
 LOGIN_CONSENT=skip docker compose up -d --no-deps login >/dev/null
 
 # The other kind of relying party, before the factor walk changes what a

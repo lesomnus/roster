@@ -344,29 +344,30 @@ func (b0 MeLeaveResponse_builder) Build() *MeLeaveResponse {
 }
 
 type MeGetResponse struct {
-	state                         protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_DateStarted        *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_started,json=dateStarted"`
-	xxx_hidden_DateExpired        *timestamppb.Timestamp `protobuf:"bytes,27,opt,name=date_expired,json=dateExpired"`
-	xxx_hidden_DateUpdated        *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=date_updated,json=dateUpdated"`
-	xxx_hidden_Id                 []byte                 `protobuf:"bytes,1,opt,name=id"`
-	xxx_hidden_Tenant             []byte                 `protobuf:"bytes,2,opt,name=tenant"`
-	xxx_hidden_Alias              string                 `protobuf:"bytes,4,opt,name=alias"`
-	xxx_hidden_Name               string                 `protobuf:"bytes,5,opt,name=name"`
-	xxx_hidden_Emails             *[]*MeEmail            `protobuf:"bytes,8,rep,name=emails"`
-	xxx_hidden_Teams              *[]*MeTeam             `protobuf:"bytes,9,rep,name=teams"`
-	xxx_hidden_Methods            []string               `protobuf:"bytes,10,rep,name=methods"`
-	xxx_hidden_Sites              [][]byte               `protobuf:"bytes,11,rep,name=sites"`
-	xxx_hidden_EverySite          bool                   `protobuf:"varint,12,opt,name=every_site,json=everySite"`
-	xxx_hidden_Apps               [][]byte               `protobuf:"bytes,19,rep,name=apps"`
-	xxx_hidden_Own                []string               `protobuf:"bytes,18,rep,name=own"`
-	xxx_hidden_Identities         *[]*SignInIdentity     `protobuf:"bytes,13,rep,name=identities"`
-	xxx_hidden_Credentials        *[]*SignInCredential   `protobuf:"bytes,14,rep,name=credentials"`
-	xxx_hidden_Keys               *[]*SignInKey          `protobuf:"bytes,15,rep,name=keys"`
-	xxx_hidden_ProvisionedThrough string                 `protobuf:"bytes,16,opt,name=provisioned_through,json=provisionedThrough"`
-	xxx_hidden_Groups             *[]*MeGroup            `protobuf:"bytes,17,rep,name=groups"`
-	xxx_hidden_EffectiveProfile   *EffectiveProfile      `protobuf:"bytes,21,opt,name=effective_profile,json=effectiveProfile"`
-	unknownFields                 protoimpl.UnknownFields
-	sizeCache                     protoimpl.SizeCache
+	state                           protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_DateStarted          *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=date_started,json=dateStarted"`
+	xxx_hidden_DateExpired          *timestamppb.Timestamp `protobuf:"bytes,27,opt,name=date_expired,json=dateExpired"`
+	xxx_hidden_DateUpdated          *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=date_updated,json=dateUpdated"`
+	xxx_hidden_Id                   []byte                 `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Tenant               []byte                 `protobuf:"bytes,2,opt,name=tenant"`
+	xxx_hidden_Alias                string                 `protobuf:"bytes,4,opt,name=alias"`
+	xxx_hidden_Name                 string                 `protobuf:"bytes,5,opt,name=name"`
+	xxx_hidden_Emails               *[]*MeEmail            `protobuf:"bytes,8,rep,name=emails"`
+	xxx_hidden_Teams                *[]*MeTeam             `protobuf:"bytes,9,rep,name=teams"`
+	xxx_hidden_Methods              []string               `protobuf:"bytes,10,rep,name=methods"`
+	xxx_hidden_Sites                [][]byte               `protobuf:"bytes,11,rep,name=sites"`
+	xxx_hidden_EverySite            bool                   `protobuf:"varint,12,opt,name=every_site,json=everySite"`
+	xxx_hidden_Apps                 [][]byte               `protobuf:"bytes,19,rep,name=apps"`
+	xxx_hidden_Own                  []string               `protobuf:"bytes,18,rep,name=own"`
+	xxx_hidden_Identities           *[]*SignInIdentity     `protobuf:"bytes,13,rep,name=identities"`
+	xxx_hidden_Credentials          *[]*SignInCredential   `protobuf:"bytes,14,rep,name=credentials"`
+	xxx_hidden_Keys                 *[]*SignInKey          `protobuf:"bytes,15,rep,name=keys"`
+	xxx_hidden_ProvisionedThrough   string                 `protobuf:"bytes,16,opt,name=provisioned_through,json=provisionedThrough"`
+	xxx_hidden_Groups               *[]*MeGroup            `protobuf:"bytes,17,rep,name=groups"`
+	xxx_hidden_EffectiveProfile     *EffectiveProfile      `protobuf:"bytes,21,opt,name=effective_profile,json=effectiveProfile"`
+	xxx_hidden_ConnectedAppsEnabled bool                   `protobuf:"varint,22,opt,name=connected_apps_enabled,json=connectedAppsEnabled"`
+	unknownFields                   protoimpl.UnknownFields
+	sizeCache                       protoimpl.SizeCache
 }
 
 func (x *MeGetResponse) Reset() {
@@ -546,6 +547,13 @@ func (x *MeGetResponse) GetEffectiveProfile() *EffectiveProfile {
 	return nil
 }
 
+func (x *MeGetResponse) GetConnectedAppsEnabled() bool {
+	if x != nil {
+		return x.xxx_hidden_ConnectedAppsEnabled
+	}
+	return false
+}
+
 func (x *MeGetResponse) SetDateStarted(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateStarted = v
 }
@@ -630,6 +638,10 @@ func (x *MeGetResponse) SetGroups(v []*MeGroup) {
 
 func (x *MeGetResponse) SetEffectiveProfile(v *EffectiveProfile) {
 	x.xxx_hidden_EffectiveProfile = v
+}
+
+func (x *MeGetResponse) SetConnectedAppsEnabled(v bool) {
+	x.xxx_hidden_ConnectedAppsEnabled = v
 }
 
 func (x *MeGetResponse) HasDateStarted() bool {
@@ -794,6 +806,9 @@ type MeGetResponse_builder struct {
 	// The display view when a profile policy is active. No external
 	// provider can supply an authentication claim or a permission.
 	EffectiveProfile *EffectiveProfile
+	// The deployment supports connected apps. The holder methods still
+	// require permission. Reading this flag never contacts an issuer.
+	ConnectedAppsEnabled bool
 }
 
 func (b0 MeGetResponse_builder) Build() *MeGetResponse {
@@ -820,6 +835,7 @@ func (b0 MeGetResponse_builder) Build() *MeGetResponse {
 	x.xxx_hidden_ProvisionedThrough = b.ProvisionedThrough
 	x.xxx_hidden_Groups = &b.Groups
 	x.xxx_hidden_EffectiveProfile = b.EffectiveProfile
+	x.xxx_hidden_ConnectedAppsEnabled = b.ConnectedAppsEnabled
 	return m0
 }
 
@@ -1736,7 +1752,7 @@ const file_app_me_proto_rawDesc = "" +
 	"\x0fMeLeaveResponse\x12;\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"dateErased\x12A\n" +
-	"\x0edate_forgotten\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\rdateForgotten\"\xae\x06\n" +
+	"\x0edate_forgotten\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\rdateForgotten\"\xe4\x06\n" +
 	"\rMeGetResponse\x12=\n" +
 	"\fdate_started\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampR\vdateStarted\x12=\n" +
 	"\fdate_expired\x18\x1b \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12=\n" +
@@ -1761,7 +1777,8 @@ const file_app_me_proto_rawDesc = "" +
 	"\x04keys\x18\x0f \x03(\v2\x11.roster.SignInKeyR\x04keys\x12/\n" +
 	"\x13provisioned_through\x18\x10 \x01(\tR\x12provisionedThrough\x12'\n" +
 	"\x06groups\x18\x11 \x03(\v2\x0f.roster.MeGroupR\x06groups\x12E\n" +
-	"\x11effective_profile\x18\x15 \x01(\v2\x18.roster.EffectiveProfileR\x10effectiveProfile\"\xdb\x02\n" +
+	"\x11effective_profile\x18\x15 \x01(\v2\x18.roster.EffectiveProfileR\x10effectiveProfile\x124\n" +
+	"\x16connected_apps_enabled\x18\x16 \x01(\bR\x14connectedAppsEnabled\"\xdb\x02\n" +
 	"\tSignInKey\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12\x12\n" +

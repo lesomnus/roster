@@ -243,6 +243,16 @@ func TestWhatIsSomebodysOwnReachesNobodyElse(t *testing.T) {
 			_, err := holders.Update(as, app.HolderUpdateRequest_builder{Ref: theirs, Profile: app.Profile_builder{DisplayName: "Mallory"}.Build()}.Build())
 			refused(x, err)
 		},
+		app.HolderService_ConnectedApps_FullMethodName: func(x *require.Assertions) {
+			_, err := holders.ConnectedApps(as, app.HolderConnectedAppsRequest_builder{Ref: theirs}.Build())
+			refused(x, err)
+		},
+		app.HolderService_RevokeGrant_FullMethodName: func(x *require.Assertions) {
+			_, err := holders.RevokeGrant(as, app.HolderRevokeGrantRequest_builder{
+				Ref: theirs, Issuer: "https://sso.example", ClientId: "calendar",
+			}.Build())
+			refused(x, err)
+		},
 		app.HolderService_Portray_FullMethodName: func(x *require.Assertions) {
 			_, err := holders.Portray(as, app.HolderPortrayRequest_builder{Ref: theirs, Image: []byte("not an image")}.Build())
 			x.NotEqual(codes.OK, status.Code(err), "%v", err)

@@ -55,6 +55,7 @@ import { Qr } from '#lib/qr.js'
 import * as recovery from '#lib/recovery.js'
 import { reprofiled } from '#lib/profile.js'
 import { PersonalProfiles } from '#lib/profile-providers.js'
+import { ConnectedApps } from '#lib/connected-apps.js'
 import { Accounts, elsewhere, Links, TimeZone, written, type Account, type Link } from '#lib/profile-fields.js'
 import { ErrorPopover } from '#lib/presentation.js'
 import { caller } from '#lib/caller.js'
@@ -203,6 +204,7 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 				<Sessions own={own} may={may} />
 				{props.of.terminal === true && <Terminal may={may} />}
 				<Keys own={own} tenant={v.tenant} keys={v.keys} may={may} />
+				{v.connectedAppsEnabled && <ConnectedApps key={'apps-' + uuid(own)} holder={own} may={may} />}
 				{/* Not to somebody a directory provisions, whom roster refuses it: the directory says when they leave. */}
 				{props.of.leave === true && v.provisionedThrough === '' && (
 					<Leave
