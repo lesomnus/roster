@@ -38,6 +38,16 @@ func TestWhatASignInEndedInIsAnExitCode(t *testing.T) {
 		{signin.ErrDeclined, 1},
 		{&signin.Refused{Status: 409, Words: "the name is used"}, 1},
 		{errors.New("anything"), 1},
+
+		// A code taken, and what followed it refused, is read as what followed.
+		{&signin.Proved{Err: signin.ErrPassword}, 4},
+		{&signin.Proved{Err: signin.ErrCode}, 4},
+		{&signin.Proved{Err: &signin.Routed{Said: "sign in through entra"}}, 4},
+		{&signin.Proved{Err: &signin.Refused{Status: 403, Words: "more than you hold"}}, 4},
+		{&signin.Proved{Err: signin.ErrSetUp}, 6},
+		{&signin.Proved{Err: &signin.TooMany{}}, 7},
+		{&signin.Proved{Err: &signin.Refused{Status: 503, Words: "down"}}, 7},
+		{&signin.Proved{Err: &signin.Refused{Status: 409, Words: "the name is used"}}, 1},
 	} {
 		t.Run(c.err.Error(), func(t *testing.T) {
 			require.Equal(t, c.code, pdcmd.ExitCode(coded(fmt.Errorf("signing in: %w", c.err))))

@@ -264,8 +264,14 @@ func (s *SignIn) second(ctx context.Context, kind, name, secret string) (Step, e
 	if a.status == http.StatusUnauthorized {
 		return Step{}, ErrCode
 	}
+	step, err := s.proved(ctx, a)
+	if err != nil && (a.status == http.StatusNoContent || a.status == http.StatusOK) {
+		// The code was taken: an app it was the first code of is confirmed,
+		// and its recovery codes are good, whatever comes of what follows.
+		return Step{}, &Proved{Err: err}
+	}
 
-	return s.proved(ctx, a)
+	return step, err
 }
 
 type factorAnswer struct {

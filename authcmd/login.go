@@ -349,7 +349,10 @@ func (l *login) here(ctx context.Context, in *signin.SignIn) error {
 			default:
 				err = fmt.Errorf("the sign-in asks for %q, which this does not know", step.Next)
 			}
-			if err == nil && len(codes) > 0 && step.Next != signin.SetUp {
+			// Once the app's first code was taken, whatever failed after it:
+			// the app is theirs then, and these are shown nowhere again.
+			var proved *signin.Proved
+			if len(codes) > 0 && (err == nil && step.Next != signin.SetUp || errors.As(err, &proved)) {
 				l.say("\nRecovery codes, each good once in place of the app. Keep them somewhere else; they are not shown again.\n\n")
 				for _, v := range codes {
 					l.say("  %s\n", clean(v))

@@ -191,7 +191,7 @@ err = in.Wait(ctx, time.Time{})               // now, or in a later run after c.
 | --- | --- |
 | `Done` | signed in, and kept |
 | `Prove` | one of `step.Factors`. One that is not `Here`, a security key, is a browser's |
-| `SetUp` | an authenticator app to add, from `step.SetUp`; its first code is a `Prove`. The recovery codes are good after it, so they are shown after it |
+| `SetUp` | an authenticator app to add, from `step.SetUp`; its first code is a `Prove`. The recovery codes are good after it, so they are shown after it -- and after a `*signin.Proved` from it too, which is the code taken and a step after it refused: the app is the person's then |
 | `Agree` | `step.Client` asks to act as the person, for `step.Scopes` |
 
 A wrong code is `ErrCode`, and what is asked after it is the password: the two

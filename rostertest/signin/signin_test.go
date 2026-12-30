@@ -3,6 +3,7 @@ package signin_test
 import (
 	"encoding/base32"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -274,6 +275,53 @@ func TestAnAuthenticatorAppIsSetUpAtTheTerminal(t *testing.T) {
 	x.Len(step.Factors, 1)
 
 	step, err = in.Prove(t.Context(), step.Factors[0].Kind, step.Factors[0].Name, codeOf(seedOf(t, step.SetUp.Secret)))
+	x.NoError(err)
+	x.Equal(signin.Done, step.Next)
+	p.introspects(c)
+}
+
+// TestAnAppSetUpIsTheirsThoughWhatFollowsItsCodeFails: the code taken is a
+// [*signin.Proved], around what the hop after it was refused, and a wrong code
+// is no such thing.
+func TestAnAppSetUpIsTheirsThoughWhatFollowsItsCodeFails(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.tenant(rstr.TenantConfig_builder{SecondFactor: true, RecoveryCodes: true}.Build())
+	password := p.kim()
+
+	// Narrowed to what Kim does not hold, which the account app refuses
+	// after the code.
+	_, in := p.open(signin.Asking{Allow: []string{get}})
+	step, err := in.Password(t.Context(), "kim", password)
+	x.NoError(err)
+	x.Equal(signin.SetUp, step.Next)
+	_, err = in.Prove(t.Context(), step.Factors[0].Kind, step.Factors[0].Name, "000000")
+	x.ErrorIs(err, signin.ErrCode)
+	var proved *signin.Proved
+	x.False(errors.As(err, &proved), "a code that was not taken was taken")
+
+	step, err = in.Password(t.Context(), "kim", password)
+	x.NoError(err)
+	x.Equal(signin.SetUp, step.Next)
+	seed, codes := seedOf(t, step.SetUp.Secret), step.SetUp.Codes
+	_, err = in.Prove(t.Context(), step.Factors[0].Kind, step.Factors[0].Name, codeOf(seed))
+	x.ErrorAs(err, &proved)
+	var no *signin.Refused
+	x.ErrorAs(err, &no, "what it wraps is read through it")
+	x.Equal(http.StatusForbidden, no.Status)
+	x.Contains(err.Error(), "more than you hold")
+
+	// The app is hers, and so are the codes.
+	c, in := p.open(signin.Asking{})
+	step, err = in.Password(t.Context(), "kim", password)
+	x.NoError(err)
+	x.Equal(signin.Prove, step.Next)
+	kinds := []string{}
+	for _, f := range step.Factors {
+		kinds = append(kinds, f.Kind)
+	}
+	x.ElementsMatch([]string{signin.Totp, signin.Recovery}, kinds)
+	step, err = in.Prove(t.Context(), signin.Recovery, "", codes[0])
 	x.NoError(err)
 	x.Equal(signin.Done, step.Next)
 	p.introspects(c)

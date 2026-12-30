@@ -151,8 +151,8 @@ const (
 )
 
 // Why a sign-in did not come to be. Each is matched with [errors.Is], but for
-// the three that carry something, [TooMany], [Routed] and [Refused], which are
-// matched with [errors.As].
+// the four that carry something, [TooMany], [Routed], [Refused] and [Proved],
+// which are matched with [errors.As].
 var (
 	// ErrPassword is a name and a password that are nobody's here: one answer
 	// for a wrong one, for nobody of the name, and for somebody with none.
@@ -214,6 +214,18 @@ type Routed struct {
 }
 
 func (e *Routed) Error() string { return e.Said }
+
+// Proved is a proof that was taken, and what followed it failing: the code of
+// an authenticator app that was just set up, after which the app is the
+// person's and the recovery codes made beside it are good, though the sign-in
+// did not come to be. Err is why, and is what [errors.Is] and [errors.As] read
+// through it.
+type Proved struct {
+	Err error
+}
+
+func (e *Proved) Error() string { return e.Err.Error() }
+func (e *Proved) Unwrap() error { return e.Err }
 
 // Refused is any other no, in the words it was given in.
 type Refused struct {
@@ -298,7 +310,7 @@ type NewFactor struct {
 
 	// Codes are the recovery codes made beside it, where the tenant lets its
 	// people keep them. They are good once the app's first code was: show them
-	// then.
+	// then, and where that [SignIn.Prove] answered a [*Proved] too.
 	Codes []string
 }
 
@@ -445,6 +457,10 @@ func (s *SignIn) Password(ctx context.Context, who, password string) (Step, erro
 //
 // [ErrCode] is a wrong one, after which the password is asked again: the two are
 // one attempt, which is what a lockout counts.
+//
+// A [*Proved] is a proof that was taken and a step after it that failed: what
+// was set up is the person's from then on, and its recovery codes are to be
+// shown all the same. It wraps the step's error, which reads through it.
 func (s *SignIn) Prove(ctx context.Context, kind, name, secret string) (Step, error) {
 	if s.w == nil {
 		return Step{}, errors.New("signin: nothing was proved yet")

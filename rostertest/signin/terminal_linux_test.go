@@ -18,6 +18,7 @@ import (
 
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/vouch"
+	"github.com/lesomnus/roster/signin"
 )
 
 // person is somebody at a terminal: what they see, the command's words and what
@@ -179,6 +180,46 @@ func TestAPersonSetsAnAuthenticatorAppUpAtATerminal(t *testing.T) {
 	v.mu.Unlock()
 	x.Len(regexp.MustCompile(`(?m)^  [a-z2-7]{5}-[a-z2-7]{5}\r?$`).FindAllString(after, -1), vouch.RecoveryCodes)
 	p.introspects(p.client())
+}
+
+// TestTheRecoveryCodesAreShownThoughWhatFollowsTheAppsCodeFails: once its first
+// code was taken the app is theirs, and its codes are shown nowhere else. Here
+// the key is narrowed to what Kim does not hold, which is refused after it.
+func TestTheRecoveryCodesAreShownThoughWhatFollowsTheAppsCodeFails(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.tenant(rstr.TenantConfig_builder{SecondFactor: true, RecoveryCodes: true}.Build())
+	password := p.kim()
+
+	v := p.at("login", "--user", "kim", "--allow", get)
+	v.sees("Password: ")
+	v.types(password)
+	shown := v.sees("The code it shows: ")
+	m := regexp.MustCompile(`authenticator app:\s+([A-Z2-7]+)\s`).FindStringSubmatch(shown)
+	x.Len(m, 2)
+	v.types(codeOf(seedOf(t, m[1])))
+	v.sees("Recovery codes")
+	err := v.ends()
+	x.Equal(4, pdcmd.ExitCode(err), "%v", err)
+	x.ErrorContains(err, "more than you hold")
+	time.Sleep(50 * time.Millisecond)
+	v.mu.Lock()
+	after := v.screen.String()[v.read:]
+	v.mu.Unlock()
+	codes := regexp.MustCompile(`(?m)^  ([a-z2-7]{5}-[a-z2-7]{5})\r?$`).FindAllStringSubmatch(after, -1)
+	x.Len(codes, vouch.RecoveryCodes)
+	x.Equal(1, strings.Count(v.screen.String(), "Recovery codes"), "shown once")
+
+	// The next sign-in asks for a code of the app, and one of those is good.
+	c, in := p.open(signin.Asking{})
+	step, err := in.Password(t.Context(), "kim", password)
+	x.NoError(err)
+	x.Equal(signin.Prove, step.Next)
+	x.Contains(step.Factors, signin.Factor{Kind: signin.Totp, Here: true})
+	step, err = in.Prove(t.Context(), signin.Recovery, "", codes[0][1])
+	x.NoError(err)
+	x.Equal(signin.Done, step.Next)
+	p.introspects(c)
 }
 
 // TestAPersonWithSeveralAppsSaysWhich, before the code, which does not last.
