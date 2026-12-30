@@ -478,7 +478,8 @@ the issuer revoke its grants, so no new token is minted from before it and one
 already minted runs out within its own life, while `Held` holds a page's
 session, which has the ID token's `auth_time`, to all four; where this
 process's clock is behind roster's, such a token is refused for that long
-after a sign-out everywhere
+after a sign-out everywhere. An API that is to refuse one at the sign-out is
+`relying.Api`, below, which holds it to its `iat`
 (`TestATokenThatSaysNoSignInIsNotWithdrawnBySigningOutEverywhereAndIsByTheRest`,
 `TestATokenThatSaysNoSignInIsWithdrawnOnceItsTenantIsClosed`,
 `TestTwoTokensThatSayNoSignInOfOnePersonAskRosterOnce`,
@@ -500,8 +501,63 @@ What it does not do:
   `relying.Held` as a call's is, comes here.
 - **It knows nothing of tenants by host.** A `Page` is one origin, so an app at
   a name a tenant has is one `Page` a tenant.
-- **It adds nothing to a terminal's sign-in** but `relying.Withdrawn` on the
-  API's side.
+- **It signs no terminal in.** It is the server a terminal calls that it has
+  something for, below.
+
+### A server called from a terminal: `relying.Api`
+
+A command line of the app's signs somebody in one of two ways, and leaves one of
+two credentials there: an access token of roster's issuer, where the deployment
+runs one, or a key of roster's for the app, a sign-in approved at the front door
+([usage/ways-in.md](usage/ways-in.md) § *For an app*). Which of them it was is
+nothing to the app's server, which reads both with one handler:
+
+```go
+h, err := relying.Api(ctx, relying.ApiConfig{
+	Conn: conn, As: as,       // roster, and who the app is there: standing's two
+	Accounts: accounts,       // the one the app follows the stream with, or nil
+	Issuer:   "https://auth.example.com",
+	Audience: "urn:example:widget:api",
+})
+```
+
+Its `Issuer` and `Audience` are left out where the deployment has no issuer, and
+keys are then all it takes. The app's role holds `relying.ApiMethods`: `payday.TokenService/Introspect`
+and `HolderService/Get`.
+
+- **Both roads answer the person and their tenant** in the `auth.Identity`, and
+  the whole grant, narrowed only by what a key names. What the person may do is
+  the app's gate's, as with a session.
+- **A token** is checked against the issuer's keys, its audience and its end, and
+  its person is then asked about: refused if they are suspended, erased, outside
+  their access period, of a closed tenant or nobody, and if they signed out
+  everywhere since its `iat`. An `iat` is whole seconds, so one issued in the
+  second of a sign-out is refused with those before it. `relying.Withdrawn` is
+  not needed around it, and does not ask that last one.
+- **`Audience` is never a client id.** Hydra types its access tokens as it types
+  its ID tokens, so the audience is what tells them apart; an identifier such as
+  `urn:example:widget:api` is no client's.
+- **A key** is asked of `Introspect` and kept for half a minute, by the hash of
+  it, a refusal too; a roster that could not be asked is asked again after five
+  seconds. So a key that has ended is refused within that half-minute, as with
+  `bearer`.
+- **What a key allows** is the methods it names. A sign-in that names none is its
+  person; any other key that names none opens nothing.
+- **A refusal says which**: `Unauthenticated`, with an `ErrorInfo` whose reason
+  is `SIGNED_OUT` (sign in again) or `NOT_ADMITTED` (that will not help), both in
+  the domain `roster`, or payday's `UNKNOWN_TOKEN` for a key that has ended or was
+  none, and for a bearer of any other kind, which is not sent to roster.
+  `Unavailable` is a roster or an issuer that could not be asked. No bearer at all
+  is `auth.ErrNoCredential`, so `auth.Seq` goes on to the page's sessions.
+
+(`TestBothRoadsOfATerminalAreItsPerson`, `TestAKeyIsHeldToWhatItNames`,
+`TestSigningOutEverywhereEndsBothRoads`,
+`TestWhoRosterLetsInNowhereIsRefusedOnBothRoads`,
+`TestABearerOfAnotherKindIsRefusedAndRosterIsNotHandedIt`,
+`TestARosterThatCannotBeAskedIsNotABadCredential`,
+`TestADeploymentWithNoIssuerTakesKeysAlone`.)
+
+In a test, `rostertest`'s `SignInFor` is such a sign-in without a browser.
 
 A [scheduled access period](operating.md#holder-access-periods) can end
 during a cache hit. Check the current clock on use even if the session was
@@ -719,6 +775,7 @@ first of them while its issuer's token said the other
 | `person/person.go` | `Person`, `Of`, `Kept` and why it is ten minutes, and why there is no stream |
 | `relay/holder.go`, `relay/email.go` | who the person signed in is, answered to the app's own page by roster's own services |
 | `relying/relying.go` | `Session`, `Held` and `Withdrawn`: payday's sign-in held to roster's word, and what it does not do |
+| `relying/api.go` | `Api`: an app's server called from a terminal, by an issuer's token or a key of roster's |
 | `proto/app/sync.proto` | what the stream promises, and why it carries state |
 | `server/sync/sync.go` | how roster works out what changed, and an erasure heard on first sight |
 | `server/forget/forget.go` | `forget` and `restore`, written past the servers and put on the stream by hand |

@@ -590,6 +590,13 @@ be narrow does not list `Issue`, and a key that has to mint is put on a holder
 bound only what it should hand out -- which is the bound that is asked
 (`TestAKeyThatMintsKeysMintsWhatItsHolderHolds`).
 
+One thing such a key does not mint is a sign-in (`sign_in`), which names no
+method and is its whole person at an app that takes it so (`relying.Api`): that
+wants the person signed in, and a call that came with a key is refused it. **A
+delegation that lists `Issue` does mint one**, since it is how the account page
+does: an app handed it can be the person at any app of the tenant
+(`TestOnlySomebodySignedInSaysAKeyIsTheirSignIn`).
+
 A **delegation** an app is handed at a sign-in (`Exchange`) is the other way
 round: it is for the methods the app may itself call, by its key's list and by
 what it is bound, and for no other ([rules.md](rules.md)).

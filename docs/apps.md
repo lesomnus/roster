@@ -1012,6 +1012,16 @@ such a key opens is the app's to say, by what the app asks:
   who may mint them one ([usage/wide-grants.md](usage/wide-grants.md) § *A
   person's verb, across the tenant*). An app of that kind that lets in fewer
   than everybody who may sign in asks so itself.
+- **A terminal's sign-in is told from a key made for a script** (`sign_in` at
+  `Introspect`; [usage/ways-in.md](usage/ways-in.md) § *A terminal, signed in
+  from a browser*). A server called from both reads a sign-in that allows
+  nothing as its person and refuses the other, which is what `relying.Api` does
+  ([relying-app.md](relying-app.md) § *A server called from a terminal:
+  `relying.Api`*).
+
+**Every key approved at a terminal's sign-in is a sign-in**, one an app's page
+began (`relay`'s `Minting`, below) among them: it ends when its person signs out
+everywhere. One minted through a delegation is not, and is ended by name.
 
 Nothing is minted without the person's yes at the front door, and the switch
 that opens both is the deployment's `account.terminal`.
@@ -1183,9 +1193,11 @@ nothing, ends the key the call was made with whatever its list names, and
 erases it as `Erase` does, so its name is free for the next sign-in --
 `roster sign-out` is that call, and then removes the file `sign-in --out`
 wrote ([usage/ways-in.md](usage/ways-in.md) § *Signing a terminal out*). A key
-for the app is no credential at roster and is not presented there: its
-sign-out is the app's, which ends it by the identifier `Introspect` answered,
-with `Erase` as itself, and the name comes free the same way.
+for the app is no credential at roster but for that one call, and its terminal
+may know no address of roster's, so it is presented to the front door that signed
+it in, `POST /device/end`, which ends it the same way ([usage/ways-in.md](usage/ways-in.md)
+§ `POST /device/end`). The app may end one as well, by the identifier
+`Introspect` answered, with `Erase` as itself.
 
 The whole of it, as Loft:
 

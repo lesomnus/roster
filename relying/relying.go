@@ -26,8 +26,10 @@
 //     refuses is ended.
 //   - [Withdrawn] is `authoidc.Blocked`'s question, answered by roster, for an
 //     API that reads the issuer's tokens.
+//   - [Api] is the whole handler of a server called from a terminal, which is
+//     handed the issuer's tokens or roster's keys (#909).
 //
-// All three ask through one [standing.Accounts], which keeps what roster said
+// All of them ask through one [standing.Accounts], which keeps what roster said
 // for [standing.HeldTtl] and drops it when roster's stream speaks of the
 // person, so none of them is a call to roster on every request.
 //
@@ -47,9 +49,8 @@
 // name a tenant has is one `Page` a tenant, each with the [standing.Accounts]
 // of that tenant.
 //
-// And it adds nothing to a terminal's sign-in but [Withdrawn] on the API's
-// side: `authoidc.Terminal` holds the issuer's tokens, and the API they are
-// presented to asks roster of each.
+// And it signs no terminal in: `authoidc.Terminal` holds the issuer's tokens and
+// `terminal` a key of roster's, and the API either is presented to is [Api]'s.
 //
 // It reaches roster only through [standing], over the wire, and imports
 // nothing of roster's server.
