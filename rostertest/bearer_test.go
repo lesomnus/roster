@@ -580,3 +580,29 @@ func (v holding) RoundTrip(r *http.Request) (*http.Response, error) {
 
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(say)), Request: r}, nil
 }
+
+// TestATerminalsSignInSaysSoAndEndsWithEverythingElse: told from a key made for
+// a script, and ended by its person signing out everywhere, within [bearer.Ttl]
+// as any end of a key is.
+func TestATerminalsSignInSaysSoAndEndsWithEverythingElse(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e, at := newRoster(t)
+	now := &clock{at: time.Now()}
+	c := callers(t, bearer.Config{At: at, Key: e.Key, Tenant: "acme", Now: now.Now})
+
+	terminal, script := e.SignInFor(t, e.Kim, read), e.KeyFor(t, e.Kim, read)
+	v, err := c.Key(ctx, terminal)
+	x.NoError(err)
+	x.True(v.SignIn)
+	v, err = c.Key(ctx, script)
+	x.NoError(err)
+	x.False(v.SignIn)
+
+	e.SignOutEverywhere(t, e.Kim)
+	now.turn(bearer.Ttl)
+	_, err = c.Key(ctx, terminal)
+	x.ErrorIs(err, bearer.ErrRefused)
+	_, err = c.Key(ctx, script)
+	x.NoError(err)
+}

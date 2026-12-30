@@ -171,6 +171,12 @@ func (v service) Introspect(ctx context.Context, req *pdpb.TokenIntrospectReques
 		// it: what it names is the app's to apply.
 		Scope: k.Scope,
 
+		// That it is its person signed in, at a terminal, and so what the app
+		// may serve as them where it names nothing (`ApiKey.sign_in`). It is
+		// the app's to act on: the grant above is what the key names either
+		// way.
+		SignIn: k.SignIn,
+
 		// Which credential this is: the row the key or the delegation is
 		// kept as, the identifier `ApiKeyService` and `DelegationService`
 		// name it by, and never the token or anything made from it. The app

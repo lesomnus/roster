@@ -167,6 +167,13 @@ type Caller struct {
 	// here**, since [Caller.May] does not. Empty from [Callers.Subject].
 	Scope string
 
+	// SignIn says the key was made by its person signing in, at a terminal
+	// (`ApiKey.sign_in`), and not for a script: it ends when they sign out
+	// everywhere, and one that names no method is read by an app that has no
+	// methods of its own as them. [Caller.May] does not read it, so a key that
+	// names nothing may do nothing there. False from [Callers.Subject].
+	SignIn bool
+
 	// Expires is when the key ends, zero for one that does not. Zero from
 	// [Callers.Subject], whose token says its own.
 	Expires time.Time
@@ -255,8 +262,10 @@ func New(c Config) (*Callers, error) {
 // deployment's is the app's own kind and never a caller's, and a password or a
 // token of the issuer's sent here by mistake is not handed on to anybody.
 //
-// Signing out everywhere ends no key, which is roster's rule and not this
-// package's: a key is named and ended by name.
+// Signing out everywhere ends the keys that are sign-ins ([Caller.SignIn]) and
+// no other, which is roster's rule and not this package's: any other key is
+// named and ended by name. Such an end lands here as every end of a key does,
+// within [Ttl].
 //
 // What roster said is kept for [Ttl], a refusal as much as an answer, and no
 // later than the key's own end; that it could not be asked, for [Retry].
