@@ -3,7 +3,6 @@ package signin_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -14,12 +13,16 @@ import (
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/xlitest"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/pdcmd"
+	"github.com/lesomnus/payday/pdpb"
 
 	"github.com/lesomnus/roster/authcmd"
 	"github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/signin"
 )
 
 // loft is the app's command line, with `auth` mounted.
@@ -211,11 +214,63 @@ func TestAServerThatDoesNotTakeTheSignInUndoesIt(t *testing.T) {
 			_, err := c.GetRequestMetadata(ctx)
 			require.NoError(t, err)
 
-			return "", errors.New("nobody here")
+			return "", status.Error(codes.Unauthenticated, "nobody here")
 		}
 	})
 	got := xlitest.Harness{Cmd: cmd, Ctx: t.Context(), Stdin: p.kim()}.Run(t, "auth", "login", "--user", "kim", "--password-file", "-")
 	x.ErrorContains(got.Err, "the server did not take the sign-in: nobody here")
 	x.Empty(got.Stdout)
 	x.NoFileExists(p.file)
+}
+
+// TestASignInTheServerCouldNotBeAskedAboutIsKept, on the road that ends in a
+// key: the key it made is the sign-in, alive at the account app, and the one it
+// took the place of was ended by the sign-in and by nothing after it.
+func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	password := p.kim()
+	x.NoError(p.run(password, "login", "--user", "kim", "--password-file", "-").Err)
+	was := p.kept()
+
+	var refuse error
+	login := func() xlitest.Result {
+		cmd := p.loft(func(a *authcmd.Auth) {
+			a.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "kim", refuse }
+		})
+
+		return xlitest.Harness{Cmd: cmd, Ctx: t.Context(), Stdin: password}.Run(t, "auth", "login", "--user", "kim", "--password-file", "-")
+	}
+	refuse = status.Error(codes.Unavailable, "down for a moment")
+	got := login()
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	x.ErrorContains(got.Err, "the server could not be asked whether it takes the sign-in: down for a moment; `loft auth status` asks again")
+	x.Empty(got.Stdout)
+	p.quiet(got, password)
+
+	is := p.kept()
+	x.NotEqual(was, is)
+	s, err := p.client().State()
+	x.NoError(err)
+	x.Equal(signin.Key, s.Road)
+	x.Equal(p.e.Kim.String(), s.Subject)
+	p.introspects(p.client())
+	x.False(p.alive(was), "the sign-in it took the place of was not ended")
+
+	// Refused, it is undone, and its key with it.
+	refuse = status.Error(codes.Unauthenticated, "who?")
+	got = login()
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	x.NoFileExists(p.file)
+	x.False(p.alive(is))
+}
+
+// alive is whether roster answers `key` for the app.
+func (p *place) alive(key string) bool {
+	p.t.Helper()
+	as, err := p.e.As(p.t.Context())
+	require.NoError(p.t, err)
+	_, err = pdpb.NewTokenServiceClient(p.e.Dial(p.t)).Introspect(as, pdpb.TokenIntrospectRequest_builder{Token: key}.Build())
+
+	return err == nil
 }

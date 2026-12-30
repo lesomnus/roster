@@ -370,6 +370,80 @@ func TestASignInIsDoneWhenTheServerTookIt(t *testing.T) {
 	x.Equal(7, pdcmd.ExitCode(w.run("another", "login", "--with-token").Err))
 }
 
+// TestASignInTheServerCouldNotBeAskedAboutIsKept: the server said nothing of
+// it, so it is not undone -- the one it took the place of is over by then --
+// and the command says it is signed in, exits 7 and says how to ask again. A
+// kept token stays until a server has taken a sign-in; one it refuses is undone
+// as before.
+func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	w.signIn()
+	was, err := w.auth().SignIn.Token(t.Context())
+	x.NoError(err)
+	w.keepToken("kept")
+
+	var refuse error
+	w.change = func(l *authcmd.Auth) {
+		l.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "alice", refuse }
+	}
+	for name, err := range map[string]error{
+		"unavailable":   status.Error(codes.Unavailable, "down for a moment"),
+		"out of time":   status.Error(codes.DeadlineExceeded, "down for a moment"),
+		"no status":     errors.New("down for a moment"),
+		"unimplemented": status.Error(codes.Unimplemented, "down for a moment"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			refuse = err
+			revoked := len(w.is.Revocations())
+			w.is.ApproveAfter(1)
+			got := w.run("", "login", "--device")
+			w.is.ApproveAfter(0)
+			x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+			x.ErrorContains(got.Err, "you are signed in, and the server could not be asked whether it takes the sign-in: down for a moment; `widget auth status` asks again")
+			x.NotContains(got.Err.Error(), "rpc error")
+			x.Empty(got.Stdout)
+
+			st, err := w.auth().SignIn.State()
+			x.NoError(err)
+			x.Equal(signin.Issuer, st.Road)
+			is, err := w.auth().SignIn.Token(t.Context())
+			x.NoError(err)
+			x.NotEqual(was, is, "the sign-in kept is not the new one")
+			x.False(w.is.Revoked(is), "the new sign-in was undone")
+			x.Equal(revoked, len(w.is.Revocations()), "something was ended")
+			x.FileExists(w.token, "a kept token gave way to a sign-in nobody took")
+			was = is
+		})
+	}
+
+	// As one object, it is signed in, with why the command failed.
+	refuse = status.Error(codes.Unavailable, "down")
+	w.is.ApproveAfter(1)
+	got := w.run("", "login", "--device", "--json")
+	w.is.ApproveAfter(0)
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	x.Equal(map[string]any{"status": "signed_in", "error": got.Err.Error()}, w.object(got))
+	x.FileExists(w.token)
+
+	// Taken, and the token gives way.
+	refuse = nil
+	w.signIn()
+	x.NoFileExists(w.token)
+
+	// Refused, and undone.
+	refuse = status.Error(codes.Unauthenticated, "who?")
+	revoked := len(w.is.Revocations())
+	w.is.ApproveAfter(1)
+	got = w.run("", "login", "--device")
+	w.is.ApproveAfter(0)
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	x.ErrorContains(got.Err, "the server did not take the sign-in: who?")
+	x.NoFileExists(w.login)
+	x.Greater(len(w.is.Revocations()), revoked)
+}
+
 func TestLoginInTwoRuns(t *testing.T) {
 	x := require.New(t)
 	w := newWidget(t)

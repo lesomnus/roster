@@ -13,6 +13,8 @@ import (
 
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/flg"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/auth/authoidc"
 	"github.com/lesomnus/payday/pdcmd"
@@ -99,8 +101,11 @@ func NewCmdLogin(of Of) *xli.Command {
 			res, err := (&login{cmd: cmd, asker: askerOf(cmd)}).run(ctx, of)
 			err = coded(err)
 			if asJson, _ := flg.Find[bool](cmd, "json"); asJson {
-				if err != nil && res.Status == "" {
+				switch {
+				case err != nil && res.Status == "":
 					res = loginResult{Status: "failed", Error: err.Error()}
+				case err != nil && res.Status == "signed_in":
+					res.Error = err.Error()
 				}
 				err = errors.Join(err, printJson(cmd, res))
 			} else if err == nil && res.Status == "signed_in" {
@@ -212,7 +217,8 @@ func (l *login) read() error {
 }
 
 // run is what the command does, without how it is printed. A result with an
-// error beside it is a sign-in still pending.
+// error beside it is a sign-in still pending, or one that is kept at a server
+// that could not be asked whether it takes it ([login.taken]).
 func (l *login) run(ctx context.Context, of Of) (loginResult, error) {
 	no := loginResult{}
 	if err := l.read(); err != nil {
@@ -627,6 +633,13 @@ func (l *login) begun(ctx context.Context) (*signin.SignIn, error) {
 
 // taken is what follows a sign-in: the server is asked, and a kept token gives
 // way to it.
+//
+// It is undone only where the server refused it. One that could not be asked
+// -- down for a moment, out of time, an answer that is no status -- has said
+// nothing of the sign-in, which stays kept: by now it has ended the one it took
+// the place of, and undoing it too would leave the person signed in nowhere.
+// The kept token stays as well, since no server has taken what would stand in
+// its place.
 func (l *login) taken(ctx context.Context) (loginResult, error) {
 	// Done though the command was interrupted: what it undoes was kept a
 	// moment ago.
@@ -638,8 +651,12 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 		return err
 	}
 	name, err := l.a.whoSignedIn(ctx)
-	if err != nil {
+	switch status.Code(err) {
+	case codes.OK:
+	case codes.Unauthenticated, codes.PermissionDenied:
 		return loginResult{}, errors.Join(notTaken(err), undo())
+	default:
+		return loginResult{Status: "signed_in"}, l.unasked(err)
 	}
 	// A token left here would be what the commands are sent with.
 	if _, err := l.a.Login().DropToken(); err != nil {
@@ -647,6 +664,26 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 	}
 
 	return loginResult{Status: "signed_in", Account: name}, nil
+}
+
+// unasked is a sign-in that is kept, at a server that could not be asked
+// whether it takes it: no answer yet, 7, in the server's words and with how to
+// ask again.
+func (l *login) unasked(err error) error {
+	words := err.Error()
+	var s interface{ GRPCStatus() *status.Status }
+	if errors.As(err, &s) {
+		// Without `rpc error: code = …`, as [notTaken] has it.
+		words = s.GRPCStatus().Message()
+	}
+	again := "auth status"
+	if p := l.cmd.Parent(); p != nil {
+		again = (&xli.UsageError{Cmd: p}).Path() + " status"
+	}
+
+	return exitError{said{worded{err, fmt.Sprintf(
+		"you are signed in, and the server could not be asked whether it takes the sign-in: %s; `%s` asks again", words, again,
+	)}}, 7}
 }
 
 // pasted is a token nobody has kept yet, to ask the server about.

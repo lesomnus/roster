@@ -44,7 +44,9 @@
 //	   directory, a server that did not take the sign-in, nobody signed in
 //	6  this way is not one here: no password, no terminals, no second proof to be
 //	   given at a terminal
-//	7  no answer yet: a sign-in still pending, too many tries, nobody reached
+//	7  no answer yet: a sign-in still pending, too many tries, nobody reached --
+//	   a sign-in made, kept, and not yet taken by a server that could not be
+//	   asked about it among them
 package authcmd
 
 import (
@@ -89,10 +91,13 @@ type Auth struct {
 	// them. Optional.
 	//
 	// With it a sign-in is done when the server has taken it, and undone when
-	// it has not: an identity store signs in everybody it knows, which is more
-	// people than the app does, and a pasted token may be half of one. The
-	// credential is the one to ask with, and not [Auth.Credentials], which may
-	// still be somebody else.
+	// the server refused it, `Unauthenticated` or `PermissionDenied`: an
+	// identity store signs in everybody it knows, which is more people than
+	// the app does, and a pasted token may be half of one. Where the server
+	// could not be asked -- any other error -- the sign-in is kept and the
+	// command exits 7, since by then it has ended the one it took the place
+	// of; a pasted token is not kept. The credential is the one to ask with,
+	// and not [Auth.Credentials], which may still be somebody else.
 	//
 	// A sign-in narrowed to methods that are not the one this calls is refused
 	// it, `PermissionDenied`, by a server that has taken the sign-in: that is

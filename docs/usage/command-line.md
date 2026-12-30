@@ -103,7 +103,10 @@ and the app's other commands dial with `a.Credentials()`. `examples/widget` is t
 whole of an app so made, its server and its command line. `Who` is worth its few
 lines. An identity store signs in everybody it knows, which is more people than
 the app does: with it a sign-in is done when the server has taken it, and undone
-when it has not.
+when the server refused it (`Unauthenticated`, `PermissionDenied`). Where the
+server could not be asked, the sign-in is kept, since it has ended the one it took
+the place of by then, and `login` exits 7 and says that `auth status` asks again;
+`--json` answers `signed_in` with the server's words in `error`.
 
 `authcmd.NewCmdLogin`, `NewCmdLogout` and `NewCmdStatus` are the three apart, for
 an app that wants them elsewhere in its tree. A process exits with
@@ -142,7 +145,7 @@ A password is never a flag's value, which is in the shell's history and in `ps`.
 | 2 | the line is wrong, or an answer was needed and nobody is there to give it |
 | 4 | refused: a wrong password or code, an address that signs in through its directory, a server that did not take the sign-in, nobody signed in |
 | 6 | not a way in here: no password, no terminals, a second proof a terminal cannot carry out or has yet to be set up |
-| 7 | no answer yet: a sign-in still pending, too many tries, nobody reached |
+| 7 | no answer yet: a sign-in still pending, too many tries, nobody reached; a sign-in kept that the server could not be asked about |
 
 ## What is kept
 
