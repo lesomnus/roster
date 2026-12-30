@@ -719,7 +719,11 @@ func (a *App) Handler() http.Handler {
 //     Each is a secret, and its page (the `GET`) spends nothing and asks
 //     roster nothing;
 //   - a terminal asking for a code, which is held here for a quarter of an
-//     hour, as many as [TerminalsWaiting], as a provider's round trip is.
+//     hour, as many as [TerminalsWaiting], as a provider's round trip is;
+//   - a terminal signing out (`/device/end`): whatever its bearer, if it
+//     begins `rt_` it is one `ApiKeyService/Renounce` at roster, from
+//     anybody. A key past the allowance is left alive, and the terminal keeps
+//     it to end later (`signin.Client.Logout`).
 //
 // Not what a signed-in person does -- `/ways`, `/verify`, `/claim`, `/prove`,
 // `/leave/link`, a terminal approved, the page's own calls to roster -- which
@@ -727,10 +731,7 @@ func (a *App) Handler() http.Handler {
 // browser back with (`/callback`); not a terminal's poll, which tries nothing
 // that can be guessed (a device code is twenty-four random bytes), asks
 // roster nothing, and comes every few seconds from a client that reads RFC
-// 8628's answers, of which `429` is none; not a terminal signing out
-// (`/device/end`), which presents a key as random as that code to have it
-// ended, and whose key is left alive by a refusal; not the page and its
-// assets.
+// 8628's answers, of which `429` is none; not the page and its assets.
 var limited = []string{
 	"POST /session",
 	"POST /session/continue",
@@ -743,6 +744,7 @@ var limited = []string{
 	"POST /confirm",
 	"POST /leave",
 	"POST /device/begin",
+	"POST /device/end",
 }
 
 // resolve puts the tenant a request is about -- and its key -- in the context,

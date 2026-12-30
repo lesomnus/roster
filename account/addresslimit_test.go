@@ -48,6 +48,7 @@ func TestEachRoadAtTheAccountAppIsCounted(t *testing.T) {
 		{http.MethodPost, "/confirm?at=" + d.fabrikam.String(), "token=x", asForm},
 		{http.MethodPost, "/leave?at=" + d.fabrikam.String(), "token=x&confirm=bob", asForm},
 		{http.MethodPost, "/device/begin", `{"name":"laptop","allow":["/roster.MeService/Get"]}`, asJson},
+		{http.MethodPost, "/device/end", "", func(r *http.Request) { from(r); r.Header.Set("Authorization", "Bearer rt_x") }},
 	} {
 		d.mu.Lock()
 		asked, mailed := len(d.asked), len(d.mail)

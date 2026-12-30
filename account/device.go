@@ -779,6 +779,10 @@ func (a *App) devicePoll(w http.ResponseWriter, r *http.Request) {
 // is no tenant's key -- the deployment's own `rk_`, a delegation, an issuer's
 // token -- which is not sent on to anybody.
 //
+// `429`, with `Retry-After`, is an address past its allowance ([limited]):
+// each of these is a call at roster, whoever sends it. Nothing is said of the
+// key, which is as alive as it was, and the client keeps it to ask again.
+//
 // One thing `204` does not promise: a key whose person is suspended, or whose
 // tenant is closed, is honoured by nobody and is answered so, and its row is
 // still there if they are let back in.

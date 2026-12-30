@@ -3,12 +3,15 @@ package signin_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/xlitest"
@@ -20,9 +23,12 @@ import (
 	"github.com/lesomnus/payday/pdcmd"
 	"github.com/lesomnus/payday/pdpb"
 
+	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/authcmd"
+	"github.com/lesomnus/roster/frontdoor"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/signin"
+	"github.com/lesomnus/roster/terminal"
 )
 
 // loft is the app's command line, with `auth` mounted.
@@ -196,6 +202,70 @@ func TestALogoutThatCouldNotEndTheKeyIsNone(t *testing.T) {
 	p.quiet(got)
 	p.a.Http = was
 	p.introspects(p.client())
+}
+
+// TestALogoutPastItsAddressesAllowanceIsNone: ending a key is counted by the
+// address it comes from, since each is a call at roster; past the allowance the
+// key is as it was, and still signed in here.
+func TestALogoutPastItsAddressesAllowanceIsNone(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t, func(c *account.Config) {
+		c.Limit = frontdoor.AddressLimit{From: "X-Real-IP", Burst: 1, Every: time.Hour}
+	})
+	from := &addressed{RoundTripper: p.a.Http.Transport}
+	p.a.Http = &http.Client{Transport: from}
+	x.NoError(p.run(p.kim(), "login", "--user", "kim", "--password-file", "-").Err)
+	key := p.kept()
+
+	from.at("203.0.113.9")
+	x.NoError(terminal.Account{At: p.a.At, Http: p.a.Http}.End(t.Context(), "rt_somebody"), "the allowance spent")
+	var no *terminal.Refused
+	x.ErrorAs(terminal.Account{At: p.a.At, Http: p.a.Http}.End(t.Context(), key), &no)
+	x.Equal(http.StatusTooManyRequests, no.Status)
+	x.Positive(no.RetryAfter)
+	x.True(p.alive(key), "roster was asked past the allowance")
+
+	got := p.run("", "logout")
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the key could not be ended, and is kept")
+	x.ErrorContains(got.Err, "too many tries were made from here")
+	x.Empty(got.Stdout)
+	x.Equal(key, p.kept())
+	x.True(p.alive(key))
+
+	from.at("")
+	x.NoError(p.run("", "logout").Err)
+	x.False(p.alive(key))
+}
+
+// addressed is every request from an address of its own, as a proxy in front
+// of the account app writes it, or from one where one is said.
+type addressed struct {
+	http.RoundTripper
+
+	mu   sync.Mutex
+	n    int
+	from string
+}
+
+func (a *addressed) at(v string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.from = v
+}
+
+func (a *addressed) RoundTrip(r *http.Request) (*http.Response, error) {
+	a.mu.Lock()
+	a.n++
+	from := a.from
+	if from == "" {
+		from = fmt.Sprintf("198.51.100.%d", a.n%250+1)
+	}
+	a.mu.Unlock()
+	r = r.Clone(r.Context())
+	r.Header.Set("X-Real-IP", from)
+
+	return a.RoundTripper.RoundTrip(r)
 }
 
 // down is an account app that answers as one that could not ask roster.

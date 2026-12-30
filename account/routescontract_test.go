@@ -101,6 +101,15 @@ func TestTheFrontDoorsRoutesAreWhatTheManualSays(t *testing.T) {
 				answered[strconv.Itoa(code)+" "+words] = true
 			}
 			x.Len(said.FindAllString(body, -1), strings.Count(body, "http.Error(")+strings.Count(body, "a.refused("), "a refusal written in a way this test does not read")
+			// A route [limited] counts is answered the limiter's too, with
+			// `Retry-After`, before it is reached (`frontdoor.Limiter`).
+			_, counted, ok := strings.Cut(src, "\nvar limited = []string{\n")
+			x.True(ok, "this test no longer finds what is counted")
+			counted, _, _ = strings.Cut(counted, "\n}\n")
+			if strings.Contains(counted, `"`+r.route+`",`) {
+				answered["429 too many tries were made from here; try again in …"] = true
+				x.Regexp("(?m)^\\| `429` \\| [^|]+\\| [^|]*`Retry-After`[^|]*\\|$", section, "the manual does not say when to try again")
+			}
 			x.Equal(answered, refusals, "the refusals the manual names are not the route's")
 		})
 	}

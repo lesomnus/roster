@@ -756,6 +756,7 @@ there if they are let back in.
 | --- | --- | --- |
 | `401` | `the key to end, as a bearer` | no bearer, or one that is no tenant's key: an `rk_`, an `rd_`, an issuer's token. It is sent to nobody |
 | `503` | `the key could not be ended just now; try again` | roster did not answer; nothing is known of the key, so keep it |
+| `429` | `too many tries were made from here; try again in …` | where `account.limit.address` is said, an address past its allowance, with `Retry-After`; roster is not asked and the key is as it was, so keep it |
 
 It needs no `account.terminal`: a deployment that has stopped signing terminals
 in has not stopped the ones it signed in from signing out.

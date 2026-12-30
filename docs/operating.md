@@ -1092,7 +1092,7 @@ trip or at having mail sent: the first form and its continuation, a provider's
 round trip begun, and at the Login App a device's code typed, and at the account
 app a recovery asked for, a mailed link spent (one that recovers an account,
 and the second proof that recovery may ask; one that confirms an address or
-deletes one) and a terminal's code asked for. One past
+deletes one), a terminal's code asked for and a terminal's key ended. One past
 the allowance is answered `429` with `Retry-After` and a sentence, and nothing
 else happens: roster is not asked, no secret is checked, nothing counts against
 anybody's lockout, no round trip is begun and no mail is sent. A page and its
