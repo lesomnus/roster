@@ -135,6 +135,9 @@ asks nothing: what is missing is refused, by the flag's name.
 | `--json` | what came of it, as one object |
 
 A password is never a flag's value, which is in the shell's history and in `ps`.
+An authenticator app is set up only where standard input is a terminal and so is
+standard error, where its secret and its recovery codes are written: with
+`2>>login.log` they would be kept in the file, and `login` exits 6 instead.
 `<APP>_TOKEN` is ahead of anything kept, for one command or for automation, and
 `login` refuses while it is set.
 

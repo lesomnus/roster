@@ -517,8 +517,14 @@ func isAppCode(s string) bool {
 
 // setUp shows what an authenticator app needs, and asks for its first code.
 func (l *login) setUp(ctx context.Context, in *signin.SignIn, step signin.Step) (signin.Step, error) {
-	if l.tty == nil || len(step.Factors) == 0 {
-		return signin.Step{}, exitError{errors.New("a second proof is asked for here and you have none yet: sign in once at a terminal, or with --device, and set one up"), 6}
+	// Its secret and the recovery codes beside it are said once and kept
+	// nowhere: to a person at a terminal, and never into a file.
+	why := ""
+	if l.tty != nil && !l.seen {
+		why = ", and what is written here is not read at a terminal"
+	}
+	if l.tty == nil || why != "" || len(step.Factors) == 0 {
+		return signin.Step{}, exitError{errors.New("a second proof is asked for here and you have none yet" + why + ": sign in once at a terminal, or with --device, and set one up"), 6}
 	}
 	l.say("\nA second proof is asked for here, and you have none yet. Add this to an authenticator app:\n\n  %s\n\nor open this address on the device the app is on:\n\n  %s\n\n",
 		clean(step.SetUp.Secret), clean(step.SetUp.Uri))

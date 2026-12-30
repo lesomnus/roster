@@ -24,12 +24,20 @@ type asker struct {
 	out io.Writer // standard error: what is asked is not what came of it
 
 	tty *os.File // standard input where it is a terminal, and nil otherwise
+
+	// seen is whether what is said is read at a terminal: standard error is
+	// one. Where it is not -- `2>>login.log` -- what is said is kept, and
+	// nothing that is shown once and kept nowhere is said there.
+	seen bool
 }
 
 func askerOf(cmd *xli.Command) *asker {
 	a := &asker{in: cmd.ReadCloser, out: cmd.ErrWriter}
 	if f, ok := cmd.ReadCloser.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
 		a.tty = f
+	}
+	if f, ok := cmd.ErrWriter.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		a.seen = true
 	}
 
 	return a

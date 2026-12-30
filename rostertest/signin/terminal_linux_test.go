@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -37,6 +38,14 @@ type person struct {
 // at runs the command with somebody at it.
 func (p *place) at(args ...string) *person {
 	p.t.Helper()
+
+	return p.atWith(nil, args...)
+}
+
+// atWith is [place.at] with standard error written to `errs`, where it is not
+// nil, and not to the terminal.
+func (p *place) atWith(errs *os.File, args ...string) *person {
+	p.t.Helper()
 	x := require.New(p.t)
 	pty, err := os.OpenFile("/dev/ptmx", os.O_RDWR|unix.O_NOCTTY, 0)
 	x.NoError(err)
@@ -63,6 +72,9 @@ func (p *place) at(args ...string) *person {
 	}()
 	cmd := p.loft()
 	cmd.ReadCloser, cmd.Writer, cmd.ErrWriter = tty, &v.out, io.Writer(tty)
+	if errs != nil {
+		cmd.ErrWriter = errs
+	}
 	go func() { v.ended <- cmd.Run(p.t.Context(), append([]string{"auth"}, args...)) }()
 
 	return v
@@ -180,6 +192,39 @@ func TestAPersonSetsAnAuthenticatorAppUpAtATerminal(t *testing.T) {
 	v.mu.Unlock()
 	x.Len(regexp.MustCompile(`(?m)^  [a-z2-7]{5}-[a-z2-7]{5}\r?$`).FindAllString(after, -1), vouch.RecoveryCodes)
 	p.introspects(p.client())
+}
+
+// TestNothingIsSetUpWhereWhatIsWrittenIsNotReadAtATerminal: at a terminal, with
+// standard error to a file, the secret of an app and its recovery codes would
+// be kept there.
+func TestNothingIsSetUpWhereWhatIsWrittenIsNotReadAtATerminal(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.tenant(rstr.TenantConfig_builder{SecondFactor: true, RecoveryCodes: true}.Build())
+	log := filepath.Join(t.TempDir(), "login.log")
+	f, err := os.Create(log)
+	x.NoError(err)
+	t.Cleanup(func() { f.Close() })
+
+	v := p.atWith(f, "login", "--user", "kim")
+	x.Eventually(func() bool {
+		b, err := os.ReadFile(log)
+		return err == nil && strings.Contains(string(b), "Password: ")
+	}, 30*time.Second, 10*time.Millisecond)
+	v.types(p.kim())
+	err = v.ends()
+	x.Equal(6, pdcmd.ExitCode(err), "%v", err)
+	x.ErrorContains(err, "what is written here is not read at a terminal")
+
+	b, err := os.ReadFile(log)
+	x.NoError(err)
+	v.mu.Lock()
+	written := string(b) + v.screen.String() + v.out.String()
+	v.mu.Unlock()
+	x.NotContains(written, "otpauth")
+	x.NotContains(written, "authenticator app:")
+	x.NotRegexp(`[A-Z2-7]{16,}`, written, "a seed")
+	x.NotRegexp(`[a-z2-7]{5}-[a-z2-7]{5}`, written, "a recovery code")
 }
 
 // TestTheRecoveryCodesAreShownThoughWhatFollowsTheAppsCodeFails: once its first

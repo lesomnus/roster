@@ -32,7 +32,9 @@
 // What a person is told and asked goes to standard error, and what came of it to
 // standard output. Nothing a sign-in carries is printed anywhere, but for what
 // setting an authenticator app up is: its secret and its recovery codes, which
-// the person has to be shown, at a terminal alone.
+// the person has to be shown, at a terminal alone -- where standard input is a
+// terminal and so is standard error, which they are written to. With either
+// not, `2>>login.log` say, nothing is set up.
 //
 // # What it exits with
 //
