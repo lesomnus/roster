@@ -16,6 +16,7 @@ import (
 	"github.com/lesomnus/xli/flg"
 	"github.com/lesomnus/xli/xlitest"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
@@ -23,8 +24,10 @@ import (
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/auth/authoidc/oidctest"
 	"github.com/lesomnus/payday/pdcmd"
+	"github.com/lesomnus/payday/pderr"
 
 	"github.com/lesomnus/roster/authcmd"
+	"github.com/lesomnus/roster/relying"
 	"github.com/lesomnus/roster/signin"
 	"github.com/lesomnus/roster/terminal"
 )
@@ -518,6 +521,54 @@ func TestStatusSaysHowItIsSignedIn(t *testing.T) {
 	x.Equal("failed", w.object(got)["status"])
 	refuse = status.Error(codes.Unavailable, "down")
 	x.Equal(7, pdcmd.ExitCode(w.run("", "status").Err))
+}
+
+// TestWhatTheServerRefusesASignInForIsSaidSoThatAPersonCanAct, by the reasons
+// `relying.Api` writes beside a refusal: one that has ended is nobody signed in,
+// and one of somebody not let in is not helped by signing in again.
+func TestWhatTheServerRefusesASignInForIsSaidSoThatAPersonCanAct(t *testing.T) {
+	because := func(domain, reason, says string) error {
+		s, err := status.New(codes.Unauthenticated, says).WithDetails(&errdetails.ErrorInfo{Domain: domain, Reason: reason})
+		require.NoError(t, err)
+
+		return s.Err()
+	}
+	for name, c := range map[string]struct {
+		refuse error
+		ended  bool
+		says   string
+	}{
+		"signed out everywhere":  {because(relying.Domain, relying.ReasonSignedOut, "signed out"), true, "sign in again"},
+		"a key that was removed": {because(pderr.Domain, string(pderr.UnknownToken), "no such token"), true, "sign in again"},
+		"not let in":             {because(relying.Domain, relying.ReasonNotAdmitted, "this account cannot be used just now"), false, "this account cannot be used just now; signing in again does not help"},
+		"another domain's":       {because("widget", relying.ReasonSignedOut, "no"), false, "did not take the sign-in: no"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			w := newWidget(t)
+			w.signIn()
+			w.change = func(l *authcmd.Auth) {
+				l.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "", c.refuse }
+			}
+			got := w.run("", "status")
+			x.ErrorContains(got.Err, c.says)
+			x.NotContains(got.Err.Error(), "rpc error")
+			x.Equal(4, pdcmd.ExitCode(got.Err))
+			x.Equal(c.ended, errors.Is(got.Err, signin.ErrNotSignedIn))
+			v := w.object(w.run("", "status", "--json"))
+			x.Equal(got.Err.Error(), v["error"])
+			if c.ended {
+				x.Empty(got.Stdout, "it is said to be signed in")
+				x.Equal("signed_out", v["status"])
+			} else {
+				x.Equal("failed", v["status"])
+			}
+
+			// A token somebody pasted is not a sign-in, and has not to be made again so.
+			w.keepToken("kept")
+			x.Equal("failed", w.object(w.run("", "status", "--json"))["status"])
+		})
+	}
 }
 
 // TestTheLoginIsMadeWithTheRunningCommandInHand: an app's `login` has words of

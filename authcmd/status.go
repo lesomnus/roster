@@ -93,7 +93,8 @@ func NewCmdLogout(of Of) *xli.Command {
 // when, and as whom where the app can ask. It never prints a token or a key.
 //
 // It exits 4 when nobody is signed in, which is what a command would exit with
-// that was refused for it.
+// that was refused for it. A sign-in kept here that the server says has ended is
+// nobody signed in, and is said with why, since what was kept is still there.
 func NewCmdStatus(of Of) *xli.Command {
 	return &xli.Command{
 		Name:  "status",
@@ -109,7 +110,7 @@ func NewCmdStatus(of Of) *xli.Command {
 			res, lines, err := statusOf(ctx, of)
 			err = coded(err)
 			if asJson {
-				if res.Status == "failed" {
+				if res.Status == "failed" || errors.Is(err, errEnded) {
 					res.Error = err.Error()
 				}
 				err = errors.Join(err, printJson(cmd, res))
@@ -174,7 +175,15 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 		lines = append(lines, signedIn(st, &res)...)
 	}
 
-	name, err := a.who(ctx, l.Credentials())
+	ask := func(ctx context.Context) (string, error) { return a.who(ctx, l.Credentials()) }
+	if from == pdcmd.SourceSignIn {
+		ask = a.whoSignedIn
+	}
+	name, err := ask(ctx)
+	if err != nil && from == pdcmd.SourceSignIn && over(err) {
+		// Not the lines said so far: they are of a sign-in that is none.
+		return statusResult{Status: "signed_out", Source: res.Source, Issuer: res.Issuer, KeyName: res.KeyName, KeyAt: res.KeyAt}, nil, errEnded
+	}
 	if err != nil {
 		return failed(notTaken(err))
 	}

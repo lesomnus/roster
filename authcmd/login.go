@@ -637,7 +637,7 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 
 		return err
 	}
-	name, err := l.a.who(ctx, (&pdcmd.Login{SignIn: l.a.SignIn}).Credentials())
+	name, err := l.a.whoSignedIn(ctx)
 	if err != nil {
 		return loginResult{}, errors.Join(notTaken(err), undo())
 	}
@@ -648,8 +648,6 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 
 	return loginResult{Status: "signed_in", Account: name}, nil
 }
-
-func notTaken(err error) error { return fmt.Errorf("the server did not take the sign-in: %w", err) }
 
 // pasted is a token nobody has kept yet, to ask the server about.
 type pasted string

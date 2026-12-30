@@ -57,7 +57,9 @@ import (
 	"unicode"
 
 	"github.com/lesomnus/xli"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/pdcmd"
 
@@ -91,6 +93,10 @@ type Auth struct {
 	// people than the app does, and a pasted token may be half of one. The
 	// credential is the one to ask with, and not [Auth.Credentials], which may
 	// still be somebody else.
+	//
+	// A sign-in narrowed to methods that are not the one this calls is refused
+	// it, `PermissionDenied`, by a server that has taken the sign-in: that is
+	// one with nothing to call the person, and is not undone.
 	Who func(ctx context.Context, cred credentials.PerRPCCredentials) (string, error)
 }
 
@@ -156,6 +162,19 @@ func (a *Auth) who(ctx context.Context, cred credentials.PerRPCCredentials) (str
 	v, err := a.Who(ctx, cred)
 
 	return clean(v), err
+}
+
+// whoSignedIn is [Auth.who] of the sign-in that is kept.
+func (a *Auth) whoSignedIn(ctx context.Context) (string, error) {
+	name, err := a.who(ctx, (&pdcmd.Login{SignIn: a.SignIn}).Credentials())
+	if err == nil || status.Code(err) != codes.PermissionDenied {
+		return name, err
+	}
+	if st, serr := a.SignIn.State(); serr != nil || len(st.Allow) == 0 {
+		return name, err
+	}
+
+	return "", nil
 }
 
 func (a *Auth) env() bool { return a.Env != "" && strings.TrimSpace(os.Getenv(a.Env)) != "" }
