@@ -360,10 +360,13 @@ FACTOR=totp walk skip "$@"
 # After everything, because the issuer answers to another name for it. A terminal
 # takes an issuer in the clear at a loopback address and nowhere else, so for
 # this one walk it is `127.0.0.1`, which the walk dials as the service it is; and
-# it is put back, so `--hold` leaves what the rest of this was run on.
+# with `--hold` it is put back, so what is left up is what the rest of this was
+# run on.
 echo
 echo "== and a password and a code typed at a terminal"
 ISSUER_HOST=127.0.0.1 docker compose up -d --no-deps hydra >/dev/null
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/signin-walk \
 	-e "EXPECT_SUB=${sub}" -e "INVALIDATE_KEY=${invalidate}" login "$@"
-docker compose up -d --no-deps hydra >/dev/null
+if [ "${hold}" = "1" ]; then
+	docker compose up -d --no-deps hydra >/dev/null
+fi
