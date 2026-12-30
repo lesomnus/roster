@@ -1208,14 +1208,39 @@ loft   ─ as itself ─▶ TokenService/Introspect {token: rt_…}
 loft   ─ Reaches(erin) covers it, and so does the key; the share lists the asset → served
 ```
 
-**A command line of the app's** signs in one of two ways. A terminal's sign-in
-naming the app is the second road above, and what it holds afterwards is an
-`rt_` for the app, checked as any. Or it sends somebody's browser through the
-issuer and back to a loopback address, and holds the issuer's access token for
-the app's audience (§ *People's tokens*); a loopback redirect says nothing of
-the tenant, so the client registers its loopback address beside a redirect at
-the tenant's own host ([login.md](login.md) § *What changes when Hydra is in
-front*).
+**A command line of the app's** signs in the way every app's does, and the
+words are not roster's to choose: `<app> login` is a sign-in through the issuer,
+`<app> login --with-token` keeps a token made elsewhere, read from standard
+input, and a variable named `<APP>_TOKEN` is read ahead of both, for a script.
+An app on payday mounts them (`pdcmd.NewCmdLogin`, `NewCmdLogout` and
+`NewCmdLoginStatus`; payday's
+[guide](https://github.com/lesomnus/payday/blob/main/docs/guide/commands.md#10-signing-in-login-logout-and-status)
+is the whole of it), and one that is not keeps the words, so that somebody who
+signed in to one app knows how to sign in to the next. What each of them is
+here:
+
+- **`login` is the issuer's.** The command line sends somebody's browser
+  through the issuer and back to a loopback address, or shows a code to approve
+  elsewhere, and holds the issuer's access token for the app's audience
+  (§ *People's tokens*) and a refresh token that renews it. Its client is
+  registered as [login.md](login.md) § *A command line* says -- a loopback
+  redirect says nothing of the tenant, so the tenant's own host is registered
+  beside it -- and the API joins the token to roster's word with `relying`
+  ([relying-app.md](relying-app.md) § *Signed in through roster's issuer:
+  `relying`*). It is one of the person's [connected apps](connected-apps.md):
+  ended there for that client on every machine, by `<app> logout` for that one
+  login, and by signing out everywhere.
+- **`login --with-token` is a key for the app**: an `rt_` made by either road
+  above, by `roster me issue-key --app` or by `roster sign-in --app`, and
+  checked as any. It is for a script, and for a terminal that is to do less
+  than its person may: a key names its methods and its end, and an access
+  token names neither. It is among the person's keys and ended there, one at a
+  time; signing out everywhere does not end it.
+
+Neither is the app's to keep a store for. What a terminal holds is the issuer's
+or roster's, and it is listed and ended where it was made. Making a key is not
+`login` either: a command of the app's that begins a terminal's sign-in naming
+the app is the second road above, and has a word of its own.
 
 ### Checking one over HTTP: `bearer`
 
