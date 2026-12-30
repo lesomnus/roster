@@ -433,6 +433,27 @@ first one:
   can see who is signed in. `account/device.go` says why roster itself answers
   none of it.
 
+**It is a sign-in, and says so** (`ApiKey.sign_in`), where a key somebody made
+for a script is not. Two things follow:
+
+- **It ends when they sign out everywhere**, and with a password changed or
+  issued and with a restore, as every sign-in of theirs does -- and no other key
+  does (§ *Stopping one*). It is no token from that moment, every list says when
+  it ended, and the same terminal signing in again takes its name.
+- **An app may take it as the person.** `Introspect` answers `sign_in`, and a
+  sign-in for an app that names no method is them there: an app whose methods
+  roster does not know has nothing to put in the list. A key made for a script
+  that names nothing opens nothing ([../relying-app.md](../relying-app.md)
+  § *A server called from a terminal*).
+
+Which is why nobody may say it but the person, of a key of their own, while
+signed in: `ApiKeyService/Issue` refuses `sign_in` for somebody else's key, and
+from a caller whose own credential is a key, `PermissionDenied`. A front door
+says it of **every** key approved at `/device/approve`, whoever began it -- a key
+an app's page began for the person in front of it (`relay`'s minting) among
+them, which therefore ends with their sign-ins too. A key that is to outlive
+them is made on the account page, or by `Issue`.
+
 #### Signing a terminal out
 
 ```sh
@@ -456,8 +477,9 @@ configured credential is not an `rt_`, and roster refuses the rest,
 `FailedPrecondition`, each naming what ends it -- a deployment's key is ended
 where it was made, a call through a delegation is ended by
 `DelegationService/Revoke`, a console's session by `AuthService/SignOut`. A key
-for an app is no credential at roster, and its sign-out is the app's
-([../apps.md](../apps.md) § *Giving an app's users API tokens*).
+for an app is no credential at roster for anything but this, ending itself; a
+terminal that holds one ends it at the front door that signed it in, `POST
+/device/end` (below), which needs to be told no address but that one.
 
 #### For an app
 
@@ -477,8 +499,8 @@ and no credential at roster.
 
 **It may ask to be allowed nothing**: with an app, `allow` may be empty or left
 out, and so may `--allow`. The person approving is told so in words, that the
-key allows nothing at the app and says who they are there (`/device/pending`
-answers `methods` as `[]`), and may be anybody of the tenant, whatever they hold
+key names nothing and tells the app it is them, signed in there
+(`/device/pending` answers `methods` as `[]`), and may be anybody of the tenant, whatever they hold
 at the app.
 
 **It may carry the app's scope, and it may end.** A terminal asks for both as
@@ -592,6 +614,117 @@ nothing is minted without the person's approval.
 > hands out an `rt_` and that one hands out nothing roster issues. See
 > [../login.md](../login.md) § *A device with no browser*.
 
+#### What a front door answers of itself, and a code it is asked about
+
+The routes a client of this front door reads beside `begin` and `poll`, for a
+page of somebody's own and for a command line. Each answer is JSON unless it
+says otherwise, an unknown field in one is to be passed over, and a refusal is
+its words as plain text. `TestTheFrontDoorsRoutesAreWhatTheManualSays` holds
+these tables to `account/account.go` and `account/device.go`.
+
+##### `GET /providers`
+
+Which operator answers at this name, and how its people sign in. No cookie and
+no key.
+
+| field | what it is |
+| --- | --- |
+| `tenant` | the operator: `alias` and `name` |
+| `providers` | whom its people may arrive through, each a `name` and an `issuer`; `[]` for none |
+| `password` | whether a password signs somebody in here |
+| `terminal` | whether this front door signs terminals in; `false`, and `begin` is `501` |
+| `leave` | whether somebody may delete their own account |
+| `recover` | whether a recovery link can be had here |
+| `leaveLink` | whether a link that deletes an account can be had here |
+| `secondFactor` | whether a password needs a second factor beside it |
+| `recoveryCodes` | whether somebody may keep recovery codes |
+
+| status | words | when |
+| --- | --- | --- |
+| `404` | `no operator here serves this name` | no tenant answers at the name the request arrived at |
+| `502` | `cannot read providers` | roster did not answer |
+| `502` | `cannot read the operator` | roster did not answer |
+
+##### `GET /device/pending`
+
+What the code in `?user_code=` asks for, for the page that shows it to the
+person approving, who is signed in here by their cookie.
+
+| field | what it is |
+| --- | --- |
+| `name` | what the key will be called |
+| `app` | the app it is for, by its alias; empty is a key of roster's |
+| `methods` | what it may call; `[]` is a key that names nothing |
+| `delegate` | `true`: the app acting as them, and not a key |
+| `expires` | when the **code** lapses |
+| `scope` | the app's own word about the key, empty for none; absent with `delegate` |
+| `date_expired` | when the **key** ends; absent for one that does not, and with `delegate` |
+| `life` | how long the app may act as them, in seconds; only with `delegate` |
+
+| status | words | when |
+| --- | --- | --- |
+| `501` | `this deployment does not sign terminals in` | `account.terminal` is off |
+| `404` | `no operator here serves this name` | no tenant answers at the name the request arrived at |
+| `403` | `no` | nobody is signed in here |
+| `429` | `too many codes that were not one; wait a while` | ten wrong codes, for a quarter of an hour |
+| `404` | `that is not a code this is waiting for` | it lapsed, was answered, is another operator's, or was never one |
+
+##### `POST /device/approve`
+
+The person's yes or no, by their cookie: a JSON body of
+
+| field | what it is |
+| --- | --- |
+| `user_code` | the code |
+| `deny` | `true` is no; absent is yes |
+
+A no is `204`. A yes is `200` with the `name` of what was made, which the
+terminal's next poll carries away. A refusal after a yes is roster's, finishes
+the code, and is what the poll is told as `refused`; the two `500`s leave it
+waiting for another try.
+
+| status | words | when |
+| --- | --- | --- |
+| `501` | `this deployment does not sign terminals in` | `account.terminal` is off |
+| `404` | `no operator here serves this name` | no tenant answers at the name the request arrived at; or, after a yes, the app is nobody of the tenant |
+| `403` | `no` | nobody is signed in here |
+| `400` | `…: this request has no such field` | the body names a field that is neither, which is named |
+| `400` | `user_code` | the body is not that JSON |
+| `429` | `too many codes that were not one; wait a while` | ten wrong codes, for a quarter of an hour |
+| `404` | `that is not a code this is waiting for` | it lapsed, was answered, is another operator's, or was never one |
+| `403` | `a terminal cannot be allowed more than you hold` | a method they do not hold |
+| `409` | `you already have a key called that` | a key of theirs has the name; a sign-in that has ended gives its name up and is not one |
+| `400` | `…` | what `ApiKeyService/Issue` refuses in the request, in its words |
+| `500` | `the key could not be made` | roster did not answer |
+| `409` | `this front door would let the app act as you for longer than …` | with `delegate`: than roster's own `delegation.life`, so nothing was made |
+| `400` | `the app named is this front door, which does not hand itself a delegation` | with `delegate` |
+| `400` | `the app named is you; an app acts for you, and you are not one` | with `delegate` |
+| `403` | `an app cannot be allowed to act as you for more than you may call` | with `delegate` |
+| `500` | `the delegation could not be made` | with `delegate`, and roster did not answer |
+
+##### `POST /device/end`
+
+A terminal signs out: it presents the key it was given, as
+`Authorization: Bearer rt_…`, with no body and no cookie, and that key is
+ended -- it and no other, since there is nothing in the request to name one
+with. A key for an app is ended here because it is no credential at roster and
+its terminal may know no other address; a key of roster's own the same way.
+
+`204` is that the string is no key now. It is the answer the first time, the
+second time, and to an `rt_` that was never a key: roster does not tell an
+ended key from a string that was none, so neither does this, and a client that
+hears it may forget the key. A key whose person is suspended, or whose tenant is
+closed, is answered so as well and is honoured by nobody, but its row is still
+there if they are let back in.
+
+| status | words | when |
+| --- | --- | --- |
+| `401` | `the key to end, as a bearer` | no bearer, or one that is no tenant's key: an `rk_`, an `rd_`, an issuer's token. It is sent to nobody |
+| `503` | `the key could not be ended just now; try again` | roster did not answer; nothing is known of the key, so keep it |
+
+It needs no `account.terminal`: a deployment that has stopped signing terminals
+in has not stopped the ones it signed in from signing out.
+
 ## A delegation — `rd_`
 
 For an app that is drawing a person their own record and should not do it with
@@ -682,7 +815,8 @@ presenting it to roster. So a script that calls Loft holds a key minted for
 Loft, and one that calls roster a key of roster's. What is answered is whose
 it is, the tenant, the key's methods, its dates, and its `scope` as it was
 given, empty for a key that carries none; two keys of one person for one app
-are answered each its own.
+are answered each its own. And `sign_in`, whether it is a terminal its person
+signed in at.
 
 What was answered is half of what the key may do: the other is what its person
 holds at the app now, `HolderService/Reaches`, and the call is served where both
@@ -725,7 +859,8 @@ session and delegation the old one opened, the one that made the change among
 them. A password is changed because somebody else may have it, and whoever
 that is was signed in already. So the next thing a page does after *changed*
 is sign in again, with the new one. It is the stamp `HolderService/Invalidate`
-leaves, so a key is not touched: a key is revoked by name. A link already out
+leaves, so it ends the terminals signed in as you and touches no other key: a key
+is revoked by name. A link already out
 for you goes with the sessions -- a recovery link, one that deletes the
 account, one a front door handed a browser -- and so does a sign-in that was
 waiting for its second factor. A link that confirms an address does not, since
@@ -1487,7 +1622,9 @@ stamps the same moment in the write that brings the person back, and nothing
 issued before it answers again
 ([operating.md](../operating.md) § "Destroying somebody, which an erase does not").
 
-It **deliberately does not touch an API key**. A key is named, listed and
+It ends **a terminal's sign-in**, which is a key and says it is one
+(`ApiKey.sign_in`; § *A terminal, signed in from a browser*), and it
+**deliberately does not touch any other API key**. A key is named, listed and
 revoked one at a time; killing somebody's scripts silently under "sign out
 everywhere" is an outage with nothing anywhere saying why. That is a second act
 and it has a second name — `roster key revoke`, or `roster me revoke-key` for

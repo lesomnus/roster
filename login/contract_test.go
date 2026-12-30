@@ -198,3 +198,36 @@ func between(doc, heading string) string {
 
 	return rest
 }
+
+// TestTheHalfWayAnswerIsWhatTheContractSays: the fields of `POST /session`'s
+// `200`, one factor proved and more to prove, are the ones the row names, and so
+// are those of each factor in it. The row said `available` alone, so a page
+// written against it had the kinds, and nothing to sign a security key's
+// challenge with.
+func TestTheHalfWayAnswerIsWhatTheContractSays(t *testing.T) {
+	x := require.New(t)
+
+	doc, err := os.ReadFile(filepath.Join("..", "docs", "login.md"))
+	x.NoError(err)
+	section := between(string(doc), "### A page of your own, and the contract it writes against")
+	row := regexp.MustCompile("(?m)^\\| `POST /session` \\|.*$").FindString(section)
+	x.NotEmpty(row)
+	said := regexp.MustCompile("\\*\\*200\\*\\* `\\{([^\\[`]+): \\[\\{([^}]+)\\}\\]\\}`").FindStringSubmatch(row)
+	x.NotNil(said, "the row no longer writes the answer as fields and what a factor is")
+	x.Contains(row, "`enrol:", "the row no longer says when there is something to set up")
+
+	src, err := os.ReadFile(filepath.Join("..", "frontdoor", "frontdoor.go"))
+	x.NoError(err)
+	tags := func(struc string) []string {
+		out := []string{}
+		for _, m := range regexp.MustCompile("`json:\"(\\w+)").FindAllStringSubmatch(struc, -1) {
+			out = append(out, m[1])
+		}
+
+		return out
+	}
+	answer := regexp.MustCompile("(?s)struct \\{\\s+Satisfied .*?\\}\\{").FindString(string(src))
+	x.Equal(append(strings.Split(said[1], ", "), "enrol"), tags(answer))
+	factor := regexp.MustCompile("(?s)type factor struct \\{.*?\\n\\}").FindString(string(src))
+	x.Equal(strings.Split(said[2], ", "), tags(factor))
+}

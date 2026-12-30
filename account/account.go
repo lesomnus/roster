@@ -651,6 +651,7 @@ func (a *App) Handler() http.Handler {
 	// No method on the pattern: one would leave every other method to the page
 	// below, and a poll asked by its address is told so ([App.devicePoll]).
 	m.HandleFunc("/device/poll", a.devicePoll)
+	m.HandleFunc("POST /device/end", a.deviceEnd)
 	m.HandleFunc("GET /device", a.devicePage)
 	m.HandleFunc("GET /device/pending", a.devicePending)
 	m.HandleFunc("POST /device/approve", a.deviceApprove)
@@ -726,7 +727,10 @@ func (a *App) Handler() http.Handler {
 // browser back with (`/callback`); not a terminal's poll, which tries nothing
 // that can be guessed (a device code is twenty-four random bytes), asks
 // roster nothing, and comes every few seconds from a client that reads RFC
-// 8628's answers, of which `429` is none; not the page and its assets.
+// 8628's answers, of which `429` is none; not a terminal signing out
+// (`/device/end`), which presents a key as random as that code to have it
+// ended, and whose key is left alive by a refusal; not the page and its
+// assets.
 var limited = []string{
 	"POST /session",
 	"POST /session/continue",

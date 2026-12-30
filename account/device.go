@@ -22,6 +22,7 @@ import (
 
 	"github.com/lesomnus/roster/arrives"
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/rstr/wire"
 	"github.com/lesomnus/roster/server/front"
 )
 
@@ -722,6 +723,61 @@ func (a *App) devicePoll(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("content-type", "application/json")
 	w.Header().Set("cache-control", "no-store")
 	_ = json.NewEncoder(w).Encode(map[string]any{"token": token})
+}
+
+// deviceEnd is a terminal signing out: `POST /device/end`, with the key it was
+// given in `Authorization: Bearer`. No body and no cookie.
+//
+// # Why it is a road of this app's, beside `ApiKeyService/Renounce`
+//
+// A key for an app is no credential at roster and its terminal may not even
+// know where roster is: it was given this app's address, and the key by this
+// app. So this presents the key at roster, where it ends itself and can do
+// nothing else (`server/keys`, `Store`), and any key of a tenant's is ended the
+// same way. It ends the key presented and no other: there is nothing in the
+// request to name one with, and the key is all the authority there is, so
+// which name the request arrived at is not asked.
+//
+// # What an answer says of a string
+//
+// `204` is that the string is no key now. It is the answer to a key this ended,
+// to one that had ended already, and to a well-formed `rt_` that was never one:
+// roster erases the row, and says of any token it does not honour only that
+// (`UNKNOWN_TOKEN`), since told apart the two say to whoever found a string
+// that it was a key once. RFC 7009 §2.2 answers a revocation the same way for
+// the same reason. So a client that hears `204` may forget its key, which is
+// all it wanted to know.
+//
+// `401` is a request with nothing of the kind to end: no bearer, or one that
+// is no tenant's key -- the deployment's own `rk_`, a delegation, an issuer's
+// token -- which is not sent on to anybody.
+//
+// One thing `204` does not promise: a key whose person is suspended, or whose
+// tenant is closed, is honoured by nobody and is answered so, and its row is
+// still there if they are let back in.
+//
+// It asks for no `account.terminal`: a deployment that stops signing terminals
+// in has not stopped the ones it signed in from signing out.
+func (a *App) deviceEnd(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("cache-control", "no-store")
+
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if token = strings.TrimSpace(token); !ok || !strings.HasPrefix(token, wire.PrefixTenant) {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		http.Error(w, "the key to end, as a bearer", http.StatusUnauthorized)
+		return
+	}
+
+	_, err := a.roster.ApiKey().Renounce(withKey(r.Context(), token), rstr.ApiKeyRenounceRequest_builder{}.Build())
+	if err != nil && status.Code(err) != codes.Unauthenticated {
+		// Nothing was said about the key, so it may be alive and the client
+		// keeps it to ask again.
+		fmt.Fprintf(os.Stderr, "account: device end: %v\n", err)
+		http.Error(w, "the key could not be ended just now; try again", http.StatusServiceUnavailable)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func deviceErr(w http.ResponseWriter, why, said string) {
