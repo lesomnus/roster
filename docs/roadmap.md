@@ -1285,6 +1285,7 @@ is not a request* -- which survives because the generated check sits in the
 | #890 | [Downstream authorization](door-assertions.md#let-the-site-decide-entry) | **done** — a signed service can let its upstream decide entry for an identity-only key. Other services keep the entry permission check. |
 | #892 | [Profile providers](profile-providers.md) | **done** — shared and personal providers, field-by-field composition with tenant enforcement, Slack and GitHub observations, the effective profile API, console controls and a refresh worker. |
 | — | [payday `68f97c47`](development.md#upgrading-payday) | **done** — the pages' store, queries and hooks are the ORM's runtime, inside `@lesomnus/payday` 0.3.0, and `protoc-gen-orm-ts` is a tool of this module. A browser's mirror is thrown away once, at the first page after the deploy. An app that runs roster in its own process links this payday. Nothing stored and nothing on the wire changes. |
+| — | [payday `c43fd2c1`](development.md#upgrading-payday) | **done** — what an app's command line is signed in with is any sign-in (`pdcmd.SignIn`), and the commands that ask a person are no longer payday's. An app that runs roster in its own process links this payday. Nothing stored changes, and roster says nothing yet in the one field introspection gained, `sign_in`. |
 
 ## Open, for whoever picks this up next
 
