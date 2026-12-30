@@ -38,7 +38,7 @@ the issuer's side; this document is it from the product's.
 | `compose.yaml` | the services, their clients, the reverse proxy's two files, and Hydra's six `URLS_*` |
 | `deploy/product.yaml`, `deploy/clients/product.json` | `itself` as a manifest and a declared client |
 | `deploy/clients/cli.json` | a terminal's client, declared and shipped |
-| `scripts/hydra.sh` | stands compose up and runs nine walks |
+| `scripts/hydra.sh` | stands compose up and runs ten walks |
 | `scripts/cluster.sh` | k3d over `deploy/`, and `itself.sh` as a Job inside it |
 | `login/doctor.go` | `roster login doctor`: whether the clients are registered in a way any of this works with |
 
@@ -1457,7 +1457,7 @@ And Hydra, six variables of it (`compose.yaml`, and the same six in
 
 ```sh
 roster login doctor --hydra …
-./scripts/hydra.sh      # compose: doctor, then nine walks
+./scripts/hydra.sh      # compose: doctor, then ten walks
 ./scripts/cluster.sh    # k3d over deploy/, and itself.sh as a Job inside it
 ```
 

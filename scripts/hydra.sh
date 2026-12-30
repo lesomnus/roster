@@ -352,3 +352,18 @@ esac
 echo
 echo "== and with a second factor on her account"
 FACTOR=totp walk skip "$@"
+
+# And the same at a terminal, by the package an app's command line uses
+# (`docker/signin`, over `signin`): a password and a code typed where there is no
+# browser, on a device grant of the public client.
+#
+# After everything, because the issuer answers to another name for it. A terminal
+# takes an issuer in the clear at a loopback address and nowhere else, so for
+# this one walk it is `127.0.0.1`, which the walk dials as the service it is; and
+# it is put back, so `--hold` leaves what the rest of this was run on.
+echo
+echo "== and a password and a code typed at a terminal"
+ISSUER_HOST=127.0.0.1 docker compose up -d --no-deps hydra >/dev/null
+docker compose run --rm --no-deps --entrypoint /usr/local/bin/signin-walk \
+	-e "EXPECT_SUB=${sub}" -e "INVALIDATE_KEY=${invalidate}" login "$@"
+docker compose up -d --no-deps hydra >/dev/null

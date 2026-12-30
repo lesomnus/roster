@@ -99,6 +99,9 @@ ARG APP_REVISION=""
 # pin; a second binary is a few megabytes and no pipeline. It is named for what
 # it is, nothing runs it unless a deployment says so, and deleting its `go
 # build` below is the whole of removing it.
+#
+# And a walk of `scripts/hydra.sh`'s that is Go because what it walks is
+# (`docker/signin`). It goes into `dev` and not into `app`.
 RUN --mount=type=cache,target=/root/.cache/go-build \
 	set -e; for arch in ${ARCHS}; do \
 		CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${arch} \
@@ -108,12 +111,15 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 		CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${arch} \
 		go build -trimpath -ldflags="-s -w" \
 		-o /out/${arch}/example-product ./examples/product; \
+		CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${arch} \
+		go build -trimpath -ldflags="-s -w" \
+		-o /out/${arch}/signin-walk ./docker/signin; \
 	done
 
 # Everything an image is made of, and nothing an image adds: a binary per
 # architecture and the pages, which have none.
 #
-#   /amd64/roster  /amd64/example-product
+#   /amd64/roster  /amd64/example-product  /amd64/signin-walk
 #   /arm64/...
 #   /pages/{console,account,login}
 #
@@ -151,6 +157,7 @@ ARG TARGETARCH
 
 COPY --from=dist /${TARGETARCH}/roster /usr/local/bin/roster
 COPY --from=dist /${TARGETARCH}/example-product /usr/local/bin/example-product
+COPY --from=dist /${TARGETARCH}/signin-walk /usr/local/bin/signin-walk
 COPY --from=dist /pages/ /usr/share/roster/
 COPY docker/entrypoint.sh docker/customer.sh docker/account.sh docker/ldap.sh docker/login.sh docker/dial.sh docker/flow.sh docker/behind.sh docker/itself.sh docker/device.sh docker/terminal.sh docker/door.sh /usr/local/bin/
 
