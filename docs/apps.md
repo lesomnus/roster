@@ -1230,8 +1230,9 @@ address: `authcmd` is `<app> auth login`, `logout` and `status`, ready made, and
 decides none. Its server says where its people sign in, one document
 (`terminal.Way`), and the person gives a password at the terminal, with a code
 where one is asked for, or opens a browser for what a terminal cannot do. What it
-holds afterwards is one of two credentials, and the server checks it as it checks
-any:
+holds afterwards is one of two credentials, and the server reads either as the
+person with one handler, `relying.Api` ([relying-app.md](relying-app.md) § *A
+server called from a terminal: `relying.Api`*), and asks `reach` what they may do:
 
 - **where the document names an issuer**, the issuer's access token for the app's
   audience (§ *People's tokens*), which renews. The client is a public one,
@@ -1239,8 +1240,11 @@ any:
   since a loopback redirect says nothing of the tenant
   ([login.md](login.md) § *What changes when Hydra is in front*);
 - **where it names the account app**, an `rt_` for the app, by the second road
-  above. It allows nothing of its own unless the sign-in was narrowed
-  (`--allow`), and it has an end.
+  above, that says it is a sign-in. It names no method, and is its person there,
+  unless the sign-in was narrowed (`--allow`); and it has an end.
+
+`examples/widget` is such an app, whole: one server, one command line, and a test
+that signs in with nobody at it.
 
 ### Checking one over HTTP: `bearer`
 

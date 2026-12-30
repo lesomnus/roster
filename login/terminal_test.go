@@ -5,8 +5,11 @@ import (
 	"encoding/base32"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -37,6 +40,24 @@ type commandLine struct {
 	server string
 	file   string
 	walks  atomic.Int32
+	calls  *calling
+}
+
+// calling keeps which routes of which server the terminal called.
+type calling struct {
+	mu     sync.Mutex
+	called map[string]map[string]bool
+}
+
+func (c *calling) RoundTrip(r *http.Request) (*http.Response, error) {
+	c.mu.Lock()
+	if c.called[r.URL.Host] == nil {
+		c.called[r.URL.Host] = map[string]bool{}
+	}
+	c.called[r.URL.Host][r.Method+" "+r.URL.Path] = true
+	c.mu.Unlock()
+
+	return http.DefaultTransport.RoundTrip(r)
 }
 
 func (d *deployment) commandLine(t *testing.T) *commandLine {
@@ -44,7 +65,7 @@ func (d *deployment) commandLine(t *testing.T) *commandLine {
 	is := oidctest.New(t)
 	is.Interval(1)
 	is.Register(oidctest.Client{Id: "contoso-cli", Audiences: []string{"widget"}})
-	l := &commandLine{deployment: d, is: is, file: filepath.Join(t.TempDir(), "sign-in.json")}
+	l := &commandLine{deployment: d, is: is, file: filepath.Join(t.TempDir(), "sign-in.json"), calls: &calling{called: map[string]map[string]bool{}}}
 
 	d.hydra.mu.Lock()
 	d.hydra.issuer = is.URL
@@ -97,7 +118,7 @@ func (d *deployment) commandLine(t *testing.T) *commandLine {
 
 func (l *commandLine) open(t *testing.T) (*signin.Client, *signin.SignIn) {
 	t.Helper()
-	c, err := signin.New(signin.Config{Server: l.server, File: l.file})
+	c, err := signin.New(signin.Config{Server: l.server, File: l.file, Http: &http.Client{Transport: l.calls}})
 	require.NoError(t, err)
 	in, err := c.Open(t.Context(), signin.Asking{})
 	require.NoError(t, err)
@@ -203,6 +224,39 @@ func TestAnAuthenticatorAppIsSetUpAtATerminalOnTheIssuersRoad(t *testing.T) {
 	step, err = in.Prove(t.Context(), signin.Totp, "", vouch.CodeAt(seed, time.Now().Unix()/30))
 	x.NoError(err)
 	l.agreed(t, c, in, step)
+}
+
+// TestEveryRouteATerminalCallsHereIsInTheContract: what `signin` asks of this app
+// is what `docs/login.md` promises a page of somebody's own
+// ([TestTheContractIsTheRoutes]), and nothing besides.
+func TestEveryRouteATerminalCallsHereIsInTheContract(t *testing.T) {
+	x := require.New(t)
+	d := serve(t)
+	d.asksASecondFactor(t)
+	l := d.commandLine(t)
+	_, in := l.open(t)
+	step, err := in.Password(t.Context(), "erin", password)
+	x.NoError(err)
+	seed, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(step.SetUp.Secret)
+	x.NoError(err)
+	_, err = in.Prove(t.Context(), signin.Totp, "", vouch.CodeAt(seed, time.Now().Unix()/30))
+	x.NoError(err)
+	_, err = in.Agree(t.Context(), true)
+	x.NoError(err)
+
+	doc, err := os.ReadFile(filepath.Join("..", "docs", "login.md"))
+	x.NoError(err)
+	section := between(string(doc), "### A page of your own, and the contract it writes against")
+	x.NotEmpty(section)
+	at, err := url.Parse(d.app.URL)
+	x.NoError(err)
+	called := l.calls.called[at.Host]
+	for _, v := range []string{"POST /device", "GET /flow", "POST /session", "POST /session/continue", "POST /session/enrol", "POST /accept", "POST /consent"} {
+		x.True(called[v], "%s was not called, so this proves nothing of it", v)
+	}
+	for v := range called {
+		x.Contains(section, "\n| `"+v+"` |", "it is called and the contract has it not")
+	}
 }
 
 // TestANoAtATerminalSignsNobodyIn: the Login App has the no, nothing is kept,

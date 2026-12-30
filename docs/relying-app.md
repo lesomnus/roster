@@ -506,9 +506,11 @@ What it does not do:
 
 ### A server called from a terminal: `relying.Api`
 
-A command line of the app's signs somebody in one of two ways, and leaves one of
-two credentials there: an access token of roster's issuer, where the deployment
-runs one, or a key of roster's for the app, a sign-in approved at the front door
+A command line of the app's signs somebody in by whichever of their ways a
+terminal can carry out, or in a browser
+([usage/command-line.md](usage/command-line.md)), and is left one of two
+credentials: an access token of roster's issuer, where the deployment runs one,
+or a key of roster's for the app that says it is a sign-in
 ([usage/ways-in.md](usage/ways-in.md) § *For an app*). Which of them it was is
 nothing to the app's server, which reads both with one handler:
 
@@ -557,7 +559,13 @@ and `HolderService/Get`.
 `TestARosterThatCannotBeAskedIsNotABadCredential`,
 `TestADeploymentWithNoIssuerTakesKeysAlone`.)
 
-In a test, `rostertest`'s `SignInFor` is such a sign-in without a browser.
+With the terminal's half before it, a password typed there and the key it is left:
+`TestAPersonAtATerminalIsThemAtTheAppsServer`,
+`TestASignInNarrowedAtTheTerminalIsHeldToItAtTheAppsServer`,
+`TestSigningOutAtTheTerminalEndsTheKeyAtTheAppsServer` and
+`TestSigningOutEverywhereSignsTheTerminalOut`. `examples/widget` is a server and
+its command line, whole. In a test, `rostertest`'s `SignInFor` is such a sign-in
+with nobody typing.
 
 A [scheduled access period](operating.md#holder-access-periods) can end
 during a cache hit. Check the current clock on use even if the session was

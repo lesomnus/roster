@@ -311,10 +311,12 @@ it is:
 "redirect_uris": ["https://contoso.app.example/callback", "http://127.0.0.1/callback", "http://[::1]/callback"]
 ```
 
-An app's command line need not write that flow: payday's `authoidc.Terminal`
-is it, loopback and device grant both, and `relying.Withdrawn` in front of the
-API it calls is the join to roster's word ([relying-app.md](relying-app.md)
-§ *Signed in through roster's issuer: `relying`*).
+An app's command line need not write that flow, nor any other: `authcmd` is its
+`auth login`, which walks this in a browser, the device grant, or the pages of
+this app with a password typed at the terminal
+([usage/command-line.md](usage/command-line.md)), and `relying.Api` is who the
+access token is at the API it calls ([relying-app.md](relying-app.md) § *A server
+called from a terminal: `relying.Api`*).
 
 **What a terminal's client registers**, whole -- `cli` in `compose.yaml`, and
 `deploy/clients/cli.json`, which ships it:

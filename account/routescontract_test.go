@@ -3,12 +3,15 @@ package account_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/lesomnus/payday/auth/authsession"
 )
 
 // TestTheFrontDoorsRoutesAreWhatTheManualSays is
@@ -101,4 +104,36 @@ func TestTheFrontDoorsRoutesAreWhatTheManualSays(t *testing.T) {
 			x.Equal(answered, refusals, "the refusals the manual names are not the route's")
 		})
 	}
+}
+
+// TestWhoIsSignedInIsWhatTheManualSays is the same for `GET /session`, whose
+// answer is payday's type and whose words are `frontdoor`'s.
+func TestWhoIsSignedInIsWhatTheManualSays(t *testing.T) {
+	x := require.New(t)
+	doc, err := os.ReadFile(filepath.Join("..", "docs", "usage", "ways-in.md"))
+	x.NoError(err)
+	_, section, ok := strings.Cut(string(doc), "\n##### `GET /session`\n")
+	x.True(ok, "docs/usage/ways-in.md has no section of it")
+	section, _, _ = strings.Cut(section, "\n#")
+
+	app, err := os.ReadFile("account.go")
+	x.NoError(err)
+	x.Contains(string(app), `m.Handle("GET /session", a.door.Which())`, "it is not answered there")
+	door, err := os.ReadFile(filepath.Join("..", "frontdoor", "frontdoor.go"))
+	x.NoError(err)
+	body := funcOf(string(door), "func (d *Door) Which(")
+	x.NotEmpty(body)
+	x.Contains(body, "authsession.Which{")
+
+	fields, documented := []string{}, []string{}
+	for v, i := reflect.TypeFor[authsession.Which](), 0; i < v.NumField(); i++ {
+		fields = append(fields, v.Field(i).Tag.Get("json"))
+	}
+	for _, m := range regexp.MustCompile("(?m)^\\| `(\\w*[a-zA-Z]\\w*)` \\| [^|]+\\|$").FindAllStringSubmatch(section, -1) {
+		documented = append(documented, m[1])
+	}
+	x.Equal(fields, documented, "the fields the manual names are not the route's")
+	x.Equal(1, strings.Count(body, "http.Error("), "a refusal the manual may not have")
+	x.Contains(body, `http.Error(w, "nobody is signed in", http.StatusUnauthorized)`)
+	x.Contains(section, "| `401` | `nobody is signed in` |")
 }

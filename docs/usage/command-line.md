@@ -38,10 +38,16 @@ mux.Handle(terminal.WayPath, terminal.Way{
 
 Either half may be left out. With an issuer a plain sign-in ends with the
 issuer's access token, and a refresh token that renews it. With none it ends with
-a key of roster's for the app, which allows nothing of its own and lasts ninety
-days. With both, the account app is for a sign-in that is narrowed (`--allow`):
+a key of roster's for the app, which says it is a sign-in, names no method and
+lasts ninety days. With both, the account app is for a sign-in that is narrowed (`--allow`):
 an issuer's token is not narrowed to methods. An app with several tenants answers
 by the request, with `terminal.WayOf`.
+
+What the terminal then calls the server with, either of the two, the server reads
+with one handler, `relying.Api`, as the person who signed in
+([relying-app.md](../relying-app.md) § *A server called from a terminal:
+`relying.Api`*). What they may do there is `reach`'s to answer
+([apps.md](../apps.md) § *Asking it: `reach`*).
 
 It is roster's document and not payday's (`authoidc`'s), which names an issuer
 and nothing else: its reader refuses one that names none, and a deployment with
@@ -50,6 +56,32 @@ no issuer is one that signs people in too.
 At a deployment, the account app's road needs `account.terminal`, which is off
 unless it is said ([ways-in.md](ways-in.md#a-terminal-signed-in-from-a-browser)), and the issuer's a
 public client ([login.md](../login.md#a-command-line)).
+
+### `GET /.well-known/roster-terminal`
+
+The document, for a server that writes it some other way and for a client that is
+not `signin`. It is answered to anybody, as JSON, and to `HEAD` too. A field left
+out is absent, and one a reader does not know is to be passed over. It names an
+issuer or an account app, or both.
+
+| field | what it is |
+| --- | --- |
+| `issuer` | the address of the issuer, `https` |
+| `client_id` | the public client a terminal is there; always with `issuer` |
+| `audience` | what the app's API is called there, for the access token to be for it |
+| `scopes` | what to ask for; absent is the client's usual ones |
+| `account` | the address of the tenant's account app, `https` |
+| `app` | the app the key is for, by its alias in the tenant; always with `account` |
+
+| status | words | when |
+| --- | --- | --- |
+| `404` | `nobody signs in from a terminal here` | it would name neither |
+| `405` | `GET or HEAD` | any other method |
+| `500` | `where a terminal signs in could not be read` | the server could not say; not a server with nowhere to sign in |
+
+`http` is taken for an address of the machine that asks, and nowhere else, since a
+password goes to what is named here. `terminal/waycontract_test.go` holds this
+section to `terminal.Way`.
 
 ## Mounting it
 
@@ -67,7 +99,8 @@ app.Commands = append(app.Commands, authcmd.NewCmdAuth(func(ctx context.Context)
 }))
 ```
 
-and the app's other commands dial with `a.Credentials()`. `Who` is worth its few
+and the app's other commands dial with `a.Credentials()`. `examples/widget` is the
+whole of an app so made, its server and its command line. `Who` is worth its few
 lines. An identity store signs in everybody it knows, which is more people than
 the app does: with it a sign-in is done when the server has taken it, and undone
 when it has not.
@@ -123,6 +156,14 @@ first and then revoked there, and it says when the issuer was not told, since wh
 was not revoked is good until its own end. A key is ended at the account app
 first: where that could not be asked, the key may be alive and is kept, and
 `logout` exits 7 to be run again.
+
+A sign-in is ended elsewhere too: by the person signing out everywhere, by their
+password being changed, by the key being removed at their account page. What is
+kept here does not hear of it, and `status` asks the server where the app gave a
+`Who`: it then says the sign-in was ended and to sign in again, exits 4, and
+answers `--json` with `signed_out` and that sentence in `error`. An account that
+is let in nowhere just now is `failed`, and is told that signing in again does not
+help.
 
 ## Drawing your own
 

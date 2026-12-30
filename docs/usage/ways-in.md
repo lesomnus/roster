@@ -635,6 +635,12 @@ says otherwise, an unknown field in one is to be passed over, and a refusal is
 its words as plain text. `TestTheFrontDoorsRoutesAreWhatTheManualSays` holds
 these tables to `account/account.go` and `account/device.go`.
 
+Signing in and out at a front door is `POST /session`, `POST /session/continue`,
+`POST /session/enrol` and `DELETE /session`, and they are the same handler here as
+at the Login App: [../login.md](../login.md) § *A page of your own, and the
+contract it writes against* has them, and no `login_challenge` goes with them
+here.
+
 ##### `GET /providers`
 
 Which operator answers at this name, and how its people sign in. No cookie and
@@ -657,6 +663,21 @@ no key.
 | `404` | `no operator here serves this name` | no tenant answers at the name the request arrived at |
 | `502` | `cannot read providers` | roster did not answer |
 | `502` | `cannot read the operator` | roster did not answer |
+
+##### `GET /session`
+
+Who is signed in here, by their cookie: what a page asks before it draws, and a
+command line that has just signed somebody in, to say who.
+
+| field | what it is |
+| --- | --- |
+| `identity` | a name for what this session may see, for a page to name its store by; no credential |
+| `id` | the person, by roster's identifier |
+| `tenantId` | and their tenant |
+
+| status | words | when |
+| --- | --- | --- |
+| `401` | `nobody is signed in` | no cookie, one that has ended, or a sign-in that is half way |
 
 ##### `GET /device/pending`
 
