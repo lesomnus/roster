@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdid"
@@ -228,6 +229,11 @@ func (s coreApiKey) Issue(ctx context.Context, req *app.ApiKeyIssueRequest) (*ap
 			"this server was not told which kind of key it mints")
 	}
 
+	// A sign-in is somebody's own, and a control plane's key is nobody's.
+	if req.GetSignIn() && s.prefix == keys.PrefixDeployment {
+		return nil, pderr.Invalidf("sign_in", "a key of this plane is the deployment's own, and nobody signs in with one")
+	}
+
 	// The control plane's keys are the deployment's own, for no app; refused
 	// here before a holder is named and made.
 	if req.GetApp() != nil && s.prefix == keys.PrefixDeployment {
@@ -256,6 +262,12 @@ func (s coreApiKey) Issue(ctx context.Context, req *app.ApiKeyIssueRequest) (*ap
 		return nil, err
 	}
 
+	if req.GetSignIn() {
+		if err := s.maySignIn(ctx, ref, req.GetAlias()); err != nil {
+			return nil, err
+		}
+	}
+
 	// Which kind is a fact about which server answered, and not a field. See
 	// [Core.prefix].
 	token, sum, err := keys.Mint(s.prefix)
@@ -269,6 +281,9 @@ func (s coreApiKey) Issue(ctx context.Context, req *app.ApiKeyIssueRequest) (*ap
 		Name:    z.Ptr(name),
 		Secret:  sum,
 		Methods: req.GetMethods(),
+	}
+	if req.GetSignIn() {
+		add.SignIn = z.Ptr(true)
 	}
 	if v := req.GetDateExpired(); v != nil {
 		add.DateExpired = v
@@ -310,6 +325,87 @@ func (s coreApiKey) Issue(ctx context.Context, req *app.ApiKeyIssueRequest) (*ap
 	v.SetSecret(nil)
 
 	return app.ApiKeyIssueResponse_builder{Token: token, Key: v}.Build(), nil
+}
+
+// maySignIn holds a key said to be a sign-in to being the caller's own, and
+// takes `alias` back from a sign-in of theirs that has ended.
+//
+// # Only one's own
+//
+// Nobody signs in as somebody else, and it is not only a word: an app may read
+// a sign-in as its whole person (`ApiKey.sign_in`), so said of another's key it
+// could give its maker what they hold at no app -- where a method they do not
+// hold is refused them by [Core.mayGrant], and an empty list alone says nothing
+// at all. A call with no frame is nobody's, so the box says it of no key.
+//
+// And not with a key of theirs. A key that lists `ApiKeyService/Issue` mints
+// what its holder holds, on purpose, and each method of that is named and
+// asked; a sign-in that names none is all of them at an app and is asked
+// nothing, so it wants the person there, and a script is what a key is for.
+//
+// # And the name of one that has ended
+//
+// An ended key keeps its name while its row is there, so a terminal signed out
+// everywhere was refused its next sign-in, `you already have a key called
+// that`, until its person found the row and erased it. A sign-in that has ended
+// has nothing left to be listed for once the same terminal is signed in again:
+// it is erased, as `Renounce` erases one. Any other key keeps its name.
+func (s coreApiKey) maySignIn(ctx context.Context, ref *app.HolderRef, alias string) error {
+	whose, err := s.holderOf(ctx, ref)
+	if err != nil {
+		return err
+	}
+	if f, ok := frame.From(ctx); !ok || f.Actor != whose {
+		return status.Error(codes.PermissionDenied, "sign_in: nobody signs in as somebody else, so only a key of your own is one")
+	} else if f.Caller == nil && f.Authentication.Method == auth.MethodBearer {
+		return status.Error(codes.PermissionDenied, "sign_in: a key does not sign its person in; they do, in a browser")
+	}
+	if alias == "" {
+		return nil
+	}
+
+	had, err := s.ApiKeyServiceServer.Get(ctx, app.ApiKeyGetRequest_builder{
+		Ref: app.ApiKeyRef_builder{Slug: app.ApiKeyRefBySlug_builder{Alias: z.Ptr(alias), Holder: ref}.Build()}.Build(),
+		Select: app.ApiKeySelect_builder{
+			SignIn: z.Ptr(true), DateCreated: z.Ptr(true), DateExpired: z.Ptr(true), DateRevoked: z.Ptr(true),
+			Holder: app.HolderSelect_builder{DateInvalidated: z.Ptr(true)}.Build(),
+		}.Build(),
+	}.Build())
+	if status.Code(err) == codes.NotFound {
+		return nil
+	}
+	if err != nil || !had.GetSignIn() || !keys.Ended(had, time.Now()) {
+		return err
+	}
+	_, err = s.Erase(ctx, app.ApiKeyRef_builder{Id: had.GetId()}.Build())
+
+	return err
+}
+
+// ended answers each key a sign-out everywhere ended as revoked at that
+// moment, which its row does not say (`keys.Voided`). It asks nothing where
+// nobody asked when a key was revoked.
+func (s coreApiKey) ended(ctx context.Context, sel *app.ApiKeySelect, vs ...*app.ApiKey) error {
+	if s.rules.Voided == nil || (sel != nil && !sel.GetAll() && !sel.GetDateRevoked()) {
+		return nil
+	}
+	ids := make([][]byte, 0, len(vs))
+	for _, v := range vs {
+		if v.GetDateRevoked() == nil {
+			ids = append(ids, v.GetId())
+		}
+	}
+	at, err := s.rules.Voided(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, v := range vs {
+		if t, ok := at[pdid.Id(v.GetId())]; ok {
+			v.SetDateRevoked(timestamppb.New(t))
+		}
+	}
+
+	return nil
 }
 
 // forApp is the app a key is for (`ApiKey.app`), [pdid.Nil] for roster's
@@ -494,7 +590,14 @@ func (s coreApiKey) Get(ctx context.Context, req *app.ApiKeyGetRequest) (*app.Ap
 		}
 	}
 
-	return s.ApiKeyServiceServer.Get(ctx, req)
+	v, err := s.ApiKeyServiceServer.Get(ctx, req)
+	if err != nil || len(req.GetRef().GetSecret()) > 0 {
+		// Found by its verifier it is read by `server/keys`, which compares
+		// the epoch itself and refuses.
+		return v, err
+	}
+
+	return v, s.ended(ctx, req.GetSelect(), v)
 }
 
 // heldForOnly is whether the caller holds `method` for the app `of` itself
@@ -583,7 +686,7 @@ func (s coreApiKey) List(ctx context.Context, req *app.ApiKeyListRequest) (*app.
 		v.SetSecret(nil)
 	}
 
-	return res, nil
+	return res, s.ended(ctx, req.GetSelect(), res.GetItems()...)
 }
 
 // Revoke stops authentication and retains the row. A retry keeps the first stamp.

@@ -75,6 +75,7 @@ type ApiKey struct {
 	xxx_hidden_DateExpired       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateRevoked       *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=date_revoked,json=dateRevoked"`
 	xxx_hidden_DateAuthenticated *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_authenticated,json=dateAuthenticated"`
+	xxx_hidden_SignIn            bool                   `protobuf:"varint,19,opt,name=sign_in,json=signIn"`
 	xxx_hidden_App               *Holder                `protobuf:"bytes,16,opt,name=app"`
 	xxx_hidden_Scope             string                 `protobuf:"bytes,17,opt,name=scope"`
 	xxx_hidden_DateUpdated       *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
@@ -186,6 +187,13 @@ func (x *ApiKey) GetDateAuthenticated() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ApiKey) GetSignIn() bool {
+	if x != nil {
+		return x.xxx_hidden_SignIn
+	}
+	return false
+}
+
 func (x *ApiKey) GetApp() *Holder {
 	if x != nil {
 		return x.xxx_hidden_App
@@ -269,6 +277,10 @@ func (x *ApiKey) SetDateRevoked(v *timestamppb.Timestamp) {
 
 func (x *ApiKey) SetDateAuthenticated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateAuthenticated = v
+}
+
+func (x *ApiKey) SetSignIn(v bool) {
+	x.xxx_hidden_SignIn = v
 }
 
 func (x *ApiKey) SetApp(v *Holder) {
@@ -472,6 +484,35 @@ type ApiKey_builder struct {
 	// person: what `MeService.Leave` refuses a key on. **Stamped**: a request
 	// cannot say it.
 	DateAuthenticated *timestamppb.Timestamp
+	// Whether this key **is** a sign-in: a terminal's, approved at the account
+	// app (`account/device.go`) and minted by the approval.
+	//
+	// # What it changes
+	//
+	// Such a key is ended by what ends a sign-in. `Holder.date_invalidated`
+	// voids it as it voids a `Delegation`: made at or before that moment, it is
+	// no key wherever one is read, and every answer about it says it was revoked
+	// then (`server/keys`, `Voided`). Any other key is somebody's script, named
+	// and ended by name, and that moment does not touch it.
+	//
+	// # It is not `date_authenticated`
+	//
+	// A key somebody mints for a script from their own page carries the sign-in
+	// it was minted in as well: it says when they proved who they are and not
+	// that the key is their being signed in.
+	//
+	// # Who says it
+	//
+	// Whoever mints a key for **themselves**, by `ApiKeyIssueRequest.sign_in`,
+	// signed in and not with a key, and nobody for somebody else: nobody signs in
+	// as another person. It would
+	// look harmless to leave open, since it only ever ends a key sooner; but an
+	// app may read a sign-in as its whole person, where a key that names no
+	// method is nobody's leave to do anything, so said of somebody else's key it
+	// could hand its maker what they do not hold at the app. **Stamped**, so an
+	// `Add` cannot say it, and set when the key is made and never after: nobody
+	// turns a sign-in into a key that outlives the sign-out.
+	SignIn bool
 	// The app this key is spent at, as the holder that app is answered as in
 	// the tenant of the key's holder; empty is roster's own: a key presented to
 	// roster itself.
@@ -545,6 +586,7 @@ func (b0 ApiKey_builder) Build() *ApiKey {
 	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateRevoked = b.DateRevoked
 	x.xxx_hidden_DateAuthenticated = b.DateAuthenticated
+	x.xxx_hidden_SignIn = b.SignIn
 	x.xxx_hidden_App = b.App
 	x.xxx_hidden_Scope = b.Scope
 	x.xxx_hidden_DateUpdated = b.DateUpdated
@@ -557,7 +599,7 @@ var File_app_apikey_proto protoreflect.FileDescriptor
 
 const file_app_apikey_proto_rawDesc = "" +
 	"\n" +
-	"\x10app/apikey.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\x95\b\n" +
+	"\x10app/apikey.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xc4\b\n" +
 	"\x06ApiKey\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
 	"\x06holder\x18\x02 \x01(\v2\x0e.roster.HolderB\x06\xf2\x82\x16\x02@\x01R\x06holder\x12\x1c\n" +
@@ -570,7 +612,9 @@ const file_app_apikey_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\bdateUsed\x12E\n" +
 	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x06\xea\x82\x16\x028\x01R\vdateExpired\x12K\n" +
 	"\fdate_revoked\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampB\f\xea\x82\x16\x028\x01\xaa\xc1\x16\x02\x10\x01R\vdateRevoked\x12Y\n" +
-	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x0e\xea\x82\x16\x048\x01@\x01\xaa\xc1\x16\x02\x10\x01R\x11dateAuthenticated\x12,\n" +
+	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x0e\xea\x82\x16\x048\x01@\x01\xaa\xc1\x16\x02\x10\x01R\x11dateAuthenticated\x12-\n" +
+	"\asign_in\x18\x13 \x01(\bB\x14\xea\x82\x16\n" +
+	"@\x01\x82\x01\x05false\xaa\xc1\x16\x02\x10\x01R\x06signIn\x12,\n" +
 	"\x03app\x18\x10 \x01(\v2\x0e.roster.HolderB\n" +
 	"\xf2\x82\x16\x068\x01@\x01H\x01R\x03app\x12%\n" +
 	"\x05scope\x18\x11 \x01(\tB\x0f\xea\x82\x16\x05@\x01\x82\x01\x00\xaa\xc1\x16\x02\x18\x00R\x05scope\x12F\n" +

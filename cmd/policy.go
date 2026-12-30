@@ -38,6 +38,7 @@ import (
 	"github.com/lesomnus/roster/internal/moment"
 	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/core"
+	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/me"
 	"github.com/lesomnus/roster/server/pd"
 )
@@ -1064,6 +1065,7 @@ func Rules(db *ent.Client, sources ...rbac.Source) core.Rules {
 		Unsited:      Unsited(db),
 		TenantOf:     TenantOf(db),
 		Resident:     Resident(db),
+		Voided:       Voided(db),
 		Calls:        Calls(db, sources...),
 	}
 }
@@ -1122,6 +1124,42 @@ func Resident(db *ent.Client) core.Resident {
 		}
 
 		return pdid.Id(v), nil
+	}
+}
+
+// Voided is which of some keys are a sign-in that was ended by its holder's
+// epoch, and when, for [core.Voided].
+func Voided(db *ent.Client) core.Voided {
+	return func(ctx context.Context, ids [][]byte) (map[pdid.Id]time.Time, error) {
+		if len(ids) == 0 {
+			return nil, nil
+		}
+		ks := make([]uuid.UUID, 0, len(ids))
+		for _, v := range ids {
+			k, err := pdid.From(v)
+			if err != nil {
+				return nil, err
+			}
+			ks = append(ks, k.Uuid())
+		}
+
+		vs, err := db.ApiKey.Query().
+			Where(entapikey.IdIn(ks...), entapikey.SignIn(true), entapikey.DateRevokedIsNil(),
+				entapikey.HasHolderWith(holder.DateInvalidatedNotNil())).
+			WithHolder(func(q *ent.HolderQuery) { q.Select(holder.FieldDateInvalidated) }).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		out := map[pdid.Id]time.Time{}
+		for _, v := range vs {
+			if h := v.Edges.Holder; h != nil && keys.Voided(v.SignIn, v.DateCreated, h.DateInvalidated) {
+				out[pdid.Id(v.Id)] = *h.DateInvalidated
+			}
+		}
+
+		return out, nil
 	}
 }
 

@@ -477,8 +477,9 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 // with them, as their own act, and stay erased. A key of their own comes back
 // too --
 // it is not ended by signing somebody out everywhere, on purpose
-// (`holder.ext.proto`, `date_invalidated`) -- and is an operator's to revoke,
-// which they can while its holder is erased.
+// (`holder.ext.proto`, `date_invalidated`), unless it is a sign-in, a
+// terminal's (`ApiKey.sign_in`) -- and is an operator's to revoke, which they
+// can while its holder is erased.
 //
 // # And it says which name is taken
 //

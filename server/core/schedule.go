@@ -134,8 +134,8 @@ func (s coreHolder) Schedule(ctx context.Context, req *app.HolderScheduleRequest
 	return out, nil
 }
 
-// Sign-out everywhere deliberately preserves a named key. A period ending
-// does not. Retain the rows and their first revocation times for the audit
+// Sign-out everywhere deliberately preserves a named key that is no sign-in. A
+// period ending does not. Retain the rows and their first revocation times for the audit
 // trail. Page on the immutable creation order while changing them.
 func retireKeys(ctx context.Context, next app.Server, ref *app.HolderRef, now time.Time) error {
 	for after := ""; ; {

@@ -554,7 +554,9 @@ func (s coreHolder) SignsIn(ctx context.Context, req *app.HolderSignsInRequest) 
 	}
 
 	for after := ""; ; {
-		page, err := s.Next().ApiKey().List(ctx, app.ApiKeyListRequest_builder{
+		// Through this layer, for when a sign-in among them was ended by a
+		// sign-out everywhere ([coreApiKey.List]).
+		page, err := s.ApiKey().List(ctx, app.ApiKeyListRequest_builder{
 			Filters: []*app.ApiKeyFilter{
 				app.ApiKeyFilter_builder{Holder: who}.Build(),
 			},
@@ -576,6 +578,7 @@ func (s coreHolder) SignsIn(ctx context.Context, req *app.HolderSignsInRequest) 
 				Methods: k.GetMethods(),
 				App:     k.GetApp().GetId(),
 				Scope:   k.GetScope(),
+				SignIn:  k.GetSignIn(),
 			}
 			alias, err := aliasOf(k.GetApp().GetId())
 			if err != nil {

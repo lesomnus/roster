@@ -914,6 +914,13 @@ func (a *App) deviceApprove(w http.ResponseWriter, r *http.Request) {
 		Alias:   name,
 		Methods: v.methods,
 		Scope:   v.scope,
+
+		// A terminal signed in, and so signed out with everything else of
+		// theirs when they sign out everywhere (`ApiKey.sign_in`). Every key
+		// approved here, whatever began it: a begin says nothing of what it
+		// is for, and an app's page that asks for one the same way
+		// (`relay.Minting`) is handed a sign-in too.
+		SignIn: true,
 	}
 	if !v.ends.IsZero() {
 		req.DateExpired = timestamppb.New(v.ends)

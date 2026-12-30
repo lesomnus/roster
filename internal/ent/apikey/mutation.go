@@ -27,6 +27,7 @@ type Mutation struct {
 	date_expired       *time.Time
 	date_revoked       *time.Time
 	date_authenticated *time.Time
+	sign_in            *bool
 	scope              *string
 	date_updated       *time.Time
 	date_erased        *time.Time
@@ -346,6 +347,39 @@ func (m *Mutation) ResetDateAuthenticated() {
 	delete(m.clearedFields, FieldDateAuthenticated)
 }
 
+// SetSignIn sets the "sign_in" field.
+func (m *Mutation) SetSignIn(b bool) {
+	m.sign_in = &b
+	delete(m.clearedFields, FieldSignIn)
+}
+
+// SignIn returns the value of the "sign_in" field in the mutation.
+func (m *Mutation) SignIn() (r bool, exists bool) {
+	v := m.sign_in
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSignIn clears the value of the "sign_in" field.
+func (m *Mutation) ClearSignIn() {
+	m.sign_in = nil
+	m.clearedFields[FieldSignIn] = struct{}{}
+}
+
+// SignInCleared returns if the "sign_in" field was cleared in this mutation.
+func (m *Mutation) SignInCleared() bool {
+	_, ok := m.clearedFields[FieldSignIn]
+	return ok
+}
+
+// ResetSignIn resets all changes to the "sign_in" field.
+func (m *Mutation) ResetSignIn() {
+	m.sign_in = nil
+	delete(m.clearedFields, FieldSignIn)
+}
+
 // SetScope sets the "scope" field.
 func (m *Mutation) SetScope(s string) {
 	m.scope = &s
@@ -609,7 +643,7 @@ func (m *Mutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *Mutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.alias != nil || m.exprs[FieldAlias] != nil {
 		fields = append(fields, FieldAlias)
 	}
@@ -636,6 +670,9 @@ func (m *Mutation) Fields() []string {
 	}
 	if m.date_authenticated != nil {
 		fields = append(fields, FieldDateAuthenticated)
+	}
+	if m.sign_in != nil {
+		fields = append(fields, FieldSignIn)
 	}
 	if m.scope != nil {
 		fields = append(fields, FieldScope)
@@ -687,6 +724,8 @@ func (m *Mutation) Field(name string) (ent.Value, bool) {
 		return m.DateRevoked()
 	case FieldDateAuthenticated:
 		return m.DateAuthenticated()
+	case FieldSignIn:
+		return m.SignIn()
 	case FieldScope:
 		return m.Scope()
 	case FieldDateUpdated:
@@ -808,6 +847,16 @@ func (m *Mutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDateAuthenticated(v)
 		return nil
+	case FieldSignIn:
+		v, ok := value.(bool)
+		if !ok {
+			if e, ok := value.(sql.Querier); ok {
+				return m.SetFieldExpr(name, e)
+			}
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSignIn(v)
+		return nil
 	case FieldScope:
 		v, ok := value.(string)
 		if !ok {
@@ -907,6 +956,8 @@ func (m *Mutation) SetFieldExpr(name string, expr sql.Querier) error {
 	case FieldDateRevoked:
 		m.ResetDateRevoked()
 	case FieldDateAuthenticated:
+		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
+	case FieldSignIn:
 		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
 	case FieldScope:
 		return fmt.Errorf("field %s cannot be assigned an expression: it is immutable, and an expression is written only by an update", name)
@@ -1018,6 +1069,9 @@ func (m *Mutation) ClearedFields() []string {
 	if m.FieldCleared(FieldDateAuthenticated) {
 		fields = append(fields, FieldDateAuthenticated)
 	}
+	if m.FieldCleared(FieldSignIn) {
+		fields = append(fields, FieldSignIn)
+	}
 	if m.FieldCleared(FieldScope) {
 		fields = append(fields, FieldScope)
 	}
@@ -1061,6 +1115,9 @@ func (m *Mutation) ClearField(name string) error {
 		return nil
 	case FieldDateAuthenticated:
 		m.ClearDateAuthenticated()
+		return nil
+	case FieldSignIn:
+		m.ClearSignIn()
 		return nil
 	case FieldScope:
 		m.ClearScope()
@@ -1108,6 +1165,9 @@ func (m *Mutation) ResetField(name string) error {
 		return nil
 	case FieldDateAuthenticated:
 		m.ResetDateAuthenticated()
+		return nil
+	case FieldSignIn:
+		m.ResetSignIn()
 		return nil
 	case FieldScope:
 		m.ResetScope()

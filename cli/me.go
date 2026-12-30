@@ -330,11 +330,12 @@ func newCmdMeUnlink(c *cmd.Config) *xli.Command {
 	}
 }
 
-// newCmdMeSignOut voids the sessions and delegations issued before now.
+// newCmdMeSignOut voids the sessions and delegations issued before now, and the
+// terminals signed in (`ApiKey.sign_in`).
 //
-// Not the keys, and that is the schema's decision rather than an omission here:
-// `Holder.date_invalidated` says in as many words that it *deliberately does
-// not void an `ApiKey`*, because a key is named, listed and revoked one at a
+// Not the other keys, and that is the schema's decision rather than an omission
+// here: `Holder.date_invalidated` says in as many words that it *deliberately
+// does not void any other `ApiKey`*, because a key is named, listed and revoked one at a
 // time and killing somebody's scripts silently under "sign out everywhere" is
 // an outage with nothing anywhere saying why. `me revoke-key` is the second act
 // and has the second name.
@@ -344,7 +345,7 @@ func newCmdMeUnlink(c *cmd.Config) *xli.Command {
 func newCmdMeSignOut(c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:  "sign-out-everywhere",
-		Brief: "void the sessions and delegations issued before now",
+		Brief: "void the sessions, delegations and terminal sign-ins issued before now",
 
 		Handler: xli.OnRun(func(ctx context.Context, cl *xli.Command, next xli.Next) error {
 			conn, err := calling(ctx, c)

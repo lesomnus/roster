@@ -1242,7 +1242,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 							<TableRow>
 								<TableCell>it may call</TableCell>
 								{asked.methods.length === 0 ? (
-									<TableCell>nothing at {asked.app}: the key allows nothing there, and says who you are</TableCell>
+									<TableCell>it names nothing: {asked.app} is told it is you, signed in there, and may let it do what you can</TableCell>
 								) : (
 									<TableCell className="mono">{asked.methods.join(', ')}</TableCell>
 								)}
@@ -1268,7 +1268,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 								<TableCell>it ends</TableCell>
 								<TableCell className={asked.date_expired === undefined ? 'none' : ''}>
 									{asked.date_expired === undefined
-										? 'never: it works until you revoke it'
+										? 'when you revoke it, or sign out everywhere'
 										: new Date(asked.date_expired).toLocaleString()}
 								</TableCell>
 							</TableRow>
@@ -1297,7 +1297,7 @@ function lasting(seconds: number): string {
 	return say(Math.round(seconds / 60), 'minute')
 }
 
-type AccountKey = Pick<SignInKey, 'id' | 'alias' | 'name' | 'appAlias' | 'methods' | 'scope' | 'dateExpired' | 'dateRevoked' | 'dateUsed'>
+type AccountKey = Pick<SignInKey, 'id' | 'alias' | 'name' | 'appAlias' | 'methods' | 'scope' | 'dateExpired' | 'dateRevoked' | 'dateUsed' | 'signIn'>
 
 function Keys(props: {
 	own: Uint8Array
@@ -1331,7 +1331,7 @@ function Keys(props: {
 				if (r.key !== undefined) {
 					setMade((was) => [
 						...was,
-						{ id: r.key!.id, alias: r.key!.alias, name: r.key!.name, appAlias: of, methods: r.key!.methods, scope: r.key!.scope, dateExpired: r.key!.dateExpired },
+						{ id: r.key!.id, alias: r.key!.alias, name: r.key!.name, appAlias: of, methods: r.key!.methods, scope: r.key!.scope, dateExpired: r.key!.dateExpired, signIn: r.key!.signIn },
 					])
 				}
 			})
@@ -1350,7 +1350,8 @@ function Keys(props: {
 								<TableCell>{k.name || k.alias}</TableCell>
 								<TableCell>{k.appAlias === '' ? '' : '@' + k.appAlias}</TableCell>
 								<TableCell className="mono">
-									{k.methods.length === 0 ? (
+									{k.signIn && <span className="none">a sign-in at a terminal{k.methods.length === 0 ? '' : ' · '}</span>}
+									{k.methods.length === 0 ? !k.signIn && (
 										<span className="none">allows nothing{k.appAlias !== '' && ', and says who you are there'}</span>
 									) : (
 										k.methods.join(', ')
@@ -1359,7 +1360,7 @@ function Keys(props: {
 									{k.scope !== '' && <span className="none"> · scope at the app: {k.scope}</span>}
 								</TableCell>
 								<TableCell className={k.dateExpired === undefined && k.dateRevoked === undefined ? 'none' : ''}>
-									{k.dateRevoked === undefined ? until(k.dateExpired) : 'revoked'}
+									{k.dateRevoked === undefined ? until(k.dateExpired) : k.signIn ? 'ended' : 'revoked'}
 								</TableCell>
 								<TableCell>
 									<Button

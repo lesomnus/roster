@@ -713,6 +713,23 @@ func (m *ApiKeyMutation) OldDateAuthenticated(ctx context.Context) (v *time.Time
 	return oldValue.DateAuthenticated, nil
 }
 
+// OldSignIn returns the old "sign_in" field's value of the ApiKey entity.
+// If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ApiKeyMutation) OldSignIn(ctx context.Context) (v bool, err error) {
+	if !m.Op().Is(OpUpdateOne) {
+		return v, errors.New("OldSignIn is only allowed on UpdateOne operations")
+	}
+	if _, exists := m.Id(); !exists || m.oldValue == nil {
+		return v, errors.New("OldSignIn requires an Id field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSignIn: %w", err)
+	}
+	return oldValue.SignIn, nil
+}
+
 // OldScope returns the old "scope" field's value of the ApiKey entity.
 // If the ApiKey object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
@@ -838,6 +855,8 @@ func (m *ApiKeyMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldDateRevoked(ctx)
 	case entapikey.FieldDateAuthenticated:
 		return m.OldDateAuthenticated(ctx)
+	case entapikey.FieldSignIn:
+		return m.OldSignIn(ctx)
 	case entapikey.FieldScope:
 		return m.OldScope(ctx)
 	case entapikey.FieldDateUpdated:

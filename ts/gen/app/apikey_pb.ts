@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/apikey.proto.
  */
 export const file_app_apikey: GenFile = /*@__PURE__*/
-  fileDesc("ChBhcHAvYXBpa2V5LnByb3RvEgZyb3N0ZXIi/AYKBkFwaUtleRIXCgJpZBgBIAEoDEIL6oIWBxBAKAGCAQASJgoGaG9sZGVyGAIgASgLMg4ucm9zdGVyLkhvbGRlckIG8oIWAkABEhUKBWFsaWFzGAQgASgJQgaqwRYCGAESGwoEbmFtZRgFIAEoCUIN6oIWA4IBAKrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESFwoHbWV0aG9kcxgIIAMoCUIGqsEWAhgAEhwKBnNlY3JldBgJIAEoDEIM6oIWAjABqsEWAggBEjUKCWRhdGVfdXNlZBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI4CgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESPgoMZGF0ZV9yZXZva2VkGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIM6oIWAjgBqsEWAhABEkYKEmRhdGVfYXV0aGVudGljYXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDuqCFgQ4AUABqsEWAhABEicKA2FwcBgQIAEoCzIOLnJvc3Rlci5Ib2xkZXJCCvKCFgY4AUABSAESHgoFc2NvcGUYESABKAlCD+qCFgVAAYIBAKrBFgIYABI5CgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDigEAEjgKC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA5IBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQA6uwHK/BVkEgyCAQCKAQCSAQCaAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGh8SBHNsdWcaCQoFYWxpYXMQBBoKCgZob2xkZXIQAjABGhESBmJ5X2FwcBoHCgNhcHAQEIq7Fk8IDjI6ChIKEAoMZGF0ZV9jcmVhdGVkEA8KCAoGCgJpZBABGgUKA3JlZhoICgZob2xkZXIaBQoDYXBwIBQoZCIPCg1ob2xkZXIudGVuYW50QipaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAsrHFgBiCGVkaXRpb25zcOgH", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("ChBhcHAvYXBpa2V5LnByb3RvEgZyb3N0ZXIiowcKBkFwaUtleRIXCgJpZBgBIAEoDEIL6oIWBxBAKAGCAQASJgoGaG9sZGVyGAIgASgLMg4ucm9zdGVyLkhvbGRlckIG8oIWAkABEhUKBWFsaWFzGAQgASgJQgaqwRYCGAESGwoEbmFtZRgFIAEoCUIN6oIWA4IBAKrBFgIYARIUCgRkZXNjGAYgASgJQgaqwRYCGAESFwoHbWV0aG9kcxgIIAMoCUIGqsEWAhgAEhwKBnNlY3JldBgJIAEoDEIM6oIWAjABqsEWAggBEjUKCWRhdGVfdXNlZBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBuqCFgI4ARI4CgxkYXRlX2V4cGlyZWQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgbqghYCOAESPgoMZGF0ZV9yZXZva2VkGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIM6oIWAjgBqsEWAhABEkYKEmRhdGVfYXV0aGVudGljYXRlZBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDuqCFgQ4AUABqsEWAhABEiUKB3NpZ25faW4YEyABKAhCFOqCFgpAAYIBBWZhbHNlqsEWAhABEicKA2FwcBgQIAEoCzIOLnJvc3Rlci5Ib2xkZXJCCvKCFgY4AUABSAESHgoFc2NvcGUYESABKAlCD+qCFgVAAYIBAKrBFgIYABI5CgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgfqghYDigEAEjgKC2RhdGVfZXJhc2VkGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA5IBABI7CgxkYXRlX2NyZWF0ZWQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgnqghYFQAGCAQA6uwHK/BVkEgyCAQCKAQCSAQCaAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABGh8SBHNsdWcaCQoFYWxpYXMQBBoKCgZob2xkZXIQAjABGhESBmJ5X2FwcBoHCgNhcHAQEIq7Fk8IDjI6ChIKEAoMZGF0ZV9jcmVhdGVkEA8KCAoGCgJpZBABGgUKA3JlZhoICgZob2xkZXIaBQoDYXBwIBQoZCIPCg1ob2xkZXIudGVuYW50QipaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAsrHFgBiCGVkaXRpb25zcOgH", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * ApiKey is what one service may call this deployment for.
@@ -194,6 +194,40 @@ export type ApiKey = Message<"roster.ApiKey"> & {
    * @generated from field: google.protobuf.Timestamp date_authenticated = 12;
    */
   dateAuthenticated?: Timestamp | undefined;
+
+  /**
+   * Whether this key **is** a sign-in: a terminal's, approved at the account
+   * app (`account/device.go`) and minted by the approval.
+   *
+   * # What it changes
+   *
+   * Such a key is ended by what ends a sign-in. `Holder.date_invalidated`
+   * voids it as it voids a `Delegation`: made at or before that moment, it is
+   * no key wherever one is read, and every answer about it says it was revoked
+   * then (`server/keys`, `Voided`). Any other key is somebody's script, named
+   * and ended by name, and that moment does not touch it.
+   *
+   * # It is not `date_authenticated`
+   *
+   * A key somebody mints for a script from their own page carries the sign-in
+   * it was minted in as well: it says when they proved who they are and not
+   * that the key is their being signed in.
+   *
+   * # Who says it
+   *
+   * Whoever mints a key for **themselves**, by `ApiKeyIssueRequest.sign_in`,
+   * signed in and not with a key, and nobody for somebody else: nobody signs in
+   * as another person. It would
+   * look harmless to leave open, since it only ever ends a key sooner; but an
+   * app may read a sign-in as its whole person, where a key that names no
+   * method is nobody's leave to do anything, so said of somebody else's key it
+   * could hand its maker what they do not hold at the app. **Stamped**, so an
+   * `Add` cannot say it, and set when the key is made and never after: nobody
+   * turns a sign-in into a key that outlives the sign-out.
+   *
+   * @generated from field: bool sign_in = 19;
+   */
+  signIn: boolean;
 
   /**
    * The app this key is spent at, as the holder that app is answered as in

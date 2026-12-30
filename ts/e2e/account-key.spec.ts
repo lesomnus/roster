@@ -29,7 +29,7 @@ test('a terminal asks for a key that allows nothing at an app, and she is told s
 
 	const asked = (what: string) => terminal.locator('tr', { has: page.getByRole('cell', { name: what, exact: true }) }).locator('td').nth(1)
 	await expect(asked('the app')).toHaveText('loft')
-	await expect(asked('it may call')).toHaveText('nothing at loft: the key allows nothing there, and says who you are')
+	await expect(asked('it may call')).toHaveText('it names nothing: loft is told it is you, signed in there, and may let it do what you can')
 	await expect(asked('its scope at the app')).toContainText('wiki.example.com')
 	await expect(asked('it ends')).not.toContainText('never')
 
@@ -43,7 +43,7 @@ test('a terminal asks for a key that allows nothing at an app, and she is told s
 	const row = page.locator('section', { has: page.getByRole('heading', { name: 'keys', exact: true }) })
 		.locator('tr', { hasText: 'wiki.example.com' })
 	await expect(row).toContainText('@loft')
-	await expect(row).toContainText('allows nothing, and says who you are there')
+	await expect(row).toContainText('a sign-in at a terminal')
 	await expect(row).toContainText('scope at the app: wiki.example.com')
 
 	await row.getByRole('button', { name: 'revoke', exact: true }).click()

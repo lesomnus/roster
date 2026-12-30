@@ -206,6 +206,11 @@ func (st ApiKeyServiceServer) create(ctx context.Context, req *rstr.ApiKeyAddReq
 	if req.HasDateAuthenticated() {
 		q.SetDateAuthenticated(written(req.GetDateAuthenticated().AsTime()))
 	}
+	if req.HasSignIn() {
+		q.SetSignIn(req.GetSignIn())
+	} else {
+		q.SetSignIn(false)
+	}
 	if req.HasApp() {
 		if k, err := HolderGetKey(ctx, st.Db, req.GetApp()); err != nil {
 			return nil, nil, err
@@ -383,6 +388,9 @@ func ApiKeySelectedFields(m *rstr.ApiKeySelect) []string {
 	if m.GetDateAuthenticated() {
 		vs = append(vs, entApiKey.FieldDateAuthenticated)
 	}
+	if m.GetSignIn() {
+		vs = append(vs, entApiKey.FieldSignIn)
+	}
 	if m.GetScope() {
 		vs = append(vs, entApiKey.FieldScope)
 	}
@@ -500,7 +508,7 @@ func ApiKeyGetKey(ctx context.Context, db *ent.Client, ref *rstr.ApiKeyRef) (uui
 var apiKeyOrmEntity = ormpatch.MustEntityOf(rstr.File_app_apikey_proto, "ApiKey")
 
 var apiKeyPatchColumns = entpatch.Columns{
-	1: entApiKey.FieldId, 2: entApiKey.HolderColumn, 4: entApiKey.FieldAlias, 5: entApiKey.FieldName, 6: entApiKey.FieldDesc, 8: entApiKey.FieldMethods, 9: entApiKey.FieldSecret, 10: entApiKey.FieldDateUsed, 11: entApiKey.FieldDateExpired, 18: entApiKey.FieldDateRevoked, 12: entApiKey.FieldDateAuthenticated, 16: entApiKey.AppColumn, 17: entApiKey.FieldScope, 13: entApiKey.FieldDateUpdated, 14: entApiKey.FieldDateErased, 15: entApiKey.FieldDateCreated}
+	1: entApiKey.FieldId, 2: entApiKey.HolderColumn, 4: entApiKey.FieldAlias, 5: entApiKey.FieldName, 6: entApiKey.FieldDesc, 8: entApiKey.FieldMethods, 9: entApiKey.FieldSecret, 10: entApiKey.FieldDateUsed, 11: entApiKey.FieldDateExpired, 18: entApiKey.FieldDateRevoked, 12: entApiKey.FieldDateAuthenticated, 19: entApiKey.FieldSignIn, 16: entApiKey.AppColumn, 17: entApiKey.FieldScope, 13: entApiKey.FieldDateUpdated, 14: entApiKey.FieldDateErased, 15: entApiKey.FieldDateCreated}
 
 func (s ApiKeyServiceServer) key(ctx context.Context, db *ent.Client, ref *rstr.ApiKeyRef) (uuid.UUID, error) {
 	if ref.HasId() {

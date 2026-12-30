@@ -2882,9 +2882,10 @@ a list of methods:
 
 Neither is a lockout, which is temporary, automatic and belongs to a password, and
 neither is `Erase`, which is deletion. Three things to know before handing them
-out: **`Invalidate` does not touch an API key** (a key is named, listed and
-revoked one at a time, because killing somebody's scripts silently under *sign out
-everywhere* is an outage with nothing saying why); they **do not require a
+out: **`Invalidate` ends the terminals somebody is signed in at and no other API
+key** (any other is named, listed and revoked one at a time, because killing
+somebody's scripts silently under *sign out everywhere* is an outage with nothing
+saying why); they **do not require a
 version**, because a suspension that fails when somebody edits a profile is one
 that editing a profile in a loop can prevent; and **nothing stops you suspending
 an administrator**, which is a denial of service rather than an escalation and is
@@ -4106,7 +4107,8 @@ cannot be signed out everywhere first -- no verb reads them -- so the restore is
 where it is done, and one who left by themselves was signed out before the erase
 already.
 
-**A key is not ended by it.** Signing somebody out everywhere ends no key, on
+**A key is not ended by it**, unless it is a terminal's sign-in
+(`ApiKey.sign_in`). Signing somebody out everywhere ends no other key, on
 purpose ([usage/ways-in.md](usage/ways-in.md) § *Stopping one*), and a restore
 is the same: a key that was theirs answers again the moment they are back. Where an
 account was erased because somebody else was in it, revoke its keys **while it is

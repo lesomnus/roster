@@ -35,8 +35,12 @@ func init() {
 	apikeyDescName := apikeyFields[2].Descriptor()
 	// entapikey.DefaultName holds the default value on creation for the name field.
 	entapikey.DefaultName = apikeyDescName.Default.(string)
+	// apikeyDescSignIn is the schema descriptor for sign_in field.
+	apikeyDescSignIn := apikeyFields[10].Descriptor()
+	// entapikey.DefaultSignIn holds the default value on creation for the sign_in field.
+	entapikey.DefaultSignIn = apikeyDescSignIn.Default.(bool)
 	// apikeyDescScope is the schema descriptor for scope field.
-	apikeyDescScope := apikeyFields[10].Descriptor()
+	apikeyDescScope := apikeyFields[11].Descriptor()
 	// entapikey.DefaultScope holds the default value on creation for the scope field.
 	entapikey.DefaultScope = apikeyDescScope.Default.(string)
 	auditFields := schema.Audit{}.Fields()

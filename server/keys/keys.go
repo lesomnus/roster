@@ -54,6 +54,7 @@ import (
 
 	"github.com/lesomnus/otx/log"
 	"github.com/lesomnus/z"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -240,13 +241,23 @@ func Store(deployment app.Server, tenant app.Server) auth.TokenStore {
 			//
 			return auth.Identity{}, unasked(ctx, err)
 		}
+		methods := v.Methods
 		if !v.ForRoster() {
 			// A key for an app is spent at that app, and is no key here: its
 			// methods are that app's, and a name they share with one of
 			// roster's -- `/roster.HolderService/Erase` written into a key for
 			// Foo -- opens nothing at roster (`ApiKey.app`). Refused as a key
 			// roster does not have, so that nothing says whose it is.
-			return auth.Identity{}, status.Error(codes.Unauthenticated, "no")
+			//
+			// But for ending itself: a terminal that signed in with a key for
+			// Foo signs out, and only roster has the row. It is asked which
+			// method is being served rather than granted [Renounce] alone,
+			// since a grant would answer every other method `this credential is
+			// not for that`, which says the string is a real key.
+			if m, _ := grpc.Method(ctx); m != Renounce {
+				return auth.Identity{}, status.Error(codes.Unauthenticated, "no")
+			}
+			methods = nil
 		}
 
 		id := auth.Identity{
@@ -261,7 +272,7 @@ func Store(deployment app.Server, tenant app.Server) auth.TokenStore {
 			// it is made; `cmd.Policy`'s waiver is the other. What reads
 			// the grant to say what a key holds reads it through [Named],
 			// which takes it off again.
-			Grant: grantOfKey(v.Methods),
+			Grant: grantOfKey(methods),
 
 			// Carried so that a stream ends when the key does; see
 			// `auth.InterceptorStream`.
@@ -383,6 +394,11 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 			DateRevoked: z.Ptr(true),
 			DateUpdated: z.Ptr(true),
 
+			// Whether it is a sign-in and when it was made, which its
+			// holder's epoch below is compared with ([Voided]).
+			SignIn:      z.Ptr(true),
+			DateCreated: z.Ptr(true),
+
 			// The holder and its tenant, which [Service] answers with and
 			// [Store] does not use. One select rather than two because the
 			// edge is a join the query does either way once it is asked for,
@@ -391,10 +407,11 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 			// And whether they are suspended or gone, which both halves do use;
 			// see [findKey].
 			Holder: app.HolderSelect_builder{
-				Tenant:       app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
-				DateDisabled: z.Ptr(true),
-				DateStarted:  z.Ptr(true),
-				DateExpired:  z.Ptr(true),
+				Tenant:          app.TenantSelect_builder{DateClosed: z.Ptr(true)}.Build(),
+				DateInvalidated: z.Ptr(true),
+				DateDisabled:    z.Ptr(true),
+				DateStarted:     z.Ptr(true),
+				DateExpired:     z.Ptr(true),
 			}.Build(),
 
 			// And the app it is spent at, which decides where it is a
@@ -419,10 +436,7 @@ func lookup(ctx context.Context, s app.Server, token string) (*app.ApiKey, error
 		return nil, status.Error(codes.NotFound, "no such token")
 	}
 
-	if v.GetDateRevoked() != nil {
-		return nil, status.Error(codes.NotFound, "no such token")
-	}
-	if u := v.GetDateExpired(); u != nil && !time.Now().Before(u.AsTime()) {
+	if Ended(v, time.Now()) {
 		return nil, status.Error(codes.NotFound, "no such token")
 	}
 

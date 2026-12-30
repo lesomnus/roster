@@ -96,8 +96,9 @@ message Holder {
   // a sign-in half made (`Continuation`); a session at roster's own consoles;
   // the sign-in an `ApiKey` carries (`date_authenticated`); and a `Link`
   // already out that would act for the person (`Link.date_created` says which
-  // kinds, and why not the one that confirms an address). It deliberately does
-  // not void an `ApiKey` itself: a key is named, listed and revoked one at a
+  // kinds, and why not the one that confirms an address); and an `ApiKey` that
+  // is a sign-in at a terminal (`ApiKey.sign_in`). It deliberately does not void
+  // any other `ApiKey`: a key is named, listed and revoked one at a
   // time, and killing somebody's scripts silently under "sign out everywhere"
   // is an outage with nothing anywhere saying why. That is a second act and it
   // has a second name.

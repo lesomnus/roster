@@ -47,10 +47,11 @@ import (
 //
 // # And a sign-in that was ended is not one
 //
-// `Holder.date_invalidated` voids what was issued before a moment. A key is
-// not voided by it, on purpose; the sign-in it carries is, since that is what
-// *sign out everywhere* and a changed password end. So a time not after the
-// epoch is no time.
+// `Holder.date_invalidated` voids what was issued before a moment. A key
+// somebody made for a script is not voided by it, on purpose, where one that
+// is a sign-in is ([Voided]); the sign-in either carries is, since that is
+// what *sign out everywhere* and a changed password end. So a time not after
+// the epoch is no time.
 func Authenticated(ctx context.Context, s app.Server, who pdid.Id) (time.Time, error) {
 	md, _ := metadata.FromIncomingContext(ctx)
 

@@ -382,6 +382,12 @@ type Rules struct {
 	// the caller reads one. See [Resident].
 	Resident Resident
 
+	// Voided is when the sign-ins among some keys were ended by their
+	// holders' epoch, which reading a key answers as `date_revoked`. Nil is a
+	// stack that cannot say, and a key is then answered as its row is. See
+	// [Voided].
+	Voided Voided
+
 	// Calls is whether somebody may call a method at roster at all, as the
 	// gate answers it of them, which what a delegation of theirs names is
 	// asked: it narrows them and adds nothing. Nil is a stack that cannot
@@ -398,6 +404,16 @@ type Calls func(ctx context.Context, who, tenant pdid.Id, method string) error
 // identifier or by its alias there, and `NotFound` where it names nobody of
 // that tenant -- erased, of another, or nobody at all, told apart by nothing.
 type Resident func(ctx context.Context, tenant pdid.Id, ref *app.HolderRef) (pdid.Id, error)
+
+// Voided answers, of the keys named, those that are a sign-in somebody's
+// sign-out everywhere ended (`keys.Voided`) and that nobody had revoked, each
+// by its identifier with the moment it was ended.
+//
+// Read past the wall, because whoever reads a key does not always read whose
+// it is: an app lists the keys that are for it and may see none of their
+// holders. What it adds to a key the caller was already answered is when that
+// key stopped working.
+type Voided func(ctx context.Context, keys [][]byte) (map[pdid.Id]time.Time, error)
 
 // Serves answers whether `pattern` covers at least one method a port of this
 // deployment registers, either plane's: what a role of roster's may name.

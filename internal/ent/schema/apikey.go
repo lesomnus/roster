@@ -42,6 +42,10 @@ func (ApiKey) Fields() []ent.Field {
 			Nillable().
 			Immutable().
 			Optional(),
+		field.Bool("sign_in").
+			Immutable().
+			Optional().
+			Default(false),
 		field.String("scope").
 			Immutable().
 			Optional().

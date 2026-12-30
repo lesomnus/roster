@@ -136,7 +136,7 @@ export function start() {
 				me.keys = keys.map((k) => ({
 					$typeName: 'roster.SignInKey', id: k.id, alias: k.alias, name: k.name, methods: k.methods,
 					dateExpired: k.dateExpired, dateUsed: k.dateUsed, app: k.app?.id ?? new Uint8Array(),
-					appAlias: k.app?.alias ?? '', scope: k.scope,
+					appAlias: k.app?.alias ?? '', scope: k.scope, signIn: k.signIn,
 				}))
 				return me
 			},

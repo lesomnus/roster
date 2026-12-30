@@ -118,6 +118,20 @@ func (_c *ApiKeyCreate) SetNillableDateAuthenticated(v *time.Time) *ApiKeyCreate
 	return _c
 }
 
+// SetSignIn sets the "sign_in" field.
+func (_c *ApiKeyCreate) SetSignIn(v bool) *ApiKeyCreate {
+	_c.mutation.SetSignIn(v)
+	return _c
+}
+
+// SetNillableSignIn sets the "sign_in" field if the given value is not nil.
+func (_c *ApiKeyCreate) SetNillableSignIn(v *bool) *ApiKeyCreate {
+	if v != nil {
+		_c.SetSignIn(*v)
+	}
+	return _c
+}
+
 // SetScope sets the "scope" field.
 func (_c *ApiKeyCreate) SetScope(v string) *ApiKeyCreate {
 	_c.mutation.SetScope(v)
@@ -243,6 +257,10 @@ func (_c *ApiKeyCreate) defaults() {
 			_c.mutation.SetName(v)
 		}
 	}
+	if _, ok := _c.mutation.SignIn(); !ok {
+		v := entapikey.DefaultSignIn
+		_c.mutation.SetSignIn(v)
+	}
 	if _, ok := _c.mutation.Scope(); !ok {
 		v := entapikey.DefaultScope
 		_c.mutation.SetScope(v)
@@ -358,6 +376,10 @@ func (_c *ApiKeyCreate) createSpec() (*ApiKey, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DateAuthenticated(); ok {
 		_spec.SetField(entapikey.FieldDateAuthenticated, field.TypeTime, value)
 		_node.DateAuthenticated = &value
+	}
+	if value, ok := _c.mutation.SignIn(); ok {
+		_spec.SetField(entapikey.FieldSignIn, field.TypeBool, value)
+		_node.SignIn = value
 	}
 	if value, ok := _c.mutation.Scope(); ok {
 		_spec.SetField(entapikey.FieldScope, field.TypeString, value)

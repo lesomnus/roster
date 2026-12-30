@@ -162,6 +162,42 @@ message ApiKey {
     (payday.field) = {stamped: true}
   ];
 
+  // Whether this key **is** a sign-in: a terminal's, approved at the account
+  // app (`account/device.go`) and minted by the approval.
+  //
+  // # What it changes
+  //
+  // Such a key is ended by what ends a sign-in. `Holder.date_invalidated`
+  // voids it as it voids a `Delegation`: made at or before that moment, it is
+  // no key wherever one is read, and every answer about it says it was revoked
+  // then (`server/keys`, `Voided`). Any other key is somebody's script, named
+  // and ended by name, and that moment does not touch it.
+  //
+  // # It is not `date_authenticated`
+  //
+  // A key somebody mints for a script from their own page carries the sign-in
+  // it was minted in as well: it says when they proved who they are and not
+  // that the key is their being signed in.
+  //
+  // # Who says it
+  //
+  // Whoever mints a key for **themselves**, by `ApiKeyIssueRequest.sign_in`,
+  // signed in and not with a key, and nobody for somebody else: nobody signs in
+  // as another person. It would
+  // look harmless to leave open, since it only ever ends a key sooner; but an
+  // app may read a sign-in as its whole person, where a key that names no
+  // method is nobody's leave to do anything, so said of somebody else's key it
+  // could hand its maker what they do not hold at the app. **Stamped**, so an
+  // `Add` cannot say it, and set when the key is made and never after: nobody
+  // turns a sign-in into a key that outlives the sign-out.
+  bool sign_in = 19 [
+    (orm.field) = {
+      immutable: true
+      default: "false"
+    },
+    (payday.field) = {stamped: true}
+  ];
+
   // The app this key is spent at, as the holder that app is answered as in
   // the tenant of the key's holder; empty is roster's own: a key presented to
   // roster itself.

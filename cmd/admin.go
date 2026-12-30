@@ -551,6 +551,7 @@ func adminRules(s *Server) core.Rules {
 	r.Held = HeldAt(s.Ent, s.policySources...)
 	r.Everywhere = Everywhere(s.Ent, s.policySources...)
 	r.TenantOf = TenantOf(s.Ent)
+	r.Voided = Voided(s.Ent)
 	r.Releasing = Releasing(s.Ent, s.contents, s.Queue)
 	r.Giving = Giving(s.Ent)
 	r.Sited = Sited(s.Ent)

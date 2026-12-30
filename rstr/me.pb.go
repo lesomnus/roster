@@ -860,6 +860,7 @@ type SignInKey struct {
 	xxx_hidden_DateExpired *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateUsed    *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=date_used,json=dateUsed"`
 	xxx_hidden_DateRevoked *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=date_revoked,json=dateRevoked"`
+	xxx_hidden_SignIn      bool                   `protobuf:"varint,20,opt,name=sign_in,json=signIn"`
 	xxx_hidden_App         []byte                 `protobuf:"bytes,16,opt,name=app"`
 	xxx_hidden_AppAlias    string                 `protobuf:"bytes,17,opt,name=app_alias,json=appAlias"`
 	xxx_hidden_Scope       string                 `protobuf:"bytes,18,opt,name=scope"`
@@ -941,6 +942,13 @@ func (x *SignInKey) GetDateRevoked() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *SignInKey) GetSignIn() bool {
+	if x != nil {
+		return x.xxx_hidden_SignIn
+	}
+	return false
+}
+
 func (x *SignInKey) GetApp() []byte {
 	if x != nil {
 		return x.xxx_hidden_App
@@ -991,6 +999,10 @@ func (x *SignInKey) SetDateUsed(v *timestamppb.Timestamp) {
 
 func (x *SignInKey) SetDateRevoked(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateRevoked = v
+}
+
+func (x *SignInKey) SetSignIn(v bool) {
+	x.xxx_hidden_SignIn = v
 }
 
 func (x *SignInKey) SetApp(v []byte) {
@@ -1059,8 +1071,13 @@ type SignInKey_builder struct {
 	// When it was last used, unset for never -- which is the field that answers
 	// *is anything still calling with this* before somebody revokes it.
 	DateUsed *timestamppb.Timestamp
-	// When this key was revoked, if it was revoked and retained.
+	// When this key was revoked, if it was revoked and retained. Of a sign-in
+	// (`sign_in`) that a sign-out everywhere voided, the moment of that.
 	DateRevoked *timestamppb.Timestamp
+	// Whether the key is a sign-in, a terminal's, which ends when its person
+	// signs out everywhere (`ApiKey.sign_in`), and not a key somebody made for a
+	// script, which does not.
+	SignIn bool
 	// The app it is spent at, as the holder that app is answered as, and empty
 	// for one of roster's own (`ApiKey.app`): which `methods` are of, and
 	// where the key is a credential at all. Said here because this is every key
@@ -1087,6 +1104,7 @@ func (b0 SignInKey_builder) Build() *SignInKey {
 	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateUsed = b.DateUsed
 	x.xxx_hidden_DateRevoked = b.DateRevoked
+	x.xxx_hidden_SignIn = b.SignIn
 	x.xxx_hidden_App = b.App
 	x.xxx_hidden_AppAlias = b.AppAlias
 	x.xxx_hidden_Scope = b.Scope
@@ -1778,7 +1796,7 @@ const file_app_me_proto_rawDesc = "" +
 	"\x13provisioned_through\x18\x10 \x01(\tR\x12provisionedThrough\x12'\n" +
 	"\x06groups\x18\x11 \x03(\v2\x0f.roster.MeGroupR\x06groups\x12E\n" +
 	"\x11effective_profile\x18\x15 \x01(\v2\x18.roster.EffectiveProfileR\x10effectiveProfile\x124\n" +
-	"\x16connected_apps_enabled\x18\x16 \x01(\bR\x14connectedAppsEnabled\"\xdb\x02\n" +
+	"\x16connected_apps_enabled\x18\x16 \x01(\bR\x14connectedAppsEnabled\"\xf4\x02\n" +
 	"\tSignInKey\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12\x12\n" +
@@ -1787,7 +1805,8 @@ const file_app_me_proto_rawDesc = "" +
 	"\fdate_expired\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x127\n" +
 	"\tdate_used\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bdateUsed\x12=\n" +
-	"\fdate_revoked\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\vdateRevoked\x12\x10\n" +
+	"\fdate_revoked\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\vdateRevoked\x12\x17\n" +
+	"\asign_in\x18\x14 \x01(\bR\x06signIn\x12\x10\n" +
 	"\x03app\x18\x10 \x01(\fR\x03app\x12\x1b\n" +
 	"\tapp_alias\x18\x11 \x01(\tR\bappAlias\x12\x14\n" +
 	"\x05scope\x18\x12 \x01(\tR\x05scope\"\x95\x01\n" +

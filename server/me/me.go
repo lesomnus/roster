@@ -599,6 +599,7 @@ func (s *Server) keys(ctx context.Context, who pdid.Id) ([]*app.SignInKey, error
 	vs, err := s.db.ApiKey.Query().
 		Where(apikey.DateErasedIsNil(), apikey.HasHolderWith(holder.IdEQ(who.Uuid()))).
 		WithApp(func(q *ent.HolderQuery) { q.Select(holder.FieldAlias) }).
+		WithHolder(func(q *ent.HolderQuery) { q.Select(holder.FieldDateInvalidated) }).
 		Order(apikey.ByDateCreated(), apikey.ById()).
 		All(ctx)
 	if err != nil {
@@ -612,12 +613,15 @@ func (s *Server) keys(ctx context.Context, who pdid.Id) ([]*app.SignInKey, error
 			Alias:   v.Alias,
 			Name:    v.Name,
 			Methods: v.Methods,
+			SignIn:  v.SignIn,
 		}
 		if v.DateExpired != nil {
 			k.DateExpired = timestamppb.New(*v.DateExpired)
 		}
 		if v.DateRevoked != nil {
 			k.DateRevoked = timestamppb.New(*v.DateRevoked)
+		} else if h := v.Edges.Holder; h != nil && keys.Voided(v.SignIn, v.DateCreated, h.DateInvalidated) {
+			k.DateRevoked = timestamppb.New(*h.DateInvalidated)
 		}
 		if v.DateUsed != nil {
 			k.DateUsed = timestamppb.New(*v.DateUsed)
@@ -882,9 +886,10 @@ func (s *Server) erase(ctx context.Context, me leaving) (*app.MeLeaveResponse, e
 
 	// Void first, so that a restore brings the account back and none of the
 	// sign-ins it had: a delegation lives for minutes, and one an operator's
-	// restore found still alive would be a session the person ended. Keys are
-	// not voided by this and are not meant to be (`date_invalidated`); an
-	// erase stops them, and a restore is the operator's decision to start them.
+	// restore found still alive would be a session the person ended, as a
+	// terminal's key would (`ApiKey.sign_in`). Any other key is not voided by
+	// this and is not meant to be (`date_invalidated`); an erase stops it, and
+	// a restore is the operator's decision to start it.
 	if _, err := both.Holder().Invalidate(ctx, app.HolderInvalidateRequest_builder{Ref: ref}.Build()); err != nil {
 		return nil, err
 	}

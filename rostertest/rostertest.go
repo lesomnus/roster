@@ -54,6 +54,7 @@ package rostertest
 
 import (
 	"context"
+	"encoding/hex"
 	"io"
 	"net"
 	"net/http/httptest"
@@ -66,6 +67,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/config"
@@ -78,6 +80,7 @@ import (
 	"github.com/lesomnus/roster/embedded"
 	"github.com/lesomnus/roster/reach"
 	"github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/standing"
 )
 
@@ -422,6 +425,30 @@ func (e *External) KeyFor(t testing.TB, holder pdid.Id, methods ...string) strin
 	t.Helper()
 	conn, ctx := e.admin(t)
 	return keyFor(t, wire(ctx, rstr.NewApiKeyServiceClient(conn).Issue), holder, e.App, e.app, methods)
+}
+
+// SignInFor is a sign-in of somebody's at a terminal, for the app
+// (`ApiKey.sign_in`): the key a front door mints as them once they approve it
+// (`account`, `POST /device/approve`). Naming no method is its usual shape,
+// and is its whole person at an app that takes one so (`relying.Api`).
+//
+// It is written below the ports, since only somebody signed in says that a key
+// is their sign-in, and nobody here is at a browser.
+func (e *External) SignInFor(t testing.TB, holder pdid.Id, methods ...string) string {
+	t.Helper()
+	token, sum, err := keys.Mint(keys.PrefixTenant)
+	require.NoError(t, err)
+	_, err = e.Server.Ungated.ApiKey().Add(t.Context(), rstr.ApiKeyAddRequest_builder{
+		Holder:  holderRef(holder),
+		App:     holderRef(e.App),
+		Alias:   "terminal-" + hex.EncodeToString(sum)[:12],
+		Secret:  sum,
+		Methods: methods,
+		SignIn:  proto.Bool(true),
+	}.Build())
+	require.NoError(t, err)
+
+	return token
 }
 
 // Suspend stops somebody signing in, by the operator (`Holder.Disable`).

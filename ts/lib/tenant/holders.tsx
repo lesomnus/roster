@@ -101,6 +101,7 @@ function keyOf(v: ApiKey): SignInKey {
 		dateExpired: v.dateExpired,
 		dateRevoked: v.dateRevoked,
 		dateUsed: v.dateUsed,
+		signIn: v.signIn,
 	})
 }
 
@@ -1128,6 +1129,7 @@ function Keys(props: {
 							<dl className="key-details">
 								<dt>Alias</dt><dd className="mono">{selectedKey.alias}</dd>
 								<dt>ID</dt><dd className="mono">{uuid(selectedKey.id)}</dd>
+								{selectedKey.signIn && <><dt>Made by</dt><dd>Signing in at a terminal; signing out everywhere ends it</dd></>}
 								<dt>Expiration</dt><dd><KeyTime value={selectedKey.dateExpired} now={now} kind="expiry" detail /></dd>
 								{selectedKey.dateRevoked !== undefined && <><dt>Revoked</dt><dd><KeyTime value={selectedKey.dateRevoked} now={now} detail /></dd></>}
 								<dt>Last used</dt><dd><KeyTime value={selectedKey.dateUsed} now={now} detail /></dd>

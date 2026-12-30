@@ -129,8 +129,9 @@ service MeService {
   //
   // Their sessions and delegations are void first -- `SignOutEverywhere`, as
   // its own act -- so a restore brings the account back and none of its old
-  // sign-ins. Their keys come back with it: an erase leaves a key where it is,
-  // and `date_invalidated` says why it never voids one.
+  // sign-ins, a terminal's among them. Their other keys come back with it: an
+  // erase leaves a key where it is, and `date_invalidated` says why it voids
+  // none but a sign-in.
   //
   // A holder roster declares (a front door's own) is refused before anything is
   // written, by the rule `HolderService.Erase` refuses it with.
@@ -343,8 +344,14 @@ message SignInKey {
   // *is anything still calling with this* before somebody revokes it.
   google.protobuf.Timestamp date_used = 10;
 
-  // When this key was revoked, if it was revoked and retained.
+  // When this key was revoked, if it was revoked and retained. Of a sign-in
+  // (`sign_in`) that a sign-out everywhere voided, the moment of that.
   google.protobuf.Timestamp date_revoked = 19;
+
+  // Whether the key is a sign-in, a terminal's, which ends when its person
+  // signs out everywhere (`ApiKey.sign_in`), and not a key somebody made for a
+  // script, which does not.
+  bool sign_in = 20;
 
   // The app it is spent at, as the holder that app is answered as, and empty
   // for one of roster's own (`ApiKey.app`): which `methods` are of, and

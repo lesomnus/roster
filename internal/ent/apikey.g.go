@@ -36,6 +36,7 @@ func (e *ApiKey) Proto() *rstr.ApiKey {
 	if e.DateAuthenticated != nil {
 		x.SetDateAuthenticated(timestamppb.New(*e.DateAuthenticated))
 	}
+	x.SetSignIn(e.SignIn)
 	if v := e.Edges.App; v != nil {
 		x.SetApp(v.Proto())
 	} else if v := e.AppId; v != *new(uuid.UUID) {
