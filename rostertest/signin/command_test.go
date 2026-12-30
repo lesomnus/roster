@@ -335,6 +335,36 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 	x.False(p.alive(is))
 }
 
+// TestANameInUseIsSaidAsWhichItIs: the account app refuses a key of a name
+// that is another's that has not ended, after the proof, and the command says
+// whether it is the sign-in kept here or a key this machine does not keep, and
+// what to do for each. Nobody was signed out by it.
+func TestANameInUseIsSaidAsWhichItIs(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	password := p.kim()
+	login := []string{"login", "--user", "kim", "--password-file", "-", "--name", "laptop"}
+	x.NoError(p.run(password, login...).Err)
+	was := p.kept()
+
+	got := p.run(password, login...)
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.EqualError(got.Err, "--name: the sign-in kept here is called that, and has not ended: sign out first (`loft auth logout`), or leave --name out")
+	x.Equal(was, p.kept())
+	x.True(p.alive(was))
+
+	// The kept file gone, the key is one this machine does not keep.
+	x.NoError(os.Remove(p.file))
+	got = p.run(password, login...)
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.EqualError(got.Err, "--name: a key of yours is called that already: say another --name, or leave it out")
+	x.True(p.alive(was))
+
+	// Another name, or none, is no conflict.
+	x.NoError(p.run(password, "login", "--user", "kim", "--password-file", "-").Err)
+	x.True(p.alive(was))
+}
+
 // alive is whether roster answers `key` for the app.
 func (p *place) alive(key string) bool {
 	p.t.Helper()

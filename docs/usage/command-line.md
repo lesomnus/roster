@@ -131,7 +131,7 @@ asks nothing: what is missing is refused, by the flag's name.
 | `--no-wait`, `--wait SECONDS` | the same in two runs, for an agent whose person sees what a command said once it has ended |
 | `--with-token` | a token made elsewhere, on standard input |
 | `--allow METHOD`, `--scope TEXT` | end with a key for these methods alone; `--scope` is the app's to read |
-| `--name NAME`, `--days N` | what the key is called in the person's list, and how long it lasts |
+| `--name NAME`, `--days N` | what the key is called in the person's list, and how long it lasts. A name is one sign-in's: signing in again under the name of one that has ended -- signed out, signed out everywhere, past its end -- works, and under the name of one that has not it is refused after the proof (exit 1), saying which it is: the sign-in kept here, which is signed out first or `--name` left out, or a key of theirs this machine does not keep, for which another `--name` is said or it is left out. Left out, a name is made up that is another each time |
 | `--json` | what came of it, as one object |
 
 A password is never a flag's value, which is in the shell's history and in `ps`.

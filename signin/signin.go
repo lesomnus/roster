@@ -509,6 +509,20 @@ func (s *SignIn) Wait(ctx context.Context, until time.Time) error {
 	return s.accountWait(ctx, until)
 }
 
+// HoldsName is whether the sign-in kept here for this server is a key that has
+// not passed its end, made at the account app this one asks at, under the name
+// this one asks for ([Asking.Name]). roster frees a name only from a sign-in
+// that has ended, so such a one is what the account app refuses this for --
+// unless it was ended somewhere else, which nothing kept here can tell.
+func (s *SignIn) HoldsName() bool {
+	if s.Road != Key || s.asking.Name == "" {
+		return false
+	}
+	k, err := s.c.here()
+
+	return err == nil && k.Road == Key && k.Way.Account == s.way.Account && k.Name == s.asking.Name
+}
+
 // Local signs in through a browser on this machine and waits for it. open is
 // handed the address, and what it does with it -- open a browser, print it -- is
 // the caller's; an error of its does not end the wait, since the person may

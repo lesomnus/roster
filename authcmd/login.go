@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -269,11 +270,43 @@ func (l *login) run(ctx context.Context, of Of) (loginResult, error) {
 	default:
 		err = l.ask1(ctx, in)
 	}
-	if err != nil {
+	if err = l.named(in, err); err != nil {
 		return no, err
 	}
 
 	return l.taken(ctx)
+}
+
+// named is what a `409` at the approval on the key's road says to do, by
+// which of two it is; any other error is as it was.
+//
+// At `/device/approve` a `409` is the name, for a begin that asks for no
+// delegation, which `signin` never asks for; the other `409` there is a
+// delegation longer than roster allows. Whoever lets `signin` ask for one reads
+// this again. The browser's roads are told in the browser, by the account
+// app's page, and meet none of this.
+func (l *login) named(in *signin.SignIn, err error) error {
+	var conflict *signin.Refused
+	if in.Road != signin.Key || !errors.As(err, &conflict) || conflict.Status != http.StatusConflict {
+		return err
+	}
+	if in.HoldsName() {
+		// Not yet ended, as far as this machine knows: the new key is made
+		// before the kept one is ended, so its name is not free yet.
+		return worded{err, fmt.Sprintf("--name: the sign-in kept here is called that, and has not ended: sign out first (`%s`), or leave --name out", l.sibling("logout"))}
+	}
+
+	// Another machine's, or one whose kept file was removed.
+	return worded{err, "--name: a key of yours is called that already: say another --name, or leave it out"}
+}
+
+// sibling is the command beside this one, by its path: `widget auth status`.
+func (l *login) sibling(name string) string {
+	if p := l.cmd.Parent(); p != nil {
+		return (&xli.UsageError{Cmd: p}).Path() + " " + name
+	}
+
+	return "auth " + name
 }
 
 // ask1 lists the ways and asks which.
@@ -722,13 +755,9 @@ func (l *login) unasked(err error) error {
 		// Without `rpc error: code = …`, as [notTaken] has it.
 		words = s.GRPCStatus().Message()
 	}
-	again := "auth status"
-	if p := l.cmd.Parent(); p != nil {
-		again = (&xli.UsageError{Cmd: p}).Path() + " status"
-	}
 
 	return exitError{said{worded{err, fmt.Sprintf(
-		"you are signed in, and the server could not be asked whether it takes the sign-in: %s; `%s` asks again", words, again,
+		"you are signed in, and the server could not be asked whether it takes the sign-in: %s; `%s` asks again", words, l.sibling("status"),
 	)}}, 7}
 }
 

@@ -130,6 +130,12 @@ func (c *Client) here() (kept, error) {
 // keep makes `k` the sign-in that counts, and ends the one it takes the place
 // of. The new one is written first: a run that is stopped between leaves
 // somebody signed in, and a key too many in their list.
+//
+// But for one: an issuer's sign-in that another issuer's takes the place of is
+// written over where payday keeps it (`authoidc.Terminal`, whose `Finish` and
+// `Login` revoke nothing they replace) and is not revoked at the issuer, so its
+// refresh token is good until its own end or until its person signs out
+// everywhere.
 func (c *Client) keep(ctx context.Context, k kept) error {
 	was, werr := c.read()
 
