@@ -1,0 +1,238 @@
+// Package authcmd is an app's `auth` command, ready to mount: `<app> auth
+// login`, `<app> auth logout`, `<app> auth status`.
+//
+//	app := &xli.Command{Name: "widget", Commands: xli.Commands{
+//		authcmd.NewCmdAuth(func(ctx context.Context) (*authcmd.Auth, error) {
+//			server := configOf(ctx).Server // where the app keeps its server's address
+//			a, err := authcmd.New("widget", server)
+//			if err != nil {
+//				return nil, err
+//			}
+//			a.Who = who // ask the app's server who a credential is
+//			return a, nil
+//		}),
+//	}}
+//
+// The app says its name and its server's address, and nothing of how a person
+// signs in: that is asked of the server (`terminal.Way`), and which ways there
+// are, what each asks, and what is kept are `signin`'s. What is here is the
+// asking and the printing, which is all of it: lines are printed and lines are
+// read, with no menu, no cursor moved, and no library for either, so it reads
+// the same over SSH, in a CI log and to a screen reader. An app that wants it to
+// look otherwise draws its own over `signin` and takes none of this.
+//
+// # Asked, or told
+//
+// At a terminal, `login` lists the ways the person's tenant lets them sign in
+// and asks. Everything it asks can be said ahead instead, by a flag, or a file,
+// or standard input for the secrets, and where standard input is no terminal
+// nothing is ever asked: what is missing is refused, by the flag's name. A
+// secret is never a flag's value, which is in the shell's history and in `ps`.
+//
+// What a person is told and asked goes to standard error, and what came of it to
+// standard output. Nothing a sign-in carries is printed anywhere, but for what
+// setting an authenticator app up is: its secret and its recovery codes, which
+// the person has to be shown, at a terminal alone.
+//
+// # What it exits with
+//
+// As `pdcmd.ExitCode` has it:
+//
+//	1  it failed, or the person said no
+//	2  what was asked is wrong, or an answer was needed and nobody is there to give it
+//	4  refused: a wrong password or code, an address that signs in through its
+//	   directory, a server that did not take the sign-in, nobody signed in
+//	6  this way is not one here: no password, no terminals, no second proof to be
+//	   given at a terminal
+//	7  no answer yet: a sign-in still pending, too many tries, nobody reached
+package authcmd
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"unicode"
+
+	"github.com/lesomnus/xli"
+	"google.golang.org/grpc/credentials"
+
+	"github.com/lesomnus/payday/pdcmd"
+
+	"github.com/lesomnus/roster/signin"
+	"github.com/lesomnus/roster/terminal"
+)
+
+// Auth is what an app says of its command line's sign-in.
+//
+// A call is sent with the first of the variable, the kept token, and the
+// sign-in there is, as `pdcmd.Login` has it.
+type Auth struct {
+	// SignIn is how a person signs in. Nil is an app with no such way: its
+	// `login` takes a token alone.
+	SignIn *signin.Client
+
+	// TokenFile is where `login --with-token` keeps what it is given. Empty is
+	// a command line that keeps none.
+	TokenFile string
+
+	// Env names the environment variable a token is read from ahead of
+	// anything kept, `WIDGET_TOKEN` for an app named widget. Empty reads none,
+	// and a variable that is blank is one that is not set.
+	Env string
+
+	// Who asks the app's server who a credential is, and answers what to call
+	// them. Optional.
+	//
+	// With it a sign-in is done when the server has taken it, and undone when
+	// it has not: an identity store signs in everybody it knows, which is more
+	// people than the app does, and a pasted token may be half of one. The
+	// credential is the one to ask with, and not [Auth.Credentials], which may
+	// still be somebody else.
+	Who func(ctx context.Context, cred credentials.PerRPCCredentials) (string, error)
+}
+
+// Of is the app's [Auth], made when a command runs -- after its configuration
+// is read, which is where the server's address is.
+//
+// The context carries the command that is running (`xli.From`), so that an app
+// may append a flag of its own to a command answered here, `--server` say, and
+// read it.
+type Of func(ctx context.Context) (*Auth, error)
+
+// New is an [Auth] with everything where it usually is: what is kept under the
+// person's own configuration directory, by the app's name, and the variable
+// `<APP>_TOKEN`.
+func New(app, server string) (*Auth, error) {
+	file, err := signin.DefaultFile(app)
+	if err != nil {
+		return nil, err
+	}
+	token, err := pdcmd.DefaultTokenFile(app)
+	if err != nil {
+		return nil, err
+	}
+	c, err := signin.New(signin.Config{Server: server, File: file})
+	if err != nil {
+		return nil, err
+	}
+
+	return &Auth{SignIn: c, TokenFile: token, Env: strings.ToUpper(strings.ReplaceAll(app, "-", "_")) + "_TOKEN"}, nil
+}
+
+// Login is the same as payday has it, for the app's other commands to be sent
+// as.
+func (a *Auth) Login() *pdcmd.Login {
+	l := &pdcmd.Login{TokenFile: a.TokenFile, Env: a.Env}
+	if a.SignIn != nil {
+		// Else an interface that holds a nil, which is not a nil interface.
+		l.SignIn = a.SignIn
+	}
+
+	return l
+}
+
+// Credentials are what the app's other commands dial with, over transport
+// security only.
+func (a *Auth) Credentials() credentials.PerRPCCredentials { return a.Login().Credentials() }
+
+// NewCmdAuth is `<app> auth`, with the three under it.
+func NewCmdAuth(of Of) *xli.Command {
+	return &xli.Command{
+		Name:  "auth",
+		Brief: "sign in and out",
+
+		Commands: xli.Commands{NewCmdLogin(of), NewCmdLogout(of), NewCmdStatus(of)},
+	}
+}
+
+// who asks the server who cred is; "" when the app has no way to ask.
+func (a *Auth) who(ctx context.Context, cred credentials.PerRPCCredentials) (string, error) {
+	if a.Who == nil {
+		return "", nil
+	}
+	v, err := a.Who(ctx, cred)
+
+	return clean(v), err
+}
+
+func (a *Auth) env() bool { return a.Env != "" && strings.TrimSpace(os.Getenv(a.Env)) != "" }
+
+// clean is a name or a sentence of somebody else's on its way to a terminal:
+// nothing in it moves the cursor, colours or reorders the line.
+func clean(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == '\u2028' || r == '\u2029' {
+			return -1
+		}
+
+		return r
+	}, s)
+}
+
+// exitError is an error that says what the process exits with
+// (`pdcmd.ExitCode`).
+type exitError struct {
+	error
+	code int
+}
+
+func (e exitError) ExitCode() int { return e.code }
+func (e exitError) Unwrap() error { return e.error }
+
+// said is an error with its words cleaned, and all else about it.
+type said struct {
+	error
+}
+
+func (e said) Error() string { return clean(e.error.Error()) }
+func (e said) Unwrap() error { return e.error }
+
+// coded gives an error of a sign-in its exit code, where it has one, and takes
+// out of its words what somebody else may have put there. Which it was is in the
+// package's own document.
+func coded(err error) error {
+	if err == nil {
+		return nil
+	}
+	is := func(vs ...error) bool {
+		for _, v := range vs {
+			if errors.Is(err, v) {
+				return true
+			}
+		}
+
+		return false
+	}
+	var (
+		usage  *xli.UsageError
+		named  interface{ ExitCode() int }
+		many   *signin.TooMany
+		routed *signin.Routed
+		no     *signin.Refused
+		off    net.Error
+		code   int
+	)
+	switch {
+	case errors.As(err, &usage), errors.As(err, &named):
+		return err
+	case is(signin.ErrPassword, signin.ErrCode, signin.ErrNotSignedIn), errors.As(err, &routed):
+		code = 4
+	case is(signin.ErrNoPassword, signin.ErrSetUp, signin.ErrTerminalOff, signin.ErrNoKeys, terminal.ErrNoWay):
+		code = 6
+	case is(signin.ErrPending), errors.As(err, &many):
+		code = 7
+	case is(signin.ErrDeclined, context.Canceled):
+		code = 1
+	case errors.As(err, &no) && (no.Status == http.StatusUnauthorized || no.Status == http.StatusForbidden):
+		code = 4
+	case errors.As(err, &no) && no.Status >= 500, errors.As(err, &off):
+		code = 7
+	default:
+		return said{err}
+	}
+
+	return exitError{said{err}, code}
+}

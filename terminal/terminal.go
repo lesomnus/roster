@@ -25,6 +25,12 @@
 //     answer by its status as well as its body.
 //   - [Account.Wait] polls until it is over, at the interval it was told and
 //     slower when it is told to be.
+//   - [Account.End] ends the key, by presenting it.
+//
+// And where a terminal signs in at all, as an app's server answers it: [Way],
+// its handler, and [AskWay], which reads one. The client that walks a whole
+// sign-in from there -- a password, a second proof, a browser -- is `signin`,
+// which is built on this and on payday.
 //
 // Begin and Wait are apart, so that an app's server can begin one, hand the
 // code to the page in front of the person, and wait for the approval in a
@@ -338,6 +344,14 @@ const maxBody = 64 << 10
 
 func (a Account) at() string { return strings.TrimSuffix(a.At, "/") }
 
+func (a Account) client() *http.Client {
+	if a.Http == nil {
+		return http.DefaultClient
+	}
+
+	return a.Http
+}
+
 func (a Account) post(ctx context.Context, path string, body any) (*http.Response, error) {
 	b, err := json.Marshal(body)
 	if err != nil {
@@ -349,11 +363,7 @@ func (a Account) post(ctx context.Context, path string, body any) (*http.Respons
 	}
 	req.Header.Set("content-type", "application/json")
 
-	cl := a.Http
-	if cl == nil {
-		cl = http.DefaultClient
-	}
-	res, err := cl.Do(req)
+	res, err := a.client().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", a.at(), err)
 	}

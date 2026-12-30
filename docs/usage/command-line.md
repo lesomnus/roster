@@ -1,0 +1,160 @@
+# An app's command line
+
+A person signs in to an app at a terminal the way they sign in to it anywhere,
+and the app writes none of it. It mounts a command and says its server's address;
+its server says, in one document, where its people sign in. Which ways there are,
+what each asks, what is kept and how it ends are roster's.
+
+```console
+$ widget auth login
+Sign in at Contoso:
+
+  1  with a password, here
+  2  with entra (https://login.microsoftonline.com/…), in a browser
+  3  in a browser, with a security key or any other way
+
+Which [1]: 
+Name or address: erin
+Password: 
+Code from your authenticator app: 
+signed in as erin
+```
+
+## What the server says
+
+One document, at `/.well-known/roster-terminal`, by a handler on the standard
+library alone:
+
+```go
+mux.Handle(terminal.WayPath, terminal.Way{
+	Issuer:   "https://sso.example.com", // where there is an issuer
+	ClientId: "widget-cli",              // a public client of it
+	Audience: "urn:widget:api",
+
+	Account: "https://account.example.com", // the tenant's account app, and
+	App:     "widget",                      // the app's alias in the tenant
+}.Handler())
+```
+
+Either half may be left out. With an issuer a plain sign-in ends with the
+issuer's access token, and a refresh token that renews it. With none it ends with
+a key of roster's for the app, which allows nothing of its own and lasts ninety
+days. With both, the account app is for a sign-in that is narrowed (`--allow`):
+an issuer's token is not narrowed to methods. An app with several tenants answers
+by the request, with `terminal.WayOf`.
+
+It is roster's document and not payday's (`authoidc`'s), which names an issuer
+and nothing else: its reader refuses one that names none, and a deployment with
+no issuer is one that signs people in too.
+
+At a deployment, the account app's road needs `account.terminal`, which is off
+unless it is said ([ways-in.md](ways-in.md#a-terminal-signed-in-from-a-browser)), and the issuer's a
+public client ([login.md](../login.md#a-command-line)).
+
+## Mounting it
+
+```go
+app.Commands = append(app.Commands, authcmd.NewCmdAuth(func(ctx context.Context) (*authcmd.Auth, error) {
+	a, err := authcmd.New("widget", server)
+	if err != nil {
+		return nil, err
+	}
+	a.Who = func(ctx context.Context, cred credentials.PerRPCCredentials) (string, error) {
+		// Ask the app's own server who this is, and answer what to call them.
+	}
+
+	return a, nil
+}))
+```
+
+and the app's other commands dial with `a.Credentials()`. `Who` is worth its few
+lines. An identity store signs in everybody it knows, which is more people than
+the app does: with it a sign-in is done when the server has taken it, and undone
+when it has not.
+
+`authcmd.NewCmdLogin`, `NewCmdLogout` and `NewCmdStatus` are the three apart, for
+an app that wants them elsewhere in its tree. A process exits with
+`pdcmd.ExitCode(err)`.
+
+## With nobody at it
+
+Everything `login` asks can be said ahead. Where standard input is no terminal it
+asks nothing: what is missing is refused, by the flag's name.
+
+| | |
+| --- | --- |
+| `--user NAME` | sign in here, as this name or address |
+| `--password-file PATH` | where the password is; `-` is a line of standard input |
+| `--code-file PATH` | where the second proof is; `-` is the next line |
+| `--code-name NAME` | which of the person's authenticator apps it is from, where they have several |
+| `--recovery` | that proof is a recovery code |
+| `--agree` | agree to what the issuer asks for the command line. Without it, and with nobody to ask, no password is sent |
+| `--browser` | a browser on this machine |
+| `--no-browser` | the same, with its address printed and nothing opened |
+| `--device` | a code to approve in a browser anywhere |
+| `--no-wait`, `--wait SECONDS` | the same in two runs, for an agent whose person sees what a command said once it has ended |
+| `--with-token` | a token made elsewhere, on standard input |
+| `--allow METHOD`, `--scope TEXT` | end with a key for these methods alone; `--scope` is the app's to read |
+| `--name NAME`, `--days N` | what the key is called in the person's list, and how long it lasts |
+| `--json` | what came of it, as one object |
+
+A password is never a flag's value, which is in the shell's history and in `ps`.
+`<APP>_TOKEN` is ahead of anything kept, for one command or for automation, and
+`login` refuses while it is set.
+
+| exit | |
+| --- | --- |
+| 0 | signed in; for `status`, somebody is |
+| 1 | it failed, or the person said no |
+| 2 | the line is wrong, or an answer was needed and nobody is there to give it |
+| 4 | refused: a wrong password or code, an address that signs in through its directory, a server that did not take the sign-in, nobody signed in |
+| 6 | not a way in here: no password, no terminals, a second proof a terminal cannot carry out or has yet to be set up |
+| 7 | no answer yet: a sign-in still pending, too many tries, nobody reached |
+
+## What is kept
+
+`<user config dir>/<app>/sign-in.json`, readable by the person alone, and two
+files beside it: the issuer's tokens, and a sign-in begun and not finished. It is
+one sign-in for one server, and is presented to no other. Signing in again ends
+the one before.
+
+`logout` ends the sign-in where it was made. The issuer's tokens are removed here
+first and then revoked there, and it says when the issuer was not told, since what
+was not revoked is good until its own end. A key is ended at the account app
+first: where that could not be asked, the key may be alive and is kept, and
+`logout` exits 7 to be run again.
+
+## Drawing your own
+
+`signin` is everything above but the asking and the printing, and a test holds it
+to that: it names no standard stream and opens no browser it was not handed the
+function for.
+
+```go
+c, err := signin.New(signin.Config{Server: server, File: file})
+in, err := c.Open(ctx, signin.Asking{})
+
+ways, err := in.Ways(ctx)                     // Way.Here is what a terminal can carry out
+step, err := in.Password(ctx, name, password) // and step.Next is what is asked next
+step, err = in.Prove(ctx, signin.Totp, "", code)
+step, err = in.Agree(ctx, yes)                // the person's word, and never assumed
+
+code, err := in.Browser(ctx)                  // an address and a code to show
+err = in.Wait(ctx, time.Time{})               // now, or in a later run after c.Resume()
+```
+
+| `step.Next` | |
+| --- | --- |
+| `Done` | signed in, and kept |
+| `Prove` | one of `step.Factors`. One that is not `Here`, a security key, is a browser's |
+| `SetUp` | an authenticator app to add, from `step.SetUp`; its first code is a `Prove`. The recovery codes are good after it, so they are shown after it |
+| `Agree` | `step.Client` asks to act as the person, for `step.Scopes` |
+
+A wrong code is `ErrCode`, and what is asked after it is the password: the two
+are one attempt, which is what a lockout counts. `ErrPassword`, `ErrNoPassword`,
+`*TooMany`, `*Routed` and `ErrTerminalOff` are the refusals a person is told
+apart. Every name in an answer was chosen by somebody else: take the control
+characters out before printing one.
+
+`*signin.Client` is a `pdcmd.SignIn`, so `pdcmd.Login{SignIn: c}` is what the
+app's commands are sent as, with a token and a variable ahead of it.
