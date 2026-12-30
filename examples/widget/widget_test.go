@@ -1,27 +1,33 @@
 package main
 
 import (
+	"context"
+	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
+	"net"
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"testing"
+	"time"
 
 	"github.com/lesomnus/xli/xlitest"
 	"github.com/stretchr/testify/require"
 
 	"github.com/lesomnus/payday/auth/authoidc/oidctest"
 	"github.com/lesomnus/payday/pdcmd"
-	"github.com/lesomnus/payday/spin"
 
 	"github.com/lesomnus/roster/rostertest"
 	"github.com/lesomnus/roster/terminal"
 )
+
+// What the tests serve with, which [TestMain] writes.
+var certFile, certKeyFile string
 
 // TestMain has this process trust the certificate the tests serve with, the way
 // a person trusts one of their own company's: a command line takes no server in
@@ -30,16 +36,23 @@ func TestMain(m *testing.M) {
 	s := httptest.NewUnstartedServer(nil)
 	s.StartTLS()
 	cert := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: s.Certificate().Raw})
+	der, err := x509.MarshalPKCS8PrivateKey(s.TLS.Certificates[0].PrivateKey)
 	s.Close()
+	if err != nil {
+		panic(err)
+	}
 	dir, err := os.MkdirTemp("", "widget")
 	if err != nil {
 		panic(err)
 	}
-	file := filepath.Join(dir, "cert.pem")
-	if err := os.WriteFile(file, cert, 0o600); err != nil {
+	certFile, certKeyFile = filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")
+	if err := errors.Join(
+		os.WriteFile(certFile, cert, 0o600),
+		os.WriteFile(certKeyFile, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600),
+	); err != nil {
 		panic(err)
 	}
-	os.Setenv("SSL_CERT_FILE", file)
+	os.Setenv("SSL_CERT_FILE", certFile)
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -77,24 +90,41 @@ func newPlace(t *testing.T) *place {
 	return p
 }
 
-// serve starts this app's server, which has kept no word of anybody yet, and
-// has the command line call it.
+// serve runs this app's server as a deployment does, which has kept no word of
+// anybody yet, and has the command line call it.
 func (p *place) serve() {
 	p.Helper()
 	x := require.New(p)
-	h, loops, err := serving(p.Context(), config{
-		Roster: p.e.Addr, RosterInsecure: true, Key: p.e.Key, Tenant: "acme",
-		Way: p.way,
-	})
+	key := filepath.Join(p.TempDir(), "key")
+	x.NoError(os.WriteFile(key, []byte(p.e.Key+"\n"), 0o600))
+	l, err := net.Listen("tcp", "127.0.0.1:0")
 	x.NoError(err)
+	at := l.Addr().String()
+	x.NoError(l.Close())
+
+	args := []string{
+		"serve", "--listen", at, "--tls-cert", certFile, "--tls-key", certKeyFile,
+		"--roster", p.e.Addr, "--roster-insecure", "--key-file", key, "--tenant", "acme", "--account", p.way.Account,
+	}
+	if p.way.Issuer != "" {
+		args = append(args, "--issuer", p.way.Issuer, "--client-id", p.way.ClientId, "--audience", p.way.Audience)
+	}
+	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- spin.Run(p.Context(), slices.Values(loops)) }()
-	p.Cleanup(func() { x.NoError(<-done) })
-	s := httptest.NewUnstartedServer(h)
-	s.EnableHTTP2 = true
-	s.StartTLS()
-	p.Cleanup(s.Close)
-	p.Setenv("WIDGET_SERVER", s.URL)
+	go func() { done <- newCmd().Run(ctx, args) }()
+	p.Cleanup(func() {
+		stop()
+		x.NoError(<-done)
+	})
+	x.Eventually(func() bool {
+		conn, err := net.Dial("tcp", at)
+		if err != nil {
+			return false
+		}
+
+		return conn.Close() == nil
+	}, 10*time.Second, 10*time.Millisecond)
+	p.Setenv("WIDGET_SERVER", "https://"+at)
 }
 
 // widget is one run of the command line, with nobody at it.
