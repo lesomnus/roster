@@ -1294,6 +1294,7 @@ is not a request* -- which survives because the generated check sits in the
 | #913, #914 | [an app embeds roster in a browser worker](development.md#the-sandbox) | **done** — `embedded.Open` gives each browser instance its own disposable SQLite database. Native drivers and migration checks live in `internal/native`. The command line and both embeddings share app installation in `internal/provision` and forgetting in `cmd`. Payday checks [Album](../examples/embedded/wasm/main.go) as a separate consumer. Chromium checks identity, the installed role, forgetting, a failed install, isolation and reset in one worker. |
 | #911, #912 | [SCIM protection](scim.md#scim-protection) | **done** — tenant limits, an explicit hold, recovery administrators and review in the admin console and CLI. Fresh requests consume individual approvals. Payday Past records the decisions. |
 | #919 | [Named method sets](usage/command-line.md) | **done** — an app can give `--allow` a name for a list of methods. Approval and the issued key keep the list requested at sign-in. |
+| #920 | [OAuth clients at an API](relying-app.md#a-server-called-from-a-terminal-relyingapi) | **done** — an API with an issuer names its allowed clients or expressly accepts all clients registered for its audience. |
 
 ## Open, for whoever picks this up next
 

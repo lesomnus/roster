@@ -520,11 +520,21 @@ h, err := relying.Api(ctx, relying.ApiConfig{
 	Accounts: accounts,       // the one the app follows the stream with, or nil
 	Issuer:   "https://auth.example.com",
 	Audience: "urn:example:widget:api",
+	ClientIDs: []string{"widget-cli"},
 })
 ```
 
-Its `Issuer` and `Audience` are left out where the deployment has no issuer, and
-keys are then all it takes. The app's role holds `relying.ApiMethods`: `payday.TokenService/Introspect`
+**Choose which issuer clients may call this API.** With an issuer, set
+`ClientIDs` to the exact OAuth client IDs you accept. For a terminal alone,
+use the same client ID as the server's `terminal.Way.ClientId`. Add another
+only when that client should have access. If you intend every client the
+issuer grants this audience to, set `AnyClient: true` and leave `ClientIDs`
+empty. Omitting both or setting both fails at startup. A client ID names
+the registered client. It does not identify an installation of a public CLI
+or grant the person any method.
+
+Without an issuer omit `Issuer`, `Audience`, `ClientIDs` and `AnyClient`.
+The app's role holds `relying.ApiMethods`: `payday.TokenService/Introspect`
 and `HolderService/Get`.
 
 - **Both roads answer the person and their tenant** in the `auth.Identity`, and

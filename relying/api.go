@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -93,6 +94,13 @@ type ApiConfig struct {
 	Issuer   string
 	Audience string
 
+	// ClientIDs names the OAuth clients this API accepts access tokens
+	// for. A terminal-only API can name just its terminal's client. A
+	// deployment that trusts the issuer to choose every client for this
+	// audience opts into AnyClient instead. With an issuer, choose one.
+	ClientIDs []string
+	AnyClient bool
+
 	// Now is the clock what is kept is aged by. Nil is `time.Now`.
 	Now func() time.Time
 }
@@ -100,13 +108,13 @@ type ApiConfig struct {
 // Api is the handler of an app's server that is called from a terminal: the
 // `authorization: Bearer` a sign-in left there, whichever way it was made.
 //
-//	h, err := relying.Api(ctx, relying.ApiConfig{Conn: roster, As: as, Accounts: accounts, Issuer: issuer, Audience: "urn:example:widget:api"})
+//	h, err := relying.Api(ctx, relying.ApiConfig{Conn: roster, As: as, Accounts: accounts, Issuer: issuer, Audience: "urn:example:widget:api", ClientIDs: []string{"widget-cli"}})
 //	...
 //	auth.InterceptorUnary(pd.App, auth.Seq(h, relying.Held(sessions.Handler(), accounts, sessions)), resolver, public)
 //
 // # The two roads, as one person
 //
-//   - An access token of the issuer's: its signature, issuer, audience and end
+//   - An access token of the issuer's: its signature, issuer, audience, client and end
 //     are checked here, and then roster is asked about its `sub`. It is refused
 //     where its person is suspended, erased, of a closed tenant or nobody, and
 //     where they signed out everywhere since its `iat`, as
@@ -154,6 +162,17 @@ func Api(ctx context.Context, c ApiConfig) (auth.Handler, error) {
 		return nil, errors.New("relying: As: who this app is at roster")
 	case (c.Issuer == "") != (c.Audience == ""):
 		return nil, errors.New("relying: Issuer and Audience: an issuer's tokens are taken for an audience, so say both or neither")
+	case c.Issuer == "" && (len(c.ClientIDs) != 0 || c.AnyClient):
+		return nil, errors.New("relying: ClientIDs and AnyClient require an issuer")
+	case c.Issuer != "" && len(c.ClientIDs) == 0 && !c.AnyClient:
+		return nil, errors.New("relying: specify ClientIDs or explicitly set AnyClient for this audience")
+	case c.AnyClient && len(c.ClientIDs) != 0:
+		return nil, errors.New("relying: choose either ClientIDs or AnyClient")
+	}
+	for _, client := range c.ClientIDs {
+		if client == "" || strings.TrimSpace(client) != client || client == "*" || client == c.Audience {
+			return nil, errors.New("relying: ClientIDs must name individual clients distinct from the API audience")
+		}
 	}
 
 	v := &api{conn: c.Conn, as: c.As, accounts: c.Accounts, now: c.Now, keys: map[[sha256.Size]byte]keptKey{}}
@@ -167,6 +186,7 @@ func Api(ctx context.Context, c ApiConfig) (auth.Handler, error) {
 		}
 	}
 	if c.Issuer != "" {
+		v.clients = slices.Clone(c.ClientIDs)
 		// Lazy, so that an app starts while its issuer is down, as it does
 		// while roster is.
 		h, err := authoidc.New(ctx, authoidc.Config{
@@ -188,6 +208,7 @@ type api struct {
 	as       func(context.Context) (context.Context, error)
 	accounts *standing.Accounts
 	tokens   auth.Handler // nil where there is no issuer
+	clients  []string     // empty with an issuer only for AnyClient
 	now      func() time.Time
 
 	// What roster said of each key, by the hash of its token, so that a memory
@@ -221,6 +242,16 @@ func (v *api) Handle(ctx context.Context) (auth.Identity, error) {
 
 // subject is a verified access token as its person.
 func (v *api) subject(ctx context.Context, t *oidc.IDToken) (auth.Identity, error) {
+	// Payday has verified the access token and required a client_id.
+	// Check the signed claim before asking roster about the subject.
+	if len(v.clients) != 0 {
+		var claims struct {
+			ClientID string `json:"client_id"`
+		}
+		if err := t.Claims(&claims); err != nil || !slices.Contains(v.clients, claims.ClientID) {
+			return auth.Identity{}, auth.ErrUnknownToken
+		}
+	}
 	holder, err := pdid.Parse(t.Subject)
 	if err != nil {
 		return auth.Identity{}, refusal(ReasonNotAdmitted, "the token names nobody of roster's")

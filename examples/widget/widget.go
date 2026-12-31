@@ -211,7 +211,11 @@ func serving(ctx context.Context, c config) (http.Handler, []spin.Spinner, error
 	}
 
 	// Who is calling, whichever way they signed in.
-	who, err := relying.Api(ctx, relying.ApiConfig{Conn: conn, As: as, Accounts: accounts, Issuer: c.Way.Issuer, Audience: c.Way.Audience})
+	api := relying.ApiConfig{Conn: conn, As: as, Accounts: accounts, Issuer: c.Way.Issuer, Audience: c.Way.Audience}
+	if c.Way.Issuer != "" {
+		api.ClientIDs = []string{c.Way.ClientId}
+	}
+	who, err := relying.Api(ctx, api)
 	if err != nil {
 		return nil, nil, err
 	}
