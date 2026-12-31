@@ -312,6 +312,7 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 		return xlitest.Harness{Cmd: cmd, Ctx: t.Context(), Stdin: password}.Run(t, "auth", "login", "--user", "kim", "--password-file", "-")
 	}
 	refuse = status.Error(codes.Unavailable, "down for a moment")
+	x.NoError(pdcmd.WriteSecretFile(p.file+".token", []byte("rt_before")))
 	got := login()
 	x.Equal(7, pdcmd.ExitCode(got.Err))
 	x.ErrorContains(got.Err, "the server could not be asked whether it takes the sign-in: down for a moment; `loft auth status` asks again")
@@ -320,6 +321,8 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 
 	is := p.kept()
 	x.NotEqual(was, is)
+	x.NoFileExists(p.file+".token", "the commands would be sent with the token kept before")
+	x.Contains(p.run("", "status").Stdout, "signed in with the key ")
 	s, err := p.client().State()
 	x.NoError(err)
 	x.Equal(signin.Key, s.Road)

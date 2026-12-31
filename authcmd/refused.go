@@ -2,8 +2,10 @@ package authcmd
 
 import (
 	"errors"
+	"fmt"
 
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/pderr"
@@ -45,15 +47,40 @@ func rosterReason(err error) string {
 	return ""
 }
 
+// refused is whether err is the server's no to a credential. Any other error of
+// [Auth.Who] is a server that could not be asked -- down for a moment, out of
+// time, an answer that is no status -- and has said nothing of it.
+func refused(err error) bool {
+	switch status.Code(err) {
+	case codes.Unauthenticated, codes.PermissionDenied:
+		return true
+	}
+
+	return false
+}
+
+// wordsOf is an error of [Auth.Who] in the server's words, without `rpc error:
+// code = …`, which is no word to a person.
+func wordsOf(err error) string {
+	var s interface{ GRPCStatus() *status.Status }
+	if errors.As(err, &s) {
+		return s.GRPCStatus().Message()
+	}
+
+	return err.Error()
+}
+
+// unasked is a credential that is here, at a server that could not be asked
+// whether it takes it: no answer yet, 7, in the server's words and with how to
+// ask again.
+func unasked(err error, what, again string) error {
+	return exitError{said{worded{err, fmt.Sprintf("%s: %s; %s", what, wordsOf(err), again)}}, 7}
+}
+
 // notTaken is what the server said of the credential it was asked about, in its
 // words, with the status left for the exit code.
 func notTaken(err error) error {
-	words := err.Error()
-	var s interface{ GRPCStatus() *status.Status }
-	if errors.As(err, &s) {
-		// Without `rpc error: code = …`, which is no word to a person.
-		words = s.GRPCStatus().Message()
-	}
+	words := wordsOf(err)
 	if rosterReason(err) == rosterNotAdmitted {
 		words += "; signing in again does not help"
 	}

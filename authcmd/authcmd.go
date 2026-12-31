@@ -98,7 +98,8 @@ type Auth struct {
 	// the app does, and a pasted token may be half of one. Where the server
 	// could not be asked -- any other error -- the sign-in is kept and the
 	// command exits 7, since by then it has ended the one it took the place
-	// of; a pasted token is not kept. The credential is the one to ask with,
+	// of, and a token kept before it goes, which the commands would be sent
+	// with; a pasted token is not kept. The credential is the one to ask with,
 	// and not [Auth.Credentials], which may still be somebody else.
 	//
 	// A sign-in narrowed to methods that are not the one this calls is refused

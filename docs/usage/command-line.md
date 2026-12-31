@@ -105,7 +105,9 @@ lines. An identity store signs in everybody it knows, which is more people than
 the app does: with it a sign-in is done when the server has taken it, and undone
 when the server refused it (`Unauthenticated`, `PermissionDenied`). Where the
 server could not be asked, the sign-in is kept, since it has ended the one it took
-the place of by then, and `login` exits 7 and says that `auth status` asks again;
+the place of by then, and `login` exits 7 and says that `auth status` asks again.
+A token kept with `--with-token` before it is removed then as well: the commands
+would be sent with it, ahead of the sign-in the person was told they have.
 `--json` answers `signed_in` with the server's words in `error`.
 
 `authcmd.NewCmdLogin`, `NewCmdLogout` and `NewCmdStatus` are the three apart, for

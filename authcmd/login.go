@@ -14,8 +14,6 @@ import (
 
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/flg"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/auth/authoidc"
 	"github.com/lesomnus/payday/pdcmd"
@@ -717,8 +715,13 @@ func (l *login) begun(ctx context.Context) (*signin.SignIn, error) {
 // -- down for a moment, out of time, an answer that is no status -- has said
 // nothing of the sign-in, which stays kept: by now it has ended the one it took
 // the place of, and undoing it too would leave the person signed in nowhere.
-// The kept token stays as well, since no server has taken what would stand in
-// its place.
+//
+// The kept token goes on that path as well. It is what the commands are sent
+// with ahead of a sign-in, so with both there the person was told they are
+// signed in and was sent as whoever the token is. What they asked for is to be
+// signed in: if the server refuses that later, the calls fail and say so. And
+// where the token cannot be removed the sign-in is undone, whichever the server
+// said: the commands go on being sent with the token, and that is what is told.
 func (l *login) taken(ctx context.Context) (loginResult, error) {
 	// Done though the command was interrupted: what it undoes was kept a
 	// moment ago.
@@ -730,35 +733,26 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 		return err
 	}
 	name, err := l.a.whoSignedIn(ctx)
-	switch status.Code(err) {
-	case codes.OK:
-	case codes.Unauthenticated, codes.PermissionDenied:
+	if refused(err) {
 		return loginResult{}, errors.Join(notTaken(err), undo())
-	default:
-		return loginResult{Status: "signed_in"}, l.unasked(err)
 	}
-	// A token left here would be what the commands are sent with.
-	if _, err := l.a.Login().DropToken(); err != nil {
-		return loginResult{}, errors.Join(err, undo())
+	// Asked first and dropped after: a sign-in the server refused leaves the
+	// token that was there.
+	if _, derr := l.a.Login().DropToken(); derr != nil {
+		return loginResult{}, errors.Join(stillSent(derr), undo())
+	}
+	if err != nil {
+		return loginResult{Status: "signed_in"}, unasked(err, "you are signed in, and the server could not be asked whether it takes the sign-in", fmt.Sprintf("`%s` asks again", l.sibling("status")))
 	}
 
 	return loginResult{Status: "signed_in", Account: name}, nil
 }
 
-// unasked is a sign-in that is kept, at a server that could not be asked
-// whether it takes it: no answer yet, 7, in the server's words and with how to
-// ask again.
-func (l *login) unasked(err error) error {
-	words := err.Error()
-	var s interface{ GRPCStatus() *status.Status }
-	if errors.As(err, &s) {
-		// Without `rpc error: code = …`, as [notTaken] has it.
-		words = s.GRPCStatus().Message()
-	}
-
-	return exitError{said{worded{err, fmt.Sprintf(
-		"you are signed in, and the server could not be asked whether it takes the sign-in: %s; `%s` asks again", words, l.sibling("status"),
-	)}}, 7}
+// stillSent is a kept token that could not be removed for the sign-in made
+// beside it. It failed, 1, said here: an error of the file system reads as one
+// of a network to [coded].
+func stillSent(err error) error {
+	return exitError{said{worded{err, fmt.Sprintf("the commands are still sent with the token kept here before, which could not be removed, so you are not signed in: %s", err)}}, 1}
 }
 
 // pasted is a token nobody has kept yet, to ask the server about.

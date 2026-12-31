@@ -184,6 +184,16 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 		// Not the lines said so far: they are of a sign-in that is none.
 		return statusResult{Status: "signed_out", Source: res.Source, Issuer: res.Issuer, KeyName: res.KeyName, KeyAt: res.KeyAt}, nil, errEnded
 	}
+	if err != nil && !refused(err) {
+		// It said nothing of the credential, which is as it was: a sign-in
+		// `login` kept and could not ask about ends here again.
+		what := "token"
+		if from == pdcmd.SourceSignIn {
+			what = "sign-in"
+		}
+
+		return failed(unasked(err, "the server could not be asked whether it takes the "+what, "ask again in a while"))
+	}
 	if err != nil {
 		return failed(notTaken(err))
 	}
