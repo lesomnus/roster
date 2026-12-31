@@ -1,4 +1,4 @@
-package cli
+package provision
 
 import (
 	"errors"
@@ -106,6 +106,9 @@ func (d AppDocument) Calls() []string {
 func (d AppDocument) allow(from int) []string {
 	return d.gathered(from, func(r AppRelease) []string { return r.Allow })
 }
+
+// Serves reports whether any release offers methods of the app's own.
+func Serves(d *AppDocument) bool { return len(d.serves(0)) > 0 }
 
 func (d AppDocument) serves(from int) []string {
 	return d.gathered(from, func(r AppRelease) []string { return r.Serves })
@@ -316,19 +319,14 @@ func notAMethod(v string) string {
 // no verb of `app-administrator`, and a role's method the document does not
 // serve by that release, are each refused with the file, the line and the
 // column, before anything is opened.
-func ReadAppDocument(path string) (*AppDocument, error) {
-	return readAppDocument("--file", path)
-}
-
-// readAppDocument is [ReadAppDocument], each refusal naming `key`: the flag,
-// or the key of the configuration that named the file (`apps[0]`).
-func readAppDocument(key, path string) (*AppDocument, error) {
+// A refusal names `key`, the flag or configuration entry that named the file.
+func ReadAppDocument(key, path string) (*AppDocument, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", key, err)
 	}
 
-	return parseAppDocument(key, path, b)
+	return ParseAppDocument(key, path, b)
 }
 
 // ParseAppDocument is [ReadAppDocument]'s reading over the bytes `b` (#790):
@@ -338,14 +336,8 @@ func readAppDocument(key, path string) (*AppDocument, error) {
 // `NAME:LINE:COLUMN: key: why`, and `NAME: why` where it has no position.
 // With `name` empty a refusal begins at the line and the column, or at the
 // sentence, as `go/token` prints a position with no file.
-func ParseAppDocument(name string, b []byte) (*AppDocument, error) {
-	return parseAppDocument("", name, b)
-}
-
-// parseAppDocument is the one reading of a document, of [ReadAppDocument],
-// [ParseAppDocument] and `--file -` alike, each refusal naming `key` where
-// there is one and then `name`.
-func parseAppDocument(key, name string, b []byte) (*AppDocument, error) {
+// A nonempty key adds the flag or configuration entry to each refusal.
+func ParseAppDocument(key, name string, b []byte) (*AppDocument, error) {
 	r := docReader{key: key, name: name, nodes: map[string]ast.Node{}}
 	f, err := parser.ParseBytes(b, 0)
 	if err != nil {

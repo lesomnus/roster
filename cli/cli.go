@@ -1,30 +1,14 @@
-// Package cli is this app's command line, and what only a process does.
+// Package cli implements roster's commands.
 //
-// `cl` is the wiring both entry points share -- `Build` is there, and the
-// sandbox in `wasm/` calls it to stand up the same server the process stands
-// up. This package is everything on the other side of that: parsing arguments,
-// the database engines a process opens, and what to do about the shape of a
-// database that was already there.
+// Both a native process and a browser worker build their server through
+// cmd.Build. The commands share app installation with embedded through
+// internal/provision. Native callers also import internal/native, which
+// registers the drivers and checks or migrates each plane's schema.
 //
-// # Why a package and not a build tag
-//
-// Because the linker follows imports. A blank-imported driver or a migration
-// engine named in `cl` is linked into the sandbox whether the page can use it
-// or not, and neither is small. Measured on this app, moving them here took
-// `GOOS=js GOARCH=wasm go build ./wasm` from 104.7 MB to 69.0 MB -- 11.8 MB
-// rather than 19.2 MB gzipped, which is what a browser actually downloads --
-// and the page opens `sqlite3-wasm` and never migrates, so none of it was ever
-// reachable there.
-//
-// A `//go:build !js` on each would also have done it, and is worse: a tag
-// refuses to compile what would compile, and says nothing about why. What is
-// true is that a process and a page need different things, and a package
-// boundary is how Go says that. Nothing here is excluded from a build; the
-// sandbox simply does not import it.
-//
-// The rule that follows: **nothing in `cl` may name a driver, `entmigrate` or
-// `entschema`.** `pd doctor` does not check it and no test can; what checks it
-// is the size of `ts/public/app.wasm`.
+// Keep drivers, entmigrate and entschema out of cmd. The linker follows
+// imports even where a worker never calls the native code. Moving those
+// imports out of the shared wiring once reduced the sandbox from 104.7 MB
+// to 69.0 MB. scripts/test.sh checks the sandbox dependency graphs.
 package cli
 
 import (

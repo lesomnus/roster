@@ -124,7 +124,15 @@ func Lift(ctx context.Context, at app.Server, t pdid.Id) error {
 // deployment's windows; a held one keeps everything of its trail besides.
 func Holds(db *ent.Client) func(ctx context.Context, t pdid.Id) (trail.Tenant, error) {
 	return func(ctx context.Context, t pdid.Id) (trail.Tenant, error) {
-		v, err := db.Tenant.Get(ctx, t.Uuid())
+		// Forget asks inside the write that destroys the person's rows.
+		// Use its connection for that read too. In a worker the pool has
+		// one connection, already held by the transaction. A later Pay
+		// or a pass outside it checks the hold on the ordinary client.
+		source := db
+		if tx := ent.TxFromContext(ctx); tx != nil {
+			source = tx.Client()
+		}
+		v, err := source.Tenant.Get(ctx, t.Uuid())
 		if ent.IsNotFound(err) {
 			return trail.Tenant{}, nil
 		}

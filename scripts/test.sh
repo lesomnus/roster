@@ -151,11 +151,11 @@ done
 # and it works thirty-five megabytes heavier. So it is checked here, over the
 # **Wasm** build, which is the graph that matters -- `go list -deps` under
 # `GOOS=js` is exactly what the linker will follow. `rostertest/` and
-# `embedded/` are outside it, and come into it with the engines they are found
-# by: each imports `cli`. A program compiled for a page keeps the embedding out
-# of that build itself, so `embedded/` has no `js` build of its own.
-echo "== the sandbox carries no engine it cannot use"
-if GOOS=js GOARCH=wasm go list -deps ./wasm | grep -E '^(ariga\.io/atlas|github.com/jackc/pgx|github.com/hashicorp/hcl|github.com/zclconf/go-cty|github.com/lesomnus/roster/internal/ent/migrate$)'; then
+# `embedded/` are outside roster's own entry point. The second entry point
+# below uses the public embedding API, just as a consumer would (#913).
+echo "== the sandboxes carry no engine they cannot use"
+deps="$(GOOS=js GOARCH=wasm go list -deps ./wasm ./examples/embedded/wasm)"
+if grep -E '^(ariga\.io/atlas|github.com/jackc/pgx|github.com/hashicorp/hcl|github.com/zclconf/go-cty|github.com/lesomnus/roster/internal/ent/migrate$)' <<<"${deps}"; then
 	echo "the wasm module links a migration engine or a driver it cannot open; see cli/cli.go" >&2
 	exit 1
 fi
@@ -166,7 +166,7 @@ fi
 # cel-go until payday#163 moved it into a package of its own. That was 9.8 MB
 # of the module and 36 packages, for a filter nothing here reads. A process
 # that one day serves the filters imports it in `cli/`, as it does a driver.
-if GOOS=js GOARCH=wasm go list -deps ./wasm | grep -E '^(cel\.dev/|github.com/google/cel-go|github.com/antlr4-go/)'; then
+if grep -E '^(cel\.dev/|github.com/google/cel-go|github.com/antlr4-go/)' <<<"${deps}"; then
 	echo "the wasm module links CEL, which compiles Watch filters for a ResourceService it does not serve; see payday's docs/migrating.md" >&2
 	exit 1
 fi
@@ -181,6 +181,8 @@ fi
 # and one that is kept only by being checked.
 echo "== for the browser"
 GOOS=js GOARCH=wasm go build ./...
+# Have payday check and build the consumer with the tags the browser uses.
+./examples/embedded/build.sh
 
 # Locally this command checks the pages too, and the package an app's page takes
 # (`npm/`). In CI the required ts job runs those same builds on a separate

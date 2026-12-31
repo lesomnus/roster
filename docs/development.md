@@ -383,6 +383,30 @@ far that goes.
 It does not migrate: `wasm/schema` is the same tables as one SQL script, kept
 true by `TestTheScriptIsThisSchema`.
 
+An [app that embeds roster](apps.md) has its own entry point. Try
+[Album](../examples/embedded/wasm/main.go) from the repository root with
+the Go toolchain and payday version pinned in `go.mod`. An app with generated
+servers of its own follows [Upgrading payday](#upgrading-payday) first.
+
+```sh
+npm ci --prefix ts
+./examples/embedded/build.sh
+(cd ts && npx playwright install chromium)
+E2E_SANDBOX=wasm ./scripts/e2e.sh e2e/embedded.spec.ts
+```
+
+The build runs `go tool pd sandbox build` on the consumer and writes the
+standalone page to the example's `dist` directory. The browser test builds
+another copy and serves it through the preview server. To serve the files
+yourself, use HTTPS or localhost, `application/wasm` for the module and the
+headers `Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp`. SQLite needs cross-origin
+isolation and permission to start a blob worker. In the
+[module worker](../examples/embedded/worker.js), load `sqlite3-wasm-go`
+and the matching Go runtime before starting the module. The page needs
+only those static files. An app still has to keep its own native drivers,
+migrations and filesystem dependencies out of the worker.
+
 ## The page's package
 
 `npm/` is `@lesomnus/roster`, what the **page** of an app built on roster takes

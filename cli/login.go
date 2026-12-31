@@ -32,6 +32,8 @@ import (
 	"github.com/lesomnus/roster/account"
 	"github.com/lesomnus/roster/arrives"
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/internal/native"
+	"github.com/lesomnus/roster/internal/provision"
 	"github.com/lesomnus/roster/login"
 	"github.com/lesomnus/roster/login/admission"
 	rstr "github.com/lesomnus/roster/rstr"
@@ -207,7 +209,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// were would fail on exactly the first boot it exists for.
 			// `db.migrate: false` is a deployment saying this process may not
 			// alter tables, and it is answered here rather than worked around.
-			if err := ready(told(ctx, cl), s, c.Db, "data"); err != nil {
+			if err := native.ReadyPlane(told(ctx, cl), s, c.Db, "data"); err != nil {
 				return err
 			}
 
@@ -224,7 +226,7 @@ func newCmdLoginProvision(c *cmd.Config) *xli.Command {
 			// and what the rig reports is `timed out waiting for the condition`
 			// about a Deployment. Which is how this was found.
 			if s.Control != nil {
-				if err := ready(told(ctx, cl), s.Control, c.Control.Db, "control"); err != nil {
+				if err := native.ReadyPlane(told(ctx, cl), s.Control, c.Control.Db, "control"); err != nil {
 					return err
 				}
 			}
@@ -897,16 +899,16 @@ func nominateIn(ctx context.Context, s *cmd.Server, t pdid.Id, door frontDoorOf,
 	}
 
 	// Whose the rows of this name are, asked before anything is written:
-	// the holder is looked at and not yet made or marked ([holderFound]).
-	found, err := holderFound(ctx, s, at, alias)
+	// the holder is looked at and not yet made or marked ([provision.HolderFound]).
+	found, err := provision.HolderFound(ctx, s, at, alias)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", name, err)
 	}
-	existing, err := roleNamed(ctx, s, at, alias)
+	existing, err := provision.RoleNamed(ctx, s, at, alias)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", name, err)
 	}
-	why, err := somebodys(ctx, s, name, alias, found, existing, labels)
+	why, err := provision.Somebodys(ctx, s, name, alias, found, existing, labels)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", name, err)
 	}
@@ -915,15 +917,15 @@ func nominateIn(ctx context.Context, s *cmd.Server, t pdid.Id, door frontDoorOf,
 		return false, nil
 	}
 
-	who, _, err := holderNamed(ctx, s, at, alias, labels)
+	who, _, err := provision.HolderNamed(ctx, s, at, alias, labels)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", name, err)
 	}
-	role, err := ensureRoleNamed(ctx, s, at, alias, methods, labels)
+	role, err := provision.EnsureRoleNamed(ctx, s, at, alias, methods, labels)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", name, err)
 	}
-	if err := ensureBinding(ctx, s, role, who, labels); err != nil {
+	if err := provision.EnsureBinding(ctx, s, role, who, labels); err != nil {
 		return false, fmt.Errorf("%s: %w", name, err)
 	}
 
@@ -1008,7 +1010,7 @@ func ensureNominated(ctx context.Context, s *cmd.Server, at *rstr.TenantRef, bor
 		return false, err
 	}
 
-	next, relabel := withLabels(v.GetLabels(), labels)
+	next, relabel := provision.WithLabels(v.GetLabels(), labels)
 	repoint := !bytes.Equal(v.GetActsAs().GetId(), who)
 	if !relabel && !repoint {
 		return false, nil

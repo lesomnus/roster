@@ -400,6 +400,30 @@ payday …*. Not in the package, each written down there: an adoption, a console
 or a listener, any setting of roster's but the database and the stream, and a
 broker for several serving processes on SQLite.
 
+**In a browser worker** (#913, #914), leave `Db` empty. Each call opens a
+separate in-memory SQLite database with one connection and loads the tables
+from `wasm/schema`. Closing a connection from `Dial` leaves that database
+alive. Close those connections and then call `Roster.Close` to discard it.
+Opening again starts empty, even in the same worker.
+
+```go
+r, err := embedded.Open(ctx, embedded.Config{
+    Watch: config.WatchConfig{Broker: config.BrokerNone},
+})
+```
+
+Use `config.BrokerMemory` with the app's loops if the demo needs a stream.
+Other brokers and any database settings are refused. Use
+`embedded.ParseDocument` on the bytes shipped with the app. `ReadDocument`
+requires a filesystem. Keep the demo's names and data local to the worker.
+Anyone running the page controls its copy of roster, including `Own` and
+`As`.
+
+[Album](../examples/embedded/wasm/main.go) uses the public API to install
+its role, read a name and check that the role cannot suspend that person.
+It also forgets them and opens another roster. See
+[the worker setup](development.md#the-sandbox) to build and run it.
+
 **Roster's own front doors are declared.** The Login App and the account app
 write their rows in every tenant at start -- the holder, its role, the binding
 and the nomination -- because the deployment's configuration turned them on, so
@@ -1874,8 +1898,8 @@ no app sweeps a ledger it shares.
 | `server/core/nomination.go` | the two questions a nomination is asked |
 | `cli/control.go`, `narrowedFlag` | a deployment key with nothing on it |
 | `cli/login.go`, `nominate` | the Login App setting itself up in every tenant |
-| `cli/app.go` | `roster app install` / `uninstall`: every row it writes, and what it refuses first |
-| `cli/appdocument.go`, `cli/appreleases.go` | an app's document, how it is read, and what `roster app install --file` does with a tenant by the release it records |
+| `cli/app.go`, `internal/provision/app.go` | `roster app install` / `uninstall` covers every row it writes, and what it refuses first |
+| `internal/provision/appdocument.go`, `internal/provision/appreleases.go` | an app's document, how it is read, and what `roster app install --file` does with a tenant by the release it records |
 | `server/core/forapp.go` | `app-administrator` and `ForAnApp`: roster's verbs held for one app |
 | `server/core/holder.go`, `reachedAt` | which app a `Reaches` is answered at, and to whom |
 | `cmd/policy.go`, `HeldAt` | what is read to answer it: the bindings of the app's roles that reach somebody |

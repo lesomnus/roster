@@ -26,6 +26,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/internal/provision"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/scim"
 	"github.com/lesomnus/roster/server/core"
@@ -201,15 +202,15 @@ func provisionScim(ctx context.Context, s *cmd.Server, tenant, connection string
 	// holder was found and handed the directory's role, and the key minted
 	// below acted as them (#276). Refused here and not skipped, as the front
 	// doors skip: this is one tenant, asked for by name at a terminal.
-	found, err := holderFound(ctx, s, at, ScimHolder)
+	found, err := provision.HolderFound(ctx, s, at, ScimHolder)
 	if err != nil {
 		return "", err
 	}
-	existing, err := roleNamed(ctx, s, at, ScimHolder)
+	existing, err := provision.RoleNamed(ctx, s, at, ScimHolder)
 	if err != nil {
 		return "", err
 	}
-	why, err := somebodys(ctx, s, tenant, ScimHolder, found, existing, nil)
+	why, err := provision.Somebodys(ctx, s, tenant, ScimHolder, found, existing, nil)
 	if err != nil {
 		return "", err
 	}
@@ -252,7 +253,7 @@ func provisionScim(ctx context.Context, s *cmd.Server, tenant, connection string
 		}
 	}
 
-	who, _, err := holderNamed(ctx, s, at, ScimHolder, nil)
+	who, _, err := provision.HolderNamed(ctx, s, at, ScimHolder, nil)
 	if err != nil {
 		return "", err
 	}
@@ -260,11 +261,11 @@ func provisionScim(ctx context.Context, s *cmd.Server, tenant, connection string
 	// group it makes, as its manager, and bound they would reach every group
 	// of the tenant (`scim.InGroups`). The key below lists them all the same,
 	// since a key's own list narrows what its holder holds.
-	role, err := ensureRoleNamed(ctx, s, at, ScimHolder, scim.Bound(), nil)
+	role, err := provision.EnsureRoleNamed(ctx, s, at, ScimHolder, scim.Bound(), nil)
 	if err != nil {
 		return "", err
 	}
-	if err := ensureBinding(ctx, s, role, who, nil); err != nil {
+	if err := provision.EnsureBinding(ctx, s, role, who, nil); err != nil {
 		return "", err
 	}
 

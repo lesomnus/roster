@@ -288,48 +288,48 @@ func TestEveryReadOfSomebodyAtTheBoxIsRecordedOrSaysWhy(t *testing.T) {
 
 	want := map[string]string{
 		// This package.
-		"whoIs":              "resolves the REF somebody typed to an identifier, including the erased; prints the identifier and nothing of the row",
-		"tenantOrHolder":     "tells a tenant's alias from a person's, to an identifier; prints nothing of the row",
-		"whom":               "resolves the REF a vouch command names, and the operator's alias to hand to Credential.Issue; prints nothing of the row",
-		"holderNamed":        "the holder a front door is answered as, made or found by the alias the command chose; prints nothing of the row",
-		"labelled":           "reads a holder's labels to add the ones a provisioner or an install writes, for holderNamed and InstallApp; prints nothing of the row",
-		"holderFound":        "whether a tenant has a holder of the alias a provisioner chose, before it decides whose they are; reads an id and prints nothing of the row",
-		"checkAdmissionRows": "checks a configured holder's tenant ID and reports only the policy index on a missing row or mismatch",
-		"holdingOf":          "counts what an app's holder already holds, for a refusal; prints counts and role names",
-		"appsOwn":            "reads the label that says whether a holder of an app's name is that app's own, before install decides whose it is; prints nothing of the row",
-		"somebodys":          "reads the labels of a holder of the alias a provisioner chose, to tell its own from the tenant's; prints the alias and the provisioner's own label",
-		"adoptScim":          shown,
-		"matched":            "gathers who a directory matched and roster has not linked, for adoptScim, which says whose it shows; prints nothing itself",
+		"whoIs":                 "resolves the REF somebody typed to an identifier, including the erased; prints the identifier and nothing of the row",
+		"tenantOrHolder":        "tells a tenant's alias from a person's, to an identifier; prints nothing of the row",
+		"whom":                  "resolves the REF a vouch command names, and the operator's alias to hand to Credential.Issue; prints nothing of the row",
+		"provision.HolderNamed": "the holder a front door is answered as, made or found by the alias the command chose; prints nothing of the row",
+		"provision.Labelled":    "reads a holder's labels to add the ones a provisioner or an install writes, for HolderNamed and InstallApp; prints nothing of the row",
+		"provision.HolderFound": "whether a tenant has a holder of the alias a provisioner chose, before it decides whose they are; reads an id and prints nothing of the row",
+		"checkAdmissionRows":    "checks a configured holder's tenant ID and reports only the policy index on a missing row or mismatch",
+		"provision.holdingOf":   "counts what an app's holder already holds, for a refusal; prints counts and role names",
+		"provision.appsOwn":     "reads the label that says whether a holder of an app's name is that app's own, before install decides whose it is; prints nothing of the row",
+		"provision.Somebodys":   "reads the labels of a holder of the alias a provisioner chose, to tell its own from the tenant's; prints the alias and the provisioner's own label",
+		"adoptScim":             shown,
+		"matched":               "gathers who a directory matched and roster has not linked, for adoptScim, which says whose it shows; prints nothing itself",
 
 		// The kinds that hold what somebody wrote about a person or about
 		// what is theirs (#280): a key's alias and description, a factor's
 		// name, the labels of a binding, a relation and a nomination, and a
 		// nomination's name. Each of these writes one, or reads one for an
 		// identifier, and shows none of those fields.
-		"boundToOthers":       "whether a role is bound to anybody but one holder, by identifier; prints nothing",
-		"ensureBinding":       "finds or makes the binding a provisioner declares, with the labels the command chose; prints nothing of the row",
-		"ensureBindingFor":    "finds or makes the binding of roster's for an app that install writes, by identifier; prints nothing of the row",
-		"ensureNominated":     "finds or makes the nomination a front door declares, with the labels the command chose; prints nothing of the row",
-		"frontIn":             "whether a tenant given its first name is nominated in already for a front door's key, by identifier; prints nothing of the row",
-		"nominationOf":        "the nomination of an app in a tenant, for install and uninstall, which read who it acts as by identifier; prints nothing itself",
-		"installFlags":        "one attempt of InstallApp: makes an app's holder, role, binding and nomination under the name the operator typed, and says which keys borrow through it by identifier; prints nothing of a row",
-		"installAttempt":      "one attempt of InstallApp from an app's document: makes or widens the app's holder, roles, bindings and nomination under the name the document gives, and reads the roles of that name by identifier; prints nothing of a row",
-		"recordWritten":       "reads the label that says which release an app's holder has had, and its version, to write the next one; prints nothing of the row",
-		"holderVersion":       "reads a holder's version, to tell a lost version from another refusal; prints nothing of the row",
-		"installDeclared":     "reads the alias of each holder TenantService/Install names to administer an app, by the identifier the caller sent, for installAsked; prints nothing of the row",
-		"boundTo":             "whether a role is bound to a holder as an install binds it, by identifier, before an install by a key leaves one the tenant took out; prints nothing",
-		"keysSaid":            "lists the keys on an app's holder in both planes for their methods, ends and app, and says which fall short by identifier; prints nothing of a row a key's holder wrote",
-		"releaseOf":           "reads the label that says which release of its document an app's holder has had, which install writes; prints the number",
-		"newCmdAppUninstall":  "erases the nomination found by the app's name, which the operator typed; prints that name and nothing of the row",
-		"eraseKeyNamed":       "finds a key by the alias the command chose, for its identifier, and erases it; prints nothing",
-		"mintNamed":           "mints the key a provisioner writes to a file, under the alias the command chose; prints nothing of the row",
-		"minted":              "mints a key and answers its token and its identifier, which mint prints, for whoever the operator typed: a secret made for the occasion, and nothing of the row",
-		"newCmdKeyRevoke":     "erases the key whose identifier the operator typed; prints nothing",
-		"newCmdOperatorEnrol": "enrols a second factor and prints its seed, once: a secret made for the occasion, under the name the operator typed",
-		"newCmdVouchSet":      "sets a password read from the terminal; prints nothing of the row",
-		"newCmdVouchReset":    "issues a one-time password and prints it, once: a secret made for the occasion",
-		"newCmdVouchUnlock":   "ends a lockout and prints until when it was; nothing else of the row",
-		"restoredOne":         "the tenant of somebody brought back, which the write's row is filed under; prints nothing of the row",
+		"provision.boundToOthers":    "whether a role is bound to anybody but one holder, by identifier; prints nothing",
+		"provision.EnsureBinding":    "finds or makes the binding a provisioner declares, with the labels the command chose; prints nothing of the row",
+		"provision.ensureBindingFor": "finds or makes the binding of roster's for an app that install writes, by identifier; prints nothing of the row",
+		"ensureNominated":            "finds or makes the nomination a front door declares, with the labels the command chose; prints nothing of the row",
+		"frontIn":                    "whether a tenant given its first name is nominated in already for a front door's key, by identifier; prints nothing of the row",
+		"provision.NominationOf":     "the nomination of an app in a tenant, for install and uninstall, which read who it acts as by identifier; prints nothing itself",
+		"provision.installFlags":     "one attempt of InstallApp: makes an app's holder, role, binding and nomination under the name the operator typed, and says which keys borrow through it by identifier; prints nothing of a row",
+		"provision.installAttempt":   "one attempt of InstallApp from an app's document: makes or widens the app's holder, roles, bindings and nomination under the name the document gives, and reads the roles of that name by identifier; prints nothing of a row",
+		"provision.recordWritten":    "reads the label that says which release an app's holder has had, and its version, to write the next one; prints nothing of the row",
+		"provision.holderVersion":    "reads a holder's version, to tell a lost version from another refusal; prints nothing of the row",
+		"installDeclared":            "reads the alias of each holder TenantService/Install names to administer an app, by the identifier the caller sent, for InstallAsked; prints nothing of the row",
+		"provision.boundTo":          "whether a role is bound to a holder as an install binds it, by identifier, before an install by a key leaves one the tenant took out; prints nothing",
+		"provision.KeysSaid":         "lists the keys on an app's holder in both planes for their methods, ends and app, and says which fall short by identifier; prints nothing of a row a key's holder wrote",
+		"provision.releaseOf":        "reads the label that says which release of its document an app's holder has had, which install writes; prints the number",
+		"newCmdAppUninstall":         "erases the nomination found by the app's name, which the operator typed; prints that name and nothing of the row",
+		"eraseKeyNamed":              "finds a key by the alias the command chose, for its identifier, and erases it; prints nothing",
+		"mintNamed":                  "mints the key a provisioner writes to a file, under the alias the command chose; prints nothing of the row",
+		"minted":                     "mints a key and answers its token and its identifier, which mint prints, for whoever the operator typed: a secret made for the occasion, and nothing of the row",
+		"newCmdKeyRevoke":            "erases the key whose identifier the operator typed; prints nothing",
+		"newCmdOperatorEnrol":        "enrols a second factor and prints its seed, once: a secret made for the occasion, under the name the operator typed",
+		"newCmdVouchSet":             "sets a password read from the terminal; prints nothing of the row",
+		"newCmdVouchReset":           "issues a one-time password and prints it, once: a secret made for the occasion",
+		"newCmdVouchUnlock":          "ends a lockout and prints until when it was; nothing else of the row",
+		"restoredOne":                "the tenant of somebody brought back, which the write's row is filed under; prints nothing of the row",
 
 		// `cmd`'s, as the commands call them.
 		"cmd.ListKeys":      shown,
@@ -343,15 +343,19 @@ func TestEveryReadOfSomebodyAtTheBoxIsRecordedOrSaysWhy(t *testing.T) {
 	kinds := personal(t)
 	x.Contains(kinds, "Holder")
 
+	// Provisioning moved out of cli so a worker can install an app. It still
+	// reads on the command's behalf, including through cmd's helpers.
+	const provisionDir = "../internal/provision"
 	got := map[string]string{}
-	for fn := range reads(t, ".", kinds) {
-		got[fn] = want[fn]
-	}
-
 	ours := reads(t, "../cmd", kinds)
-	for fn := range called(t, ".", "cmd") {
-		if ours[fn] {
-			got["cmd."+fn] = want["cmd."+fn]
+	for prefix, dir := range map[string]string{"": ".", "provision.": provisionDir} {
+		for fn := range reads(t, dir, kinds) {
+			got[prefix+fn] = want[prefix+fn]
+		}
+		for fn := range called(t, dir, "cmd") {
+			if ours[fn] {
+				got["cmd."+fn] = want["cmd."+fn]
+			}
 		}
 	}
 
@@ -364,6 +368,8 @@ func TestEveryReadOfSomebodyAtTheBoxIsRecordedOrSaysWhy(t *testing.T) {
 		dir, name := ".", fn
 		if v, ok := strings.CutPrefix(fn, "cmd."); ok {
 			dir, name = "../cmd", v
+		} else if v, ok := strings.CutPrefix(fn, "provision."); ok {
+			dir, name = provisionDir, v
 		}
 		x.True(shows(t, dir, name), "%s shows what it reads, and does not say so in a call recorded at the shell", fn)
 	}

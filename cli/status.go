@@ -4,6 +4,8 @@ import (
 	"errors"
 
 	"github.com/lesomnus/xli"
+
+	"github.com/lesomnus/roster/internal/provision"
 )
 
 // Status is the exit status a process ends with for `err`, what [Cmd]'s Run
@@ -36,7 +38,8 @@ func Status(err error) int {
 		return k.status
 	}
 	var u *xli.UsageError
-	if errors.As(err, &u) {
+	var bad *provision.InputError
+	if errors.As(err, &u) || errors.As(err, &bad) {
 		return statusInvocation
 	}
 

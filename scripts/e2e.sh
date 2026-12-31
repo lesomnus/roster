@@ -20,7 +20,7 @@
 #
 #     ./scripts/e2e.sh                    # everything
 #     E2E_SANDBOX=0 ./scripts/e2e.sh      # deployment and login
-#     E2E_SANDBOX=wasm ./scripts/e2e.sh   # console previews
+#     E2E_SANDBOX=wasm ./scripts/e2e.sh   # console previews and an embedded roster
 #     npm --prefix ts run test:account:sandbox
 #     ./scripts/e2e.sh account            # one spec
 #     ./scripts/e2e.sh --headed -g totp   # one test, watching
@@ -38,10 +38,12 @@ cd "${__root}"
 work="$(mktemp -d)"
 pids=()
 mailpit=""
+embedded=""
 cleanup() {
 	kill "${pids[@]}" 2>/dev/null
 	wait 2>/dev/null
 	if [ -n "${mailpit}" ]; then docker rm -f "${mailpit}" >/dev/null 2>&1; fi
+	if [ -n "${embedded}" ]; then rm -rf "${embedded}"; fi
 	rm -rf "${work}"
 }
 trap cleanup EXIT
@@ -77,6 +79,12 @@ up() {
 
 wasm_sandboxes() {
 	export E2E_SANDBOX="http://localhost:18100/"
+	# Serve the consumer as static files with the same isolation headers.
+	# Keep its build out of the files a later production bundle would copy.
+	embedded="$(mktemp -d ts/public/embedded.XXXXXXXX)"
+	./examples/embedded/build.sh "${embedded}"
+	export E2E_EMBEDDED="${E2E_SANDBOX}${embedded##*/}/index.html"
+
 	# `exec`, so the pid recorded is vite's own and not a subshell's: killing a
 	# subshell orphans `npx`'s child, which is how a dev server on 18100 was
 	# left behind by every run and refused the next one as a `--hold` would.
@@ -106,8 +114,8 @@ wasm_sandboxes() {
 	up "${E2E_USER_SANDBOX_SIGNED_IN}"
 }
 
-# CI drives the two consoles on their own. All four Vite servers read the
-# same wasm build and need neither a native server nor a mailbox.
+# CI drives both consoles and the embedding example without a native
+# server or mailbox. The four console previews share one wasm build.
 if [ "${E2E_SANDBOX:-1}" = wasm ]; then
 	npm --prefix ts run wasm
 	wasm_sandboxes
