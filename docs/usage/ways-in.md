@@ -718,6 +718,11 @@ terminal's next poll carries away. A refusal after a yes is roster's, finishes
 the code, and is what the poll is told as `refused`; the two `500`s leave it
 waiting for another try.
 
+One that is about a field of what was asked for names it ahead of a colon, as
+`begin`'s do and as roster's own do, and a client tells the refusals apart by that
+word and not by the status. `name` is a name that is taken, and no other refusal of
+a yes begins with it.
+
 | status | words | when |
 | --- | --- | --- |
 | `501` | `this deployment does not sign terminals in` | `account.terminal` is off |
@@ -728,7 +733,7 @@ waiting for another try.
 | `429` | `too many codes that were not one; wait a while` | ten wrong codes, for a quarter of an hour |
 | `404` | `that is not a code this is waiting for` | it lapsed, was answered, is another operator's, or was never one |
 | `403` | `a terminal cannot be allowed more than you hold` | a method they do not hold |
-| `409` | `you already have a key called that` | a key of theirs has the name; a sign-in that has ended gives its name up and is not one |
+| `409` | `name: you already have a key called that` | a key of theirs has the name; a sign-in that has ended gives its name up and is not one |
 | `400` | `…` | what `ApiKeyService/Issue` refuses in the request, in its words |
 | `500` | `the key could not be made` | roster did not answer |
 | `409` | `this front door would let the app act as you for longer than …` | with `delegate`: than roster's own `delegation.life`, so nothing was made |

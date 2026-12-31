@@ -115,7 +115,7 @@ func (a answer) refused() error {
 		words = fmt.Sprintf("the sign-in was answered %d %s", a.status, http.StatusText(a.status))
 	}
 
-	return &Refused{Status: a.status, Words: words}
+	return refusedIn(a.status, words)
 }
 
 // do sends one request. Every address is held to be one nobody reads on the

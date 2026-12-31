@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -275,17 +274,17 @@ func (l *login) run(ctx context.Context, of Of) (loginResult, error) {
 	return l.taken(ctx)
 }
 
-// named is what a `409` at the approval on the key's road says to do, by
-// which of two it is; any other error is as it was.
+// named is what a name that is taken says to do, by which of two it is; any other
+// error is as it was.
 //
-// At `/device/approve` a `409` is the name, for a begin that asks for no
-// delegation, which `signin` never asks for; the other `409` there is a
-// delegation longer than roster allows. Whoever lets `signin` ask for one reads
-// this again. The browser's roads are told in the browser, by the account
-// app's page, and meet none of this.
+// It is known by the word the account app says it with and not by the status,
+// which another refusal has too. One from before that word says the refusal in
+// its own sentence, and that is what the person is told: which it was is not
+// guessed. The person who approved it in a browser was told there that the name
+// is taken, and is told here what to do about it.
 func (l *login) named(in *signin.SignIn, err error) error {
-	var conflict *signin.Refused
-	if in.Road != signin.Key || !errors.As(err, &conflict) || conflict.Status != http.StatusConflict {
+	var no *signin.Refused
+	if in.Road != signin.Key || !errors.As(err, &no) || no.Field != signin.FieldName {
 		return err
 	}
 	if in.HoldsName() {
@@ -688,7 +687,7 @@ func (l *login) twoRuns(ctx context.Context) (loginResult, error) {
 	case errors.Is(err, signin.ErrPending):
 		return pending, exitError{fmt.Errorf("the sign-in is still pending, until %s: %w", c.Expires.Local().Format(time.TimeOnly), err), 7}
 	case err != nil:
-		return no, err
+		return no, l.named(in, err)
 	}
 
 	return l.taken(ctx)

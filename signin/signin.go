@@ -58,6 +58,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/lesomnus/payday/auth/authoidc"
@@ -268,6 +269,26 @@ func (e *Proved) Unwrap() error { return e.Err }
 type Refused struct {
 	Status int
 	Words  string
+
+	// Field is the field of what was asked for that the refusal is about, which
+	// the account app names ahead of a colon (`docs/usage/ways-in.md`):
+	// [FieldName], or one this package does not know. Empty is one that names
+	// none, as an account app from before it named them answers.
+	Field string
+}
+
+// FieldName is [Refused.Field] for a name the person already has a key of
+// ([Asking.Name]), whichever way it was approved.
+const FieldName = "name"
+
+// refusedIn is a [Refused] of an answer in words.
+func refusedIn(status int, words string) *Refused {
+	field, _, ok := strings.Cut(words, ": ")
+	if !ok || strings.Trim(field, "abcdefghijklmnopqrstuvwxyz_") != "" {
+		field = ""
+	}
+
+	return &Refused{Status: status, Words: words, Field: field}
 }
 
 func (e *Refused) Error() string { return e.Words }

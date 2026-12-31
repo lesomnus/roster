@@ -427,3 +427,20 @@ func TestASignInBegunSomewhereElseThanWhatIsPinnedIsNotGoneOnWith(t *testing.T) 
 	_, err = is.Resume()
 	x.ErrorIs(err, ErrNothingPending)
 }
+
+// TestARefusalSaysTheFieldItIsAbout, by the word ahead of a colon, and none
+// where that is a sentence.
+func TestARefusalSaysTheFieldItIsAbout(t *testing.T) {
+	for words, field := range map[string]string{
+		"name: you already have a key called that": FieldName,
+		"date_expired: a key cannot have ended":    "date_expired",
+		"you already have a key called that":       "",
+		"methods, all: no":                         "",
+		": no":                                     "",
+		"name":                                     "",
+	} {
+		no := refusedIn(http.StatusConflict, words)
+		require.Equal(t, field, no.Field, words)
+		require.EqualError(t, no, words)
+	}
+}

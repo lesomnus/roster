@@ -111,6 +111,19 @@ func TestTheFrontDoorsRoutesAreWhatTheManualSays(t *testing.T) {
 				x.Regexp("(?m)^\\| `429` \\| [^|]+\\| [^|]*`Retry-After`[^|]*\\|$", section, "the manual does not say when to try again")
 			}
 			x.Equal(answered, refusals, "the refusals the manual names are not the route's")
+			// The word a client knows a name that is taken by (`signin.FieldName`).
+			// The page is answered it in the test of the route, and the terminal.
+			names := []string{}
+			for v := range answered {
+				if _, words, _ := strings.Cut(v, " "); strings.HasPrefix(words, "name: ") {
+					names = append(names, v)
+				}
+			}
+			if r.route == "POST /device/approve" {
+				x.Equal([]string{"409 name: you already have a key called that"}, names)
+			} else {
+				x.Empty(names)
+			}
 		})
 	}
 }

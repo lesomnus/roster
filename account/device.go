@@ -1035,7 +1035,11 @@ func (a *App) deviceApprove(w http.ResponseWriter, r *http.Request) {
 		case codes.PermissionDenied:
 			a.refused(w, v, "a terminal cannot be allowed more than you hold", http.StatusForbidden)
 		case codes.AlreadyExists:
-			a.refused(w, v, "you already have a key called that", http.StatusConflict)
+			// Naming the field, as the begin's refusals and roster's own do. It
+			// is how a command line tells a name that is taken from the other
+			// `409` here ([App.deviceDelegate]), so no other refusal of a yes
+			// names this field (`signin.Refused`).
+			a.refused(w, v, "name: you already have a key called that", http.StatusConflict)
 		case codes.NotFound:
 			// The app the terminal named is nobody here: the words a name
 			// nobody serves is refused in.

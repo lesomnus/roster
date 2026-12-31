@@ -123,7 +123,7 @@ func accountRefusal(err error) error {
 		return &TooMany{After: no.RetryAfter}
 	}
 
-	return &Refused{Status: no.Status, Words: no.Error()}
+	return refusedIn(no.Status, no.Error())
 }
 
 // accountApprove is what the person's page does with a code, done by the one who

@@ -368,6 +368,65 @@ func TestANameInUseIsSaidAsWhichItIs(t *testing.T) {
 	x.True(p.alive(was))
 }
 
+// TestANameInUseIsSaidThoughABrowserApprovedIt: the refusal comes by the poll
+// then, with another status (`account`'s own test holds the poll to these
+// words), and is known by its word all the same, in one run and in two.
+func TestANameInUseIsSaidThoughABrowserApprovedIt(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.a.Http = &http.Client{Transport: answering{p.a.Http.Transport, "/device/poll", http.StatusBadRequest,
+		`{"error":"refused","error_description":"name: you already have a key called that"}`}}
+	const says = "--name: a key of yours is called that already: say another --name, or leave it out"
+
+	got := p.run("", "login", "--device", "--name", "laptop")
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.EqualError(got.Err, says)
+
+	x.NoError(p.run("", "login", "--no-wait", "--name", "laptop").Err)
+	got = p.run("", "login", "--wait", "30")
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.EqualError(got.Err, says)
+}
+
+// TestARefusalWithNoWordIsSaidAsItIs: an account app from before it named the
+// field, and a `409` that is about something else.
+func TestARefusalWithNoWordIsSaidAsItIs(t *testing.T) {
+	for _, says := range []string{"you already have a key called that", "scope: that is in the way"} {
+		t.Run(says, func(t *testing.T) {
+			x := require.New(t)
+			p := newPlace(t)
+			password := p.kim()
+			login := []string{"login", "--user", "kim", "--password-file", "-", "--name", "laptop"}
+			x.NoError(p.run(password, login...).Err)
+			p.a.Http = &http.Client{Transport: answering{p.a.Http.Transport, "/device/approve", http.StatusConflict, says + "\n"}}
+			got := p.run(password, login...)
+			x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+			x.EqualError(got.Err, says)
+		})
+	}
+}
+
+// answering is an account app with an answer of this test's own at one route.
+type answering struct {
+	http.RoundTripper
+
+	path   string
+	status int
+	body   string
+}
+
+func (a answering) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Path != a.path {
+		return a.RoundTripper.RoundTrip(r)
+	}
+	h := http.Header{"Content-Type": {"text/plain; charset=utf-8"}}
+	if strings.HasPrefix(a.body, "{") {
+		h.Set("Content-Type", "application/json")
+	}
+
+	return &http.Response{StatusCode: a.status, Header: h, Body: io.NopCloser(strings.NewReader(a.body)), Request: r}, nil
+}
+
 // alive is whether roster answers `key` for the app.
 func (p *place) alive(key string) bool {
 	p.t.Helper()
