@@ -553,6 +553,7 @@ func adminRules(s *Server) core.Rules {
 	r.TenantOf = TenantOf(s.Ent)
 	r.Voided = Voided(s.Ent)
 	r.Releasing = Releasing(s.Ent, s.contents, s.Queue)
+	r.SigningOut = SigningOut(s.Ent, s.contents, s.Queue)
 	r.Giving = Giving(s.Ent)
 	r.Sited = Sited(s.Ent)
 	r.Bound = Bound(s.Ent)

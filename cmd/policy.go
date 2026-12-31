@@ -1059,6 +1059,7 @@ func Rules(db *ent.Client, sources ...rbac.Source) core.Rules {
 		Everywhere:   Everywhere(db, sources...),
 		Administered: Administered(db),
 		Releasing:    Releasing(db, audit.Contents{}, nil),
+		SigningOut:   SigningOut(db, audit.Contents{}, nil),
 		Named:        Named(db),
 		Sited:        Sited(db),
 		Bound:        Bound(db),
@@ -1127,8 +1128,22 @@ func Resident(db *ent.Client) core.Resident {
 	}
 }
 
+// SigningOut is [keys.SignOut] on the driver it is handed, for
+// [core.SigningOut]: `cs` is what the trail keeps of a row and `q` the queue
+// the stream is told through, as [Releasing] is handed both.
+func SigningOut(db *ent.Client, cs audit.Contents, q bare.Recorder) core.SigningOut {
+	return func(ctx context.Context, drv dialect.Driver, who pdid.Id, at time.Time) error {
+		c := db
+		if drv != nil {
+			c = ent.NewClient(ent.Driver(drv))
+		}
+
+		return keys.SignOut(ctx, c, cs, q, who, at)
+	}
+}
+
 // Voided is which of some keys are a sign-in that was ended by its holder's
-// epoch, and when, for [core.Voided].
+// epoch and whose row does not say when, with that epoch, for [core.Voided].
 func Voided(db *ent.Client) core.Voided {
 	return func(ctx context.Context, ids [][]byte) (map[pdid.Id]time.Time, error) {
 		if len(ids) == 0 {

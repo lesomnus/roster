@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"github.com/lesomnus/z"
+	"github.com/protobuf-orm/ent/dialect"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -14,6 +15,7 @@ import (
 	"github.com/lesomnus/payday/pderr"
 	"github.com/lesomnus/payday/pdid"
 
+	"github.com/lesomnus/roster/internal/moment"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/pd"
 )
@@ -189,11 +191,14 @@ func (s coreNomination) voidIfNobodySignsIn(ctx context.Context, who []byte) err
 	if err != nil {
 		return err
 	}
-	_, err = s.Next().Holder().Patch(ctx, app.HolderPatchRequest_builder{
-		Ref: ref, DateInvalidated: timestamppb.Now(), DateUpdated: h.GetDateUpdated(),
-	}.Build())
 
-	return err
+	return s.only(ctx, who, func(next app.Server, tx dialect.Driver) error {
+		_, err := s.signsOut(scopeOn(ctx, tx), next, tx, app.HolderPatchRequest_builder{
+			Ref: ref, DateInvalidated: timestamppb.New(moment.Now()), DateUpdated: h.GetDateUpdated(),
+		}.Build())
+
+		return err
+	})
 }
 
 // byATenant refuses a deployment key answered as itself.

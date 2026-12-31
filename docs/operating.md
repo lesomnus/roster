@@ -3541,6 +3541,7 @@ name is. These are all of them, and the row each line is about is the one its
 | the name | what writes it | what the line is about (`object_id`) |
 | --- | --- | --- |
 | `roster.alias.free` | `roster forget`, and the sweep once `tenant.alias_hold` is past: a destroyed tenant's alias freed, or ahead of the hold with `roster forget --reuse` | the tenant |
+| `roster.apikey.signout` | what signs somebody out everywhere (`HolderService/Invalidate`, a password issued or changed, an access period that ended, `roster restore`): the terminals they were signed in at, ended | the API key, one line for each |
 | `roster.apikey.use` | a call made with a key, at most once an hour a key | the API key: its last use, by nobody |
 | `roster.consent.destroy` | the consents' sweep: a consent of somebody erased, once `consent.keep` is past | the consent |
 | `roster.continuation.expire` | the sweep of a sign-in's attempts, of one past `date_expired` | the continuation |

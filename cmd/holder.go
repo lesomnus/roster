@@ -575,12 +575,17 @@ func ListKeys(ctx context.Context, w io.Writer, at *Server, by Operator) error {
 				of += "\tscope=" + strconv.Quote(v.Scope)
 			}
 
-			// And a sign-in (`ApiKey.sign_in`) said to be one, with when a
-			// sign-out everywhere ended it, which its row does not say.
+			// And a sign-in (`ApiKey.sign_in`) said to be one, with when it
+			// ended: what its row says, or its holder's epoch where a sign-out
+			// everywhere ended it and the row does not say (`keys.Voided`).
 			if v.SignIn {
 				of += "\tsign-in"
-				if h := v.Edges.Holder; h != nil && keys.Voided(v.SignIn, v.DateCreated, h.DateInvalidated) {
-					of += "\tended=" + h.DateInvalidated.Format(time.RFC3339)
+				ended := v.DateRevoked
+				if h := v.Edges.Holder; ended == nil && h != nil && keys.Voided(v.SignIn, v.DateCreated, h.DateInvalidated) {
+					ended = h.DateInvalidated
+				}
+				if ended != nil {
+					of += "\tended=" + ended.Format(time.RFC3339)
 				}
 			}
 

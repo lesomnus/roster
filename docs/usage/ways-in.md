@@ -439,7 +439,7 @@ where a key somebody made for a script is not one. Two things follow:
 - **It ends when they sign out everywhere**, and with a password changed or
   issued and with a restore, as every sign-in of theirs does -- and no other key
   does (§ *Stopping one*). It is no token from that moment, every list says when
-  it ended, and the same terminal signing in again takes its name.
+  it ended -- the first of them, however often they sign out after it -- and the same terminal signing in again takes its name.
 - **An app may take it as the person.** `Introspect` answers `sign_in`, and a
   sign-in for an app that names no method is them there: an app whose methods
   roster does not know has nothing to put in the list. A key made for a script

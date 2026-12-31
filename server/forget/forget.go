@@ -94,6 +94,7 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/expire"
+	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/pd"
 )
 
@@ -577,6 +578,11 @@ func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents
 		return err
 	}
 	if err := heard(ctx, q, tx.Client(), RestoredHolder, app.HolderService_Patch_FullMethodName, who); err != nil {
+		return err
+	}
+	// And the terminals they were signed in at say they ended now, as they do
+	// of every write of this moment.
+	if err := keys.SignOut(ctx, tx.Client(), cs, q, who, now); err != nil {
 		return err
 	}
 

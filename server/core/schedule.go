@@ -121,8 +121,11 @@ func (s coreHolder) Schedule(ctx context.Context, req *app.HolderScheduleRequest
 				patch.DateInvalidated = timestamppb.New(now)
 			}
 			var err error
-			out, err = versioned(next.Holder().Patch(ctx, patch.Build()))
-			if err != nil || !retire {
+			if !retire {
+				out, err = versioned(next.Holder().Patch(ctx, patch.Build()))
+				return err
+			}
+			if out, err = in.signsOut(ctx, next, tx, patch.Build()); err != nil {
 				return err
 			}
 			return retireKeys(ctx, next, ref, now)

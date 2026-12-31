@@ -294,6 +294,11 @@ type Rules struct {
 	// attempted. See [Releasing].
 	Releasing Releasing
 
+	// SigningOut says on the keys a sign-out everywhere ends when it did. Nil
+	// is a stack that cannot, and they are ended all the same, by the epoch
+	// alone. See [SigningOut].
+	SigningOut SigningOut
+
 	// Fronting writes, in a tenant just given a name, what the front doors
 	// this deployment runs need there. Nil is a stack whose deployment runs
 	// none, or that cannot say, and a name is then written alone. See
@@ -406,8 +411,8 @@ type Calls func(ctx context.Context, who, tenant pdid.Id, method string) error
 type Resident func(ctx context.Context, tenant pdid.Id, ref *app.HolderRef) (pdid.Id, error)
 
 // Voided answers, of the keys named, those that are a sign-in somebody's
-// sign-out everywhere ended (`keys.Voided`) and that nobody had revoked, each
-// by its identifier with the moment it was ended.
+// sign-out everywhere ended (`keys.Voided`) and whose row does not say when
+// (`keys.SignOut`), each by its identifier with its holder's epoch.
 //
 // Read past the wall, because whoever reads a key does not always read whose
 // it is: an app lists the keys that are for it and may see none of their
@@ -459,6 +464,12 @@ type Borrower func(ctx context.Context, key pdid.Id) (pdid.Id, error)
 // ordinary case, and a function that refused it would make the caller ask first,
 // which is a read that the insert already answers.
 type Releasing func(ctx context.Context, drv dialect.Driver, name string) error
+
+// SigningOut stamps `at` on the keys of `who` that are a sign-in their epoch
+// `at` ends (`keys.SignOut`), on `drv`, the transaction the epoch is written
+// in. A function and not a server for [Releasing]'s reason: whoever may sign
+// somebody out may not always read their keys.
+type SigningOut func(ctx context.Context, drv dialect.Driver, who pdid.Id, at time.Time) error
 
 // Fronting writes what the front doors this deployment runs need in a tenant
 // that has just been given a name, on `drv`, the transaction the name is

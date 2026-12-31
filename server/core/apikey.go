@@ -382,9 +382,10 @@ func (s coreApiKey) maySignIn(ctx context.Context, ref *app.HolderRef, alias str
 	return err
 }
 
-// ended answers each key a sign-out everywhere ended as revoked at that
-// moment, which its row does not say (`keys.Voided`). It asks nothing where
-// nobody asked when a key was revoked.
+// ended answers each key a sign-out everywhere ended as revoked. When is the
+// row's to say (`keys.SignOut`), and of one that does not say it, this answers
+// its holder's epoch (`keys.Voided`). It asks nothing where nobody asked when a
+// key was revoked.
 func (s coreApiKey) ended(ctx context.Context, sel *app.ApiKeySelect, vs ...*app.ApiKey) error {
 	if s.rules.Voided == nil || (sel != nil && !sel.GetAll() && !sel.GetDateRevoked()) {
 		return nil

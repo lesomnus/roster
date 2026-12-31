@@ -16,8 +16,10 @@ import (
 	"github.com/lesomnus/payday/access"
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
+	"github.com/protobuf-orm/ent/dialect"
 	sqlpage "github.com/protobuf-orm/ent/dialect/sql/sqlpage"
 
+	"github.com/lesomnus/roster/internal/moment"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
 	"github.com/lesomnus/roster/server/portrait"
@@ -370,14 +372,51 @@ func versioned[T any](v T, err error) (T, error) {
 // buys: nothing can have written a value in the future, so `now` is never
 // behind what is stored. A caller-supplied time would need the read, and would
 // still leave un-revoking expressible.
+//
+// In one transaction with the stamp on the keys it ends ([Core.signsOut]),
+// taken on the person's row as every write of several rows of theirs is
+// ([Core.only]).
 func (s coreHolder) Invalidate(ctx context.Context, req *app.HolderInvalidateRequest) (*app.Holder, error) {
-	patch := app.HolderPatchRequest_builder{
-		Ref:             req.GetRef(),
-		DateInvalidated: timestamppb.Now(),
+	who, err := s.holderOf(ctx, req.GetRef())
+	if err != nil {
+		return nil, err
 	}
-	lock(&patch, req.GetDateUpdated())
 
-	return versioned(s.HolderServiceServer.Patch(ctx, patch.Build()))
+	var out *app.Holder
+	err = s.only(ctx, who.Bytes(), func(next app.Server, tx dialect.Driver) error {
+		patch := app.HolderPatchRequest_builder{
+			Ref:             app.HolderRef_builder{Id: who.Bytes()}.Build(),
+			DateInvalidated: timestamppb.New(moment.Now()),
+		}
+		lock(&patch, req.GetDateUpdated())
+
+		var err error
+		out, err = s.signsOut(scopeOn(ctx, tx), next, tx, patch.Build())
+
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return out, nil
+}
+
+// signsOut is a write of somebody's epoch, with what it ends stamped as ended
+// then: the keys that are a sign-in (`keys.SignOut`). Every verb of this layer
+// that writes `date_invalidated` writes it through here, in a transaction
+// (`TestEveryWriteOfAnEpochStampsTheSignInsItEnds`).
+func (s Core) signsOut(ctx context.Context, next app.Server, tx dialect.Driver, patch *app.HolderPatchRequest) (*app.Holder, error) {
+	v, err := versioned(next.Holder().Patch(ctx, patch))
+	if err != nil || s.rules.SigningOut == nil {
+		return v, err
+	}
+	who, err := pdid.From(v.GetId())
+	if err != nil {
+		return nil, err
+	}
+
+	return v, s.rules.SigningOut(ctx, tx, who, patch.GetDateInvalidated().AsTime())
 }
 
 // SignsIn answers how somebody signs in, without the verifier.
