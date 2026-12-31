@@ -549,10 +549,10 @@ and `HolderService/Get`.
 - **`Audience` is never a client id.** Hydra types its access tokens as it types
   its ID tokens, so the audience is what tells them apart; an identifier such as
   `urn:example:widget:api` is no client's.
-- **A key** is asked of `Introspect` and kept for half a minute, by the hash of
-  it, a refusal too; a roster that could not be asked is asked again after five
-  seconds. So a key that has ended is refused within that half-minute, as with
-  `bearer`.
+- **A key** is checked with `Introspect`. By default both answers and
+  refusals are cached for 30 seconds by the hash of the key. When roster
+  cannot be reached the default wait before retrying is five seconds.
+  A key's own expiry still applies on every call.
 - **What a key allows** is the methods it names. A sign-in that names none is its
   person; any other key that names none opens nothing.
 - **A refusal says which**: `Unauthenticated`, with an `ErrorInfo` whose reason
@@ -561,6 +561,24 @@ and `HolderService/Get`.
   none, and for a bearer of any other kind, which is not sent to roster.
   `Unavailable` is a roster or an issuer that could not be asked. No bearer at all
   is `auth.ErrNoCredential`, so `auth.Seq` goes on to the page's sessions.
+
+**Choosing how long to cache a key.** For a service that must see a
+revocation within five seconds and wants to retry refusals and outages
+immediately, set the same policy on either reader.
+
+```go
+policy := &relying.KeyCache{Success: 5 * time.Second}
+apiConfig.KeyCache = policy    // relying.ApiConfig
+httpConfig.KeyCache = policy   // bearer.Config
+```
+
+Omitting the policy takes the defaults. In an explicit policy, each zero
+disables caching that result. `Success` is for a recognised key, `Refused`
+for an unknown key, and `Retry` for a lookup that could not be completed.
+Use `&relying.KeyCache{}` to check the key on every request. A negative
+duration is a configuration error. This controls only the key lookup.
+Account standing, team membership, permissions and rechecking a running
+stream each have their own timing.
 
 (`TestBothRoadsOfATerminalAreItsPerson`, `TestAKeyIsHeldToWhatItNames`,
 `TestSigningOutEverywhereEndsBothRoads`,

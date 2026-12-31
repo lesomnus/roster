@@ -351,6 +351,30 @@ func TestAClosedTenantIsNoWordAboutTheToken(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestTheHttpReaderCanCacheOnlySuccessfulKeyLookups(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	e, at := newRoster(t)
+	e.Bind(t, e.Role(t, "reader", read), e.Kim, nil)
+	key := e.KeyFor(t, e.Kim, read)
+	k, n := &clock{at: time.Now()}, &counted{}
+	policy := bearer.KeyCache{Success: 5 * time.Second}
+	c := callers(t, bearer.Config{At: at, Key: e.TenantKey, Http: n.client(), Now: k.Now, KeyCache: &policy})
+	policy.Success = time.Hour
+	for _, delay := range []time.Duration{0, 4 * time.Second, time.Second} {
+		k.turn(delay)
+		_, err := c.Key(ctx, key)
+		x.NoError(err)
+	}
+	x.Equal(2, n.of("Introspect"))
+	x.Equal(1, n.of("Reaches"), "key lifetime is independent of the holder's permissions")
+	for range 2 {
+		_, err := c.Key(ctx, "rt_missing")
+		x.ErrorIs(err, bearer.ErrRefused)
+	}
+	x.Equal(4, n.of("Introspect"))
+}
+
 // TestWhatRosterSaidIsKeptForTtl: one asking of each for half a minute, and
 // Recheck drops a person and every key of theirs.
 func TestWhatRosterSaidIsKeptForTtl(t *testing.T) {

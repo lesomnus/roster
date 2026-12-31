@@ -23,6 +23,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdpb"
 
+	"github.com/lesomnus/roster/bearer"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/rstr/wire"
 	"github.com/lesomnus/roster/standing"
@@ -38,15 +39,12 @@ var ApiMethods = []string{
 }
 
 const (
-	// KeyTtl is how long what roster said of a key is believed before it is
-	// asked again: how late a key that has ended is refused. It is
-	// `bearer.Ttl`, so that an app has one answer to that whichever of the two
-	// it uses.
-	KeyTtl = standing.HeldTtl
+	// KeyTtl is the default lifetime of a key lookup, successful or refused.
+	KeyTtl = bearer.Ttl
 
 	// KeyRetry is how long a roster that could not be asked about a key is not
 	// asked about it again.
-	KeyRetry = standing.HeldRetry
+	KeyRetry = bearer.Retry
 
 	// KeyWait is how long roster has to answer about a key.
 	KeyWait = standing.HeldWait
@@ -67,6 +65,10 @@ const (
 	ReasonNotAdmitted = "NOT_ADMITTED"
 )
 
+// KeyCache is shared with the HTTP reader. Set Success, Refused and Retry
+// independently. A zero duration in an explicit policy keeps no such result.
+type KeyCache = bearer.KeyCache
+
 // ApiConfig is what an app's server says to be called with roster's
 // credentials.
 type ApiConfig struct {
@@ -81,6 +83,10 @@ type ApiConfig struct {
 	// suspension is refused when the stream says it and not within
 	// `standing.HeldTtl`.
 	Accounts *standing.Accounts
+
+	// KeyCache controls rt_ introspection. Nil uses [KeyTtl] and [KeyRetry].
+	// &KeyCache{} asks roster on every call. Accounts has its own clock.
+	KeyCache *KeyCache
 
 	// Issuer is roster's issuer, whose access tokens are taken, and Audience
 	// what this API is called there. Both, or neither: a deployment that runs
@@ -121,7 +127,7 @@ type ApiConfig struct {
 //     `bearer.Callers.Subject` reads it: an `iat` is whole seconds, so one
 //     issued in the second of a sign-out is refused with those before it.
 //   - A key of roster's for the app, an `rt_`: whose it is and what it names is
-//     `TokenService/Introspect`'s to say, kept for [KeyTtl] by the hash of the
+//     `TokenService/Introspect`'s to say, kept by [ApiConfig.KeyCache] under the hash of the
 //     token, and its person is asked about as well.
 //
 // Both answer the holder and their tenant. [Withdrawn] is not needed around it.
@@ -175,12 +181,15 @@ func Api(ctx context.Context, c ApiConfig) (auth.Handler, error) {
 		}
 	}
 
-	v := &api{conn: c.Conn, as: c.As, accounts: c.Accounts, now: c.Now, keys: map[[sha256.Size]byte]keptKey{}}
+	cache, err := c.KeyCache.Effective()
+	if err != nil {
+		return nil, fmt.Errorf("relying: %w", err)
+	}
+	v := &api{conn: c.Conn, as: c.As, accounts: c.Accounts, now: c.Now, keyCache: cache, keys: map[[sha256.Size]byte]keptKey{}}
 	if v.now == nil {
 		v.now = time.Now
 	}
 	if v.accounts == nil {
-		var err error
 		if v.accounts, err = standing.New(standing.Config{Conn: c.Conn, As: c.As, Now: c.Now}); err != nil {
 			return nil, err
 		}
@@ -210,6 +219,7 @@ type api struct {
 	tokens   auth.Handler // nil where there is no issuer
 	clients  []string     // empty with an issuer only for AnyClient
 	now      func() time.Time
+	keyCache KeyCache
 
 	// What roster said of each key, by the hash of its token, so that a memory
 	// read out of the process holds nobody's credential.
@@ -329,21 +339,11 @@ func refusal(reason, says string) error {
 	return s.Err()
 }
 
-// keptKey is what roster said of a key, and when it was asked.
+// keptKey is what roster said of a key and when to ask again.
 type keptKey struct {
-	id  auth.Identity
-	err error
-	at  time.Time
-}
-
-// fresh says whether it is still believed: a refusal is an answer, and a
-// roster that could not be asked is none.
-func (k keptKey) fresh(now time.Time) bool {
-	if errors.Is(k.err, auth.ErrUnavailable) {
-		return now.Sub(k.at) < KeyRetry
-	}
-
-	return now.Sub(k.at) < KeyTtl
+	id    auth.Identity
+	err   error
+	until time.Time
 }
 
 // maxKeys is how many answers are kept before those that say nothing are let
@@ -358,30 +358,44 @@ const maxKeys = 4096
 // bad, which would send them to make another. A call that ended while roster
 // was asked is the caller's doing, and nothing is kept of it.
 func (v *api) introspected(ctx context.Context, token string) (auth.Identity, error) {
+	if v.keyCache == (KeyCache{}) {
+		return v.introspect(ctx, token)
+	}
 	now, sum := v.now(), sha256.Sum256([]byte(token))
 	v.mu.Lock()
 	k, ok := v.keys[sum]
 	v.mu.Unlock()
-	if ok && k.fresh(now) {
+	if ok && now.Before(k.until) {
 		return k.id, k.err
 	}
 
-	k = keptKey{at: now}
 	k.id, k.err = v.introspect(ctx, token)
-	if k.err != nil && ctx.Err() != nil {
-		return auth.Identity{}, status.FromContextError(ctx.Err()).Err()
+	ttl := v.keyCache.Success
+	switch {
+	case errors.Is(k.err, auth.ErrUnavailable):
+		ttl = v.keyCache.Retry
+	case errors.Is(k.err, auth.ErrUnknownToken):
+		ttl = v.keyCache.Refused
+	case k.err != nil:
+		return k.id, k.err
 	}
+	if ttl == 0 || ctx.Err() != nil {
+		return k.id, k.err
+	}
+	k.until = now.Add(ttl)
 
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if len(v.keys) >= maxKeys {
 		for u, w := range v.keys {
-			if !w.fresh(now) || w.err != nil {
+			if !now.Before(w.until) || w.err != nil {
 				delete(v.keys, u)
 			}
 		}
 	}
-	v.keys[sum] = k
+	if len(v.keys) < maxKeys {
+		v.keys[sum] = k
+	}
 
 	return k.id, k.err
 }
@@ -389,12 +403,18 @@ func (v *api) introspected(ctx context.Context, token string) (auth.Identity, er
 func (v *api) introspect(ctx context.Context, token string) (auth.Identity, error) {
 	as, err := v.as(ctx)
 	if err != nil {
+		if ctx.Err() != nil {
+			return auth.Identity{}, status.FromContextError(ctx.Err()).Err()
+		}
 		return auth.Identity{}, fmt.Errorf("%w: relying: who this app is at roster: %w", auth.ErrUnavailable, err)
 	}
 	as, cancel := context.WithTimeout(as, KeyWait)
 	defer cancel()
 
 	res, err := pdpb.NewTokenServiceClient(v.conn).Introspect(as, pdpb.TokenIntrospectRequest_builder{Token: token}.Build())
+	if err != nil && ctx.Err() != nil {
+		return auth.Identity{}, status.FromContextError(ctx.Err()).Err()
+	}
 	if status.Code(err) == codes.NotFound {
 		return auth.Identity{}, auth.ErrUnknownToken
 	}

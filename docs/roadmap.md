@@ -1295,6 +1295,7 @@ is not a request* -- which survives because the generated check sits in the
 | #911, #912 | [SCIM protection](scim.md#scim-protection) | **done** — tenant limits, an explicit hold, recovery administrators and review in the admin console and CLI. Fresh requests consume individual approvals. Payday Past records the decisions. |
 | #919 | [Named method sets](usage/command-line.md) | **done** — an app can give `--allow` a name for a list of methods. Approval and the issued key keep the list requested at sign-in. |
 | #920 | [OAuth clients at an API](relying-app.md#a-server-called-from-a-terminal-relyingapi) | **done** — an API with an issuer names its allowed clients or expressly accepts all clients registered for its audience. |
+| #917 | [Key introspection](relying-app.md#a-server-called-from-a-terminal-relyingapi) | **done** — HTTP and gRPC readers share an optional cache policy for successes, refusals and outages. |
 
 ## Open, for whoever picks this up next
 
