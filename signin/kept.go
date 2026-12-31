@@ -131,11 +131,14 @@ func (c *Client) here() (kept, error) {
 // of. The new one is written first: a run that is stopped between leaves
 // somebody signed in, and a key too many in their list.
 //
-// But for one: an issuer's sign-in that another issuer's takes the place of is
-// written over where payday keeps it (`authoidc.Terminal`, whose `Finish` and
-// `Login` revoke nothing they replace) and is not revoked at the issuer, so its
-// refresh token is good until its own end or until its person signs out
-// everywhere.
+// An issuer's sign-in that another through the issuer takes the place of is
+// ended where payday keeps them: the terminal revokes the login it writes over
+// ([Client.terminal]). But for two: a kept login of another issuer or another
+// client than the new one's -- a server whose way changed between the two
+// sign-ins -- is written over and not revoked, since it is not the new
+// client's to revoke, and its refresh token is good until its own end or until
+// its person signs out everywhere; and a revocation the issuer did not take is
+// not said, since the person is signed in all the same.
 func (c *Client) keep(ctx context.Context, k kept) error {
 	was, werr := c.read()
 

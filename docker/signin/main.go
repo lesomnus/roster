@@ -23,6 +23,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,7 +52,8 @@ func env(name, otherwise string) string {
 func step(what, came string) { fmt.Printf("%-38s %s\n", what, came) }
 
 func main() {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	// Long enough for a second sign-in, which waits out an authenticator's step.
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
 	if err := walk(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "signin:", err)
@@ -121,7 +123,8 @@ func walk(ctx context.Context) error {
 		return fmt.Errorf("a password was asked no code of the authenticator on the account: %s, %v", next.Next, next.Factors)
 	}
 	step("  "+who+" types the password", "one more to prove")
-	if next, err = in.Prove(ctx, signin.Totp, app, vouch.CodeAt(seed, time.Now().Unix()/30)); err != nil {
+	spent := time.Now().Unix() / 30
+	if next, err = in.Prove(ctx, signin.Totp, app, vouch.CodeAt(seed, spent)); err != nil {
 		return fmt.Errorf("the code: %w", err)
 	}
 	if next.Next != signin.Agree {
@@ -157,6 +160,10 @@ func walk(ctx context.Context) error {
 	}
 	step("  and agrees", "signed in, sub "+st.Subject+", aud "+audience)
 
+	if err := again(ctx, c, filepath.Join(dir, "sign-in.json.issuer"), who, password, app, seed, spent); err != nil {
+		return fmt.Errorf("signing in again: %w", err)
+	}
+
 	ended, err := c.Logout(ctx)
 	if err != nil || !ended {
 		return fmt.Errorf("signing out: told the issuer %t: %w", ended, err)
@@ -167,6 +174,126 @@ func walk(ctx context.Context) error {
 	step("the terminal signs out", "ended at the issuer")
 
 	return nil
+}
+
+// again signs the same person in a second time on the same file, and asks Hydra
+// itself what became of the two: the first sign-in's tokens are to be ended,
+// since the terminal revokes the login it writes over, and the second's alive,
+// since Hydra ends one grant's tokens and not every grant of the person at the
+// client. The design of that revocation rests on what Hydra answers here.
+func again(ctx context.Context, c *signin.Client, file, who, password, app string, seed []byte, spent int64) error {
+	r1, a1, err := issuerTokens(file)
+	if err != nil {
+		return err
+	}
+
+	// A code is taken once, so the second is of another step than the first's,
+	// and not at the very end of one.
+	for now := time.Now().Unix(); now/30 <= spent || now%30 >= 27; now = time.Now().Unix() {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	in, err := c.Open(ctx, signin.Asking{})
+	if err != nil {
+		return err
+	}
+	next, err := in.Password(ctx, who, password)
+	if err != nil {
+		return fmt.Errorf("the password: %w", err)
+	}
+	if next.Next != signin.Prove {
+		return fmt.Errorf("a password was asked no code: %s", next.Next)
+	}
+	if next, err = in.Prove(ctx, signin.Totp, app, vouch.CodeAt(seed, time.Now().Unix()/30)); err != nil {
+		return fmt.Errorf("the code: %w", err)
+	}
+	if next.Next == signin.Agree {
+		if next, err = in.Agree(ctx, true); err != nil {
+			return fmt.Errorf("the consent: %w", err)
+		}
+	}
+	if next.Next != signin.Done {
+		return fmt.Errorf("signed in again, and still asked: %s", next.Next)
+	}
+	r2, a2, err := issuerTokens(file)
+	if err != nil {
+		return err
+	}
+	if r1 == r2 || a1 == a2 {
+		return errors.New("the second sign-in kept the first's tokens")
+	}
+	step("the terminal signs in again", "the second sign-in kept")
+
+	for _, tk := range []struct {
+		what, token string
+		active      bool
+	}{
+		{"  the first's refresh token", r1, false},
+		{"  the first's access token", a1, false},
+		{"  the second's refresh token", r2, true},
+		{"  the second's access token", a2, true},
+	} {
+		active, err := introspect(ctx, tk.token)
+		if err != nil {
+			return fmt.Errorf("%s: %w", strings.TrimSpace(tk.what), err)
+		}
+		step(tk.what, fmt.Sprintf("active %t at Hydra", active))
+		if active != tk.active {
+			return fmt.Errorf("%s is active %t at Hydra, and is to be %t", strings.TrimSpace(tk.what), active, tk.active)
+		}
+	}
+
+	return nil
+}
+
+// issuerTokens are the refresh token and the access token payday keeps beside
+// the sign-in, read as its file has them. This walk is a test program; nothing
+// else in roster reads that file's shape, which is payday's.
+func issuerTokens(file string) (refresh, access string, err error) {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return "", "", err
+	}
+	var v struct {
+		RefreshToken string `json:"refresh_token"`
+		AccessToken  string `json:"access_token"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return "", "", errors.New("the issuer's login file does not read")
+	}
+	if v.RefreshToken == "" || v.AccessToken == "" {
+		return "", "", errors.New("the issuer's login file holds no refresh token or no access token")
+	}
+
+	return v.RefreshToken, v.AccessToken, nil
+}
+
+// introspect asks Hydra's admin side whether a token is active (RFC 7662).
+func introspect(ctx context.Context, token string) (bool, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, env("HYDRA_ADMIN", "http://hydra:4445")+"/admin/oauth2/introspect",
+		strings.NewReader(url.Values{"token": {token}}.Encode()))
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return false, fmt.Errorf("introspection answered %d", res.StatusCode)
+	}
+	var v struct {
+		Active bool `json:"active"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&v); err != nil {
+		return false, err
+	}
+
+	return v.Active, nil
 }
 
 // inside dials this network's names for the ones a browser on the host is told:

@@ -155,7 +155,10 @@ standard error, where its secret and its recovery codes are written: with
 `<user config dir>/<app>/sign-in.json`, readable by the person alone, and two
 files beside it: the issuer's tokens, and a sign-in begun and not finished. It is
 one sign-in for one server, and is presented to no other. Signing in again ends
-the one before.
+the one before, once the new one is kept: a key at the account app, and the
+issuer's tokens by revoking them there, which ends that one grant and not the
+new one. Where the issuer could not be told, nothing is said: the new sign-in
+stands, and the tokens before it are good until their own end.
 
 `logout` ends the sign-in where it was made. The issuer's tokens are removed here
 first and then revoked there, and it says when the issuer was not told, since what

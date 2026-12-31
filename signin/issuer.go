@@ -24,10 +24,17 @@ func (c *Client) issuerFile() string { return c.c.File + ".issuer" }
 
 // terminal is payday's half of the issuer's road: the grant, and the login it
 // keeps and renews.
+//
+// A sign-in through it revokes the login it writes over
+// ([authoidc.WithReplacedLoginRevoked]), which roster may say because its
+// issuer is Hydra: Hydra ends the tokens of the one grant a revoked token was
+// issued by, so the sign-in before is ended and the one just made is not. An
+// issuer that ended every grant of the person at the client would end both.
+// `scripts/hydra.sh` asks the real one (`docker/signin`).
 func (c *Client) terminal(w terminal.Way, opts ...authoidc.TerminalOption) (*authoidc.Terminal, error) {
 	return authoidc.NewTerminal(authoidc.TerminalConfig{
 		Issuer: w.Issuer, ClientId: w.ClientId, Audience: w.Audience, Scopes: w.Scopes, File: c.issuerFile(),
-	}, append([]authoidc.TerminalOption{authoidc.WithTerminalClient(c.c.Http)}, opts...)...)
+	}, append([]authoidc.TerminalOption{authoidc.WithTerminalClient(c.c.Http), authoidc.WithReplacedLoginRevoked()}, opts...)...)
 }
 
 func (s *SignIn) grant() (*authoidc.Terminal, error) {

@@ -3,6 +3,7 @@ package login_test
 import (
 	"context"
 	"encoding/base32"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -184,6 +185,55 @@ func TestAPasswordTypedAtATerminalEndsInTheIssuersTokens(t *testing.T) {
 	x.True(l.is.Revoked(token), "the issuer still takes what was signed out")
 	_, err = c.Token(t.Context())
 	x.ErrorIs(err, signin.ErrNotSignedIn)
+}
+
+// issuerTokens are the refresh token and the access token payday keeps beside
+// the sign-in, read as its file has them. Nothing in roster but a test reads
+// that file's shape; it is payday's.
+func (l *commandLine) issuerTokens(t *testing.T) (refresh, access string) {
+	t.Helper()
+	b, err := os.ReadFile(l.file + ".issuer")
+	require.NoError(t, err)
+	var v struct {
+		RefreshToken string `json:"refresh_token"`
+		AccessToken  string `json:"access_token"`
+	}
+	require.NoError(t, json.Unmarshal(b, &v))
+	require.NotEmpty(t, v.RefreshToken)
+	require.NotEmpty(t, v.AccessToken)
+
+	return v.RefreshToken, v.AccessToken
+}
+
+// TestSigningInAgainThroughTheIssuerEndsTheOneBefore: the second sign-in's
+// tokens are the ones kept and live, and the first's are revoked at the issuer,
+// not merely forgotten here.
+func TestSigningInAgainThroughTheIssuerEndsTheOneBefore(t *testing.T) {
+	x := require.New(t)
+	l := serve(t).commandLine(t)
+	c, in := l.open(t)
+	step, err := in.Password(t.Context(), "erin", password)
+	x.NoError(err)
+	l.agreed(t, c, in, step)
+	r1, a1 := l.issuerTokens(t)
+
+	c, in = l.open(t)
+	step, err = in.Password(t.Context(), "erin", password)
+	x.NoError(err)
+	x.Equal(signin.Agree, step.Next)
+	step, err = in.Agree(t.Context(), true)
+	x.NoError(err)
+	x.Equal(signin.Done, step.Next)
+	r2, a2 := l.issuerTokens(t)
+	x.NotEqual(r1, r2)
+	token, err := c.Token(t.Context())
+	x.NoError(err)
+	x.Equal(a2, token)
+
+	x.True(l.is.Revoked(r1), "the first sign-in's refresh token")
+	x.True(l.is.Revoked(a1), "the first sign-in's access token")
+	x.True(l.is.Live(r2), "the second sign-in's refresh token")
+	x.False(l.is.Revoked(a2), "the second sign-in's access token")
 }
 
 // TestACodeAtATerminalIsProvedToTheIssuerToo: a wrong one asks for the password

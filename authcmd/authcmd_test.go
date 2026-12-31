@@ -412,7 +412,8 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 			x.NoError(err)
 			x.NotEqual(was, is, "the sign-in kept is not the new one")
 			x.False(w.is.Revoked(is), "the new sign-in was undone")
-			x.Equal(revoked, len(w.is.Revocations()), "something was ended")
+			x.True(w.is.Revoked(was), "the sign-in it took the place of is not ended")
+			x.Equal(revoked+2, len(w.is.Revocations()), "more was ended than the sign-in before, its refresh token and its access token")
 			x.FileExists(w.token, "a kept token gave way to a sign-in nobody took")
 			was = is
 		})
