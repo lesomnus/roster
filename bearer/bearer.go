@@ -43,9 +43,9 @@
 //
 // It does not check a signature: whether a token of the issuer's is one, for
 // this app and not yet over, is the app's OIDC library's, before
-// [Callers.Subject]. It holds no stream, so a suspension, a role taken away
-// and a key ended reach an app within [Ttl]; [Callers.Recheck] is for a change
-// the app made itself. And it takes no `rd_` and no password.
+// [Callers.Subject]. It holds no stream, so changes reach an app within
+// [Ttl] by default. [KeyCache] can change the time for keys. [Callers.Recheck]
+// is for a change the app made itself. It takes no `rd_` and no password.
 package bearer
 
 import (
@@ -78,13 +78,11 @@ const (
 )
 
 const (
-	// Ttl is how long what roster said is believed before it is asked again:
-	// how late a key ended, a role taken away or a suspension lands in an app.
-	// It is `standing.HeldTtl`, so that an app has one answer to that.
+	// Ttl is the default lifetime of a key lookup and the time between
+	// checks of standing and reach. It matches `standing.HeldTtl`.
 	Ttl = 30 * time.Second
 
-	// Retry is how long a roster that could not be asked is not asked again
-	// about the same thing: `standing.HeldRetry`.
+	// Retry is the default wait after an unavailable roster.
 	Retry = 5 * time.Second
 
 	// Wait is how long roster has to answer one asking, within whatever time
@@ -124,6 +122,30 @@ func (*SignedOut) Error() string {
 
 func (*SignedOut) Unwrap() error { return ErrRefused }
 
+// KeyCache sets how long to keep each kind of key introspection result.
+// A nil policy uses the defaults. In an explicit policy each zero duration
+// disables caching that result, so &KeyCache{} always asks roster.
+// A key's own expiry still applies. Standing and reach have their own clocks.
+type KeyCache struct {
+	Success time.Duration // roster recognised the key
+	Refused time.Duration // roster said the key was unknown
+	Retry   time.Duration // roster could not be asked
+}
+
+func defaults() KeyCache { return KeyCache{Success: Ttl, Refused: Ttl, Retry: Retry} }
+
+// Effective checks the policy and returns a copy for the life of a handler.
+// Both the HTTP and the gRPC readers use this rule.
+func (p *KeyCache) Effective() (KeyCache, error) {
+	if p == nil {
+		return defaults(), nil
+	}
+	if p.Success < 0 || p.Refused < 0 || p.Retry < 0 {
+		return KeyCache{}, errors.New("KeyCache: durations must be zero or positive")
+	}
+	return *p, nil
+}
+
 // Config is what an app says.
 type Config struct {
 	// At is roster's data plane over HTTP: the address of `server.http`, whose
@@ -143,6 +165,10 @@ type Config struct {
 	// redirect whichever it is: a call carries the app's key and somebody's
 	// token, and both would go where the answer pointed.
 	Http *http.Client
+
+	// KeyCache sets the lifetime of key lookups only. Nil uses [Ttl]
+	// for successes and refusals, and [Retry] for an unavailable server.
+	KeyCache *KeyCache
 
 	// Now is the clock what is kept is aged by. Nil is `time.Now`.
 	Now func() time.Time
@@ -197,8 +223,9 @@ func (c Caller) May(method string) bool {
 
 // Callers is an app's callers, by the tokens they came with.
 type Callers struct {
-	roster roster
-	now    func() time.Time
+	roster   roster
+	now      func() time.Time
+	keyCache KeyCache
 
 	// What roster answered, and how many times anything kept was dropped,
 	// which tells an answer from one given before a drop.
@@ -235,6 +262,10 @@ func New(c Config) (*Callers, error) {
 		return nil, fmt.Errorf("bearer: Key: the app's own key, which begins %q or %q", wire.PrefixDeployment, wire.PrefixTenant)
 	}
 
+	cache, err := c.KeyCache.Effective()
+	if err != nil {
+		return nil, fmt.Errorf("bearer: %w", err)
+	}
 	h := &http.Client{}
 	if c.Http != nil {
 		*h = *c.Http
@@ -243,6 +274,7 @@ func New(c Config) (*Callers, error) {
 
 	v := &Callers{
 		roster:   roster{at: strings.TrimSuffix(at.String(), "/"), key: c.Key, to: to, http: h, wait: wait},
+		keyCache: cache,
 		now:      c.Now,
 		keys:     map[[sha256.Size]byte]kept[Caller]{},
 		reach:    map[string]kept[reachesResponse]{},
@@ -265,10 +297,9 @@ func New(c Config) (*Callers, error) {
 // Signing out everywhere ends the keys that are sign-ins ([Caller.SignIn]) and
 // no other, which is roster's rule and not this package's: any other key is
 // named and ended by name. Such an end lands here as every end of a key does,
-// within [Ttl].
+// within the lifetime set by [Config.KeyCache].
 //
-// What roster said is kept for [Ttl], a refusal as much as an answer, and no
-// later than the key's own end; that it could not be asked, for [Retry].
+// A kept answer never lets a key past its own end.
 func (c *Callers) Key(ctx context.Context, token string) (Caller, error) {
 	return c.key(ctx, token, false)
 }
@@ -290,7 +321,7 @@ func (c *Callers) key(ctx context.Context, token string, fresh bool) (Caller, er
 	if fresh {
 		v, err = read()
 	} else {
-		v, err = ask(ctx, c, c.keys, sha256.Sum256([]byte(token)), read)
+		v, err = ask(ctx, c, c.keys, sha256.Sum256([]byte(token)), c.keyCache, read)
 	}
 	if err != nil {
 		return Caller{}, err
@@ -325,7 +356,7 @@ func (c *Callers) Subject(ctx context.Context, sub string, issued time.Time) (Ca
 	}
 
 	holder := formatId(id)
-	v, err := ask(ctx, c, c.standing, holder, func() (standing, error) { return c.roster.standing(ctx, id) })
+	v, err := ask(ctx, c, c.standing, holder, defaults(), func() (standing, error) { return c.roster.standing(ctx, id) })
 	if err != nil {
 		return Caller{}, err
 	}
@@ -347,7 +378,7 @@ func (c *Callers) reaching(ctx context.Context, v Caller, fresh bool) (Caller, e
 	if fresh {
 		holds, err = read()
 	} else {
-		holds, err = ask(ctx, c, c.reach, v.Holder, read)
+		holds, err = ask(ctx, c, c.reach, v.Holder, defaults(), read)
 	}
 	if err != nil {
 		return Caller{}, err
@@ -393,18 +424,26 @@ type kept[T any] struct {
 
 // fresh says whether an answer is still believed: a refusal is an answer, and
 // a roster that could not be asked is none.
-func (v kept[T]) fresh(now time.Time) bool {
+func (v kept[T]) fresh(now time.Time, policy KeyCache) bool {
 	// A pre-start Reaches response names no permissions. Ask again
 	// at the inclusive start rather than holding that denial for Ttl.
 	if r, ok := any(v.v).(reachesResponse); ok && v.at.Before(r.DateStarted) && !now.Before(r.DateStarted) {
 		return false
 	}
-	ttl := Ttl
-	if errors.Is(v.err, ErrUnreachable) {
-		ttl = Retry
-	}
+	return now.Sub(v.at) < v.lifetime(policy)
+}
 
-	return now.Sub(v.at) < ttl
+func (v kept[T]) lifetime(policy KeyCache) time.Duration {
+	switch {
+	case v.err == nil:
+		return policy.Success
+	case errors.Is(v.err, ErrUnreachable):
+		return policy.Retry
+	case errors.Is(v.err, ErrRefused):
+		return policy.Refused
+	default:
+		return 0
+	}
 }
 
 // maxKept is how many answers are kept before the ones that say nothing are let
@@ -418,19 +457,19 @@ const maxKept = 4096
 // kept of it: that is the caller's doing, and the next call is not refused for
 // it. Nor is an answer kept that was given while something was dropped, since
 // it may be from before what dropped it ([Callers.Recheck]).
-func ask[K comparable, T any](ctx context.Context, c *Callers, m map[K]kept[T], k K, from func() (T, error)) (T, error) {
+func ask[K comparable, T any](ctx context.Context, c *Callers, m map[K]kept[T], k K, policy KeyCache, from func() (T, error)) (T, error) {
 	now := c.now()
 	c.mu.Lock()
 	v, ok := m[k]
 	dropped := c.dropped
 	c.mu.Unlock()
-	if ok && v.fresh(now) {
+	if ok && v.fresh(now, policy) {
 		return v.v, v.err
 	}
 
 	v = kept[T]{at: now}
 	v.v, v.err = from()
-	if v.err != nil && !errors.Is(v.err, ErrRefused) && !errors.Is(v.err, ErrUnreachable) {
+	if v.lifetime(policy) == 0 || ctx.Err() != nil {
 		return v.v, v.err
 	}
 
@@ -444,7 +483,7 @@ func ask[K comparable, T any](ctx context.Context, c *Callers, m map[K]kept[T], 
 		// flood of made-up tokens fills this with, and never an answer about
 		// somebody.
 		for u, w := range m {
-			if !w.fresh(now) || w.err != nil {
+			if !w.fresh(now, policy) || w.err != nil {
 				delete(m, u)
 			}
 		}

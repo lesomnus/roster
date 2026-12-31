@@ -183,6 +183,29 @@ asks nothing: what is missing is refused, by the flag's name.
 | `--name NAME`, `--days N` | what the key is called in the person's list, and how long it lasts. A name is one sign-in's: signing in again under the name of one that has ended -- signed out, signed out everywhere, past its end -- works, and under the name of one that has not it is refused after the proof (exit 1). Where the sign-in kept here has the name, that is said on standard error before anything is asked, since only the account app knows whether it has ended. The refusal says which it is: the sign-in kept here, which is signed out first or `--name` left out, or a key of theirs this machine does not keep, for which another `--name` is said or it is left out. Left out, a name is made up that is another each time |
 | `--json` | what came of it, as one object |
 
+**Named method sets.** The app can give `--allow` a short name for a
+list of RPCs. Set `MethodSets` on the `authcmd.Auth` your command returns.
+For example, [widget](../../examples/widget/widget.go) lets somebody ask
+for `widget auth login --allow read`.
+
+```go
+a.MethodSets = map[string][]string{
+    "read": {"/widget.WidgetService/Me", "/widget.WidgetService/List"},
+}
+```
+
+Use exact method names inside a set. Combine sets and individual methods
+by repeating `--allow`. The CLI removes duplicates, shows the expansion
+on standard error and requests those methods from the account app. An
+unknown or empty set, a nested set or a pattern in a set stops the command
+before sign-in. A later `--wait` with no new options resumes the original
+list even if the app has changed its definition.
+
+The person must hold every requested method. A pattern supplied directly
+still needs one grant covering that pattern. Adding a method to a set does
+not change an existing key. A deployment that only offers the issuer needs
+the account app as well for these narrowed sign-ins.
+
 A password is never a flag's value, which is in the shell's history and in `ps`.
 An authenticator app is set up only where standard input is a terminal and so is
 standard error, where its secret and its recovery codes are written: with

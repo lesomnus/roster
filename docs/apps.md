@@ -734,7 +734,7 @@ Whatever the shape, a request from a person arrives with one of:
 | a session of the app's own, made when they signed in (a password through `VouchService/Verify`, or the issuer's tokens) | the app's own store; and held to roster on every call (`standing`, [relying-app.md](relying-app.md)) |
 | an access token from the issuer, `aud` = this app | the issuer's keys (`/.well-known/jwks.json`, JWT access tokens); `aud` must name **this** API; `sub` is a `Holder.id`. See *People's tokens* below |
 | an `rt_` of the person's **for this app** (`ApiKey.app`; a script) | `payday.TokenService/Introspect`, which answers a key to the app it is for and to no other: the holder, tenant, the key's methods, its scope and which key it is (`credential_id`, the key's identifier). A key of roster's, or another app's, is answered as a token that is none (§ *Giving an app's users API tokens*) |
-| an `rd_` this app was given | `Introspect`, which answers only the app it was issued to, with the delegation's identifier as `credential_id` |
+| an `rd_` this app was given | `Introspect` answers only the receiving app and supplies the delegation's `credential_id`. To use [`relying.Api`](relying-app.md#a-server-called-from-a-terminal-relyingapi), set `Delegations: true`. |
 
 and then asks roster what that person may call **at the app**, with
 `HolderService/Reaches`, and decides with `frame.Covers` against the method being

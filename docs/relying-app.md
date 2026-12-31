@@ -520,11 +520,21 @@ h, err := relying.Api(ctx, relying.ApiConfig{
 	Accounts: accounts,       // the one the app follows the stream with, or nil
 	Issuer:   "https://auth.example.com",
 	Audience: "urn:example:widget:api",
+	ClientIDs: []string{"widget-cli"},
 })
 ```
 
-Its `Issuer` and `Audience` are left out where the deployment has no issuer, and
-keys are then all it takes. The app's role holds `relying.ApiMethods`: `payday.TokenService/Introspect`
+**Choose which issuer clients may call this API.** With an issuer, set
+`ClientIDs` to the exact OAuth client IDs you accept. For a terminal alone,
+use the same client ID as the server's `terminal.Way.ClientId`. Add another
+only when that client should have access. If you intend every client the
+issuer grants this audience to, set `AnyClient: true` and leave `ClientIDs`
+empty. Omitting both or setting both fails at startup. A client ID names
+the registered client. It does not identify an installation of a public CLI
+or grant the person any method.
+
+Without an issuer omit `Issuer`, `Audience`, `ClientIDs` and `AnyClient`.
+The app's role holds `relying.ApiMethods`: `payday.TokenService/Introspect`
 and `HolderService/Get`.
 
 - **Both roads answer the person and their tenant** in the `auth.Identity`, and
@@ -539,12 +549,20 @@ and `HolderService/Get`.
 - **`Audience` is never a client id.** Hydra types its access tokens as it types
   its ID tokens, so the audience is what tells them apart; an identifier such as
   `urn:example:widget:api` is no client's.
-- **A key** is asked of `Introspect` and kept for half a minute, by the hash of
-  it, a refusal too; a roster that could not be asked is asked again after five
-  seconds. So a key that has ended is refused within that half-minute, as with
-  `bearer`.
+- **A key** is checked with `Introspect`. By default both answers and
+  refusals are cached for 30 seconds by the hash of the key. When roster
+  cannot be reached the default wait before retrying is five seconds.
+  A key's own expiry still applies on every call.
 - **What a key allows** is the methods it names. A sign-in that names none is its
   person; any other key that names none opens nothing.
+- **A delegation** (`rd_`) is accepted only with `Delegations: true`.
+  Use this for a service that receives a delegation given to it or an
+  [exchange from another app](apps.md). Each delivery goes to roster as
+  the receiving app through `As`. Roster verifies the receiver and checks
+  whether the delegation still stands. The handler never caches that answer.
+  It returns the holder, tenant, credential ID, expiry and limited methods.
+  The holder may be the sending app. Keep the method limit when applying
+  your own permissions. A delegation never counts as a terminal sign-in.
 - **A refusal says which**: `Unauthenticated`, with an `ErrorInfo` whose reason
   is `SIGNED_OUT` (sign in again) or `NOT_ADMITTED` (that will not help), both in
   the domain `roster`, or payday's `UNKNOWN_TOKEN` for a key that has ended or was
@@ -552,7 +570,27 @@ and `HolderService/Get`.
   `Unavailable` is a roster or an issuer that could not be asked. No bearer at all
   is `auth.ErrNoCredential`, so `auth.Seq` goes on to the page's sessions.
 
+**Choosing how long to cache a key.** For a service that must see a
+revocation within five seconds and wants to retry refusals and outages
+immediately, set the same policy on either reader.
+
+```go
+policy := &relying.KeyCache{Success: 5 * time.Second}
+apiConfig.KeyCache = policy    // relying.ApiConfig
+httpConfig.KeyCache = policy   // bearer.Config
+```
+
+Omitting the policy takes the defaults. In an explicit policy, each zero
+disables caching that result. `Success` is for a recognised key, `Refused`
+for an unknown key, and `Retry` for a lookup that could not be completed.
+Use `&relying.KeyCache{}` to check the key on every request. A negative
+duration is a configuration error. This controls only the key lookup.
+Account standing, team membership, permissions and rechecking a running
+stream each have their own timing.
+
 (`TestBothRoadsOfATerminalAreItsPerson`, `TestAKeyIsHeldToWhatItNames`,
+`TestAnApiOptsIntoDelegationsForThisApp`, `TestTheAppBoundsKeyIntrospection`,
+`TestAnIssuerNeedsOneExplicitClientPolicy`,
 `TestSigningOutEverywhereEndsBothRoads`,
 `TestWhoRosterLetsInNowhereIsRefusedOnBothRoads`,
 `TestABearerOfAnotherKindIsRefusedAndRosterIsNotHandedIt`,

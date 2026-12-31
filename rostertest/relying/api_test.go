@@ -54,7 +54,7 @@ func newTerminal(t *testing.T, with ...func(*relying.ApiConfig)) *terminal {
 	var err error
 	v.accounts, err = standing.New(standing.Config{Conn: v.conn, As: v.e.As, Now: now})
 	x.NoError(err)
-	c := relying.ApiConfig{Conn: v.conn, As: v.e.As, Accounts: v.accounts, Issuer: v.is.URL, Audience: audience, Now: now}
+	c := relying.ApiConfig{Conn: v.conn, As: v.e.As, Accounts: v.accounts, Issuer: v.is.URL, Audience: audience, ClientIDs: []string{"widget-cli"}, Now: now}
 	for _, w := range with {
 		w(&c)
 	}
@@ -263,7 +263,7 @@ func TestACallThatEndedKeepsNothing(t *testing.T) {
 // TestADeploymentWithNoIssuerTakesKeysAlone.
 func TestADeploymentWithNoIssuerTakesKeysAlone(t *testing.T) {
 	x := require.New(t)
-	v := newTerminal(t, func(c *relying.ApiConfig) { c.Issuer, c.Audience, c.Accounts = "", "", nil })
+	v := newTerminal(t, func(c *relying.ApiConfig) { c.Issuer, c.Audience, c.ClientIDs, c.Accounts = "", "", nil, nil })
 	id, err := v.call(v.e.SignInFor(t, v.e.Kim))
 	x.NoError(err)
 	x.Equal(v.e.Kim.String(), id.Id)

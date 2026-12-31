@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdpb"
 
+	"github.com/lesomnus/roster/bearer"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/rstr/wire"
 	"github.com/lesomnus/roster/standing"
@@ -37,15 +39,12 @@ var ApiMethods = []string{
 }
 
 const (
-	// KeyTtl is how long what roster said of a key is believed before it is
-	// asked again: how late a key that has ended is refused. It is
-	// `bearer.Ttl`, so that an app has one answer to that whichever of the two
-	// it uses.
-	KeyTtl = standing.HeldTtl
+	// KeyTtl is the default lifetime of a key lookup, successful or refused.
+	KeyTtl = bearer.Ttl
 
 	// KeyRetry is how long a roster that could not be asked about a key is not
 	// asked about it again.
-	KeyRetry = standing.HeldRetry
+	KeyRetry = bearer.Retry
 
 	// KeyWait is how long roster has to answer about a key.
 	KeyWait = standing.HeldWait
@@ -66,6 +65,10 @@ const (
 	ReasonNotAdmitted = "NOT_ADMITTED"
 )
 
+// KeyCache is shared with the HTTP reader. Set Success, Refused and Retry
+// independently. A zero duration in an explicit policy keeps no such result.
+type KeyCache = bearer.KeyCache
+
 // ApiConfig is what an app's server says to be called with roster's
 // credentials.
 type ApiConfig struct {
@@ -81,9 +84,18 @@ type ApiConfig struct {
 	// `standing.HeldTtl`.
 	Accounts *standing.Accounts
 
+	// KeyCache controls rt_ introspection. Nil uses [KeyTtl] and [KeyRetry].
+	// &KeyCache{} asks roster on every call. Accounts has its own clock.
+	KeyCache *KeyCache
+
+	// Delegations accepts rd_ tokens issued to the app named by As.
+	// Introspect verifies the receiver on each call. Delegations never
+	// enter the key cache and never grant a person's whole sign-in.
+	Delegations bool
+
 	// Issuer is roster's issuer, whose access tokens are taken, and Audience
-	// what this API is called there. Both, or neither: a deployment that runs
-	// no issuer has keys alone.
+	// what this API is called there. Set both or leave both out for a
+	// deployment that accepts only roster credentials.
 	//
 	// Audience is an identifier such as `urn:example:widget:api`, and never
 	// the client id a page or a terminal of the app signs in as. Hydra, which
@@ -93,30 +105,42 @@ type ApiConfig struct {
 	Issuer   string
 	Audience string
 
+	// ClientIDs names the OAuth clients this API accepts access tokens
+	// for. A terminal-only API can name just its terminal's client. A
+	// deployment that trusts the issuer to choose every client for this
+	// audience opts into AnyClient instead. With an issuer, choose one.
+	ClientIDs []string
+	AnyClient bool
+
 	// Now is the clock what is kept is aged by. Nil is `time.Now`.
 	Now func() time.Time
 }
 
-// Api is the handler of an app's server that is called from a terminal: the
-// `authorization: Bearer` a sign-in left there, whichever way it was made.
+// Api reads bearer credentials at an app's server. It takes the credentials
+// a terminal can sign in with, app keys and optionally delegations.
 //
-//	h, err := relying.Api(ctx, relying.ApiConfig{Conn: roster, As: as, Accounts: accounts, Issuer: issuer, Audience: "urn:example:widget:api"})
+//	h, err := relying.Api(ctx, relying.ApiConfig{Conn: roster, As: as, Accounts: accounts, Issuer: issuer, Audience: "urn:example:widget:api", ClientIDs: []string{"widget-cli"}})
 //	...
 //	auth.InterceptorUnary(pd.App, auth.Seq(h, relying.Held(sessions.Handler(), accounts, sessions)), resolver, public)
 //
-// # The two roads, as one person
+// # Credentials
 //
-//   - An access token of the issuer's: its signature, issuer, audience and end
+//   - An access token of the issuer's: its signature, issuer, audience, client and end
 //     are checked here, and then roster is asked about its `sub`. It is refused
 //     where its person is suspended, erased, of a closed tenant or nobody, and
 //     where they signed out everywhere since its `iat`, as
 //     `bearer.Callers.Subject` reads it: an `iat` is whole seconds, so one
 //     issued in the second of a sign-out is refused with those before it.
+//
 //   - A key of roster's for the app, an `rt_`: whose it is and what it names is
-//     `TokenService/Introspect`'s to say, kept for [KeyTtl] by the hash of the
+//     `TokenService/Introspect`'s to say, kept by [ApiConfig.KeyCache] under the hash of the
 //     token, and its person is asked about as well.
 //
-// Both answer the holder and their tenant. [Withdrawn] is not needed around it.
+//   - With [ApiConfig.Delegations], a delegation issued to this app. Its
+//     holder can be a person or the app that asked for an exchange. The
+//     result keeps its limited grant, credential ID and expiry.
+//
+// All answer the holder and their tenant. [Withdrawn] is not needed around it.
 //
 // # What a key allows
 //
@@ -134,8 +158,8 @@ type ApiConfig struct {
 // `Unauthenticated`, with the reason in `ErrorInfo` where one is worth telling:
 // [ReasonSignedOut], [ReasonNotAdmitted], and payday's `UNKNOWN_TOKEN` for a
 // key that has ended or was never one, which roster does not tell apart. A
-// bearer of any other kind -- the deployment's own `rk_`, a delegation, a token
-// of an issuer nobody named -- is `UNKNOWN_TOKEN` too, and roster is not handed
+// bearer of any other kind -- the deployment's own `rk_`, a delegation when
+// support is off, a token of an issuer nobody named -- is `UNKNOWN_TOKEN` too, and roster is not handed
 // it. `Unavailable` is a roster or an issuer that could not be asked, which is
 // not the caller's doing. A call with no bearer is `auth.ErrNoCredential`, so
 // that the next handler of `auth.Seq` is asked.
@@ -154,19 +178,37 @@ func Api(ctx context.Context, c ApiConfig) (auth.Handler, error) {
 		return nil, errors.New("relying: As: who this app is at roster")
 	case (c.Issuer == "") != (c.Audience == ""):
 		return nil, errors.New("relying: Issuer and Audience: an issuer's tokens are taken for an audience, so say both or neither")
+	case c.Issuer == "" && (len(c.ClientIDs) != 0 || c.AnyClient):
+		return nil, errors.New("relying: ClientIDs and AnyClient require an issuer")
+	case c.Issuer != "" && len(c.ClientIDs) == 0 && !c.AnyClient:
+		return nil, errors.New("relying: specify ClientIDs or explicitly set AnyClient for this audience")
+	case c.AnyClient && len(c.ClientIDs) != 0:
+		return nil, errors.New("relying: choose either ClientIDs or AnyClient")
+	}
+	for _, client := range c.ClientIDs {
+		if client == "" || strings.TrimSpace(client) != client || client == "*" || client == c.Audience {
+			return nil, errors.New("relying: ClientIDs must name individual clients distinct from the API audience")
+		}
 	}
 
-	v := &api{conn: c.Conn, as: c.As, accounts: c.Accounts, now: c.Now, keys: map[[sha256.Size]byte]keptKey{}}
+	cache, err := c.KeyCache.Effective()
+	if err != nil {
+		return nil, fmt.Errorf("relying: %w", err)
+	}
+	v := &api{
+		conn: c.Conn, as: c.As, accounts: c.Accounts, now: c.Now,
+		delegations: c.Delegations, keyCache: cache, keys: map[[sha256.Size]byte]keptKey{},
+	}
 	if v.now == nil {
 		v.now = time.Now
 	}
 	if v.accounts == nil {
-		var err error
 		if v.accounts, err = standing.New(standing.Config{Conn: c.Conn, As: c.As, Now: c.Now}); err != nil {
 			return nil, err
 		}
 	}
 	if c.Issuer != "" {
+		v.clients = slices.Clone(c.ClientIDs)
 		// Lazy, so that an app starts while its issuer is down, as it does
 		// while roster is.
 		h, err := authoidc.New(ctx, authoidc.Config{
@@ -184,11 +226,14 @@ func Api(ctx context.Context, c ApiConfig) (auth.Handler, error) {
 }
 
 type api struct {
-	conn     grpc.ClientConnInterface
-	as       func(context.Context) (context.Context, error)
-	accounts *standing.Accounts
-	tokens   auth.Handler // nil where there is no issuer
-	now      func() time.Time
+	conn        grpc.ClientConnInterface
+	as          func(context.Context) (context.Context, error)
+	accounts    *standing.Accounts
+	tokens      auth.Handler // nil where there is no issuer
+	clients     []string     // empty with an issuer only for AnyClient
+	now         func() time.Time
+	keyCache    KeyCache
+	delegations bool
 
 	// What roster said of each key, by the hash of its token, so that a memory
 	// read out of the process holds nobody's credential.
@@ -209,6 +254,11 @@ func (v *api) Handle(ctx context.Context) (auth.Identity, error) {
 		switch {
 		case strings.HasPrefix(raw, wire.PrefixTenant):
 			return v.key(ctx, raw)
+		case strings.HasPrefix(raw, wire.PrefixDelegation):
+			if !v.delegations {
+				return auth.Identity{}, auth.ErrUnknownToken
+			}
+			return v.delegation(ctx, raw)
 		case v.tokens != nil && strings.Count(raw, ".") == 2:
 			return v.tokens.Handle(ctx)
 		default:
@@ -221,6 +271,16 @@ func (v *api) Handle(ctx context.Context) (auth.Identity, error) {
 
 // subject is a verified access token as its person.
 func (v *api) subject(ctx context.Context, t *oidc.IDToken) (auth.Identity, error) {
+	// Payday has verified the access token and required a client_id.
+	// Check the signed claim before asking roster about the subject.
+	if len(v.clients) != 0 {
+		var claims struct {
+			ClientID string `json:"client_id"`
+		}
+		if err := t.Claims(&claims); err != nil || !slices.Contains(v.clients, claims.ClientID) {
+			return auth.Identity{}, auth.ErrUnknownToken
+		}
+	}
 	holder, err := pdid.Parse(t.Subject)
 	if err != nil {
 		return auth.Identity{}, refusal(ReasonNotAdmitted, "the token names nobody of roster's")
@@ -242,9 +302,31 @@ func (v *api) key(ctx context.Context, token string) (auth.Identity, error) {
 	if err != nil {
 		return auth.Identity{}, err
 	}
+	if id.SignIn && !id.Grant.AnyAction() && len(id.Grant.Actions()) == 0 {
+		id.Grant = frame.Whole()
+	}
+	return v.bearer(ctx, id)
+}
+
+// The app speaking through As is part of the delegation's authority.
+// Recheck that binding and revocation with roster even when this handler
+// has already seen the token. Only key may expand an empty sign-in grant.
+func (v *api) delegation(ctx context.Context, token string) (auth.Identity, error) {
+	id, err := v.introspect(ctx, token)
+	if err != nil {
+		return auth.Identity{}, err
+	}
+	if id.SignIn || id.DateExpired.IsZero() || id.TenantId == "" || len(id.CredentialId) == 0 ||
+		id.Grant.AnyAction() || len(id.Grant.Actions()) == 0 {
+		return auth.Identity{}, auth.ErrUnknownToken
+	}
+	return v.bearer(ctx, id)
+}
+
+func (v *api) bearer(ctx context.Context, id auth.Identity) (auth.Identity, error) {
 	holder, err := pdid.Parse(id.Id)
 	if err != nil {
-		return auth.Identity{}, fmt.Errorf("%w: relying: roster answered a key that names no holder: %w", auth.ErrUnavailable, err)
+		return auth.Identity{}, fmt.Errorf("%w: relying: roster answered a credential that names no holder: %w", auth.ErrUnavailable, err)
 	}
 	// Kept until it ends and no later.
 	if !id.DateExpired.IsZero() && !v.now().Before(id.DateExpired) {
@@ -252,19 +334,18 @@ func (v *api) key(ctx context.Context, token string) (auth.Identity, error) {
 	}
 	// Introspect has refused a person who is not admitted, as of when it was
 	// asked; this is as of what the stream said since, and of their access
-	// period now. A sign-out everywhere is left to Introspect: it ends a
-	// sign-in and no other key, by when the key was made, which only roster
-	// knows.
+	// period now. Roster alone knows when the key or delegation was issued
+	// and whether a sign-out invalidated it.
 	st, err := v.admitted(ctx, holder)
 	if err != nil {
 		return auth.Identity{}, err
 	}
 
+	if id.TenantId != "" && id.TenantId != st.Tenant.String() {
+		return auth.Identity{}, auth.ErrUnknownToken
+	}
 	id.TenantId = st.Tenant.String()
 	id.Method = auth.MethodBearer
-	if id.SignIn && !id.Grant.AnyAction() && len(id.Grant.Actions()) == 0 {
-		id.Grant = frame.Whole()
-	}
 
 	return id, nil
 }
@@ -298,21 +379,11 @@ func refusal(reason, says string) error {
 	return s.Err()
 }
 
-// keptKey is what roster said of a key, and when it was asked.
+// keptKey is what roster said of a key and when to ask again.
 type keptKey struct {
-	id  auth.Identity
-	err error
-	at  time.Time
-}
-
-// fresh says whether it is still believed: a refusal is an answer, and a
-// roster that could not be asked is none.
-func (k keptKey) fresh(now time.Time) bool {
-	if errors.Is(k.err, auth.ErrUnavailable) {
-		return now.Sub(k.at) < KeyRetry
-	}
-
-	return now.Sub(k.at) < KeyTtl
+	id    auth.Identity
+	err   error
+	until time.Time
 }
 
 // maxKeys is how many answers are kept before those that say nothing are let
@@ -327,30 +398,44 @@ const maxKeys = 4096
 // bad, which would send them to make another. A call that ended while roster
 // was asked is the caller's doing, and nothing is kept of it.
 func (v *api) introspected(ctx context.Context, token string) (auth.Identity, error) {
+	if v.keyCache == (KeyCache{}) {
+		return v.introspect(ctx, token)
+	}
 	now, sum := v.now(), sha256.Sum256([]byte(token))
 	v.mu.Lock()
 	k, ok := v.keys[sum]
 	v.mu.Unlock()
-	if ok && k.fresh(now) {
+	if ok && now.Before(k.until) {
 		return k.id, k.err
 	}
 
-	k = keptKey{at: now}
 	k.id, k.err = v.introspect(ctx, token)
-	if k.err != nil && ctx.Err() != nil {
-		return auth.Identity{}, status.FromContextError(ctx.Err()).Err()
+	ttl := v.keyCache.Success
+	switch {
+	case errors.Is(k.err, auth.ErrUnavailable):
+		ttl = v.keyCache.Retry
+	case errors.Is(k.err, auth.ErrUnknownToken):
+		ttl = v.keyCache.Refused
+	case k.err != nil:
+		return k.id, k.err
 	}
+	if ttl == 0 || ctx.Err() != nil {
+		return k.id, k.err
+	}
+	k.until = now.Add(ttl)
 
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if len(v.keys) >= maxKeys {
 		for u, w := range v.keys {
-			if !w.fresh(now) || w.err != nil {
+			if !now.Before(w.until) || w.err != nil {
 				delete(v.keys, u)
 			}
 		}
 	}
-	v.keys[sum] = k
+	if len(v.keys) < maxKeys {
+		v.keys[sum] = k
+	}
 
 	return k.id, k.err
 }
@@ -358,17 +443,23 @@ func (v *api) introspected(ctx context.Context, token string) (auth.Identity, er
 func (v *api) introspect(ctx context.Context, token string) (auth.Identity, error) {
 	as, err := v.as(ctx)
 	if err != nil {
+		if ctx.Err() != nil {
+			return auth.Identity{}, status.FromContextError(ctx.Err()).Err()
+		}
 		return auth.Identity{}, fmt.Errorf("%w: relying: who this app is at roster: %w", auth.ErrUnavailable, err)
 	}
 	as, cancel := context.WithTimeout(as, KeyWait)
 	defer cancel()
 
 	res, err := pdpb.NewTokenServiceClient(v.conn).Introspect(as, pdpb.TokenIntrospectRequest_builder{Token: token}.Build())
+	if err != nil && ctx.Err() != nil {
+		return auth.Identity{}, status.FromContextError(ctx.Err()).Err()
+	}
 	if status.Code(err) == codes.NotFound {
 		return auth.Identity{}, auth.ErrUnknownToken
 	}
 	if err != nil {
-		return auth.Identity{}, fmt.Errorf("%w: relying: roster could not be asked about a key: %w", auth.ErrUnavailable, err)
+		return auth.Identity{}, fmt.Errorf("%w: relying: roster could not be asked about a credential: %w", auth.ErrUnavailable, err)
 	}
 	id, err := auth.IdentityFrom(res)
 	if err != nil {

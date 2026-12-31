@@ -11,10 +11,12 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
 	"github.com/lesomnus/payday/pdpb"
 
+	"github.com/lesomnus/roster/relying"
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/front"
 )
@@ -41,10 +43,10 @@ func TestAnAppProvesWhoItIsToAnotherInTheSameTenant(t *testing.T) {
 	permits(t, ctx, b, acme, b.Who, "loft", exchange, introspect)
 
 	// levyan, another app, nominated in acme as its own holder.
-	levyanKey, levyanToken := serviceKey(t, b.Server, "levyan", introspect)
+	levyanKey, levyanToken := serviceKey(t, b.Server, "levyan", introspect, app.HolderService_Get_FullMethodName)
 	levyan := addHolder(t, ctx, b.Server, acme, "levyan")
 	nominates(t, b.Server, acme, levyanKey, levyan)
-	permits(t, ctx, b, acme, levyan, "levyan", introspect)
+	permits(t, ctx, b, acme, levyan, "levyan", introspect, app.HolderService_Get_FullMethodName)
 
 	// The harness calls its tenant contoso; acme is the name the issue uses.
 	at := front.AtTenant("contoso")
@@ -71,6 +73,25 @@ func TestAnAppProvesWhoItIsToAnotherInTheSameTenant(t *testing.T) {
 		x.NoError(err)
 		x.Equal(b.Who.Bytes(), v.GetId(), "levyan was told somebody other than Loft")
 		x.Equal(acme.Bytes(), v.GetTenantId())
+	})
+
+	t.Run("the receiving API gets the sender's limited grant", func(t *testing.T) {
+		x := require.New(t)
+		h, err := relying.Api(ctx, relying.ApiConfig{
+			Conn: b.Conn, Delegations: true,
+			As: func(ctx context.Context) (context.Context, error) {
+				return arrivedAt(ctx, levyanToken, at), nil
+			},
+		})
+		x.NoError(err)
+		in := metadata.NewIncomingContext(ctx, metadata.Pairs(auth.Header, auth.BearerScheme+" "+got.GetToken()))
+		id, err := h.Handle(in)
+		x.NoError(err)
+		x.Equal(b.Who.String(), id.Id)
+		x.Equal(acme.String(), id.TenantId)
+		x.False(id.SignIn)
+		x.Equal([]string{"/levyan.InvoiceService/Get"}, id.Grant.Actions())
+		x.Equal(got.GetDateExpired().AsTime(), id.DateExpired)
 	})
 
 	t.Run("and nobody else is told anything, the sender included", func(t *testing.T) {
