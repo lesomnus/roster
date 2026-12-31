@@ -228,11 +228,11 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 		}
 	}
 
-	ask := func(ctx context.Context) (string, error) { return a.who(ctx, l.Credentials()) }
+	ask := func(ctx context.Context) (person, error) { return a.who(ctx, l.Credentials()) }
 	if from == pdcmd.SourceSignIn {
 		ask = a.whoSignedIn
 	}
-	name, err := ask(ctx)
+	who, err := ask(ctx)
 	if err != nil && from == pdcmd.SourceSignIn && over(err) {
 		// Not the lines said so far: they are of a sign-in that is none.
 		return statusResult{Status: "signed_out", credential: credential{Source: res.Source, Issuer: res.Issuer, KeyName: res.KeyName, KeyAt: res.KeyAt}}, nil, errEnded
@@ -245,10 +245,8 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	if err != nil {
 		return failed(notTaken(err))
 	}
-	if name != "" {
-		res.Account = name
-		lines = append(lines, "the server knows it as "+name)
-	}
+	res.Account = who.name
+	lines = append(lines, who.lines()...)
 
 	return res, lines, nil
 }
@@ -285,9 +283,9 @@ func (a *Auth) waited(ctx context.Context, st signin.State) (statusResult, []str
 
 		return res, nil, err
 	}
-	var name string
+	var who person
 	if err == nil {
-		name, err = a.whoSignedIn(ctx)
+		who, err = a.whoSignedIn(ctx)
 	}
 	switch {
 	case refused(err):
@@ -303,11 +301,8 @@ func (a *Auth) waited(ctx context.Context, st signin.State) (statusResult, []str
 	}
 
 	of = append(of, "the token kept before it gave way to it, and is removed")
-	if name != "" {
-		of = append(of, "the server knows it as "+name)
-	}
 
-	return statusResult{Status: "signed_in", credential: c, Account: name}, of, nil
+	return statusResult{Status: "signed_in", credential: c, Account: who.name}, append(of, who.lines()...), nil
 }
 
 // signedIn is what a sign-in's state says, into `res` and in words.

@@ -35,6 +35,8 @@ type loginResult struct {
 	// sign-in where that is not it, as [statusResult] has the two.
 	Source  string      `json:"source,omitempty"`
 	Waiting *credential `json:"waiting,omitempty"`
+
+	who person // for a person; to a program it is `account`, or that there is none
 }
 
 // unconfirmed is a status of its own, of `login` and of `status`: a credential
@@ -124,6 +126,9 @@ func NewCmdLogin(of Of) *xli.Command {
 					cmd.Println("signed in as " + res.Account)
 				} else {
 					cmd.Println("signed in")
+				}
+				if res.who.unasked {
+					cmd.Println(notAskedOf)
 				}
 			}
 			if err != nil {
@@ -760,7 +765,7 @@ func (l *login) open(ctx context.Context) (*signin.SignIn, error) {
 // took it: the commands go on being sent with the token, and that is what is
 // told.
 func (l *login) taken(ctx context.Context) (loginResult, error) {
-	name, err := l.a.whoSignedIn(ctx)
+	who, err := l.a.whoSignedIn(ctx)
 	if refused(err) {
 		_, err := l.a.undone(ctx, notTaken(err))
 
@@ -795,7 +800,7 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 		return loginResult{}, err
 	}
 
-	return loginResult{Status: "signed_in", Source: c.Source, Account: name}, nil
+	return loginResult{Status: "signed_in", Source: c.Source, Account: who.name, who: who}, nil
 }
 
 // stillSent is a kept token that could not be removed for the sign-in made
@@ -834,7 +839,7 @@ func (l *login) withToken(ctx context.Context) (loginResult, error) {
 		return no, l.usage("--with-token: %w; it is read from standard input", err)
 	}
 
-	name, err := l.a.who(ctx, (&pdcmd.Login{SignIn: pasted(token)}).Credentials())
+	who, err := l.a.who(ctx, (&pdcmd.Login{SignIn: pasted(token)}).Credentials())
 	if err != nil {
 		return no, notTaken(err)
 	}
@@ -851,5 +856,5 @@ func (l *login) withToken(ctx context.Context) (loginResult, error) {
 		return no, err
 	}
 
-	return loginResult{Status: "signed_in", Account: name}, nil
+	return loginResult{Status: "signed_in", Account: who.name}, nil
 }

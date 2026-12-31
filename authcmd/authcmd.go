@@ -80,12 +80,11 @@ import (
 	"unicode"
 
 	"github.com/lesomnus/xli"
-	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/auth/authoidc"
 	"github.com/lesomnus/payday/pdcmd"
+	"github.com/lesomnus/payday/pderr"
 
 	"github.com/lesomnus/roster/signin"
 	"github.com/lesomnus/roster/terminal"
@@ -111,7 +110,7 @@ type Auth struct {
 	Env string
 
 	// Who asks the app's server who a credential is, and answers what to call
-	// them. Optional.
+	// them, which is never nothing. Optional.
 	//
 	// With it a sign-in is done when the server has taken it, and undone when
 	// the server refused it, `Unauthenticated` or `PermissionDenied`: an
@@ -124,9 +123,14 @@ type Auth struct {
 	// then. The credential is the one to ask with, and not [Auth.Credentials],
 	// which may still be somebody else.
 	//
-	// A sign-in narrowed to methods that are not the one this calls is refused
-	// it, `PermissionDenied`, by a server that has taken the sign-in: that is
-	// one with nothing to call the person, and is not undone.
+	// A `PermissionDenied` it returns is read as the app's no to the person,
+	// unless it carries payday's `METHOD_NOT_GRANTED` (`pderr.MethodNotGranted`):
+	// that is a sign-in narrowed to methods that are not the one this calls, at a
+	// server that has taken it, and it is kept with nothing to call the person.
+	// So the error has to be what this server said of this credential. One whose
+	// server calls another with a credential of its own, and answers with what
+	// that one said, hands this the reason about the wrong credential, and a
+	// person the app never admitted is told that they are signed in.
 	Who func(ctx context.Context, cred credentials.PerRPCCredentials) (string, error)
 }
 
@@ -196,27 +200,58 @@ func NewCmdAuth(of Of) *xli.Command {
 	}
 }
 
-// who asks the server who cred is; "" when the app has no way to ask.
-func (a *Auth) who(ctx context.Context, cred credentials.PerRPCCredentials) (string, error) {
+// person is what the server said of whoever a credential is.
+type person struct {
+	name string // "" where the app gave no way to ask, or was not asked
+
+	// unasked is a sign-in the server took whose key may not call the method
+	// the app is asked by.
+	unasked bool
+}
+
+// lines is that in words, after how the sign-in was made.
+func (p person) lines() []string {
+	switch {
+	case p.unasked:
+		return []string{notAskedOf}
+	case p.name != "":
+		return []string{"the server knows it as " + p.name}
+	}
+
+	return nil
+}
+
+// notAskedOf says what was answered and no more: the server found whose the key
+// is and takes it, and refused the method for the key's own list, before the
+// app's policy or its handler had a word on the person.
+const notAskedOf = "the server takes the key, which may not ask who it is: the app itself was not asked about the person"
+
+// who asks the server who cred is; nobody when the app has no way to ask.
+func (a *Auth) who(ctx context.Context, cred credentials.PerRPCCredentials) (person, error) {
 	if a.Who == nil {
-		return "", nil
+		return person{}, nil
 	}
 	v, err := a.Who(ctx, cred)
 
-	return clean(v), err
+	return person{name: clean(v)}, err
 }
 
 // whoSignedIn is [Auth.who] of the sign-in that is kept.
-func (a *Auth) whoSignedIn(ctx context.Context) (string, error) {
-	name, err := a.who(ctx, (&pdcmd.Login{SignIn: a.SignIn}).Credentials())
-	if err == nil || status.Code(err) != codes.PermissionDenied {
-		return name, err
+//
+// One narrowed to methods that are not the one [Auth.Who] calls is taken, and
+// refused that method, and `pderr.MethodNotGranted` is what says so. Any other
+// `PermissionDenied` is the app's no to the person, however narrow the key is.
+func (a *Auth) whoSignedIn(ctx context.Context) (person, error) {
+	p, err := a.who(ctx, (&pdcmd.Login{SignIn: a.SignIn}).Credentials())
+	if pderr.ReasonOf(err) != pderr.MethodNotGranted {
+		return p, err
 	}
 	if st, serr := a.SignIn.State(); serr != nil || len(st.Allow) == 0 {
-		return name, err
+		// It was not narrowed, so the server takes it for nothing at all.
+		return p, err
 	}
 
-	return "", nil
+	return person{unasked: true}, nil
 }
 
 // undo ends the sign-in that is kept, here and where it was made. Done though

@@ -14,12 +14,13 @@ import (
 	"github.com/lesomnus/xli/xlitest"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/health"
-	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/lesomnus/payday/auth"
 	"github.com/lesomnus/payday/frame"
@@ -102,7 +103,7 @@ func TestASignInNarrowedAtTheTerminalIsHeldToItAtTheAppsServer(t *testing.T) {
 	// name, which is no reason to undo the sign-in.
 	got := p.asked(p.kim(), "login", "--user", "kim", "--password-file", "-", "--allow", get)
 	x.NoError(got.Err)
-	x.Equal("signed in\n", got.Stdout)
+	x.True(strings.HasPrefix(got.Stdout, "signed in\n"), got.Stdout)
 	got = p.asked("", "status")
 	x.NoError(got.Err)
 	x.Contains(got.Stdout, "it may call "+get+", and nothing else")
@@ -229,9 +230,20 @@ func TestABrowsersWayIsApprovedAsASignIn(t *testing.T) {
 	p.kimWhole()
 }
 
+// whoIs is the method the command line asks the app's server by.
+const whoIs = "/loft.MeService/Get"
+
 // asked is one run of the command line that asks the app's server who it is
 // signed in as, over the wire and through payday's interceptor.
 func (p *place) asked(stdin string, args ...string) xlitest.Result {
+	p.t.Helper()
+
+	return p.askedOf(nil, nil, stdin, args...)
+}
+
+// askedOf is [place.asked] of a server that is `down`, whoever asks, or whose
+// own handler answers `declines` to whoever the credential let through.
+func (p *place) askedOf(down, declines error, stdin string, args ...string) xlitest.Result {
 	p.t.Helper()
 	x := require.New(p.t)
 	who := auth.ResolverFunc(func(_ context.Context, id auth.Identity) (*frame.Frame, error) {
@@ -245,14 +257,35 @@ func (p *place) asked(stdin string, args ...string) xlitest.Result {
 	})
 	var asker string
 	s := grpc.NewServer(grpc.ChainUnaryInterceptor(
+		func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
+			if down != nil {
+				return nil, down
+			}
+
+			return next(ctx, req)
+		},
 		auth.InterceptorUnary("loft", p.api(nil), who, func(string) bool { return false }),
 		func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
+			if declines != nil {
+				return nil, declines
+			}
 			asker = frame.Must(ctx).Actor.String()
 
 			return next(ctx, req)
 		},
 	))
-	grpc_health_v1.RegisterHealthServer(s, health.NewServer())
+	name, method, _ := strings.Cut(strings.TrimPrefix(whoIs, "/"), "/")
+	s.RegisterService(&grpc.ServiceDesc{ServiceName: name, HandlerType: (*any)(nil), Methods: []grpc.MethodDesc{{
+		MethodName: method,
+		Handler: func(_ any, ctx context.Context, dec func(any) error, chain grpc.UnaryServerInterceptor) (any, error) {
+			in := &emptypb.Empty{}
+			if err := dec(in); err != nil {
+				return nil, err
+			}
+
+			return chain(ctx, in, &grpc.UnaryServerInfo{FullMethod: whoIs}, func(context.Context, any) (any, error) { return &emptypb.Empty{}, nil })
+		},
+	}}}, nil)
 	l := bufconn.Listen(1 << 16)
 	go func() { _ = s.Serve(l) }()
 	p.t.Cleanup(s.Stop)
@@ -268,11 +301,115 @@ func (p *place) asked(stdin string, args ...string) xlitest.Result {
 			if err != nil {
 				return "", err
 			}
-			_, err = grpc_health_v1.NewHealthClient(conn).Check(metadata.NewOutgoingContext(ctx, metadata.New(md)), &grpc_health_v1.HealthCheckRequest{})
+			err = conn.Invoke(metadata.NewOutgoingContext(ctx, metadata.New(md)), whoIs, &emptypb.Empty{}, &emptypb.Empty{})
 
 			return asker, err
 		}
 	})
 
 	return xlitest.Harness{Cmd: cmd, Ctx: p.t.Context(), Stdin: stdin}.Run(p.t, append([]string{"auth"}, args...)...)
+}
+
+// TestANarrowedSignInIsTakenOrDeclinedByWhatTheServerSaid, end to end and by
+// `login` and by the `status` that finishes one: a key that does not name the
+// method the app asks by is signed in, with nobody named, and a person the app
+// declines is not, though both are `PermissionDenied`.
+func TestANarrowedSignInIsTakenOrDeclinedByWhatTheServerSaid(t *testing.T) {
+	const unasked = "the server takes the key, which may not ask who it is: the app itself was not asked about the person\n"
+	no := status.Error(codes.PermissionDenied, "loft has no seat for you")
+	for name, c := range map[string]struct {
+		allow    []string
+		declines error
+		taken    bool
+		named    bool
+	}{
+		"narrowed past the question":        {allow: []string{"--allow", get}, taken: true},
+		"narrowed past it, and declined":    {allow: []string{"--allow", get}, declines: no, taken: true},
+		"narrowed to it":                    {allow: []string{"--allow", get, "--allow", whoIs}, taken: true, named: true},
+		"narrowed to it, and declined":      {allow: []string{"--allow", get, "--allow", whoIs}, declines: no},
+		"not narrowed":                      {taken: true, named: true},
+		"not narrowed, and declined by app": {declines: no},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			p := newPlace(t)
+			p.e.Bind(t, p.e.Role(t, "staff", get, whoIs), p.e.Kim, nil)
+			password := p.kim()
+			login := append([]string{"login", "--user", "kim", "--password-file", "-"}, c.allow...)
+			account := any(nil)
+			if c.named {
+				account = p.e.Kim.String()
+			}
+
+			// By `login`.
+			got := p.askedOf(nil, c.declines, password, login...)
+			if c.taken {
+				x.NoError(got.Err)
+				x.FileExists(p.file)
+				if c.named {
+					x.Equal("signed in as "+p.e.Kim.String()+"\n", got.Stdout)
+				} else {
+					x.Equal("signed in\n"+unasked, got.Stdout)
+				}
+				got = p.askedOf(nil, c.declines, "", "status")
+				x.NoError(got.Err)
+				x.Equal(!c.named, strings.HasSuffix(got.Stdout, unasked), got.Stdout)
+				got = p.askedOf(nil, c.declines, password, append(login, "--json")...)
+				x.NoError(got.Err)
+				v := object(t, got)
+				x.Equal("signed_in", v["status"])
+				x.Equal(account, v["account"])
+			} else {
+				x.Equal(4, pdcmd.ExitCode(got.Err), "%v", got.Err)
+				x.EqualError(got.Err, "the server did not take the sign-in: loft has no seat for you")
+				x.Empty(got.Stdout)
+				x.NoFileExists(p.file)
+			}
+
+			// By `status`, of one `login` could not ask about.
+			token := p.file + ".token"
+			x.NoError(pdcmd.WriteSecretFile(token, []byte("rt_before")))
+			got = p.askedOf(status.Error(codes.Unavailable, "down"), nil, password, login...)
+			x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+			is := p.kept()
+			got = p.askedOf(nil, c.declines, "", "status", "--json")
+			v := object(t, got)
+			if c.taken {
+				x.NoError(got.Err)
+				x.Equal("signed_in", v["status"])
+				x.Equal("key", v["source"])
+				x.Equal(account, v["account"])
+				x.NoFileExists(token)
+				x.True(p.alive(is))
+
+				return
+			}
+			x.Equal(4, pdcmd.ExitCode(got.Err), "%v", got.Err)
+			x.ErrorContains(got.Err, "the server did not take the sign-in: loft has no seat for you; the commands are sent with the token kept in ")
+			x.Equal("failed", v["status"])
+			x.Equal("token", v["source"])
+			x.NoFileExists(p.file)
+			x.FileExists(token)
+			x.False(p.alive(is))
+		})
+	}
+}
+
+// TestABarePermissionDeniedIsTheAppsNo, though the key was narrowed: what `Who`
+// answered has no reason, so it is not the key that was too narrow. It is what a
+// server from before the reason answers too.
+func TestABarePermissionDeniedIsTheAppsNo(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.e.Bind(t, p.e.Role(t, "staff", get), p.e.Kim, nil)
+	cmd := p.loft(func(a *authcmd.Auth) {
+		a.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) {
+			return "", status.Error(codes.PermissionDenied, whoIs+": this credential is not for that")
+		}
+	})
+	got := xlitest.Harness{Cmd: cmd, Ctx: t.Context(), Stdin: p.kim()}.Run(t, "auth", "login", "--user", "kim", "--password-file", "-", "--allow", get)
+	x.Equal(4, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the server did not take the sign-in: ")
+	x.Empty(got.Stdout)
+	x.NoFileExists(p.file)
 }

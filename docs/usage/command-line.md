@@ -179,7 +179,7 @@ asks nothing: what is missing is refused, by the flag's name.
 | `--device` | a code to approve in a browser anywhere |
 | `--no-wait`, `--wait SECONDS` | the same in two runs, for an agent whose person sees what a command said once it has ended |
 | `--with-token` | a token made elsewhere, on standard input |
-| `--allow METHOD`, `--scope TEXT` | end with a key for these methods alone; `--scope` is the app's to read |
+| `--allow METHOD`, `--scope TEXT` | end with a key for these methods alone; `--scope` is the app's to read. Where they do not name the method `Who` calls, the server takes the key and refuses that one method, `METHOD_NOT_GRANTED`: it is signed in, and the person is told that the app itself was not asked about them. Any other `PermissionDenied` is the app's no, and the sign-in is undone. **The app's server is on the payday of this roster before its command line signs anybody in narrowed**: one from before that reason refuses the method without it, which is read as a no, exit 4 |
 | `--name NAME`, `--days N` | what the key is called in the person's list, and how long it lasts. A name is one sign-in's: signing in again under the name of one that has ended -- signed out, signed out everywhere, past its end -- works, and under the name of one that has not it is refused after the proof (exit 1). Where the sign-in kept here has the name, that is said on standard error before anything is asked, since only the account app knows whether it has ended. The refusal says which it is: the sign-in kept here, which is signed out first or `--name` left out, or a key of theirs this machine does not keep, for which another `--name` is said or it is left out. Left out, a name is made up that is another each time |
 | `--json` | what came of it, as one object |
 
@@ -196,7 +196,7 @@ nobody being signed in to begin with.
 
 | `status` | exit | |
 | --- | --- | --- |
-| `signed_in` | 0 | and the server took it, where the app asks its server (`Who`) |
+| `signed_in` | 0 | and the server took it, where the app asks its server (`Who`). `account` is who the app said it is; without it the app was not asked about the person, since it gave no `Who` or the key may not call what it asks |
 | `unconfirmed` | 7 | a credential is kept, and the server could not be asked whether it takes it: the one in `waiting` where that is there, and what the commands are sent with where it is not. `login` has signed the person in and is not to be run again; `status` asks again |
 | `pending` | 0, 7 | of `login` alone: begun with `--no-wait`, or not yet approved at the end of `--wait` |
 | `signed_out` | 4 | of `status` alone: nobody is signed in, or the server says the sign-in has ended |
