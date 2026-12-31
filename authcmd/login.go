@@ -696,6 +696,11 @@ func (l *login) twoRuns(ctx context.Context) (loginResult, error) {
 
 		return pending, nil
 	}
+	// A second from now at least, since [login.read] refuses less: a time that
+	// has passed is one nothing is sent by, on either road, and the command would
+	// answer that nobody approved it without having asked. From here and not
+	// from when the command began, since here is where the person can have been
+	// shown the code.
 	switch err := in.Wait(ctx, time.Now().Add(l.wait)); {
 	case errors.Is(err, signin.ErrPending):
 		return pending, exitError{fmt.Errorf("the sign-in is still pending, until %s: %w", c.Expires.Local().Format(time.TimeOnly), err), 7}

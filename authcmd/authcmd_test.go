@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -775,6 +777,48 @@ func TestLoginInTwoRuns(t *testing.T) {
 	x.Contains(got.Stderr, "approve the code")
 	x.Less(time.Since(began), 10*time.Second)
 	x.Len(w.is.DeviceAuthorizations(), 2)
+}
+
+// TestAWaitIsOverWhenItWasSaidToBe, though the issuer has not answered the
+// poll: the command exits 7, the sign-in is pending as it was, and a later run
+// finishes that one. The wait is payday's; the other road's is `rostertest`'s.
+func TestAWaitIsOverWhenItWasSaidToBe(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	got := w.run("", "login", "--no-wait", "--json")
+	x.NoError(got.Err)
+	begun := w.object(got)
+
+	// Far past the wait, so that a loaded machine is told from a wait that went
+	// on for the answer.
+	var polls atomic.Int64
+	w.is.Intercept(func(_ http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/token" {
+			return false
+		}
+		polls.Add(1)
+		_, _ = io.Copy(io.Discard, r.Body) // or the server does not see the other end leave
+		select {
+		case <-r.Context().Done():
+		case <-time.After(20 * time.Second):
+		}
+
+		return true
+	})
+	began := time.Now()
+	got = w.run("", "login", "--wait", "1", "--json")
+	x.Less(time.Since(began), 10*time.Second)
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorIs(got.Err, signin.ErrPending)
+	x.Equal(begun, w.object(got), "another sign-in, or not one that is pending")
+	x.EqualValues(1, polls.Load())
+
+	w.is.Intercept(nil)
+	x.True(w.is.Approve(""))
+	got = w.run("", "login", "--wait", "30")
+	x.NoError(got.Err)
+	x.Equal("signed in\n", got.Stdout)
+	x.Len(w.is.DeviceAuthorizations(), 1)
 }
 
 func TestLoginSaysWhatCameOfItAsOneObject(t *testing.T) {

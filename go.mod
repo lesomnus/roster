@@ -43,7 +43,7 @@ require (
 	github.com/lesomnus/mkot/otlp v0.0.0-20261130071542-6644580dec1f
 	github.com/lesomnus/otx v0.0.0-20261017184159-4cba7a26b155
 	github.com/lesomnus/otx/otxgrpc v0.0.0-20261017184159-4cba7a26b155
-	github.com/lesomnus/payday v0.2.2-0.20261231083738-2b8b13a70309
+	github.com/lesomnus/payday v0.2.2-0.20261231125851-4ff409b35a33
 	github.com/lesomnus/protobuf-patch v0.1.0
 	github.com/lesomnus/xli v0.0.0-20261009121920-4ce270c7448c
 	github.com/lesomnus/xli/cfg v0.1.4-0.20261123042429-3e6291b33598
