@@ -111,6 +111,7 @@ func signIn(context.Context) (*authcmd.Auth, error) {
 	if err != nil {
 		return nil, err
 	}
+	a.MethodSets = map[string][]string{"read": {me, list}}
 	a.Who = func(ctx context.Context, cred credentials.PerRPCCredentials) (string, error) {
 		return call(ctx, cred, me)
 	}

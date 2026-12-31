@@ -16,6 +16,7 @@ import (
 
 	"github.com/lesomnus/payday/auth/authoidc"
 	"github.com/lesomnus/payday/pdcmd"
+	"github.com/lesomnus/payday/rbac"
 
 	"github.com/lesomnus/roster/signin"
 )
@@ -101,7 +102,7 @@ func NewCmdLogin(of Of) *xli.Command {
 
 			&flg.Switch{Name: "with-token", Brief: "read a token made elsewhere from standard input, and keep it"},
 
-			&flg.Strings{Name: "allow", Brief: "end with a key that may call this method alone; again for another"},
+			&flg.Strings{Name: "allow", Brief: "limit the key to a method or a set named by the app. Repeat to combine them"},
 			&flg.String{Name: "scope", Brief: "end with a key that carries this, for the app to read"},
 			&flg.String{Name: "name", Brief: "what to call the key in your list of keys"},
 			&flg.Int{Name: "days", Brief: "how many days the key lasts; 90 when not said"},
@@ -234,6 +235,48 @@ func (l *login) read() error {
 	return nil
 }
 
+// Expand before choosing a sign-in route. An empty list would ask for the
+// person's whole sign-in. Keep the order the person asked for and send
+// exactly the same concrete names to be approved, issued and kept.
+func (l *login) expandMethods() error {
+	if !l.given("allow") {
+		return nil
+	}
+	var methods []string
+	expanded := false
+	seen := map[string]bool{}
+	for _, name := range l.asking.Allow {
+		literal := strings.HasPrefix(name, "/")
+		set := l.a.MethodSets[name]
+		if literal {
+			// A pattern typed explicitly is still the server's to judge.
+			set = []string{name}
+		} else {
+			if len(set) == 0 || strings.TrimSpace(name) == "" {
+				return l.usage("--allow: name a method or a nonempty method set defined by the app")
+			}
+			expanded = true
+		}
+		for _, method := range set {
+			if !literal && (strings.Contains(method, "*") || rbac.ValidateMethod(method) != nil) {
+				return l.usage("--allow: a method set must contain full method names such as /package.Service/Get")
+			}
+			if !seen[method] {
+				seen[method] = true
+				methods = append(methods, method)
+			}
+		}
+	}
+	if len(methods) == 0 {
+		return l.usage("--allow: at least one method is required")
+	}
+	if expanded {
+		l.say("Requesting only %s.\n", clean(strings.Join(methods, ", ")))
+	}
+	l.asking.Allow = methods
+	return nil
+}
+
 // run is what the command does, without how it is printed. A result with an
 // error beside it is a sign-in still pending, or one that is kept at a server
 // that could not be asked whether it takes it ([login.taken]).
@@ -260,6 +303,9 @@ func (l *login) run(ctx context.Context, of Of) (loginResult, error) {
 		return no, l.usage("this command line has nothing to sign in with")
 	case a.SignIn == nil:
 		return no, l.usage("this command line signs in with --with-token")
+	}
+	if err := l.expandMethods(); err != nil {
+		return no, err
 	}
 
 	switch {

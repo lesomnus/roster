@@ -109,6 +109,13 @@ type Auth struct {
 	// and a variable that is blank is one that is not set.
 	Env string
 
+	// MethodSets gives --allow a name for a list of full RPC method names.
+	// For example, "read" might name the app's Get and List methods. The
+	// command expands the list before opening a sign-in. A key already
+	// issued never picks up a method added to the set in a later release.
+	// A set is nonempty and contains neither patterns nor other sets.
+	MethodSets map[string][]string
+
 	// Who asks the app's server who a credential is, and answers what to call
 	// them, which is never nothing. Optional.
 	//
