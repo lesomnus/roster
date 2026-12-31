@@ -3,8 +3,10 @@ package signin_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -312,7 +314,6 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 		return xlitest.Harness{Cmd: cmd, Ctx: t.Context(), Stdin: password}.Run(t, "auth", "login", "--user", "kim", "--password-file", "-")
 	}
 	refuse = status.Error(codes.Unavailable, "down for a moment")
-	x.NoError(pdcmd.WriteSecretFile(p.file+".token", []byte("rt_before")))
 	got := login()
 	x.Equal(7, pdcmd.ExitCode(got.Err))
 	x.ErrorContains(got.Err, "the server could not be asked whether it takes the sign-in: down for a moment; `loft auth status` asks again")
@@ -321,7 +322,6 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 
 	is := p.kept()
 	x.NotEqual(was, is)
-	x.NoFileExists(p.file+".token", "the commands would be sent with the token kept before")
 	x.Contains(p.run("", "status").Stdout, "signed in with the key ")
 	cmd := p.loft(func(a *authcmd.Auth) {
 		a.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "", refuse }
@@ -347,6 +347,121 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 	x.NoFileExists(p.file)
 	x.False(p.alive(is))
 }
+
+// TestATokenStaysUntilTheServerHasTakenTheSignIn, on the road that ends in a
+// key: the key waits behind the token, alive, and is what `status` asks the
+// server about. Taken, the token gives way; refused, the key is ended and the
+// token is as it was.
+func TestATokenStaysUntilTheServerHasTakenTheSignIn(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	password := p.kim()
+	token := p.file + ".token"
+	var refuse error
+	run := func(args ...string) (xlitest.Result, map[string]any) {
+		cmd := p.loft(func(a *authcmd.Auth) {
+			a.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "kim", refuse }
+		})
+		got := xlitest.Harness{Cmd: cmd, Ctx: t.Context(), Stdin: password}.Run(t, append([]string{"auth"}, args...)...)
+		var v map[string]any
+		x.NoError(json.Unmarshal([]byte(got.Stdout), &v), "%q", got.Stdout)
+		p.quiet(got, password, "rt_before")
+
+		return got, v
+	}
+	source := func() pdcmd.Source {
+		v, err := (&pdcmd.Login{SignIn: p.client(), TokenFile: token}).Source()
+		x.NoError(err)
+
+		return v
+	}
+	down := status.Error(codes.Unavailable, "down for a moment")
+	login := func() string {
+		refuse = down
+		x.NoError(pdcmd.WriteSecretFile(token, []byte("rt_before")))
+		got, v := run("login", "--user", "kim", "--password-file", "-", "--json")
+		x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+		x.ErrorContains(got.Err, "the commands are still sent with the token kept in "+token+" until it has taken it; `loft auth status` asks again")
+		x.Equal("unconfirmed", v["status"])
+		x.Equal("token", v["source"])
+		x.Equal("key", v["waiting"].(map[string]any)["source"])
+		x.Equal(pdcmd.SourceToken, source())
+		p.introspects(p.client())
+
+		return p.kept()
+	}
+
+	is := login()
+	got, v := run("status", "--json")
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.Equal("unconfirmed", v["status"])
+	x.Equal("token", v["source"])
+	x.Equal(p.a.At, v["waiting"].(map[string]any)["keyAt"])
+	x.Equal(is, p.kept())
+	x.Equal(pdcmd.SourceToken, source())
+
+	refuse = nil
+	got, v = run("status", "--json")
+	x.NoError(got.Err)
+	x.Equal("signed_in", v["status"])
+	x.Equal("key", v["source"])
+	x.Equal("kim", v["account"])
+	x.NotContains(v, "waiting")
+	x.NoFileExists(token)
+	x.Equal(pdcmd.SourceSignIn, source())
+	x.Equal(is, p.kept())
+	x.True(p.alive(is))
+
+	is = login()
+	refuse = status.Error(codes.Unauthenticated, "who?")
+	got, v = run("status", "--json")
+	x.Equal(4, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the server did not take the sign-in: who?; the commands are sent with the token kept in "+token+", which is as it was")
+	x.Equal("failed", v["status"])
+	x.Equal("token", v["source"])
+	x.NoFileExists(p.file)
+	x.False(p.alive(is))
+	x.Equal(pdcmd.SourceToken, source())
+	refuse = nil
+	_, v = run("status", "--json")
+	x.Equal(map[string]any{"status": "signed_in", "source": "token", "account": "kim"}, v)
+}
+
+// TestATokenIsNotKeptBesideAKeyThatCouldNotBeEnded: the two together are a
+// sign-in the server has yet to take, and `status` would give up the token for
+// the sign-in it was pasted in place of.
+func TestATokenIsNotKeptBesideAKeyThatCouldNotBeEnded(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	x.NoError(p.run(p.kim(), "login", "--user", "kim", "--password-file", "-").Err)
+	is := p.kept()
+
+	there := p.a.Http
+	away := *there
+	away.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/device/end" {
+			return nil, &net.OpError{Op: "dial", Err: errors.New("nobody there")}
+		}
+
+		return there.Transport.RoundTrip(r)
+	})
+	p.a.Http = &away
+	got := p.run("rt_pasted", "login", "--with-token")
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the token is not kept, since the sign-in here could not be ended: ")
+	x.NoFileExists(p.file + ".token")
+	x.Equal(is, p.kept())
+
+	p.a.Http = there
+	x.NoError(p.run("rt_pasted", "login", "--with-token").Err)
+	x.FileExists(p.file + ".token")
+	x.NoFileExists(p.file)
+	x.False(p.alive(is))
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // TestANameInUseIsSaidAsWhichItIs: the account app refuses a key of a name
 // that is another's that has not ended, after the proof, and the command says

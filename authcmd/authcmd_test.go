@@ -375,10 +375,8 @@ func TestASignInIsDoneWhenTheServerTookIt(t *testing.T) {
 
 // TestASignInTheServerCouldNotBeAskedAboutIsKept: the server said nothing of
 // it, so it is not undone -- the one it took the place of is over by then --
-// and the command says it is signed in, exits 7 and says how to ask again. A
-// kept token goes, which the commands would be sent with ahead of it, and `auth
-// status` speaks of the sign-in and asks the server again. One it refuses is
-// undone as before.
+// and the command says it is signed in, exits 7 and says how to ask again. `auth
+// status` speaks of the sign-in and asks the server again.
 func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 	x := require.New(t)
 	w := newWidget(t)
@@ -403,7 +401,6 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			x := require.New(t)
 			refuse = err
-			w.keepToken("kept")
 			revoked := len(w.is.Revocations())
 			w.is.ApproveAfter(1)
 			got := w.run("", "login", "--device")
@@ -422,7 +419,6 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 			x.False(w.is.Revoked(is), "the new sign-in was undone")
 			x.True(w.is.Revoked(was), "the sign-in it took the place of is not ended")
 			x.Equal(revoked+2, len(w.is.Revocations()), "more was ended than the sign-in before, its refresh token and its access token")
-			x.NoFileExists(w.token, "the commands are sent with the token, and the person is told they are signed in")
 			from, err := w.auth().Login().Source()
 			x.NoError(err)
 			x.Equal(pdcmd.SourceSignIn, from)
@@ -452,7 +448,7 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 	got := w.run("", "login", "--device", "--json")
 	w.is.ApproveAfter(0)
 	x.Equal(7, pdcmd.ExitCode(got.Err))
-	x.Equal(map[string]any{"status": "unconfirmed", "error": got.Err.Error()}, w.object(got))
+	x.Equal(map[string]any{"status": "unconfirmed", "source": "issuer", "error": got.Err.Error()}, w.object(got))
 	got = w.run("", "status", "--json")
 	x.Equal(7, pdcmd.ExitCode(got.Err))
 	v := w.object(got)
@@ -461,15 +457,16 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 	x.Equal(map[string]any{"status": "unconfirmed", "source": "issuer", "issuer": w.is.URL, "renews": true, "error": got.Err.Error()}, v)
 	refuse = nil
 	x.Equal("signed_in", w.object(w.run("", "status", "--json"))["status"])
+	x.NoError(w.run("", "logout").Err)
 
 	// Taken, and the token gives way.
-	refuse = nil
 	w.keepToken("kept")
 	w.signIn()
 	x.NoFileExists(w.token)
 
 	// Refused, and undone; the token it was not taken in place of stays.
 	refuse = status.Error(codes.Unauthenticated, "who?")
+	x.NoError(w.run("", "logout").Err)
 	w.keepToken("kept")
 	revoked := len(w.is.Revocations())
 	w.is.ApproveAfter(1)
@@ -482,29 +479,192 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 	x.FileExists(w.token)
 }
 
-// TestATokenThatCannotBeRemovedIsWhatIsSaid: the commands go on being sent with
-// it, so nobody is told they are signed in, whether the server took the sign-in
-// or could not be asked, and the sign-in is undone rather than left under it.
-func TestATokenThatCannotBeRemovedIsWhatIsSaid(t *testing.T) {
-	for name, refuse := range map[string]error{"taken": nil, "not asked": status.Error(codes.Unavailable, "down")} {
+// waiting is a sign-in kept behind a token, at a server that could not be asked
+// about it: what `login` said, and how to change what the server answers.
+func (w *widget) waiting() (got xlitest.Result, answer func(error)) {
+	refuse := status.Error(codes.Unavailable, "down for a moment")
+	w.change = func(l *authcmd.Auth) {
+		l.Who = func(_ context.Context, c credentials.PerRPCCredentials) (string, error) {
+			if sent(w.t, c) == "kept" {
+				return "a script", nil
+			}
+
+			return "alice", refuse
+		}
+	}
+	w.keepToken("kept")
+	w.is.ApproveAfter(1)
+	got = w.run("", "login", "--device", "--json")
+	w.is.ApproveAfter(0)
+
+	return got, func(err error) { refuse = err }
+}
+
+// still is the state `waiting` leaves: both kept, neither ended, and the
+// commands sent with the token.
+func (w *widget) still(revoked int) {
+	w.t.Helper()
+	x := require.New(w.t)
+	x.FileExists(w.token)
+	x.FileExists(w.login)
+	x.Equal(revoked, len(w.is.Revocations()), "something was ended")
+	from, err := w.auth().Login().Source()
+	x.NoError(err)
+	x.Equal(pdcmd.SourceToken, from)
+	x.Equal("kept", sent(w.t, w.auth().Credentials()))
+}
+
+// ofSignIn takes the end out of what `--json` says of the widget's sign-in,
+// which is another each time, and holds the rest.
+func (w *widget) ofSignIn(v any) {
+	w.t.Helper()
+	m, ok := v.(map[string]any)
+	require.True(w.t, ok, "%v", v)
+	require.NotEmpty(w.t, m["expiresAt"])
+	delete(m, "expiresAt")
+	require.Equal(w.t, map[string]any{"source": "issuer", "issuer": w.is.URL, "renews": true}, m)
+}
+
+// TestATokenStaysUntilTheServerHasTakenTheSignIn, since one that was pasted
+// cannot be had back: `login` keeps both and says what the commands are sent
+// with, and `status`, and not a second `login`, asks again and ends it.
+func TestATokenStaysUntilTheServerHasTakenTheSignIn(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	got, answer := w.waiting()
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.EqualError(got.Err, "you are signed in, and the server could not be asked whether it takes the sign-in: down for a moment; the commands are still sent with the token kept in "+w.token+" until it has taken it; `widget auth status` asks again")
+	v := w.object(got)
+	w.ofSignIn(v["waiting"])
+	delete(v, "waiting")
+	x.Equal(map[string]any{"status": "unconfirmed", "source": "token", "error": got.Err.Error()}, v)
+	w.still(0)
+	is, err := w.auth().SignIn.Token(t.Context())
+	x.NoError(err)
+
+	// Still not to be asked: as it was, and said.
+	got = w.run("", "status")
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.EqualError(got.Err, "the server could not be asked whether it takes the sign-in: down for a moment; the commands are sent with the token kept in "+w.token+" until it has; ask again in a while")
+	x.True(strings.HasPrefix(got.Stdout, "the commands are sent with the token kept in "+w.token+", until the server has taken the sign-in\nsigned in through "+w.is.URL), got.Stdout)
+	got = w.run("", "status", "--json")
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	v = w.object(got)
+	w.ofSignIn(v["waiting"])
+	delete(v, "waiting")
+	x.Equal(map[string]any{"status": "unconfirmed", "source": "token", "error": got.Err.Error()}, v)
+	w.still(0)
+
+	// The variable is ahead of both, and settles nothing between them.
+	answer(nil)
+	t.Setenv(tokenEnv, "from-env")
+	x.Equal(map[string]any{"status": "signed_in", "source": "env", "account": "alice"}, w.object(w.run("", "status", "--json")))
+	t.Setenv(tokenEnv, "")
+	w.still(0)
+
+	// Taken, and the token gives way.
+	got = w.run("", "status")
+	x.NoError(got.Err)
+	x.True(strings.HasPrefix(got.Stdout, "signed in through "+w.is.URL), got.Stdout)
+	x.True(strings.HasSuffix(got.Stdout, "\nthe token kept before it gave way to it, and is removed\nthe server knows it as alice\n"), got.Stdout)
+	x.NoFileExists(w.token)
+	x.Equal(is, sent(t, w.auth().Credentials()))
+	x.Empty(w.is.Revocations())
+	got = w.run("", "status", "--json")
+	x.NoError(got.Err)
+	v = w.object(got)
+	x.Equal("signed_in", v["status"])
+	x.Equal("issuer", v["source"])
+	x.NotContains(v, "waiting")
+}
+
+// TestASignInRefusedLaterLeavesTheToken, as one refused by `login` does.
+func TestASignInRefusedLaterLeavesTheToken(t *testing.T) {
+	for name, refuse := range map[string]error{
+		"unauthenticated": status.Error(codes.Unauthenticated, "who?"),
+		"denied":          status.Error(codes.PermissionDenied, "who?"),
+	} {
 		t.Run(name, func(t *testing.T) {
 			x := require.New(t)
 			w := newWidget(t)
-			// A directory with something in it is no file to remove.
-			x.NoError(os.MkdirAll(filepath.Join(w.token, "in the way"), 0o700))
-			w.change = func(l *authcmd.Auth) {
-				l.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "alice", refuse }
-			}
-			w.is.ApproveAfter(1)
-			got := w.run("", "login", "--device", "--json")
-			x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
-			x.ErrorContains(got.Err, "the commands are still sent with the token kept here before, which could not be removed, so you are not signed in: ")
-			x.ErrorContains(got.Err, w.token)
-			x.Equal("failed", w.object(got)["status"])
+			_, answer := w.waiting()
+			is, err := w.auth().SignIn.Token(t.Context())
+			x.NoError(err)
+			answer(refuse)
+
+			got := w.run("", "status", "--json")
+			x.Equal(4, pdcmd.ExitCode(got.Err), "%v", got.Err)
+			x.EqualError(got.Err, "the server did not take the sign-in: who?; the commands are sent with the token kept in "+w.token+", which is as it was")
+			x.Equal(map[string]any{"status": "failed", "source": "token", "error": got.Err.Error()}, w.object(got))
 			x.NoFileExists(w.login)
-			x.NotEmpty(w.is.Revocations())
+			x.True(w.is.Revoked(is))
+			x.Equal("kept", sent(t, w.auth().Credentials()))
+
+			// And from here it is the token that is spoken of.
+			got = w.run("", "status")
+			x.NoError(got.Err)
+			x.Equal("signed in with the token kept in "+w.token+"\nthe server knows it as a script\n", got.Stdout)
 		})
 	}
+}
+
+// TestASignInThatEndedBeforeItWasTakenLeavesTheToken: the issuer will not renew
+// it, so there is nothing to ask the server with.
+func TestASignInThatEndedBeforeItWasTakenLeavesTheToken(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	w.is.Lifetime(30 * time.Second) // within what is renewed ahead
+	_, answer := w.waiting()
+	answer(nil)
+	w.is.Intercept(func(rw http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/token" {
+			return false
+		}
+		rw.Header().Set("content-type", "application/json")
+		rw.WriteHeader(http.StatusBadRequest)
+		_, _ = rw.Write([]byte(`{"error":"invalid_grant"}`))
+
+		return true
+	})
+	got := w.run("", "status", "--json")
+	x.Equal(4, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the sign-in ended before the server had taken it; the commands are sent with the token kept in "+w.token)
+	x.Equal("failed", w.object(got)["status"])
+	x.NoFileExists(w.login)
+	x.Equal("kept", sent(t, w.auth().Credentials()))
+}
+
+// TestATokenThatCannotBeRemovedIsWhatIsSaid: the commands go on being sent with
+// it, so nobody is told they are signed in though the server took the sign-in,
+// which is undone rather than left under it. One the server has yet to take is
+// left, with what is in the way of it.
+func TestATokenThatCannotBeRemovedIsWhatIsSaid(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	var refuse error
+	w.change = func(l *authcmd.Auth) {
+		l.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "alice", refuse }
+	}
+	// A directory with something in it is no file to remove.
+	x.NoError(os.MkdirAll(filepath.Join(w.token, "in the way"), 0o700))
+	w.is.ApproveAfter(1)
+	got := w.run("", "login", "--device", "--json")
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the commands are still sent with the token kept here before, which could not be removed, so you are not signed in: ")
+	x.ErrorContains(got.Err, w.token)
+	x.Equal("failed", w.object(got)["status"])
+	x.NoFileExists(w.login)
+	x.NotEmpty(w.is.Revocations())
+
+	refuse = status.Error(codes.Unavailable, "down")
+	got = w.run("", "login", "--device", "--json")
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "whether it takes the sign-in: down; the kept token: ")
+	v := w.object(got)
+	x.Equal("unconfirmed", v["status"])
+	x.NotContains(v, "source", "no command is sent")
+	w.ofSignIn(v["waiting"])
+	x.FileExists(w.login)
 }
 
 // TestAServerThatNamesSomewhereElseThanWhatTheAppPinnedIsRefused, by every way
@@ -643,7 +803,7 @@ func TestLoginSaysWhatCameOfItAsOneObject(t *testing.T) {
 	x.True(w.is.Approve(""))
 	got = w.run("", "login", "--wait", "5", "--json")
 	x.NoError(got.Err)
-	x.Equal(map[string]any{"status": "signed_in", "account": "alice"}, w.object(got))
+	x.Equal(map[string]any{"status": "signed_in", "source": "issuer", "account": "alice"}, w.object(got))
 
 	for name, c := range map[string]struct {
 		change func(*testing.T)
@@ -695,6 +855,7 @@ func TestStatusSaysHowItIsSignedIn(t *testing.T) {
 	delete(v, "expiresAt")
 	x.Equal(map[string]any{"status": "signed_in", "source": "issuer", "issuer": w.is.URL, "renews": true}, v)
 
+	x.NoError(w.run("", "logout").Err)
 	w.keepToken("kept-sekret")
 	got = w.run("", "status")
 	x.NoError(got.Err)
@@ -776,6 +937,7 @@ func TestWhatTheServerRefusesASignInForIsSaidSoThatAPersonCanAct(t *testing.T) {
 			}
 
 			// A token somebody pasted is not a sign-in, and has not to be made again so.
+			x.NoError(w.run("", "logout").Err)
 			w.keepToken("kept")
 			x.Equal("failed", w.object(w.run("", "status", "--json"))["status"])
 		})

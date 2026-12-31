@@ -30,13 +30,19 @@ type loginResult struct {
 	ExpiresAt               string `json:"expiresAt,omitempty"`
 	Account                 string `json:"account,omitempty"`
 	Error                   string `json:"error,omitempty"`
+
+	// Of a sign-in that was made: what the next command is sent with, and the
+	// sign-in where that is not it, as [statusResult] has the two.
+	Source  string      `json:"source,omitempty"`
+	Waiting *credential `json:"waiting,omitempty"`
 }
 
-// unconfirmed is a status of its own, of `login` and of `status`: what the
-// commands are sent with is kept here, and the server could not be asked whether
-// it takes it. `signed_in` would be read as the server's yes by a program that
-// looks at nothing else, and `failed` as there being nothing kept. The exit code
-// is 7, and `error` says why.
+// unconfirmed is a status of its own, of `login` and of `status`: a credential
+// is kept here, and the server could not be asked whether it takes it.
+// `signed_in` would be read as the server's yes by a program that looks at
+// nothing else, and `failed` as there being nothing kept. The exit code is 7,
+// and `error` says why. Which credential it is of is `waiting` where that is
+// there, and `source` where it is not.
 const unconfirmed = "unconfirmed"
 
 func printJson(cmd *xli.Command, v any) error {
@@ -745,39 +751,48 @@ func (l *login) open(ctx context.Context) (*signin.SignIn, error) {
 // nothing of the sign-in, which stays kept: by now it has ended the one it took
 // the place of, and undoing it too would leave the person signed in nowhere.
 //
-// The kept token goes on that path as well. It is what the commands are sent
-// with ahead of a sign-in, so with both there the person was told they are
-// signed in and was sent as whoever the token is. What they asked for is to be
-// signed in: if the server refuses that later, the calls fail and say so. And
-// where the token cannot be removed the sign-in is undone, whichever the server
-// said: the commands go on being sent with the token, and that is what is told.
+// The kept token goes on the server's yes and on nothing else. A token somebody
+// pasted cannot be had back from here, so it is not given up for a sign-in the
+// server may yet refuse. Until it answers both are kept, and the commands are
+// sent with the token, which is ahead: the person is told so, and `status` is
+// what asks again and does then what is done here ([statusOf]).
+//
+// Where the token cannot be removed the sign-in is undone, though the server
+// took it: the commands go on being sent with the token, and that is what is
+// told.
 func (l *login) taken(ctx context.Context) (loginResult, error) {
-	// Done though the command was interrupted: what it undoes was kept a
-	// moment ago.
-	undo := func() error {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*authoidc.IssuerTimeout)
-		defer cancel()
-		_, err := l.a.SignIn.Logout(ctx)
-
-		return err
-	}
 	name, err := l.a.whoSignedIn(ctx)
 	if refused(err) {
-		return loginResult{}, errors.Join(notTaken(err), undo())
+		return loginResult{}, errors.Join(notTaken(err), l.a.undo(ctx))
 	}
-	// Asked first and dropped after: a sign-in the server refused leaves the
-	// token that was there.
-	//
-	// Whether the variable is ahead of the sign-in is not looked at: every road
-	// here is through [login.run], which refuses while it is set.
-	if _, derr := l.a.Login().UseSignIn(); derr != nil {
-		return loginResult{}, errors.Join(stillSent(derr), undo())
+	var c credential
+	if st, serr := l.a.SignIn.State(); serr == nil {
+		signedIn(st, &c)
 	}
 	if err != nil {
-		return loginResult{Status: unconfirmed}, unasked(err, "you are signed in, and the server could not be asked whether it takes the sign-in", fmt.Sprintf("`%s` asks again", l.sibling("status")))
+		res := loginResult{Status: unconfirmed, Source: c.Source}
+		what := "you are signed in, and the server could not be asked whether it takes the sign-in"
+		again := fmt.Sprintf("`%s` asks again", l.sibling("status"))
+		switch from, serr := l.a.Login().Source(); {
+		case serr != nil:
+			// A kept token that is not to be sent, which fails every command
+			// until it is out of the way. It says that itself, and what to do.
+			res.Source, res.Waiting = "", &c
+			again = serr.Error()
+		case from == pdcmd.SourceToken:
+			res.Source, res.Waiting = "token", &c
+			again = fmt.Sprintf("the commands are still sent with the token kept in %s until it has taken it; %s", l.a.TokenFile, again)
+		}
+
+		return res, unasked(err, what, again)
+	}
+	// Whether the variable is ahead of the sign-in is not looked at: every road
+	// here is through [login.run], which refuses while it is set.
+	if _, err := l.a.Login().UseSignIn(); err != nil {
+		return loginResult{}, errors.Join(stillSent(err), l.a.undo(ctx))
 	}
 
-	return loginResult{Status: "signed_in", Account: name}, nil
+	return loginResult{Status: "signed_in", Source: c.Source, Account: name}, nil
 }
 
 // stillSent is a kept token that could not be removed for the sign-in made
@@ -820,6 +835,15 @@ func (l *login) withToken(ctx context.Context) (loginResult, error) {
 	name, err := l.a.who(ctx, (&pdcmd.Login{SignIn: pasted(token)}).Credentials())
 	if err != nil {
 		return no, notTaken(err)
+	}
+	// Ended here first, though KeepToken ends it too, which keeps the token
+	// before it does: with a key that could not be ended, both would be left, as
+	// they are of a sign-in the server has yet to take, and `status` would give
+	// up the token for the sign-in it was pasted in place of.
+	if l.a.SignIn != nil {
+		if err := l.a.undo(ctx); err != nil {
+			return no, worded{err, fmt.Sprintf("the token is not kept, since the sign-in here could not be ended: %s", err)}
+		}
 	}
 	if err := l.a.Login().KeepToken(ctx, token); err != nil {
 		return no, err

@@ -19,9 +19,20 @@ import (
 // statusResult is what `status --json` prints. The names are a contract with
 // whoever reads them.
 type statusResult struct {
-	Status    string   `json:"status"`           // signed_in, unconfirmed, signed_out, failed
+	Status string `json:"status"` // signed_in, unconfirmed, signed_out, failed
+	credential
+	Account string `json:"account,omitempty"`
+	Error   string `json:"error,omitempty"`
+
+	// Waiting is a sign-in kept behind the token the commands are sent with,
+	// until the server has taken it.
+	Waiting *credential `json:"waiting,omitempty"`
+}
+
+// credential is what a call may be sent with, and what can be said of it. As
+// `source` in what is printed it is what the next command is sent with.
+type credential struct {
 	Source    string   `json:"source,omitempty"` // env, token, issuer, key
-	Account   string   `json:"account,omitempty"`
 	Issuer    string   `json:"issuer,omitempty"`
 	KeyName   string   `json:"keyName,omitempty"`
 	KeyAt     string   `json:"keyAt,omitempty"` // the account app it was made at, and is ended at
@@ -29,7 +40,6 @@ type statusResult struct {
 	Scope     string   `json:"scope,omitempty"`
 	ExpiresAt string   `json:"expiresAt,omitempty"`
 	Renews    *bool    `json:"renews,omitempty"`
-	Error     string   `json:"error,omitempty"`
 }
 
 // NewCmdLogout is `<app> auth logout`: the kept token and the sign-in are
@@ -97,6 +107,9 @@ func NewCmdLogout(of Of) *xli.Command {
 // that was refused for it. A sign-in kept here that the server says has ended is
 // nobody signed in, and is said with why, since what was kept is still there. One
 // the server could not be asked about is [unconfirmed], 7.
+//
+// It is also what finishes a `login` that could not ask: a sign-in kept behind a
+// token is asked about again, and takes the token's place or is undone.
 func NewCmdStatus(of Of) *xli.Command {
 	return &xli.Command{
 		Name:  "status",
@@ -133,7 +146,7 @@ func NewCmdStatus(of Of) *xli.Command {
 // statusOf is what `status` found, for a program and for a person.
 func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err error) {
 	failed := func(err error) (statusResult, []string, error) {
-		return statusResult{Status: "failed", Source: res.Source}, lines, err
+		return statusResult{Status: "failed", credential: credential{Source: res.Source}, Waiting: res.Waiting}, lines, err
 	}
 	signedOut := func() (statusResult, []string, error) {
 		return statusResult{Status: "signed_out"}, nil, signin.ErrNotSignedIn
@@ -164,9 +177,21 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	case pdcmd.SourceNone:
 		return signedOut()
 	case pdcmd.SourceEnv:
+		// A sign-in kept here is not asked about under it, one that waits behind
+		// a token included. `login` refuses while it is set, so whoever set it
+		// did so after and means it, and nothing they keep is changed for it.
 		res.Source = "env"
 		lines = append(lines, "signed in with the token in "+a.Env)
 	case pdcmd.SourceToken:
+		if a.SignIn != nil {
+			// A token with a sign-in behind it is one thing: a sign-in the
+			// server has yet to take ([login.taken]). Each otherwise ends the
+			// other, a sign-in that was taken with UseSignIn and a token that
+			// is kept before it is.
+			if st, err := a.SignIn.State(); err == nil {
+				return a.waited(ctx, st)
+			}
+		}
 		res.Source = "token"
 		lines = append(lines, "signed in with the token kept in "+a.TokenFile)
 	case pdcmd.SourceSignIn:
@@ -190,7 +215,7 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 		} else if err != nil {
 			return failed(err)
 		}
-		lines = append(lines, signedIn(st, &res)...)
+		lines = append(lines, signedIn(st, &res.credential)...)
 		if stale != nil {
 			// Kept, and nothing to ask the server with until it is renewed.
 			return notAsked(stale)
@@ -204,7 +229,7 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	name, err := ask(ctx)
 	if err != nil && from == pdcmd.SourceSignIn && over(err) {
 		// Not the lines said so far: they are of a sign-in that is none.
-		return statusResult{Status: "signed_out", Source: res.Source, Issuer: res.Issuer, KeyName: res.KeyName, KeyAt: res.KeyAt}, nil, errEnded
+		return statusResult{Status: "signed_out", credential: credential{Source: res.Source, Issuer: res.Issuer, KeyName: res.KeyName, KeyAt: res.KeyAt}}, nil, errEnded
 	}
 	if err != nil && !refused(err) {
 		// It said nothing of the credential, which is as it was: a sign-in
@@ -222,8 +247,71 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	return res, lines, nil
 }
 
+// waited is a sign-in kept behind a token, asked about again: what [login.taken]
+// does on the server's answer is done here on it.
+func (a *Auth) waited(ctx context.Context, st signin.State) (statusResult, []string, error) {
+	var c credential
+	of := signedIn(st, &c)
+	now := "the commands are sent with the token kept in " + a.TokenFile
+	res := statusResult{credential: credential{Source: "token"}, Waiting: &c}
+	undone := func(err error) (statusResult, []string, error) {
+		err = worded{err, err.Error() + "; " + now + ", which is as it was"}
+		uerr := a.undo(ctx)
+		if uerr == nil {
+			res.Waiting = nil
+		}
+		res.Status = "failed"
+
+		return res, nil, errors.Join(err, uerr)
+	}
+
+	// Renewed first, as statusOf has it, and what is said is of what came of it.
+	_, err := a.SignIn.Token(ctx)
+	if st, serr := a.SignIn.State(); err == nil && serr == nil {
+		of = signedIn(st, &c)
+	}
+	switch {
+	case errors.Is(err, signin.ErrNotSignedIn):
+		return undone(worded{err, "the sign-in ended before the server had taken it"})
+	case errors.Is(err, authoidc.ErrIssuerUnavailable):
+	case err != nil:
+		res.Status = "failed"
+
+		return res, nil, err
+	}
+	var name string
+	if err == nil {
+		name, err = a.whoSignedIn(ctx)
+	}
+	switch {
+	case refused(err):
+		return undone(notTaken(err))
+	case err != nil:
+		res.Status = unconfirmed
+
+		return res, append([]string{now + ", until the server has taken the sign-in"}, of...),
+			unasked(err, "the server could not be asked whether it takes the sign-in", now+" until it has; ask again in a while")
+	}
+	if _, err := a.Login().UseSignIn(); err != nil {
+		uerr := a.undo(ctx)
+		if uerr == nil {
+			res.Waiting = nil
+		}
+		res.Status = "failed"
+
+		return res, nil, errors.Join(stillSent(err), uerr)
+	}
+
+	of = append(of, "the token kept before it gave way to it, and is removed")
+	if name != "" {
+		of = append(of, "the server knows it as "+name)
+	}
+
+	return statusResult{Status: "signed_in", credential: c, Account: name}, of, nil
+}
+
 // signedIn is what a sign-in's state says, into `res` and in words.
-func signedIn(st signin.State, res *statusResult) (lines []string) {
+func signedIn(st signin.State, res *credential) (lines []string) {
 	res.Source, res.Renews = string(st.Road), &st.Renews
 	at := ""
 	if !st.Ends.IsZero() {

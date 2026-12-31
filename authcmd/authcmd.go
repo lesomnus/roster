@@ -50,6 +50,18 @@
 //	7  no answer yet: a sign-in still pending, too many tries, nobody reached --
 //	   a sign-in made, kept, and not yet taken by a server that could not be
 //	   asked about it among them, which `--json` calls `unconfirmed`
+//
+// # A sign-in the server has yet to take
+//
+// `login` asks the server of the sign-in it made where the app can ([Auth.Who]),
+// and where the server could not be asked keeps it. A token kept before it is
+// kept too, and is what the commands are sent with until the server has taken
+// the sign-in. `status` asks again: taken, the token gives way; refused, the
+// sign-in is undone and the token left.
+//
+// In `--json`, `source` is what the next command is sent with, and `waiting` is
+// the sign-in where that is kept behind a token. So `unconfirmed` with no
+// `waiting` is a sign-in the commands are sent with already.
 package authcmd
 
 import (
@@ -66,6 +78,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
+	"github.com/lesomnus/payday/auth/authoidc"
 	"github.com/lesomnus/payday/pdcmd"
 
 	"github.com/lesomnus/roster/signin"
@@ -100,9 +113,10 @@ type Auth struct {
 	// the app does, and a pasted token may be half of one. Where the server
 	// could not be asked -- any other error -- the sign-in is kept and the
 	// command exits 7, since by then it has ended the one it took the place
-	// of, and a token kept before it goes, which the commands would be sent
-	// with; a pasted token is not kept. The credential is the one to ask with,
-	// and not [Auth.Credentials], which may still be somebody else.
+	// of; a token kept before it stays, and is what the commands are sent
+	// with until `status` has the server's answer. A pasted token is not kept
+	// then. The credential is the one to ask with, and not [Auth.Credentials],
+	// which may still be somebody else.
 	//
 	// A sign-in narrowed to methods that are not the one this calls is refused
 	// it, `PermissionDenied`, by a server that has taken the sign-in: that is
@@ -197,6 +211,16 @@ func (a *Auth) whoSignedIn(ctx context.Context) (string, error) {
 	}
 
 	return "", nil
+}
+
+// undo ends the sign-in that is kept, here and where it was made. Done though
+// the command was interrupted, which is halfway through by then.
+func (a *Auth) undo(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*authoidc.IssuerTimeout)
+	defer cancel()
+	_, err := a.SignIn.Logout(ctx)
+
+	return err
 }
 
 func (a *Auth) env() bool { return a.Env != "" && strings.TrimSpace(os.Getenv(a.Env)) != "" }

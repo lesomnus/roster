@@ -106,9 +106,16 @@ the app does: with it a sign-in is done when the server has taken it, and undone
 when the server refused it (`Unauthenticated`, `PermissionDenied`). Where the
 server could not be asked, the sign-in is kept, since it has ended the one it took
 the place of by then, and `login` exits 7 and says that `auth status` asks again.
-A token kept with `--with-token` before it is removed then as well: the commands
-would be sent with it, ahead of the sign-in the person was told they have.
 `--json` answers `unconfirmed` (§ *With nobody at it*).
+
+A token kept with `--with-token` before it gives way once the server has taken the
+sign-in, and not before: it cannot be had back from here. Until then both are
+kept, the commands are sent with the token, and `login` says so. `auth status`
+asks about the sign-in, not the token. Taken, the token is removed. Refused, the
+sign-in is undone, the token is left as it was, and it exits 4. Not asked again,
+nothing changes and it exits 7. While `<APP>_TOKEN` is set, `status` speaks of that
+and leaves both. `--with-token` ends the sign-in before it keeps the token, and
+where a key could not be ended it keeps nothing.
 
 ### An app that knows where its people sign in
 
@@ -190,10 +197,22 @@ nobody being signed in to begin with.
 | `status` | exit | |
 | --- | --- | --- |
 | `signed_in` | 0 | and the server took it, where the app asks its server (`Who`) |
-| `unconfirmed` | 7 | what the commands are sent with is kept, and the server could not be asked whether it takes it. `login` has signed the person in and is not to be run again; `status` asks again |
+| `unconfirmed` | 7 | a credential is kept, and the server could not be asked whether it takes it: the one in `waiting` where that is there, and what the commands are sent with where it is not. `login` has signed the person in and is not to be run again; `status` asks again |
 | `pending` | 0, 7 | of `login` alone: begun with `--no-wait`, or not yet approved at the end of `--wait` |
 | `signed_out` | 4 | of `status` alone: nobody is signed in, or the server says the sign-in has ended |
 | `failed` | any but 0 | `login` kept nothing; `status` found what is kept refused by the server, or not to be read |
+
+`source` is what the next command is sent with: `env`, `token`, `issuer` or `key`.
+`login` says it of a sign-in it made, `signed_in` and `unconfirmed`. `waiting` is
+beside it only where a sign-in is kept behind a token until the server has taken
+it, and is an object with the sign-in's own `source`, `expiresAt` and the rest of
+what `status` says of one:
+
+| `unconfirmed` with | the next command is sent with |
+| --- | --- |
+| `"source": "key"`, no `waiting` | the sign-in, which the server has yet to take |
+| `"source": "token"`, `"waiting": {"source": "key", …}` | the token kept before, until the server has taken the sign-in |
+| `"source": "token"` or `"env"`, no `waiting` | that token, of `status` alone; no sign-in waits |
 
 | exit | |
 | --- | --- |
