@@ -137,7 +137,7 @@ identify the commit. Older binaries built without the commit print an empty line
 
 **A release is a name for one of those builds.** A `v*` tag pushed names the
 image `main` pushed for the tagged commit, under the tag's own name and no other
--- `ghcr.io/lesomnus/roster:v0.2.0`, and no `latest` -- by the same digest, so
+-- `ghcr.io/lesomnus/roster:v0.3.0`, and no `latest` -- by the same digest, so
 its SBOM and its attestation below are the release's as well
 (`.github/workflows/release.yml`). Nothing is built for a tag. A tag fails
 if the commit has no matching image from a successful `main` run.

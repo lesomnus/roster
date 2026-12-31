@@ -54,13 +54,12 @@ existed, said "no providers, no MFA", and was already false: `VouchService`
 checks a password. `docs/position.md`, § "The line, in one sentence" and
 § "Second factors".
 
-## Until `v0.2.0`, anything may change but what is stored
+## Client compatibility before v1.0.0
 
-> **Until `v0.2.0` is tagged, anything may change, with no compatibility path
-> -- but stored data, which is carried forward.** The owner's word,
-> 2026-11-26. Their decision of 2026-11-09 kept nothing for an earlier roster
-> until the first app launched (Loft); the boundary is `v0.2.0` since
-> 2026-11-26, and stored data the one exception to it.
+During v0.x, releases may change the API, command line and configuration.
+A tag such as `v0.2.0` does not start a client compatibility guarantee.
+Consumers update their pins and adapt as each app rolls out. Prepare the
+long-term client compatibility policy for v1.0.0.
 
 **What is not stored data may change.** The wire: a field or an RPC goes,
 whether or not something still uses it, and `buf breaking` is told so for that
@@ -69,10 +68,8 @@ again with the first change after it reaches `main` (#196 and #197 are the
 shape). A command, a flag, a key of the file: the old one is refused by name at
 start or at the command line, as an unknown one is, with no second spelling, no
 alias and no paragraph telling an operator how to move, and the pull request
-says it. Two applications built on roster are deployed now, and each compiles
-a roster client at a pin, so a pull request that breaks the wire says which of
-them must move with it; Loft and levyan take the change when they move their
-pin. Nothing is refused, rehearsed or required for the wire before `v0.2.0`.
+says which consumers need to change so their maintainers can plan the
+rollout. Keep the checks that make an intentional break visible in review.
 
 **Stored data is the exception: a change to it carries the data.** A deployment
 with real people on it exists since 2026-11-26. From 2026-11-09 a change that
@@ -104,11 +101,9 @@ moves it, the `upgrade` job builds no BEFORE or OLDEST of the other epoch, and
 the pull request says, once, which roster a deployment with data must migrate
 on first -- in its description, not in `docs/`.
 
-**From `v0.2.0` on**, the rules that keep earlier builds and older callers
-working apply again -- the rehearsed upgrade, a break of the wire as a
-migration argued for in a review, a default for a column that comes to a table
-with rows, the `buf.yaml` rules that wait for it -- and the epoch does not move
-without the owner's word. Each of those rules says so where it is written.
+**When preparing v1.0.0**, review the supported client contracts and
+restore the corresponding checks in `buf.yaml`. The stored-data and
+compatibility epoch rules above already apply.
 
 Features keep their rules. payday's `formerly`, and the `rename` calls
 `migrate` hands payday's lists to, are how roster renames what it has: plumbing,
