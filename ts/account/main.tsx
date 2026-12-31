@@ -48,6 +48,7 @@ import { events } from '#gen/events.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { covers } from '#lib/covers.js'
 import { expiries, expiresAt, until } from '#lib/expiry.js'
+import { terminalSignIn } from '#lib/key-words.js'
 import { b64url, SignIn } from '#lib/signin.js'
 import { vendor, type Vendor } from '#lib/issuer-mark.js'
 import { Banner, Picture } from '#lib/picture.js'
@@ -1346,7 +1347,7 @@ function Keys(props: {
 								<TableCell>{k.name || k.alias}</TableCell>
 								<TableCell>{k.appAlias === '' ? '' : '@' + k.appAlias}</TableCell>
 								<TableCell className="mono">
-									{k.signIn && <span className="none">a sign-in at a terminal{k.methods.length === 0 ? '' : ' · '}</span>}
+									{k.signIn && <span className="none">{terminalSignIn}{k.methods.length === 0 ? '' : ' · '}</span>}
 									{k.methods.length === 0 ? !k.signIn && (
 										<span className="none">allows nothing{k.appAlias !== '' && ', and says who you are there'}</span>
 									) : (

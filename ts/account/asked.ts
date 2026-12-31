@@ -1,3 +1,5 @@
+import { keyAllows } from '#lib/key-words.js'
+
 /** Asked is what `/device/pending` answers of a code: what somebody is asked to approve. */
 export type Asked = {
 	name: string
@@ -11,22 +13,15 @@ export type Asked = {
 }
 
 /**
- * mayCall is what a key asked for may do, in the words it is approved in.
- *
- * Three, since the same empty list is two things. A sign-in that names nothing
- * is its person at an app that takes it so (`relying.Api`), and any other key
- * that names nothing opens nothing there; approving the first in the second's
- * words is approving something else. Which it is comes from the answer alone:
- * this page does not guess it from who might have asked.
+ * mayCall is what a key asked for may do, in the words it is approved in
+ * ([keyAllows]): approving a sign-in that names nothing in the words of any
+ * other key that does is approving something else. Which it is comes from the
+ * answer alone: this page does not guess it from who might have asked.
  */
 export function mayCall(v: Asked): string {
-	const methods = v.methods.join(', ')
-	if (v.sign_in !== true) {
-		return methods !== '' ? methods : `nothing at ${v.app}: the key allows nothing there, and says who you are`
-	}
-	if (methods !== '') return `signed in as you, and only for ${methods}`
+	const said = keyAllows({ signIn: v.sign_in === true, methods: v.methods, app: v.app }, 'you')
 
-	return `it names nothing: ${v.app} is told it is you, signed in there, and may let it do what you can`
+	return [said, v.methods.join(', ')].filter((v) => v !== '').join(' ')
 }
 
 /** ending is when the key asked for stops, *sign out everywhere* among it for a sign-in alone. */

@@ -1,6 +1,7 @@
 import { AddIcon, EnableIcon, EraseIcon, RevokeIcon, SuspendIcon } from '@lesomnus/nox/icons/semantic'
 import { ActionMenu, Button, Card, CardActions, Checkbox, DatePicker, Dialog, FormField, IdentifierValue, Popover, RelativeTime, ScrollArea, Section, SectionColumn, SectionGroup, SectionHeading, Skeleton, SkeletonGroup, SlidingPage, SlidingPages, Table as NoxTable, TableBody, TableCell, TableHead, TableHeader, TableRow, TableScrollArea, TableSection, ValueMenu, useRangeSelection } from '@lesomnus/nox'
 import { eraseAction, useRecordDialog } from '#lib/record-dialog.js'
+import { keyAllows, terminalSignIn } from '#lib/key-words.js'
 import { ErrorPopover, Form, Input } from '#lib/presentation.js'
 /**
  * One person, and what somebody administering them may do about them.
@@ -863,17 +864,18 @@ function Reaches(props: { holder: Uint8Array; may: (method: string) => boolean }
 function KeyTime({ value, now, kind = 'used', detail = false }: {
 	value: SignInKey['dateUsed']
 	now: number
-	kind?: 'used' | 'expiry' | 'revoked'
+	kind?: 'used' | 'expiry' | 'revoked' | 'ended'
 	detail?: boolean
 }): React.ReactNode {
 	if (value === undefined) return <span className="none">{kind === 'expiry' ? 'Never expires' : 'Never'}</span>
 	const date = timestampDate(value)
 	const expired = kind === 'expiry' && date.getTime() <= now
-	const prefix = kind === 'revoked' ? 'Revoked ' : kind === 'expiry' ? (expired ? 'Expired ' : 'Expires ') : ''
+	const stopped = kind === 'revoked' || kind === 'ended'
+	const prefix = kind === 'revoked' ? 'Revoked ' : kind === 'ended' ? 'Ended ' : kind === 'expiry' ? (expired ? 'Expired ' : 'Expires ') : ''
 	const exact = `${when(value)} UTC`
 	return (
 		<>
-			<span className={expired || kind === 'revoked' ? 'bad' : undefined}>
+			<span className={expired || stopped ? 'bad' : undefined}>
 				{prefix}
 				<RelativeTime value={date} now={now} compact={!detail} title={exact} />
 			</span>
@@ -882,7 +884,7 @@ function KeyTime({ value, now, kind = 'used', detail = false }: {
 	)
 }
 
-function KeyMethods({ methods, scope }: Pick<SignInKey, 'methods' | 'scope'>): React.ReactNode {
+function KeyMethods({ methods, scope, signIn }: Pick<SignInKey, 'methods' | 'scope' | 'signIn'>): React.ReactNode {
 	const ordered = useMemo(() => [...methods].sort((a, b) => Number(b.includes('*')) - Number(a.includes('*'))), [methods])
 	const row = useRef<HTMLDivElement>(null)
 	const measure = useRef<HTMLDivElement>(null)
@@ -921,6 +923,7 @@ function KeyMethods({ methods, scope }: Pick<SignInKey, 'methods' | 'scope'>): R
 	const hidden = ordered.length - shown.length
 	return (
 		<>
+			{signIn && <span className="key-sign-in none" title={terminalSignIn}>{terminalSignIn}</span>}
 			<div className="key-methods" ref={row}>
 				{shown.map((method, index) => <span className="key-method-badge" key={index} title={method}>{method}</span>)}
 				{hidden > 0 && <span className="key-method-count">+{hidden}</span>}
@@ -1110,10 +1113,10 @@ function Keys(props: {
 										<button type="button" className="key-open" aria-haspopup="dialog" aria-label={`Open API key ${v.name || v.alias}`}>
 											<span className="key-name" title={v.name || v.alias}>{v.name || v.alias}</span>
 											<span className="key-expiry"><KeyTime value={v.dateRevoked ?? v.dateExpired} now={now}
-												kind={v.dateRevoked === undefined ? 'expiry' : 'revoked'} /></span>
+												kind={v.dateRevoked === undefined ? 'expiry' : v.signIn ? 'ended' : 'revoked'} /></span>
 										</button>
 									</TableCell>
-									<TableCell><KeyMethods methods={v.methods} scope={v.scope} /></TableCell>
+									<TableCell><KeyMethods methods={v.methods} scope={v.scope} signIn={v.signIn} /></TableCell>
 									<TableCell><div className="key-used"><KeyTime value={v.dateUsed} now={now} /></div></TableCell>
 								</TableRow>
 							))}
@@ -1131,14 +1134,16 @@ function Keys(props: {
 								<dt>ID</dt><dd className="mono">{uuid(selectedKey.id)}</dd>
 								{selectedKey.signIn && <><dt>Made by</dt><dd>Signing in at a terminal; signing out everywhere ends it</dd></>}
 								<dt>Expiration</dt><dd><KeyTime value={selectedKey.dateExpired} now={now} kind="expiry" detail /></dd>
-								{selectedKey.dateRevoked !== undefined && <><dt>Revoked</dt><dd><KeyTime value={selectedKey.dateRevoked} now={now} detail /></dd></>}
+								{selectedKey.dateRevoked !== undefined && <><dt>{selectedKey.signIn ? 'Ended' : 'Revoked'}</dt><dd><KeyTime value={selectedKey.dateRevoked} now={now} detail /></dd></>}
 								<dt>Last used</dt><dd><KeyTime value={selectedKey.dateUsed} now={now} detail /></dd>
 								{selectedKey.appAlias !== '' && <><dt>App</dt><dd>{selectedKey.appAlias}</dd></>}
 								{selectedKey.scope !== '' && <><dt>Scope</dt><dd>{selectedKey.scope}</dd></>}
 								<dt>Allowed methods</dt>
-								<dd>{selectedKey.methods.length === 0 ? <span className="none">None</span> : (
-									<ul className="key-detail-methods">{selectedKey.methods.map((method, index) => <li key={index}><code>{method}</code></li>)}</ul>
-								)}</dd>
+								<dd>
+									{keyAllows({ signIn: selectedKey.signIn, methods: selectedKey.methods, app: selectedKey.appAlias }, 'them')}
+									{selectedKey.methods.length > 0 &&
+										<ul className="key-detail-methods">{selectedKey.methods.map((method, index) => <li key={index}><code>{method}</code></li>)}</ul>}
+								</dd>
 							</dl>
 						</ScrollArea>
 					</Card>

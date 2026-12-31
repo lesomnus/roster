@@ -1189,6 +1189,66 @@ test('holder status follows the access period and a suspension takes precedence'
 // the fields it changed: a display name saved here keeps the time zone, the
 // accounts and the links the person wrote, which this form drew and the next
 // field added to a profile will not be.
+test('a terminal somebody is signed in at is told from their other keys', async ({ page, browser }) => {
+	test.setTimeout(60_000)
+	await page.goto(base)
+	await page.locator('input[name=alias]').fill(operator)
+	await page.locator('input[name=password]').fill(password)
+	await page.getByRole('button', { name: 'sign in', exact: true }).click()
+	await expect(page.locator('nav .who')).toHaveText(operator)
+
+	// Somebody of this test's own, and the keys as they make them themselves,
+	// signed in: nobody says a key is a sign-in of somebody else's.
+	const called = async (on: Page, origin: string, rpc: string, data: object) => {
+		const answered = await on.request.post(new URL(rpc, origin).href, { headers: { 'Connect-Protocol-Version': '1' }, data })
+		expect(answered.ok(), await answered.text()).toBe(true)
+		return await answered.json() as Record<string, unknown>
+	}
+	const alias = 'terminal-person'
+	const whose = { slug: { alias, tenant: { alias: 'contoso' } } }
+	await called(page, base, '/roster.HolderService/Add', { tenant: { alias: 'contoso' }, alias })
+	await called(page, base, '/roster.BindingService/Add', { role: { slug: { alias: 'everything', tenant: { alias: 'contoso' } } }, holder: whose })
+	const { secret } = await called(page, base, '/roster.CredentialService/Issue', { holder: whose })
+	const tenant = process.env['E2E_USER'] ?? 'http://localhost:18052/'
+	const theirs = await (await browser.newContext()).newPage()
+	await theirs.goto(tenant)
+	await theirs.locator('input[name=alias]').fill(alias)
+	await theirs.locator('input[name=password]').fill(secret as string)
+	await theirs.locator('button[type=submit]', { hasText: 'sign in' }).click()
+	await expect(theirs.locator('nav .who')).toHaveText(alias)
+	const loft = { slug: { alias: 'loft', tenant: { alias: 'contoso' } } }
+	for (const key of [
+		{ alias: 'laptop', app: loft, signIn: true },
+		{ alias: 'desk', methods: ['/roster.MeService/Get'], signIn: true },
+		{ alias: 'script', app: loft },
+	]) await called(theirs, tenant, '/roster.ApiKeyService/Issue', { holder: whose, name: key.alias, ...key })
+	await theirs.context().close()
+
+	await page.goto(new URL(`/tenant/@contoso/holder/${alias}`, base).href)
+	const keys = page.getByRole('table', { name: 'API keys' })
+	const row = (name: string) => keys.getByRole('row').filter({ has: page.getByRole('button', { name: `Open API key ${name}`, exact: true }) })
+	const mark = 'a sign-in at a terminal'
+	await expect(row('laptop')).toContainText(mark)
+	await expect(row('desk')).toContainText(mark)
+	await expect(row('script')).toBeVisible()
+	await expect(row('script')).not.toContainText(mark)
+	for (const name of ['laptop', 'desk', 'script']) await expect(row(name)).toContainText('Never expires')
+
+	// What each may do, as the page it was approved on says it.
+	for (const [name, words] of [
+		['laptop', 'it names nothing: loft is told it is them, signed in there, and may let it do what they can'],
+		['desk', 'signed in as them, and only for'],
+		['script', 'nothing at loft: the key allows nothing there, and says who they are'],
+	] as const) {
+		await row(name).getByRole('button').click()
+		const details = page.getByRole('dialog', { name: `API key ${name}`, exact: true })
+		await expect(details.getByText(words)).toBeVisible()
+		await expect(details.getByText('None', { exact: true })).toHaveCount(0)
+		await details.getByRole('button', { name: 'Close', exact: true }).click()
+		await expect(details).toHaveCount(0)
+	}
+})
+
 test('profile tables preserve existing entries and save new entries with the profile draft', async ({ page }) => {
 	await page.goto(base)
 	await page.locator('input[name=alias]').fill(operator)
