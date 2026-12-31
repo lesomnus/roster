@@ -10,6 +10,7 @@ import { AccessService } from '#gen/roster/payday/access_svc_pb.js'
 import { HolderService, type SignInBadge } from '#gen/roster/payday/holder_svc_pb.js'
 import { accessColumns } from '#lib/list-columns.js'
 import { ListTime } from '#lib/list-time.js'
+import { delegationState, useDelegationClock } from '#lib/expiry.js'
 import { SkeletonRows, TableSection } from '#lib/table-section.js'
 import { useAccessEdges } from '#lib/tenant/holder-access.js'
 import { pdid } from '@lesomnus/payday'
@@ -183,17 +184,17 @@ function useActivityAction<Row extends { id: Uint8Array }>(rows: readonly Row[],
 	resource: 'Session' | 'Delegation'
 	label: 'End' | 'Revoke'
 	allowed: boolean
-	expired?: (row: Row) => boolean
+	inactive?: (row: Row) => boolean
 	details: (row: Row) => ReactNode
 	run: (row: Row) => Promise<unknown>
 	refresh: () => void
 }) {
-	const { resource, label, allowed, expired, details, run, refresh } = options
+	const { resource, label, allowed, inactive, details, run, refresh } = options
 	const [selected, setSelected] = useState(new Set<string>())
 	const { show, dialogs } = useRecordDialog()
-	const disabled = new Set(rows.filter(row => expired?.(row)).map(row => uuid(row.id)))
+	const disabled = new Set(rows.filter(row => inactive?.(row)).map(row => uuid(row.id)))
 	const selection = useRangeSelection({
-		items: rows.map(row => uuid(row.id)), selected, onSelectionChange: setSelected,
+		items: rows.map(row => uuid(row.id)), selected: new Set([...selected].filter(id => !disabled.has(id))), onSelectionChange: setSelected,
 		disabled: !allowed, isItemDisabled: id => disabled.has(id),
 	})
 	const checked = rows.filter(row => selected.has(uuid(row.id)) && !disabled.has(uuid(row.id)))
@@ -294,10 +295,13 @@ function Delegations({ holder, ...scope }: Source & RecordScope) {
 	const page = useDirectoryPages(DelegationService.method.list, after => ({
 		filters: [{ holder: ref(holder) }], after, select: { issuedTo: true, methods: true, dateExpired: true },
 	}))
+	const now = useDelegationClock(page.rows)
 	const { selection, actions, dialogs } = useActivityAction(page.rows, {
 		resource: 'Delegation', label: 'Revoke', allowed: scope.may('/roster.DelegationService/Erase'),
-		expired: row => !!row.dateExpired && Number(row.dateExpired.seconds) * 1000 <= Date.now(),
-		run: row => erase.call(ref(row.id)),
+		inactive: row => delegationState(row, now) !== 'Active',
+		run: async row => {
+			if (delegationState(row) === 'Active') await erase.call(ref(row.id))
+		},
 		refresh: () => queries.forget(DelegationService.method.list),
 		details: row => <>
 			<p>Revoke this delegation? Its token will stop working immediately.</p>
@@ -310,10 +314,16 @@ function Delegations({ holder, ...scope }: Source & RecordScope) {
 	return <>
 		<RecordHolders {...scope} ids={page.rows.map(row => row.issuedTo)} />
 		{dialogs}
-		<Records title="Delegations" page={page} selection={selection} actions={actions} columns={['Issued to', 'Methods', 'Expires']}
-			cells={row => [
-				<RecordHolder {...scope} value={row.issuedTo} />, row.methods.join(', ') || '—', <ListTime value={row.dateExpired} />,
-			]} />
+		<Records title="Delegations" page={page} selection={selection} actions={actions} columns={['Issued to', 'Methods', 'Status']}
+			cells={row => {
+				const status = delegationState(row, now)
+				return [
+					<RecordHolder {...scope} value={row.issuedTo} />, row.methods.join(', ') || '—',
+					<>{status}{status !== 'Ended' && <small className="under">
+						{status === 'Active' && 'Expires '}<ListTime value={row.dateExpired} />
+					</small>}</>,
+				]
+			}} />
 	</>
 }
 

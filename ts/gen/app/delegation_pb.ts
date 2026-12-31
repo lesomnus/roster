@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/delegation.proto.
  */
 export const file_app_delegation: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvZGVsZWdhdGlvbi5wcm90bxIGcm9zdGVyIuEECgpEZWxlZ2F0aW9uEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZob2xkZXIYAiABKAsyDi5yb3N0ZXIuSG9sZGVyQgbyghYCQAESHQoHbWV0aG9kcxgIIAMoCUIM6oIWAkABqsEWAhgAEh4KBnNlY3JldBgJIAEoDEIO6oIWBDABQAGqwRYCCAESHwoJaXNzdWVkX3RvGAogASgMQgzqghYCQAGqwRYCGAASOgoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEII6oIWBDgBQAESRgoSZGF0ZV9hdXRoZW50aWNhdGVkGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIO6oIWBDgBQAGqwRYCEAESOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI4CgtkYXRlX2VyYXNlZBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOSAQASOwoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIJ6oIWBUABggEAOnzK/BUwEgyCAQCKAQCSAQCaAQAaIBIEcGFnZRoQCgxkYXRlX2NyZWF0ZWQQDxoGCgJpZBABirsWRAgTMi8KEAoOCgxkYXRlX2NyZWF0ZWQKBgoECgJpZBoFCgNyZWYaCAoGaG9sZGVyIBQoZCIPCg1ob2xkZXIudGVuYW50QiZaH2dpdGh1Yi5jb20vbGVzb21udXMvcm9zdGVyL3JzdHKSAwIIAmIIZWRpdGlvbnNw6Ac", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
+  fileDesc("ChRhcHAvZGVsZWdhdGlvbi5wcm90bxIGcm9zdGVyIvgECgpEZWxlZ2F0aW9uEhcKAmlkGAEgASgMQgvqghYHEEAoAYIBABImCgZob2xkZXIYAiABKAsyDi5yb3N0ZXIuSG9sZGVyQgbyghYCQAESHQoHbWV0aG9kcxgIIAMoCUIM6oIWAkABqsEWAhgAEh4KBnNlY3JldBgJIAEoDEIO6oIWBDABQAGqwRYCCAESHwoJaXNzdWVkX3RvGAogASgMQgzqghYCQAGqwRYCGAASOgoMZGF0ZV9leHBpcmVkGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEII6oIWBDgBQAESRgoSZGF0ZV9hdXRoZW50aWNhdGVkGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIO6oIWBDgBQAGqwRYCEAESOQoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIH6oIWA4oBABI4CgtkYXRlX2VyYXNlZBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCB+qCFgOSAQASOwoMZGF0ZV9jcmVhdGVkGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIJ6oIWBUABggEAEhUKBWVuZGVkGBAgASgIQgbqghYCCAE6fMr8FTASDIIBAIoBAJIBAJoBABogEgRwYWdlGhAKDGRhdGVfY3JlYXRlZBAPGgYKAmlkEAGKuxZECBMyLwoQCg4KDGRhdGVfY3JlYXRlZAoGCgQKAmlkGgUKA3JlZhoICgZob2xkZXIgFChkIg8KDWhvbGRlci50ZW5hbnRCJlofZ2l0aHViLmNvbS9sZXNvbW51cy9yb3N0ZXIvcnN0cpIDAggCYghlZGl0aW9uc3DoBw", [file_roster_payday_holder, file_google_protobuf_timestamp, file_orm, file_payday]);
 
 /**
  * Delegation is a product app calling roster **as** somebody it just signed in.
@@ -200,8 +200,8 @@ export type Delegation = Message<"roster.Delegation"> & {
   dateUpdated?: Timestamp | undefined;
 
   /**
-   * Revoking is an erase, and it is what "sign out everywhere" reaches for
-   * first. Softly, so that a trail naming this row still finds something.
+   * Ending one delegation by reference or token is a soft erase.
+   * Signing out everywhere instead advances the holder's invalidation time.
    *
    * @generated from field: google.protobuf.Timestamp date_erased = 14;
    */
@@ -211,6 +211,17 @@ export type Delegation = Message<"roster.Delegation"> & {
    * @generated from field: google.protobuf.Timestamp date_created = 15;
    */
   dateCreated?: Timestamp | undefined;
+
+  /**
+   * Get and List report whether this delegation has expired or was
+   * invalidated by a sign-out everywhere. The original expiry stays put.
+   * This is computed for each returned row, even with a partial selection.
+   * It has no database column or selector. Temporary restrictions on the
+   * holder or tenant can also prevent use of a delegation that has not ended.
+   *
+   * @generated from field: bool ended = 16;
+   */
+  ended: boolean;
 };
 
 /**

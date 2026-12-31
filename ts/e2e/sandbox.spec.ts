@@ -1428,6 +1428,8 @@ test('Manage phone numbers, relations, sessions, delegations and group exposure'
 	await expect(sessions).toContainText('No records')
 	const delegations = table('Delegations')
 	await expect(delegations.locator('tbody tr')).toHaveCount(3)
+	await expect(delegations.getByRole('row').filter({ hasText: 'Expired' }).getByRole('checkbox')).toBeDisabled()
+	await expect(delegations.getByRole('row').filter({ hasText: 'Active' })).toHaveCount(2)
 	await delegations.locator('tbody input[type=checkbox]:enabled').first().check()
 	await page.getByRole('button', { name: 'Delegation actions' }).click()
 	await page.getByRole('menuitem', { name: 'Revoke', exact: true }).click()

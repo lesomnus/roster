@@ -68,6 +68,7 @@ package authcmd
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -81,6 +82,7 @@ import (
 
 	"github.com/lesomnus/xli"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
 
 	"github.com/lesomnus/payday/auth/authoidc"
 	"github.com/lesomnus/payday/pdcmd"
@@ -101,8 +103,11 @@ type Auth struct {
 	SignIn *signin.Client
 
 	// TokenFile is where `login --with-token` keeps what it is given. Empty is
-	// a command line that keeps none.
+	// a command line that keeps none. When overriding the path chosen by New,
+	// give each server a separate file.
 	TokenFile string
+
+	legacyTokenFile string
 
 	// Env names the environment variable a token is read from ahead of
 	// anything kept, `WIDGET_TOKEN` for an app named widget. Empty reads none,
@@ -132,8 +137,9 @@ type Auth struct {
 	//
 	// A `PermissionDenied` it returns is read as the app's no to the person,
 	// unless it carries payday's `METHOD_NOT_GRANTED` (`pderr.MethodNotGranted`):
-	// that is a sign-in narrowed to methods that are not the one this calls, at a
-	// server that has taken it, and it is kept with nothing to call the person.
+	// the server took the credential but it cannot call this method. This
+	// applies to a pasted token too, even when its grant names no method.
+	// Neither the person's admission nor any other permission is known.
 	// So the error has to be what this server said of this credential. One whose
 	// server calls another with a credential of its own, and answers with what
 	// that one said, hands this the reason about the wrong credential, and a
@@ -157,9 +163,8 @@ type Option func(*signin.Config)
 // names anywhere else, with nothing sent to it.
 func Pinned(w terminal.Way) Option { return func(c *signin.Config) { c.Pinned = w } }
 
-// New is an [Auth] with everything where it usually is: what is kept under the
-// person's own configuration directory, by the app's name, and the variable
-// `<APP>_TOKEN`.
+// New keeps a sign-in under the app's name and a pasted token under both
+// the app's name and the exact server address. The variable is `<APP>_TOKEN`.
 func New(app, server string, opts ...Option) (*Auth, error) {
 	file, err := signin.DefaultFile(app)
 	if err != nil {
@@ -178,7 +183,24 @@ func New(app, server string, opts ...Option) (*Auth, error) {
 		return nil, err
 	}
 
-	return &Auth{SignIn: c, TokenFile: token, Env: strings.ToUpper(strings.ReplaceAll(app, "-", "_")) + "_TOKEN"}, nil
+	// Match signin's server comparison, including any path or port. Hash the
+	// address so no part of it is interpreted as a path on this machine.
+	return &Auth{
+		SignIn:          c,
+		TokenFile:       fmt.Sprintf("%s-%x", token, sha256.Sum256([]byte(conf.Server))),
+		legacyTokenFile: token,
+		Env:             strings.ToUpper(strings.ReplaceAll(app, "-", "_")) + "_TOKEN",
+	}, nil
+}
+
+func (a *Auth) warnLegacyToken(ctx context.Context) {
+	if a.legacyTokenFile == "" || !strings.HasPrefix(a.TokenFile, a.legacyTokenFile+"-") {
+		return
+	}
+	// The old file names no server. Never open, move or remove it.
+	if _, err := os.Lstat(a.legacyTokenFile); err == nil {
+		fmt.Fprintf(xli.From(ctx).ErrWriter, "Ignoring the old token file %q because it names no server. Sign in to the intended server and remove the old file.\n", a.legacyTokenFile)
+	}
 }
 
 // Login is the same as payday has it, for the app's other commands to be sent
@@ -209,20 +231,17 @@ func NewCmdAuth(of Of) *xli.Command {
 
 // person is what the server said of whoever a credential is.
 type person struct {
-	name string // "" where the app gave no way to ask, or was not asked
-
-	// unasked is a sign-in the server took whose key may not call the method
-	// the app is asked by.
-	unasked bool
+	Account          string `json:"account,omitempty"`
+	MethodNotGranted bool   `json:"methodNotGranted,omitempty"`
 }
 
 // lines is that in words, after how the sign-in was made.
 func (p person) lines() []string {
 	switch {
-	case p.unasked:
+	case p.MethodNotGranted:
 		return []string{notAskedOf}
-	case p.name != "":
-		return []string{"the server knows it as " + p.name}
+	case p.Account != "":
+		return []string{"the server knows it as " + p.Account}
 	}
 
 	return nil
@@ -239,26 +258,19 @@ func (a *Auth) who(ctx context.Context, cred credentials.PerRPCCredentials) (per
 		return person{}, nil
 	}
 	v, err := a.Who(ctx, cred)
+	// Only the server knows the grant on a pasted token. Its typed refusal
+	// of this method says it accepted this credential, even when the token
+	// came from the environment or from a previous run.
+	if status.Code(err) == pderr.MethodNotGranted.Code() && pderr.ReasonOf(err) == pderr.MethodNotGranted {
+		return person{MethodNotGranted: true}, nil
+	}
 
-	return person{name: clean(v)}, err
+	return person{Account: clean(v)}, err
 }
 
-// whoSignedIn is [Auth.who] of the sign-in that is kept.
-//
-// One narrowed to methods that are not the one [Auth.Who] calls is taken, and
-// refused that method, and `pderr.MethodNotGranted` is what says so. Any other
-// `PermissionDenied` is the app's no to the person, however narrow the key is.
+// whoSignedIn asks about the sign-in alone, even with a token ahead of it.
 func (a *Auth) whoSignedIn(ctx context.Context) (person, error) {
-	p, err := a.who(ctx, (&pdcmd.Login{SignIn: a.SignIn}).Credentials())
-	if pderr.ReasonOf(err) != pderr.MethodNotGranted {
-		return p, err
-	}
-	if st, serr := a.SignIn.State(); serr != nil || len(st.Allow) == 0 {
-		// It was not narrowed, so the server takes it for nothing at all.
-		return p, err
-	}
-
-	return person{unasked: true}, nil
+	return a.who(ctx, (&pdcmd.Login{SignIn: a.SignIn}).Credentials())
 }
 
 // undo ends the sign-in that is kept, here and where it was made. Done though

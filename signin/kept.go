@@ -50,6 +50,9 @@ type pending struct {
 	// Walking is that the issuer's grant kept beside this is a sign-in's that
 	// is being typed at a terminal, which has spent its code.
 	Walking bool `json:"walking,omitempty"`
+	// Approved means the person has already agreed through the Login App.
+	// A later command need only wait for the issuer to hand the tokens over.
+	Approved bool `json:"approved,omitempty"`
 
 	Key      *kept           `json:"key,omitempty"` // as it will be kept, but for the key
 	Begun    *terminal.Begun `json:"begun,omitempty"`
@@ -131,14 +134,9 @@ func (c *Client) here() (kept, error) {
 // of. The new one is written first: a run that is stopped between leaves
 // somebody signed in, and a key too many in their list.
 //
-// An issuer's sign-in that another through the issuer takes the place of is
-// ended where payday keeps them: the terminal revokes the login it writes over
-// ([Client.terminal]). But for two: a kept login of another issuer or another
-// client than the new one's -- a server whose way changed between the two
-// sign-ins -- is written over and not revoked, since it is not the new
-// client's to revoke, and its refresh token is good until its own end or until
-// its person signs out everywhere; and a revocation the issuer did not take is
-// not said, since the person is signed in all the same.
+// Payday handles one issuer login replacing another. [SignIn.keepIssuer]
+// reports its outcome and clears the pending request, even when this file
+// cannot be written and the issuer has already spent the device code.
 //
 // One that cannot be written is ended where it was made ([Client.unkept]).
 func (c *Client) keep(ctx context.Context, k kept) error {
@@ -152,8 +150,10 @@ func (c *Client) keep(ctx context.Context, k kept) error {
 	if err := pdcmd.WriteSecretFile(c.c.File, b); err != nil {
 		return c.unkept(ctx, k, fmt.Errorf("the sign-in could not be kept: %w", err))
 	}
-	if err := c.removePending(); err != nil {
-		return fmt.Errorf("the sign-in is kept, and what was pending could not be removed: %w", err)
+	if k.Road == Key {
+		if err := c.removePending(); err != nil {
+			return fmt.Errorf("the sign-in is kept, and what was pending could not be removed: %w", err)
+		}
 	}
 	if werr != nil {
 		return nil

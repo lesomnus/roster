@@ -29,15 +29,13 @@ type loginResult struct {
 	VerificationUriComplete string `json:"verificationUriComplete,omitempty"`
 	UserCode                string `json:"userCode,omitempty"`
 	ExpiresAt               string `json:"expiresAt,omitempty"`
-	Account                 string `json:"account,omitempty"`
-	Error                   string `json:"error,omitempty"`
+	person
+	Error string `json:"error,omitempty"`
 
 	// Of a sign-in that was made: what the next command is sent with, and the
 	// sign-in where that is not it, as [statusResult] has the two.
 	Source  string      `json:"source,omitempty"`
 	Waiting *credential `json:"waiting,omitempty"`
-
-	who person // for a person; to a program it is `account`, or that there is none
 }
 
 // unconfirmed is a status of its own, of `login` and of `status`: a credential
@@ -128,7 +126,7 @@ func NewCmdLogin(of Of) *xli.Command {
 				} else {
 					cmd.Println("signed in")
 				}
-				if res.who.unasked {
+				if res.MethodNotGranted {
 					cmd.Println(notAskedOf)
 				}
 			}
@@ -150,6 +148,7 @@ type login struct {
 	user, passwordFile, codeFile, codeName string
 	asking                                 signin.Asking
 	wait                                   time.Duration
+	deviceCode                             signin.Code
 
 	told bool // where the person signs in was said ([login.where])
 }
@@ -290,6 +289,7 @@ func (l *login) run(ctx context.Context, of Of) (loginResult, error) {
 		return no, err
 	}
 	l.a = a
+	a.warnLegacyToken(ctx)
 
 	withToken := l.on("with-token")
 	switch {
@@ -331,11 +331,7 @@ func (l *login) run(ctx context.Context, of Of) (loginResult, error) {
 	default:
 		err = l.ask1(ctx, in)
 	}
-	if err = l.named(in, err); err != nil {
-		return no, err
-	}
-
-	return l.taken(ctx)
+	return l.complete(ctx, in, l.deviceCode, err)
 }
 
 // named is what a name that is taken says to do, by which of two it is; any other
@@ -711,8 +707,55 @@ func (l *login) device(ctx context.Context, in *signin.SignIn) error {
 		return err
 	}
 	l.shown(c)
+	l.deviceCode = c
 
 	return in.Wait(ctx, time.Time{})
+}
+
+func pendingLogin(c signin.Code) loginResult {
+	pending := loginResult{
+		Status:                  "pending",
+		VerificationUri:         clean(c.Address),
+		VerificationUriComplete: clean(c.Complete),
+		UserCode:                clean(c.Code),
+	}
+	if !c.Expires.IsZero() {
+		pending.ExpiresAt = c.Expires.UTC().Format(time.RFC3339)
+	}
+	return pending
+}
+
+// Both a single run and the run that finishes a pending grant have to
+// distinguish an issuer asking us to come back from one that spent the
+// code. After consent there is no code for a person to enter again.
+func (l *login) complete(ctx context.Context, in *signin.SignIn, c signin.Code, err error) (loginResult, error) {
+	switch {
+	case errors.Is(err, authoidc.ErrDeviceCodeSpent):
+		return loginResult{}, exitError{said{err}, 1}
+	case errors.Is(err, signin.ErrPending):
+		if !in.AwaitingIssuer.IsZero() {
+			c = signin.Code{Expires: in.AwaitingIssuer}
+		}
+		if errors.Is(err, authoidc.ErrIssuerUnavailable) || !in.AwaitingIssuer.IsZero() {
+			return pendingLogin(c), exitError{worded{err, fmt.Sprintf("the issuer has not handed over the sign-in yet. Resume with `%s --wait 60`", l.sibling("login"))}, 7}
+		}
+		return pendingLogin(c), exitError{fmt.Errorf("the sign-in is still pending, until %s: %w", c.Expires.Local().Format(time.TimeOnly), err), 7}
+	case err != nil:
+		return loginResult{}, l.named(in, err)
+	}
+
+	// Only fixed words go to stderr, including with --json. Neither the
+	// previous registration nor an issuer's response belongs in a warning.
+	switch in.Replacement {
+	case authoidc.ReplacementUnconfirmed:
+		l.say("Warning: the issuer did not confirm revocation of the previous login. It may still work until it expires.\n")
+	case authoidc.ReplacementSkipped:
+		l.say("Warning: the previous login was for another issuer or client. It was not revoked and may still work until it expires.\n")
+	}
+	if in.PendingCleanup != nil {
+		l.say("Warning: the login was saved, but a pending sign-in file could not be removed.\n")
+	}
+	return l.taken(ctx)
 }
 
 // twoRuns is `--no-wait` and `--wait`.
@@ -722,16 +765,12 @@ func (l *login) twoRuns(ctx context.Context) (loginResult, error) {
 	if err != nil {
 		return no, err
 	}
-	c, err := in.Browser(ctx)
-	if err != nil {
-		return no, err
-	}
-	pending := loginResult{
-		Status:                  "pending",
-		VerificationUri:         clean(c.Address),
-		VerificationUriComplete: clean(c.Complete),
-		UserCode:                clean(c.Code),
-		ExpiresAt:               c.Expires.UTC().Format(time.RFC3339),
+	c := signin.Code{Expires: in.AwaitingIssuer}
+	if c.Expires.IsZero() {
+		c, err = in.Browser(ctx)
+		if err != nil {
+			return no, err
+		}
 	}
 	if c.Fresh || l.wait == 0 {
 		l.shown(c)
@@ -739,21 +778,14 @@ func (l *login) twoRuns(ctx context.Context) (loginResult, error) {
 	if l.wait == 0 {
 		l.say("Then finish it with:\n\n  %s --wait 60\n\n", (&xli.UsageError{Cmd: l.cmd}).Path())
 
-		return pending, nil
+		return pendingLogin(c), nil
 	}
 	// A second from now at least, since [login.read] refuses less: a time that
 	// has passed is one nothing is sent by, on either road, and the command would
 	// answer that nobody approved it without having asked. From here and not
 	// from when the command began, since here is where the person can have been
 	// shown the code.
-	switch err := in.Wait(ctx, time.Now().Add(l.wait)); {
-	case errors.Is(err, signin.ErrPending):
-		return pending, exitError{fmt.Errorf("the sign-in is still pending, until %s: %w", c.Expires.Local().Format(time.TimeOnly), err), 7}
-	case err != nil:
-		return no, l.named(in, err)
-	}
-
-	return l.taken(ctx)
+	return l.complete(ctx, in, c, in.Wait(ctx, time.Now().Add(l.wait)))
 }
 
 // begun is the sign-in an earlier run began, for a `--wait` that asks for
@@ -846,7 +878,7 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 		return loginResult{}, err
 	}
 
-	return loginResult{Status: "signed_in", Source: c.Source, Account: who.name, who: who}, nil
+	return loginResult{Status: "signed_in", Source: c.Source, person: who}, nil
 }
 
 // stillSent is a kept token that could not be removed for the sign-in made
@@ -902,5 +934,5 @@ func (l *login) withToken(ctx context.Context) (loginResult, error) {
 		return no, err
 	}
 
-	return loginResult{Status: "signed_in", Account: who.name}, nil
+	return loginResult{Status: "signed_in", person: who}, nil
 }

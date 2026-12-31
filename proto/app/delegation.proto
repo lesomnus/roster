@@ -186,14 +186,21 @@ message Delegation {
 
   google.protobuf.Timestamp date_updated = 13 [(orm.field) = {version: {}}];
 
-  // Revoking is an erase, and it is what "sign out everywhere" reaches for
-  // first. Softly, so that a trail naming this row still finds something.
+  // Ending one delegation by reference or token is a soft erase.
+  // Signing out everywhere instead advances the holder's invalidation time.
   google.protobuf.Timestamp date_erased = 14 [(orm.field) = {erased: {}}];
 
   google.protobuf.Timestamp date_created = 15 [(orm.field) = {
     immutable: true
     default: ""
   }];
+
+  // Get and List report whether this delegation has expired or was
+  // invalidated by a sign-out everywhere. The original expiry stays put.
+  // This is computed for each returned row, even with a partial selection.
+  // It has no database column or selector. Temporary restrictions on the
+  // holder or tenant can also prevent use of a delegation that has not ended.
+  bool ended = 16 [(orm.field) = {disabled: true}];
 
   option (orm.message) = {
     rpc: {

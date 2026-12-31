@@ -1297,6 +1297,11 @@ is not a request* -- which survives because the generated check sits in the
 | #920 | [OAuth clients at an API](relying-app.md#a-server-called-from-a-terminal-relyingapi) | **done** — an API with an issuer names its allowed clients or expressly accepts all clients registered for its audience. |
 | #917 | [Key introspection](relying-app.md#a-server-called-from-a-terminal-relyingapi) | **done** — HTTP and gRPC readers share an optional cache policy for successes, refusals and outages. |
 | #918 | [Receiving a delegation](relying-app.md#a-server-called-from-a-terminal-relyingapi) | **done** — an app can opt into `rd_` in `relying.Api`. Roster checks the receiver on every call and the handler preserves the method limits and expiry. |
+| #922 | [Delegation status](entity.md) | **done** — reads report an ended delegation using the same holder invalidation and expiry checks as use. The account page lists active grants and the console keeps their history. |
+| #923 | [Narrowed keys](usage/command-line.md) | **done** — a pasted key may be unable to call the identity method. The command reports that restriction separately from tenant scope, membership and an unavailable server. |
+| #924 | [Terminal configuration](relying-app.md) | **done** — `terminal.Way.Check` checks the issuer, account and client identifiers at configuration and discovery. |
+| #926 | [Pasted tokens](usage/command-line.md#what-is-kept) | **done** — `authcmd.New` selects a separate token file for each server and leaves the former file unread. |
+| — | [Issuer login](usage/command-line.md#what-is-kept) | **done** — Payday v0.3.0 distinguishes a spent device code from a resumable request and reports the outcome of replacing an issuer login. |
 
 ## Open, for whoever picks this up next
 

@@ -142,7 +142,8 @@ export function start() {
 			},
 			signOutEverywhere() {
 				signedIn = false
-				// The real page reloads after this call. Keep that reload signed out.
+				sessions = sessions.map(row => create(DelegationSchema, { ...row, ended: true }))
+				// Keep a preview reload signed out too.
 				const url = new URL(location.href)
 				url.searchParams.set('sandbox', 'signed-out')
 				history.replaceState(null, '', url)

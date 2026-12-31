@@ -9,7 +9,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
+	"unicode"
 )
 
 // Way is where a person signs in to an app from a terminal, as the app's own
@@ -53,6 +56,69 @@ type Way struct {
 	App     string `json:"app,omitempty"`
 }
 
+// Check validates a server's sign-in settings before it starts. An empty Way
+// disables terminal sign-in. The issuer and the account app can each stand
+// alone, or be offered together.
+//
+// Supply the deployment's other OAuth client IDs, such as its browser and
+// server clients. Each must be distinct from the terminal client and the
+// API audience. These IDs are only checked for collisions. This neither
+// publishes them nor gives those clients access to the API.
+func (w Way) Check(otherClientIDs ...string) error {
+	if w.Issuer != "" || w.ClientId != "" || w.Audience != "" || len(w.Scopes) != 0 {
+		if w.Issuer == "" || w.ClientId == "" || w.Audience == "" {
+			return errors.New("terminal: specify issuer, client_id and audience together, including when requesting scopes")
+		}
+		if !wayAddress(w.Issuer) {
+			return errors.New("terminal: issuer must be an HTTPS address without credentials, query or fragment (HTTP allowed on loopback)")
+		}
+		if !identifier(w.ClientId) || !identifier(w.Audience) || w.ClientId == w.Audience {
+			return errors.New("terminal: client_id and audience must be distinct identifiers without whitespace")
+		}
+		for _, id := range otherClientIDs {
+			if !identifier(id) || id == w.ClientId || id == w.Audience {
+				return errors.New("terminal: other OAuth client IDs must be individual identifiers distinct from client_id and audience")
+			}
+		}
+		for _, scope := range w.Scopes {
+			// RFC 6749 section 3.3, one scope-token per entry.
+			if scope == "" || strings.IndexFunc(scope, func(r rune) bool {
+				return r < '!' || r > '~' || r == '"' || r == '\\'
+			}) >= 0 {
+				return errors.New("terminal: each entry in scopes must be a single OAuth scope")
+			}
+		}
+	}
+	if w.Account != "" || w.App != "" {
+		if w.Account == "" || !identifier(w.App) {
+			return errors.New("terminal: specify account and the app alias together")
+		}
+		if !wayAddress(w.Account) {
+			return errors.New("terminal: account must be an HTTPS address without credentials, query or fragment (HTTP allowed on loopback)")
+		}
+	}
+	return nil
+}
+
+func identifier(s string) bool {
+	return s != "" && s != "*" && !strings.ContainsFunc(s, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	})
+}
+
+func wayAddress(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || !Private(u) || u.Hostname() == "" || u.User != nil ||
+		strings.ContainsAny(raw, "?#") || strings.ContainsFunc(raw, unicode.IsSpace) || strings.HasSuffix(u.Host, ":") {
+		return false
+	}
+	if port := u.Port(); port != "" {
+		v, err := strconv.ParseUint(port, 10, 16)
+		return err == nil && v != 0
+	}
+	return true
+}
+
 // WayPath is where an app's server answers its [Way].
 const WayPath = "/.well-known/roster-terminal"
 
@@ -61,19 +127,19 @@ const WayPath = "/.well-known/roster-terminal"
 var ErrNoWay = errors.New("the server names nowhere to sign in to it from a terminal")
 
 // Handler answers the way to GET and HEAD, and 404 where it names neither an
-// issuer nor an account app.
+// issuer nor an account app. Call [Way.Check] at startup so a configuration
+// error is reported before the first request.
 //
-//	mux.Handle(terminal.WayPath, terminal.Way{…}.Handler())
+//	mux.Handle(terminal.WayPath, way.Handler())
 func (w Way) Handler() http.Handler {
 	return WayOf(func(*http.Request) (Way, error) { return w, nil })
 }
 
 // WayOf is [Way.Handler] for a server whose answer is the request's: one
 // instance serving several tenants, each at a name of its own, whose account
-// apps are at names of their own too.
-//
-// An error is 500 and logged, and not 404: a server that could not say is not
-// one with nowhere to sign in.
+// apps are at names of their own too. It checks each answer before sending it.
+// A tenant with additional clients calls [Way.Check] with their IDs when
+// constructing the answer. An error is logged and answered with 500.
 func WayOf(of func(*http.Request) (Way, error)) http.Handler {
 	return http.HandlerFunc(func(res http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -82,6 +148,9 @@ func WayOf(of func(*http.Request) (Way, error)) http.Handler {
 			return
 		}
 		w, err := of(r)
+		if err == nil {
+			err = w.Check()
+		}
 		if err != nil {
 			slog.ErrorContext(r.Context(), "terminal: where a terminal signs in", "err", err)
 			http.Error(res, "where a terminal signs in could not be read", http.StatusInternalServerError)
@@ -147,27 +216,11 @@ func AskWay(ctx context.Context, client *http.Client, base string) (Way, error) 
 	if err := json.NewDecoder(http.MaxBytesReader(nil, res.Body, maxBody)).Decode(&w); err != nil {
 		return Way{}, fmt.Errorf("what %s says of where to sign in does not read: %w", u.Host, err)
 	}
-	no := func(format string, vs ...any) (Way, error) {
-		return Way{}, fmt.Errorf("where %s says to sign in: %s", u.Host, fmt.Sprintf(format, vs...))
+	if err := w.Check(); err != nil {
+		return Way{}, fmt.Errorf("where %s says to sign in: %w", u.Host, err)
 	}
 	if w.Issuer == "" && w.Account == "" {
 		return Way{}, ErrNoWay
-	}
-	if w.Issuer != "" {
-		if v, err := url.Parse(w.Issuer); err != nil || !Private(v) {
-			return no("issuer: %q is not an https address", w.Issuer)
-		}
-		if w.ClientId == "" {
-			return no("an issuer, and no client_id to sign in as")
-		}
-	}
-	if w.Account != "" {
-		if v, err := url.Parse(w.Account); err != nil || !Private(v) {
-			return no("account: %q is not an https address", w.Account)
-		}
-		if w.App == "" {
-			return no("an account app, and no app for the key to be for")
-		}
 	}
 
 	return w, nil

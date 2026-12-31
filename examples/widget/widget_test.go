@@ -238,3 +238,14 @@ func TestAPersonSignsInAtAnIssuer(t *testing.T) {
 	got = p.widget("", "list")
 	x.Equal(4, pdcmd.ExitCode(got.Err), "%v", got.Err)
 }
+
+func TestServingChecksTerminalSettingsBeforeDialingRoster(t *testing.T) {
+	for _, way := range []terminal.Way{
+		{Account: "https://account.example.org"},
+		{Issuer: "https://sso.example.org", ClientId: "widget-cli", Audience: "widget-cli"},
+		{Scopes: []string{"openid"}},
+	} {
+		_, _, err := serving(t.Context(), config{Way: way})
+		require.ErrorContains(t, err, "terminal:")
+	}
+}
