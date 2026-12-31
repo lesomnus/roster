@@ -1296,6 +1296,7 @@ is not a request* -- which survives because the generated check sits in the
 | #919 | [Named method sets](usage/command-line.md) | **done** — an app can give `--allow` a name for a list of methods. Approval and the issued key keep the list requested at sign-in. |
 | #920 | [OAuth clients at an API](relying-app.md#a-server-called-from-a-terminal-relyingapi) | **done** — an API with an issuer names its allowed clients or expressly accepts all clients registered for its audience. |
 | #917 | [Key introspection](relying-app.md#a-server-called-from-a-terminal-relyingapi) | **done** — HTTP and gRPC readers share an optional cache policy for successes, refusals and outages. |
+| #918 | [Receiving a delegation](relying-app.md#a-server-called-from-a-terminal-relyingapi) | **done** — an app can opt into `rd_` in `relying.Api`. Roster checks the receiver on every call and the handler preserves the method limits and expiry. |
 
 ## Open, for whoever picks this up next
 

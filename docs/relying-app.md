@@ -555,6 +555,14 @@ and `HolderService/Get`.
   A key's own expiry still applies on every call.
 - **What a key allows** is the methods it names. A sign-in that names none is its
   person; any other key that names none opens nothing.
+- **A delegation** (`rd_`) is accepted only with `Delegations: true`.
+  Use this for a service that receives a delegation given to it or an
+  [exchange from another app](apps.md). Each delivery goes to roster as
+  the receiving app through `As`. Roster verifies the receiver and checks
+  whether the delegation still stands. The handler never caches that answer.
+  It returns the holder, tenant, credential ID, expiry and limited methods.
+  The holder may be the sending app. Keep the method limit when applying
+  your own permissions. A delegation never counts as a terminal sign-in.
 - **A refusal says which**: `Unauthenticated`, with an `ErrorInfo` whose reason
   is `SIGNED_OUT` (sign in again) or `NOT_ADMITTED` (that will not help), both in
   the domain `roster`, or payday's `UNKNOWN_TOKEN` for a key that has ended or was
@@ -581,6 +589,8 @@ Account standing, team membership, permissions and rechecking a running
 stream each have their own timing.
 
 (`TestBothRoadsOfATerminalAreItsPerson`, `TestAKeyIsHeldToWhatItNames`,
+`TestAnApiOptsIntoDelegationsForThisApp`, `TestTheAppBoundsKeyIntrospection`,
+`TestAnIssuerNeedsOneExplicitClientPolicy`,
 `TestSigningOutEverywhereEndsBothRoads`,
 `TestWhoRosterLetsInNowhereIsRefusedOnBothRoads`,
 `TestABearerOfAnotherKindIsRefusedAndRosterIsNotHandedIt`,
