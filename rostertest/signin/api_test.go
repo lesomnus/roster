@@ -379,6 +379,9 @@ func TestANarrowedSignInIsTakenOrDeclinedByWhatTheServerSaid(t *testing.T) {
 				x.Equal("signed_in", v["status"])
 				x.Equal("key", v["source"])
 				x.Equal(account, v["account"])
+				if len(c.allow) > 0 {
+					x.Len(v["allow"], len(c.allow)/2, "a method is said twice")
+				}
 				x.NoFileExists(token)
 				x.True(p.alive(is))
 

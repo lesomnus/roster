@@ -271,6 +271,7 @@ func (a *Auth) waited(ctx context.Context, st signin.State) (statusResult, []str
 	// Renewed first, as statusOf has it, and what is said is of what came of it.
 	_, err := a.SignIn.Token(ctx)
 	if st, serr := a.SignIn.State(); err == nil && serr == nil {
+		c = credential{}
 		of = signedIn(st, &c)
 	}
 	left := func(err error) error { return worded{err, err.Error() + "; " + now + ", which is as it was"} }
