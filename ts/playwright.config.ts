@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 // Keep the split by file. Titles can mention a sandbox even in a test
 // against the deployment. New files run against the deployment by default.
 export const accountSandbox = /\/account-sandbox\.spec\.ts$/
-const wasmSandbox = /\/(sandbox|sandbox-signed-in|usersandbox)\.spec\.ts$/
+const wasmSandbox = /\/(embedded|sandbox|sandbox-signed-in|usersandbox)\.spec\.ts$/
 const suite = process.env['E2E_SUITE']
 
 // `scripts/e2e.sh` stands the deployment up and says where it is; the specs

@@ -14,6 +14,7 @@ import (
 	"github.com/lesomnus/payday/pdid"
 
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/internal/provision"
 	"github.com/lesomnus/roster/login/admission"
 	rstr "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/core"
@@ -82,7 +83,7 @@ func completesWith(s *cmd.Server, c cmd.Config, apps func() (map[string]*AppDocu
 // `alias`, from its document, with each holder of `administer` administering
 // it: `roster app install --file` for a template's app
 // (`TenantService/Provision`), and for `TenantService/Install`, which is told
-// whether to put back what the tenant took away (`mends`; [overTheWire]). An
+// whether to put back what the tenant took away (`mends`; [provision.OverTheWire]). An
 // app no document declares is [core.ErrUndeclared], and somebody to
 // administer an app whose document serves nothing is [core.ErrServesNothing],
 // which each meets in its own way.
@@ -103,7 +104,7 @@ func installDeclared(ctx context.Context, s *cmd.Server, apps func() (map[string
 	if !ok {
 		return core.Installed{}, core.ErrUndeclared
 	}
-	if len(administer) > 0 && len(d.serves(0)) == 0 {
+	if len(administer) > 0 && !provision.Serves(d) {
 		return core.Installed{}, core.ErrServesNothing
 	}
 
@@ -121,7 +122,7 @@ func installDeclared(ctx context.Context, s *cmd.Server, apps func() (map[string
 		people = append(people, v.GetAlias())
 	}
 
-	said, release, err := installAsked(ctx, s, AppInstall{Tenant: alias, Document: d, Administer: people}, &overTheWire{mends: mends})
+	said, release, err := provision.InstallAsked(ctx, s, AppInstall{Tenant: alias, Document: d, Administer: people}, &provision.OverTheWire{Mends: mends})
 	if err != nil {
 		if _, ok := status.FromError(err); ok {
 			return core.Installed{}, err
@@ -141,7 +142,7 @@ func declaredApps(c cmd.Config) (map[string]*AppDocument, error) {
 	at := map[string]int{}
 	for i, p := range c.Apps {
 		key := fmt.Sprintf("apps[%d]", i)
-		d, err := readAppDocument(key, p)
+		d, err := provision.ReadAppDocument(key, p)
 		if err != nil {
 			return nil, err
 		}

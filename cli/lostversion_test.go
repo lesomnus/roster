@@ -15,6 +15,7 @@ import (
 	"github.com/lesomnus/z"
 
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/internal/provision"
 	rstr "github.com/lesomnus/roster/rstr"
 )
 
@@ -132,7 +133,7 @@ func TestAVersionLostOnceInAHoldersLabelIsReadAgainAndWritten(t *testing.T) {
 		}.Build())
 		return err
 	})}
-	_, err = labelled(ctx, patchingOver(s, p), ref, map[string]string{rstr.LabelApp: "board"})
+	_, err = provision.Labelled(ctx, patchingOver(s, p), ref, map[string]string{rstr.LabelApp: "board"})
 	x.NoError(err)
 	x.Equal(2, p.patches, "read again and patched again")
 
@@ -165,7 +166,7 @@ func TestAVersionLostOnceInARolesPatchIsReadAgainAndWritten(t *testing.T) {
 		return err
 	})}
 	methods := []string{rstr.HolderService_Get_FullMethodName}
-	_, err = ensureRoleNamed(ctx, patchingOver(s, p), at, "scim", methods, map[string]string{"mine": "yes"})
+	_, err = provision.EnsureRoleNamed(ctx, patchingOver(s, p), at, "scim", methods, map[string]string{"mine": "yes"})
 	x.NoError(err)
 	x.Equal(2, p.patches, "read again and patched again")
 
@@ -205,7 +206,7 @@ func TestAVersionLostOnceInABindingsLabelIsReadAgainAndWritten(t *testing.T) {
 		}.Build())
 		return err
 	})}
-	x.NoError(ensureBinding(ctx, patchingOver(s, p), r.GetId(), h.GetId(), map[string]string{"mine": "yes"}))
+	x.NoError(provision.EnsureBinding(ctx, patchingOver(s, p), r.GetId(), h.GetId(), map[string]string{"mine": "yes"}))
 	x.Equal(2, p.patches, "read again and patched again")
 
 	got, err := s.Ungated.Binding().Get(ctx, rstr.BindingGetRequest_builder{
@@ -233,15 +234,15 @@ func TestARefusalOfAPatchThatIsNoLostVersionIsReturnedAsItIs(t *testing.T) {
 
 	for name, f := range map[string]func(s *cmd.Server) error{
 		"a holder's label": func(s *cmd.Server) error {
-			_, err := labelled(ctx, s, rstr.HolderRef_builder{Id: h.GetId()}.Build(), map[string]string{"mine": "yes"})
+			_, err := provision.Labelled(ctx, s, rstr.HolderRef_builder{Id: h.GetId()}.Build(), map[string]string{"mine": "yes"})
 			return err
 		},
 		"a role's patch": func(s *cmd.Server) error {
-			_, err := ensureRoleNamed(ctx, s, at, "scim", []string{rstr.HolderService_Get_FullMethodName}, nil)
+			_, err := provision.EnsureRoleNamed(ctx, s, at, "scim", []string{rstr.HolderService_Get_FullMethodName}, nil)
 			return err
 		},
 		"a binding's label": func(s *cmd.Server) error {
-			return ensureBinding(ctx, s, r.GetId(), h.GetId(), map[string]string{"mine": "yes"})
+			return provision.EnsureBinding(ctx, s, r.GetId(), h.GetId(), map[string]string{"mine": "yes"})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -257,7 +258,7 @@ func TestARefusalOfAPatchThatIsNoLostVersionIsReturnedAsItIs(t *testing.T) {
 // TestTwoInstallsOverTheWireAtOnceEachAnswerOrAreAbortedAndLeaveWhatOneLeaves:
 // two `TenantService/Install` of one document in one tenant at the same
 // moment, at the box. Over the wire an install is one attempt in one
-// transaction ([installAsked]): each answers, or is refused `Aborted` where it
+// transaction ([provision.InstallAsked]): each answers, or is refused `Aborted` where it
 // met the other's write, and never anything else; what is left is what one
 // install leaves.
 func TestTwoInstallsOverTheWireAtOnceEachAnswerOrAreAbortedAndLeaveWhatOneLeaves(t *testing.T) {
@@ -337,13 +338,13 @@ func (v appearingHolders) Add(ctx context.Context, r *rstr.HolderAddRequest) (*r
 func TestAnInstallOverTheWireThatMeetsASignIsAbortedAtOnceAndTheCommandStartsAgain(t *testing.T) {
 	for _, v := range []struct {
 		name string
-		wire *overTheWire
-	}{{"over the wire", &overTheWire{}}, {"the command", nil}} {
+		wire *provision.OverTheWire
+	}{{"over the wire", &provision.OverTheWire{}}, {"the command", nil}} {
 		t.Run(v.name, func(t *testing.T) {
 			s := deployment(t)
 			tenantCalled(t, s, "contoso")
 			a := &appearing{Server: s.Ungated}
-			_, release, err := installAsked(t.Context(), &cmd.Server{Ungated: a}, AppInstall{Tenant: "contoso", Document: documentOf(t, boardDocument)}, v.wire)
+			_, release, err := provision.InstallAsked(t.Context(), &cmd.Server{Ungated: a}, AppInstall{Tenant: "contoso", Document: documentOf(t, boardDocument)}, v.wire)
 			require.Equal(t, 1, a.made, "the holder appeared")
 			if v.wire != nil {
 				require.Equal(t, codes.Aborted, status.Code(err), "%v", err)

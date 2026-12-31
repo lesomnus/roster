@@ -88,13 +88,21 @@
 // The process does not have the file where it runs; it has the bytes, read as
 // strictly as the file is.
 //
+// # In a browser
+//
+// On js/wasm, leave [Config.Db] empty and name the `none` or `memory`
+// broker. Run the program in a worker with the sqlite3-wasm driver loaded.
+// Each [Open] creates a separate in-memory database with this build's schema.
+// [Roster.Close] drops it. Reopening always starts empty. Use [ParseDocument]
+// with bytes embedded in the program. See examples/embedded for the worker
+// setup and a complete install.
+//
 // # What is not here
 //
 // An adoption of people an app kept before (`Own` and `Forget` are what one is
 // made of); a console or a listener of any kind; any setting of roster's but
 // the database and the stream; a broker for several serving processes on
-// SQLite. A program compiled for a page keeps the embedding out of that build
-// itself: this package has no `js` build of its own.
+// SQLite. The browser build has no persistent storage or migration engine.
 package embedded
 
 import (
@@ -114,8 +122,8 @@ import (
 	"github.com/lesomnus/payday/frame"
 	"github.com/lesomnus/payday/pdid"
 
-	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
+	"github.com/lesomnus/roster/internal/provision"
 	"github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/forget"
 )
@@ -125,7 +133,7 @@ import (
 type Config struct {
 	// Db is the database. `Migrate` is read as `serve` reads `db.migrate`:
 	// true brings the database into this build's shape, and anything else
-	// refuses one that is not in it.
+	// refuses one that is not in it. Leave this field empty on js/wasm.
 	Db config.DbConfig
 
 	// Watch is the stream. The broker is named, never defaulted: see the
@@ -148,18 +156,24 @@ type Roster struct {
 
 // Open builds roster on `c`, brings its database into this build's shape or
 // refuses it as `roster serve` does, and serves it on an in-memory listener
-// until [Roster.Close]. What fails after the build gives the build back.
+// until [Roster.Close]. On js/wasm it creates a fresh database instead.
+// A failed start closes the resources it opened.
 func Open(ctx context.Context, c Config) (*Roster, error) {
+	db, err := c.database()
+	if err != nil {
+		return nil, err
+	}
+
 	// Every write queued where a broker is named, as a command at a shell
 	// beside `serve` queues it (`cmd.Config.Queued`): a write through the
 	// door is then published by whoever runs the loops.
-	rc := cmd.Config{Db: c.Db, Watch: c.Watch}.Queued()
+	rc := cmd.Config{Db: db, Watch: c.Watch}.Queued()
 
 	s, err := cmd.Build(ctx, rc)
 	if err != nil {
 		return nil, err
 	}
-	if err := cli.Ready(ctx, s, rc); err != nil {
+	if err := ready(ctx, s, rc); err != nil {
 		s.Close()
 
 		return nil, err
@@ -282,19 +296,19 @@ func (r *Roster) Seed(ctx context.Context, in Seeding) (Seeded, error) {
 
 // App is what [Roster.Install] is told: `roster app install`'s argument and
 // flags, by their names.
-type App = cli.AppInstall
+type App = provision.AppInstall
 
 // Document is `roster app install --file`'s document: what the app needs of
 // roster, release by release, each release what it added. [App]'s `Document`.
-type Document = cli.AppDocument
+type Document = provision.AppDocument
 
 // Release is what one release of the app added: a [Document]'s `Releases`.
-type Release = cli.AppRelease
+type Release = provision.AppRelease
 
 // ReadDocument reads a [Document] from the file at `path`, strictly, as
 // `roster app install --file` reads it (`cli.ReadAppDocument`).
 func ReadDocument(path string) (*Document, error) {
-	return cli.ReadAppDocument(path)
+	return provision.ReadAppDocument("--file", path)
 }
 
 // ParseDocument reads a [Document] from the bytes `b`, as [ReadDocument]
@@ -302,7 +316,7 @@ func ReadDocument(path string) (*Document, error) {
 // [ReadDocument]'s names the path: `NAME:LINE:COLUMN: key: why`. With `name`
 // empty a refusal begins at the line and the column.
 func ParseDocument(name string, b []byte) (*Document, error) {
-	return cli.ParseAppDocument(name, b)
+	return provision.ParseAppDocument("", name, b)
 }
 
 // Install is `roster app install` (`cli.InstallApp`): the app's holder in a
@@ -318,7 +332,7 @@ func ParseDocument(name string, b []byte) (*Document, error) {
 // It answers what it wrote, one sentence each. Made as the deployment
 // whoever's request `ctx` is.
 func (r *Roster) Install(ctx context.Context, in App) ([]string, error) {
-	return cli.InstallApp(frame.Without(ctx), r.s, in)
+	return provision.InstallApp(frame.Without(ctx), r.s, in)
 }
 
 // Forget destroys what this roster holds about somebody, as `roster forget
@@ -337,7 +351,7 @@ func (r *Roster) Install(ctx context.Context, in App) ([]string, error) {
 // app's own row of them is the stale one. Anything else is a failure, and
 // is no status: the restore that won a race, a database that failed.
 func (r *Roster) Forget(ctx context.Context, holder pdid.Id) error {
-	_, err := cli.Forget(frame.Without(ctx), r.s, r.c, holder)
+	_, err := cmd.Forget(frame.Without(ctx), r.s, r.c, holder)
 	if errors.Is(err, forget.ErrNobody) {
 		return status.Error(codes.NotFound, err.Error())
 	}
@@ -348,6 +362,7 @@ func (r *Roster) Forget(ctx context.Context, holder pdid.Id) error {
 // Close stops the listener's server -- a call on a connection [Roster.Dial]
 // made fails from then -- writes what the access record holds once more,
 // within `cmd.ShutdownGrace`, and gives the database and the broker back.
+// Closing a browser database also discards its contents.
 func (r *Roster) Close() error {
 	r.g.Stop()
 	r.s.FlushAccess(r.ctx)

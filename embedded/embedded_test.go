@@ -889,3 +889,57 @@ func TestADocumentParsedFromBytesInstallsWhatItsFileDoes(t *testing.T) {
 	x.Equal(rolesByPath, rolesByBytes)
 	x.Equal([]string{"/relying.BookingService/Book", "/relying.CatalogService/Get"}, rolesByBytes["relying-member"])
 }
+
+// Native callers can prepare an app with either API and pass it directly to
+// the other. Even an error found only after reading the tenant must keep its
+// command status. A corrected install can use the same document.
+func TestARefusedInstallCanUseTheSameDocumentAgain(t *testing.T) {
+	x := require.New(t)
+	ctx := t.Context()
+	r := opened(t, database(t), config.BrokerNone)
+	seed, err := r.Seed(ctx, embedded.Seeding{Tenant: home, Holder: rstr.HolderAdministers})
+	x.NoError(err)
+
+	releases := []cli.AppRelease{{Allow: standing.Methods}}
+	doc := &embedded.Document{Name: app, Releases: releases}
+	in := cli.AppInstall{Tenant: home, Document: doc, From: 1}
+	_, err = r.Install(ctx, in)
+	x.ErrorContains(err, "--from 1")
+	x.Equal(2, cli.Status(err))
+
+	ref := rstr.HolderRef_builder{Slug: rstr.HolderRefBySlug_builder{
+		Tenant: tenantRef(seed.Tenant), Alias: proto.String(app),
+	}.Build()}.Build()
+	read := rstr.HolderGetRequest_builder{Ref: ref, Select: rstr.HolderSelect_builder{Labels: proto.Bool(true)}.Build()}.Build()
+	_, err = r.Own().Holder().Get(ctx, read)
+	x.Equal(codes.NotFound, status.Code(err))
+
+	in.From = 0
+	_, err = r.Install(ctx, in)
+	x.NoError(err)
+	got, err := r.Own().Holder().Get(ctx, read)
+	x.NoError(err)
+	x.Equal("1", got.GetLabels()[rstr.LabelAppRelease])
+}
+
+// The browser worker has exactly one database connection. The legal hold
+// lookup must share the transaction that is erasing the trail. Asking the
+// pool again would wait for this same call to return the connection.
+func TestForgetChecksHoldsOnTheOnlyConnection(t *testing.T) {
+	x := require.New(t)
+	db := database(t)
+	db.MaxOpenConns = 1
+	r := opened(t, db, config.BrokerNone)
+	tenant, kim := seeded(t, r, standing.Methods...)
+	lee := person(t, r.Own(), tenant, "lee")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	x.NotZero(said(t, r, kim))
+	x.NoError(r.Forget(ctx, kim))
+	x.Zero(said(t, r, kim))
+
+	x.NoError(forget.Hold(ctx, r.Own(), tenant, "retain the trail"))
+	x.NoError(r.Forget(ctx, lee))
+	x.NotZero(said(t, r, lee))
+}

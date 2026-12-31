@@ -1,9 +1,9 @@
-package cli
+package native
 
-// The engines this app runs on, blank-imported here rather than in `cl`.
+// The engines this app runs on, blank-imported here rather than in `cmd`.
 //
 // Here rather than by payday so that an app does not carry one it never opens,
-// and here rather than in `cl` so that the **sandbox** does not: `cl` is what
+// and here rather than in `cmd` so that the **sandbox** does not: `cmd` is what
 // `wasm/main.go` imports, and the linker follows imports. The wazero SQLite
 // engine alone was megabytes of a module a browser downloads to run a database
 // that is already in the page, on a driver of its own (`sqlite3-wasm`).

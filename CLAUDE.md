@@ -390,8 +390,10 @@ flag to check; the wiring is the whole of the control.
 ## `cmd` is wiring, `cli` is a process
 
 `cmd` is what both entry points share — `Build`, `Server`, `Config`, `Seed` —
-and the Wasm sandbox imports it. `cli` is everything only a process does: the
-commands, the blank-imported database drivers, and ent's migration engine.
+and the Wasm sandbox imports it. Commands live in `cli`. Native database
+drivers and ent's migration engine live in `internal/native`, shared by
+`cli` and the native build of `embedded`. Both builds of `embedded` and the
+commands install apps through `internal/provision`.
 
 > **Nothing in `cmd` may name a driver, `entmigrate` or `entschema`.**
 

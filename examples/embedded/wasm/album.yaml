@@ -1,0 +1,4 @@
+kind: App
+name: album
+releases:
+  - allow: [/roster.HolderService/Get]

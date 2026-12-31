@@ -62,7 +62,7 @@ import (
 // Before #793 each case failed here: an install was refused a lost version
 // or a nomination the other had added, and one that found the other's holder
 // at its `Add` wrote release 0 over the other's 2. An install is made on what
-// it read now, and starts again where that moved (`cli/appreleases.go`).
+// it read now, and starts again where that moved (`internal/provision/appreleases.go`).
 // `cli/lostversion_test.go` holds the helpers' reading again, and the verb's
 // one attempt.
 

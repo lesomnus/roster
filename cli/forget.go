@@ -99,7 +99,7 @@ func NewCmdForget(c *cmd.Config) *xli.Command {
 						return nil
 					}
 
-					p, cs, err := forgetting(ctx, s, *c)
+					p, cs, err := cmd.Forgetting(ctx, s, *c)
 					if err != nil {
 						return err
 					}
@@ -132,7 +132,7 @@ func NewCmdForget(c *cmd.Config) *xli.Command {
 				return invocation(errors.New("--reuse frees one tenant's alias, so name the tenant"))
 			}
 
-			p, _, err := forgetting(ctx, s, *c)
+			p, _, err := cmd.Forgetting(ctx, s, *c)
 			if err != nil {
 				return err
 			}
@@ -574,43 +574,7 @@ func restoredOne(ctx context.Context, s *cmd.Server, who pdid.Id, cs audit.Conte
 // calls this ([tenantOrHolder]), and refuses an identifier nobody has in a
 // sentence of its own.
 func Forget(ctx context.Context, s *cmd.Server, c cmd.Config, who pdid.Id) (forget.Result, error) {
-	p, cs, err := forgetting(ctx, s, c)
-	if err != nil {
-		return forget.Result{}, err
-	}
-
-	res, err := forget.Forget(ctx, s.Ent, s.Assets, who, p, cs, s.Queue)
-	if err != nil {
-		// Once: a forget that lost a race to a restore says who already, and
-		// so does one of an identifier nobody has (`forget.ErrNobody`).
-		if strings.HasPrefix(err.Error(), who.String()) {
-			return res, err
-		}
-
-		return res, fmt.Errorf("%s: %w", who, err)
-	}
-
-	return res, nil
-}
-
-// forgetting is what a destruction answers to, read as `roster forget` reads
-// it: the trail's policy with roster's holds on it, and what the trail keeps
-// of each kind.
-func forgetting(ctx context.Context, s *cmd.Server, c cmd.Config) (trail.Policy, audit.Contents, error) {
-	p, err := c.Holder.Trail(ctx, c)
-	if err != nil {
-		return trail.Policy{}, audit.Contents{}, err
-	}
-	// What a hold keeps, it keeps from this as well. See `forget.Hold`.
-	p = forget.Held(p, s.Ent)
-
-	// What a destruction leaves is on the trail as the act it is.
-	cs, err := c.Audit.Contents()
-	if err != nil {
-		return trail.Policy{}, audit.Contents{}, fmt.Errorf("audit: %w", err)
-	}
-
-	return p, cs, nil
+	return cmd.Forget(ctx, s, c, who)
 }
 
 // reported is one person forgotten, as the command says it.

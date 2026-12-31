@@ -400,7 +400,7 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 
 	// The trail's, in the same transaction: its rows in the database
 	// blanked, and the archive's half owed.
-	got, err := p.Forget(ctx, pd.TrailStore(tx.Client()), objects)
+	got, err := p.Forget(ent.NewTxContext(ctx, tx), pd.TrailStore(tx.Client()), objects)
 	if err != nil {
 		return out, fmt.Errorf("trail: %w", err)
 	}

@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Album in a worker</title>
+<h1>Album in a worker</h1>
+<ol></ol>
+<output>Running Album…</output>
+<script type="module">
+	const output = document.querySelector('output')
+	const worker = new Worker('./worker.js', { type: 'module' })
+	worker.onerror = event => { output.textContent = event.message || 'Worker failed' }
+	worker.onmessage = ({ data }) => {
+		if (typeof data !== 'string') {
+			output.textContent = 'Worker exited with code ' + data.code
+			return
+		}
+		const step = document.createElement('li')
+		step.textContent = data
+		document.querySelector('ol').append(step)
+	}
+</script>

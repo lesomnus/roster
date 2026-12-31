@@ -1,4 +1,4 @@
-package cli
+package provision
 
 import (
 	"bytes"
@@ -72,7 +72,7 @@ import (
 // where they are gone, as the flags' way does: that is how an operator puts an
 // app back after a tenant ended it. `TenantService/Install` by a key does not
 // put back what a tenant took away from an app installed there
-// ([overTheWire]), and has no `--adopt` or `--from`.
+// ([OverTheWire]), and has no `--adopt` or `--from`.
 //
 // # Worked out, then written
 //
@@ -141,23 +141,23 @@ type installed struct {
 func (in AppInstall) readDocument() ([]string, error) {
 	d := in.Document
 	if in.Tenant == "" {
-		return nil, invocation(errors.New("--tenant: which tenant to install it into"))
+		return nil, invalid(errors.New("--tenant: which tenant to install it into"))
 	}
 	if len(in.Allow) > 0 || len(in.Serves) > 0 {
-		return nil, invocation(errors.New("--file: the document says what --allow and --serves would, release by release; say one or the other"))
+		return nil, invalid(errors.New("--file: the document says what --allow and --serves would, release by release; say one or the other"))
 	}
 	if in.Name != "" && in.Name != d.Name {
-		return nil, invocation(fmt.Errorf("APP %s: the document is %s's; leave APP out, or name it as the document does", in.Name, d.Name))
+		return nil, invalid(fmt.Errorf("APP %s: the document is %s's; leave APP out, or name it as the document does", in.Name, d.Name))
 	}
 	if at, why := d.refused(); at != "" {
-		return nil, invocation(fmt.Errorf("--file: %s: %s", at, why))
+		return nil, invalid(fmt.Errorf("--file: %s: %s", at, why))
 	}
 	if in.From < 0 || in.From > d.Newest() {
-		return nil, invocation(fmt.Errorf("--from %d: a release of %s's document, 1 to %d", in.From, d.Name, d.Newest()))
+		return nil, invalid(fmt.Errorf("--from %d: a release of %s's document, 1 to %d", in.From, d.Name, d.Newest()))
 	}
 	people := aliasesOf(in.Administer)
 	if len(people) > 0 && len(d.serves(0)) == 0 {
-		return nil, invocation(errors.New("--administer: people hold the app's own methods, which the document's serves names; it names none"))
+		return nil, invalid(errors.New("--administer: people hold the app's own methods, which the document's serves names; it names none"))
 	}
 
 	return people, nil
@@ -165,26 +165,26 @@ func (in AppInstall) readDocument() ([]string, error) {
 
 // installDocument is [InstallApp] for `in.Document`: see the top of this file.
 func installDocument(ctx context.Context, s *cmd.Server, in AppInstall) ([]string, error) {
-	said, _, err := installAsked(ctx, s, in, nil)
+	said, _, err := InstallAsked(ctx, s, in, nil)
 
 	return said, err
 }
 
-// overTheWire is an install asked for by a verb of `TenantService` --
-// `Install`, and a template's app in `Provision` ([installDeclared]) -- and
+// OverTheWire is an install asked for by a verb of `TenantService` --
+// `Install`, and a template's app in `Provision` (cli.installDeclared) -- and
 // not by the command: nil is the command, and `embedded`.
 //
 // Two things differ. A tenant that needs `--adopt` or `--from` is refused:
 // each is an operator's judgement about a tenant, and the verb has neither.
-// And unless `mends` -- an operator, or the box -- what a tenant took away
+// And unless `Mends` -- an operator, or the box -- what a tenant took away
 // from an app installed there, a release of 1 or more recorded, is not put
 // back: a nomination that is gone refuses it, and a binding or a role of the
 // app's that is gone is left and said (`server/core/install.go`).
-type overTheWire struct {
-	mends bool
+type OverTheWire struct {
+	Mends bool
 }
 
-// installAsked is [installDocument] asked by `wire`, answering also the
+// InstallAsked is [installDocument] asked by `wire`, answering also the
 // release the tenant is recorded at once it is done: attempts
 // ([installAttempt]), each made again from its reading where the last met a
 // sign that what it read has moved ([errMoved]), at most [installAttempts].
@@ -195,7 +195,7 @@ type overTheWire struct {
 // the transaction is rolled back whole, and sending the verb again is the
 // remedy. A lost version is still read again there by the helpers
 // ([readAgainWhereLost]): a refused update ends no transaction.
-func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overTheWire) ([]string, int, error) {
+func InstallAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *OverTheWire) ([]string, int, error) {
 	if _, err := in.readDocument(); err != nil {
 		return nil, 0, err
 	}
@@ -213,10 +213,10 @@ func installAsked(ctx context.Context, s *cmd.Server, in AppInstall, wire *overT
 	}
 }
 
-// installAttempt is one attempt of [installAsked]: its reading, its
+// installAttempt is one attempt of [InstallAsked]: its reading, its
 // sentences, its writes. A write that finds what the reading found has moved
 // ends it with [errMoved], and nothing it said is answered.
-func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *overTheWire) ([]string, int, error) {
+func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *OverTheWire) ([]string, int, error) {
 	people, err := in.readDocument()
 	if err != nil {
 		return nil, 0, err
@@ -239,7 +239,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 
 	admins := make([][]byte, 0, len(people))
 	for _, alias := range people {
-		v, err := holderFound(ctx, s, at, alias)
+		v, err := HolderFound(ctx, s, at, alias)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -254,7 +254,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 	// made is there to be read after it. Read the other way round, a role
 	// another install made between the two reads was read as not there and
 	// its record as had: a role taken out, and left so (#793).
-	who, err := holderFound(ctx, s, at, name)
+	who, err := HolderFound(ctx, s, at, name)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -263,7 +263,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 		return nil, 0, err
 	}
 
-	existing, err := roleNamed(ctx, s, at, AppRole(name))
+	existing, err := RoleNamed(ctx, s, at, AppRole(name))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -272,7 +272,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 			return nil, 0, err
 		}
 	}
-	administers, err := roleNamed(ctx, s, at, core.AppAdministrator)
+	administers, err := RoleNamed(ctx, s, at, core.AppAdministrator)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -281,7 +281,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 			return nil, 0, err
 		}
 	}
-	everything, err := roleNamed(ctx, s, at, EveryRole(name))
+	everything, err := RoleNamed(ctx, s, at, EveryRole(name))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -296,7 +296,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 	// app, or name them at roster.
 	shipped := map[string][]byte{}
 	for _, alias := range d.shipped() {
-		id, err := roleNamed(ctx, s, at, alias)
+		id, err := RoleNamed(ctx, s, at, alias)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -316,7 +316,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 			// the app's own, of a holder this reading did not find. So the
 			// holder is read again before the refusal is said, and one that
 			// is not as read is a sign (#793).
-			now, err := holderFound(ctx, s, at, name)
+			now, err := HolderFound(ctx, s, at, name)
 			if err != nil {
 				return nil, 0, err
 			}
@@ -367,13 +367,13 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 	switch {
 	case who == nil || (!recorded && !there):
 		if in.From != 0 {
-			return nil, 0, invocation(fmt.Errorf("--from %d: %s is not in %s yet, and is installed from its first release; --from is for a tenant it was installed in before there was a record", in.From, name, tenant))
+			return nil, 0, invalid(fmt.Errorf("--from %d: %s is not in %s yet, and is installed from its first release; --from is for a tenant it was installed in before there was a record", in.From, name, tenant))
 		}
 	case recorded && record == 0 && in.From != 0:
-		return nil, 0, invocation(fmt.Errorf("--from %d: an install of %s in %s was begun and not finished (@%s/%s records release 0); run it again without --from, and it is finished", in.From, name, tenant, tenant, name))
+		return nil, 0, invalid(fmt.Errorf("--from %d: an install of %s in %s was begun and not finished (@%s/%s records release 0); run it again without --from, and it is finished", in.From, name, tenant, tenant, name))
 	case recorded:
 		if in.From != 0 {
-			return nil, 0, invocation(fmt.Errorf("--from %d: @%s/%s records release %d already; --from is for a tenant %s was installed in before there was a record", in.From, tenant, name, record, name))
+			return nil, 0, invalid(fmt.Errorf("--from %d: @%s/%s records release %d already; --from is for a tenant %s was installed in before there was a record", in.From, tenant, name, record, name))
 		}
 		how, n = since, record
 	case in.From != 0:
@@ -389,10 +389,10 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 	}
 
 	// What the tenant took away from an app installed there stays away,
-	// unless the caller mends ([overTheWire]). Release 0 is an install
+	// unless the caller mends ([OverTheWire]). Release 0 is an install
 	// stopped before its nomination, which never was: finished as the
 	// command finishes it.
-	kept := wire != nil && !wire.mends && recorded && record >= 1
+	kept := wire != nil && !wire.Mends && recorded && record >= 1
 	if recorded {
 		r.record = record
 	}
@@ -404,7 +404,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 		if s.Control == nil {
 			return said, record, nil
 		}
-		keys, err := keysSaid(ctx, s, tenant, name, who, d)
+		keys, err := KeysSaid(ctx, s, tenant, name, who, d)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -442,7 +442,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 			r.record = 0
 			return nil
 		}
-		_, err := labelled(ctx, s, rstr.HolderRef_builder{Id: r.who}.Build(), mine)
+		_, err := Labelled(ctx, s, rstr.HolderRef_builder{Id: r.who}.Build(), mine)
 		return err
 	})
 	if s.Control != nil {
@@ -513,7 +513,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 	}
 
 	// Of an app installed there, a role of the app's that is gone stays gone
-	// where the tenant's taking away is kept ([overTheWire]), and so do the
+	// where the tenant's taking away is kept ([OverTheWire]), and so do the
 	// bindings to it; a binding that is gone from a role that is there, too.
 	//
 	// Of the served half -- `NAME-everything`, `app-administrator`, the app's
@@ -547,7 +547,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 		return nil, 0, err
 	}
 	if existing != nil || !kept {
-		if _, err := bind(kept, existing, AppRole(name), who, nil, func(ctx context.Context) error { return ensureBinding(ctx, s, r.appRole, r.who, nil) }); err != nil {
+		if _, err := bind(kept, existing, AppRole(name), who, nil, func(ctx context.Context) error { return EnsureBinding(ctx, s, r.appRole, r.who, nil) }); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -558,11 +558,11 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 			return nil, 0, err
 		}
 		if everything != nil || !servedKept {
-			if _, err := bind(servedKept, everything, EveryRole(name), who, nil, func(ctx context.Context) error { return ensureBinding(ctx, s, r.everyRole, r.who, nil) }); err != nil {
+			if _, err := bind(servedKept, everything, EveryRole(name), who, nil, func(ctx context.Context) error { return EnsureBinding(ctx, s, r.everyRole, r.who, nil) }); err != nil {
 				return nil, 0, err
 			}
 			for i, v := range admins {
-				write(func(ctx context.Context) error { return ensureBinding(ctx, s, r.everyRole, v, nil) })
+				write(func(ctx context.Context) error { return EnsureBinding(ctx, s, r.everyRole, v, nil) })
 				say("@%s/%s may hand on %s's methods at @%s/%s through role %s.", tenant, people[i], name, tenant, name, EveryRole(name))
 			}
 		}
@@ -627,7 +627,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 		case err != nil:
 			return nil, 0, err
 		default:
-			nominated, err = nominationOf(ctx, s, at, borrower)
+			nominated, err = NominationOf(ctx, s, at, borrower)
 			if status.Code(err) != codes.NotFound && err != nil {
 				return nil, 0, err
 			}
@@ -684,7 +684,7 @@ func installAttempt(ctx context.Context, s *cmd.Server, in AppInstall, wire *ove
 	if s.Control == nil {
 		say("this deployment has no control plane, so nothing nominates %s in %s and no key is answered as @%s/%s.", name, tenant, tenant, name)
 	} else {
-		keys, err := keysSaid(ctx, s, tenant, name, who, d)
+		keys, err := KeysSaid(ctx, s, tenant, name, who, d)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -799,7 +799,7 @@ func recordWritten(ctx context.Context, s *cmd.Server, who []byte, knows, writes
 		default:
 			return nil, errMoved
 		}
-		next, changed := withLabels(got.GetLabels(), want)
+		next, changed := WithLabels(got.GetLabels(), want)
 		if !changed {
 			return nil, nil
 		}
@@ -812,7 +812,7 @@ func recordWritten(ctx context.Context, s *cmd.Server, who []byte, knows, writes
 }
 
 // boundTo is whether `role` is bound to `who` as an install binds it: across
-// the tenant where `of` is nil ([ensureBinding]), and for the app `of`
+// the tenant where `of` is nil ([EnsureBinding]), and for the app `of`
 // otherwise ([ensureBindingFor]).
 func boundTo(ctx context.Context, s *cmd.Server, role, who, of []byte) (bool, error) {
 	vs, err := s.Ungated.Binding().List(ctx, rstr.BindingListRequest_builder{
@@ -855,7 +855,7 @@ func uncovered(have, want []string) []string {
 	return core.Widened(have, want)[len(have):]
 }
 
-// keysSaid is a sentence for each key of the app's that is presented to
+// KeysSaid is a sentence for each key of the app's that is presented to
 // roster -- on its holder in the tenant with no `app`, and on its holder at
 // the control plane -- that is not revoked and has not expired: the methods
 // of every release's `allow` and `itself` it does not cover
@@ -875,7 +875,7 @@ func uncovered(have, want []string) []string {
 // handed one, installed in one tenant where the control plane is somebody
 // else's. A document that calls nothing at roster ends on the first
 // alone: a key that allows nothing is refused, so there is no command to give.
-func keysSaid(ctx context.Context, s *cmd.Server, tenant, name string, who []byte, d AppDocument) ([]string, error) {
+func KeysSaid(ctx context.Context, s *cmd.Server, tenant, name string, who []byte, d AppDocument) ([]string, error) {
 	calls := d.Calls()
 	all := strings.Join(calls, ",")
 	out := []string{}
