@@ -31,6 +31,8 @@ type Server interface {
 	ApiKey() ApiKeyServiceServer
 	Consent() ConsentServiceServer
 	ProfileProvider() ProfileProviderServiceServer
+	ScimProtection() ScimProtectionServiceServer
+	ScimDeactivation() ScimDeactivationServiceServer
 	Badge() BadgeServiceServer
 	Connection() ConnectionServiceServer
 	Continuation() ContinuationServiceServer
@@ -59,6 +61,8 @@ type Server interface {
 	Access() AccessServiceServer
 	Archived() ArchivedServiceServer
 	Audit() AuditServiceServer
+	Event() EventServiceServer
+	Fact() FactServiceServer
 	Outbox() OutboxServiceServer
 	Owed() OwedServiceServer
 	RowSeal() RowSealServiceServer
@@ -75,6 +79,8 @@ func RegisterServer(g grpc.ServiceRegistrar, s Server) {
 	RegisterApiKeyServiceServer(g, s.ApiKey())
 	RegisterConsentServiceServer(g, s.Consent())
 	RegisterProfileProviderServiceServer(g, s.ProfileProvider())
+	RegisterScimProtectionServiceServer(g, s.ScimProtection())
+	RegisterScimDeactivationServiceServer(g, s.ScimDeactivation())
 	RegisterBadgeServiceServer(g, s.Badge())
 	RegisterConnectionServiceServer(g, s.Connection())
 	RegisterContinuationServiceServer(g, s.Continuation())
@@ -103,6 +109,8 @@ func RegisterServer(g grpc.ServiceRegistrar, s Server) {
 	RegisterAccessServiceServer(g, s.Access())
 	RegisterArchivedServiceServer(g, s.Archived())
 	RegisterAuditServiceServer(g, s.Audit())
+	RegisterEventServiceServer(g, s.Event())
+	RegisterFactServiceServer(g, s.Fact())
 	RegisterOutboxServiceServer(g, s.Outbox())
 	RegisterOwedServiceServer(g, s.Owed())
 	RegisterRowSealServiceServer(g, s.RowSeal())
@@ -110,43 +118,47 @@ func RegisterServer(g grpc.ServiceRegistrar, s Server) {
 }
 
 type UnimplementedServer struct {
-	TenantServer          TenantServiceServer
-	HolderServer          HolderServiceServer
-	ApiKeyServer          ApiKeyServiceServer
-	ConsentServer         ConsentServiceServer
-	ProfileProviderServer ProfileProviderServiceServer
-	BadgeServer           BadgeServiceServer
-	ConnectionServer      ConnectionServiceServer
-	ContinuationServer    ContinuationServiceServer
-	CredentialServer      CredentialServiceServer
-	IdentityServer        IdentityServiceServer
-	EmailServer           EmailServiceServer
-	DelegationServer      DelegationServiceServer
-	SiteServer            SiteServiceServer
-	GroupServer           GroupServiceServer
-	GroupExposureServer   GroupExposureServiceServer
-	HostServer            HostServiceServer
-	MailDomainServer      MailDomainServiceServer
-	HostProofServer       HostProofServiceServer
-	LinkServer            LinkServiceServer
-	TeamServer            TeamServiceServer
-	RoleServer            RoleServiceServer
-	BindingServer         BindingServiceServer
-	SiteMembershipServer  SiteMembershipServiceServer
-	TeamMembershipServer  TeamMembershipServiceServer
-	GroupMembershipServer GroupMembershipServiceServer
-	NominationServer      NominationServiceServer
-	PhoneServer           PhoneServiceServer
-	ProfileSourceServer   ProfileSourceServiceServer
-	RelationServer        RelationServiceServer
-	SessionServer         SessionServiceServer
-	AccessServer          AccessServiceServer
-	ArchivedServer        ArchivedServiceServer
-	AuditServer           AuditServiceServer
-	OutboxServer          OutboxServiceServer
-	OwedServer            OwedServiceServer
-	RowSealServer         RowSealServiceServer
-	StoreMarkServer       StoreMarkServiceServer
+	TenantServer           TenantServiceServer
+	HolderServer           HolderServiceServer
+	ApiKeyServer           ApiKeyServiceServer
+	ConsentServer          ConsentServiceServer
+	ProfileProviderServer  ProfileProviderServiceServer
+	ScimProtectionServer   ScimProtectionServiceServer
+	ScimDeactivationServer ScimDeactivationServiceServer
+	BadgeServer            BadgeServiceServer
+	ConnectionServer       ConnectionServiceServer
+	ContinuationServer     ContinuationServiceServer
+	CredentialServer       CredentialServiceServer
+	IdentityServer         IdentityServiceServer
+	EmailServer            EmailServiceServer
+	DelegationServer       DelegationServiceServer
+	SiteServer             SiteServiceServer
+	GroupServer            GroupServiceServer
+	GroupExposureServer    GroupExposureServiceServer
+	HostServer             HostServiceServer
+	MailDomainServer       MailDomainServiceServer
+	HostProofServer        HostProofServiceServer
+	LinkServer             LinkServiceServer
+	TeamServer             TeamServiceServer
+	RoleServer             RoleServiceServer
+	BindingServer          BindingServiceServer
+	SiteMembershipServer   SiteMembershipServiceServer
+	TeamMembershipServer   TeamMembershipServiceServer
+	GroupMembershipServer  GroupMembershipServiceServer
+	NominationServer       NominationServiceServer
+	PhoneServer            PhoneServiceServer
+	ProfileSourceServer    ProfileSourceServiceServer
+	RelationServer         RelationServiceServer
+	SessionServer          SessionServiceServer
+	AccessServer           AccessServiceServer
+	ArchivedServer         ArchivedServiceServer
+	AuditServer            AuditServiceServer
+	EventServer            EventServiceServer
+	FactServer             FactServiceServer
+	OutboxServer           OutboxServiceServer
+	OwedServer             OwedServiceServer
+	RowSealServer          RowSealServiceServer
+	StoreMarkServer        StoreMarkServiceServer
 }
 
 func (UnimplementedServer) Tenant() TenantServiceServer   { return UnimplementedTenantServiceServer{} }
@@ -155,6 +167,12 @@ func (UnimplementedServer) ApiKey() ApiKeyServiceServer   { return Unimplemented
 func (UnimplementedServer) Consent() ConsentServiceServer { return UnimplementedConsentServiceServer{} }
 func (UnimplementedServer) ProfileProvider() ProfileProviderServiceServer {
 	return UnimplementedProfileProviderServiceServer{}
+}
+func (UnimplementedServer) ScimProtection() ScimProtectionServiceServer {
+	return UnimplementedScimProtectionServiceServer{}
+}
+func (UnimplementedServer) ScimDeactivation() ScimDeactivationServiceServer {
+	return UnimplementedScimDeactivationServiceServer{}
 }
 func (UnimplementedServer) Badge() BadgeServiceServer { return UnimplementedBadgeServiceServer{} }
 func (UnimplementedServer) Connection() ConnectionServiceServer {
@@ -214,6 +232,8 @@ func (UnimplementedServer) Archived() ArchivedServiceServer {
 	return UnimplementedArchivedServiceServer{}
 }
 func (UnimplementedServer) Audit() AuditServiceServer     { return UnimplementedAuditServiceServer{} }
+func (UnimplementedServer) Event() EventServiceServer     { return UnimplementedEventServiceServer{} }
+func (UnimplementedServer) Fact() FactServiceServer       { return UnimplementedFactServiceServer{} }
 func (UnimplementedServer) Outbox() OutboxServiceServer   { return UnimplementedOutboxServiceServer{} }
 func (UnimplementedServer) Owed() OwedServiceServer       { return UnimplementedOwedServiceServer{} }
 func (UnimplementedServer) RowSeal() RowSealServiceServer { return UnimplementedRowSealServiceServer{} }
@@ -222,43 +242,47 @@ func (UnimplementedServer) StoreMark() StoreMarkServiceServer {
 }
 
 type StaticServer struct {
-	TenantServer          TenantServiceServer
-	HolderServer          HolderServiceServer
-	ApiKeyServer          ApiKeyServiceServer
-	ConsentServer         ConsentServiceServer
-	ProfileProviderServer ProfileProviderServiceServer
-	BadgeServer           BadgeServiceServer
-	ConnectionServer      ConnectionServiceServer
-	ContinuationServer    ContinuationServiceServer
-	CredentialServer      CredentialServiceServer
-	IdentityServer        IdentityServiceServer
-	EmailServer           EmailServiceServer
-	DelegationServer      DelegationServiceServer
-	SiteServer            SiteServiceServer
-	GroupServer           GroupServiceServer
-	GroupExposureServer   GroupExposureServiceServer
-	HostServer            HostServiceServer
-	MailDomainServer      MailDomainServiceServer
-	HostProofServer       HostProofServiceServer
-	LinkServer            LinkServiceServer
-	TeamServer            TeamServiceServer
-	RoleServer            RoleServiceServer
-	BindingServer         BindingServiceServer
-	SiteMembershipServer  SiteMembershipServiceServer
-	TeamMembershipServer  TeamMembershipServiceServer
-	GroupMembershipServer GroupMembershipServiceServer
-	NominationServer      NominationServiceServer
-	PhoneServer           PhoneServiceServer
-	ProfileSourceServer   ProfileSourceServiceServer
-	RelationServer        RelationServiceServer
-	SessionServer         SessionServiceServer
-	AccessServer          AccessServiceServer
-	ArchivedServer        ArchivedServiceServer
-	AuditServer           AuditServiceServer
-	OutboxServer          OutboxServiceServer
-	OwedServer            OwedServiceServer
-	RowSealServer         RowSealServiceServer
-	StoreMarkServer       StoreMarkServiceServer
+	TenantServer           TenantServiceServer
+	HolderServer           HolderServiceServer
+	ApiKeyServer           ApiKeyServiceServer
+	ConsentServer          ConsentServiceServer
+	ProfileProviderServer  ProfileProviderServiceServer
+	ScimProtectionServer   ScimProtectionServiceServer
+	ScimDeactivationServer ScimDeactivationServiceServer
+	BadgeServer            BadgeServiceServer
+	ConnectionServer       ConnectionServiceServer
+	ContinuationServer     ContinuationServiceServer
+	CredentialServer       CredentialServiceServer
+	IdentityServer         IdentityServiceServer
+	EmailServer            EmailServiceServer
+	DelegationServer       DelegationServiceServer
+	SiteServer             SiteServiceServer
+	GroupServer            GroupServiceServer
+	GroupExposureServer    GroupExposureServiceServer
+	HostServer             HostServiceServer
+	MailDomainServer       MailDomainServiceServer
+	HostProofServer        HostProofServiceServer
+	LinkServer             LinkServiceServer
+	TeamServer             TeamServiceServer
+	RoleServer             RoleServiceServer
+	BindingServer          BindingServiceServer
+	SiteMembershipServer   SiteMembershipServiceServer
+	TeamMembershipServer   TeamMembershipServiceServer
+	GroupMembershipServer  GroupMembershipServiceServer
+	NominationServer       NominationServiceServer
+	PhoneServer            PhoneServiceServer
+	ProfileSourceServer    ProfileSourceServiceServer
+	RelationServer         RelationServiceServer
+	SessionServer          SessionServiceServer
+	AccessServer           AccessServiceServer
+	ArchivedServer         ArchivedServiceServer
+	AuditServer            AuditServiceServer
+	EventServer            EventServiceServer
+	FactServer             FactServiceServer
+	OutboxServer           OutboxServiceServer
+	OwedServer             OwedServiceServer
+	RowSealServer          RowSealServiceServer
+	StoreMarkServer        StoreMarkServiceServer
 }
 
 func (s StaticServer) Tenant() TenantServiceServer                   { return s.TenantServer }
@@ -266,6 +290,10 @@ func (s StaticServer) Holder() HolderServiceServer                   { return s.
 func (s StaticServer) ApiKey() ApiKeyServiceServer                   { return s.ApiKeyServer }
 func (s StaticServer) Consent() ConsentServiceServer                 { return s.ConsentServer }
 func (s StaticServer) ProfileProvider() ProfileProviderServiceServer { return s.ProfileProviderServer }
+func (s StaticServer) ScimProtection() ScimProtectionServiceServer   { return s.ScimProtectionServer }
+func (s StaticServer) ScimDeactivation() ScimDeactivationServiceServer {
+	return s.ScimDeactivationServer
+}
 func (s StaticServer) Badge() BadgeServiceServer                     { return s.BadgeServer }
 func (s StaticServer) Connection() ConnectionServiceServer           { return s.ConnectionServer }
 func (s StaticServer) Continuation() ContinuationServiceServer       { return s.ContinuationServer }
@@ -294,6 +322,8 @@ func (s StaticServer) Session() SessionServiceServer                 { return s.
 func (s StaticServer) Access() AccessServiceServer                   { return s.AccessServer }
 func (s StaticServer) Archived() ArchivedServiceServer               { return s.ArchivedServer }
 func (s StaticServer) Audit() AuditServiceServer                     { return s.AuditServer }
+func (s StaticServer) Event() EventServiceServer                     { return s.EventServer }
+func (s StaticServer) Fact() FactServiceServer                       { return s.FactServer }
 func (s StaticServer) Outbox() OutboxServiceServer                   { return s.OutboxServer }
 func (s StaticServer) Owed() OwedServiceServer                       { return s.OwedServer }
 func (s StaticServer) RowSeal() RowSealServiceServer                 { return s.RowSealServer }
@@ -305,6 +335,8 @@ type Client interface {
 	ApiKey() ApiKeyServiceClient
 	Consent() ConsentServiceClient
 	ProfileProvider() ProfileProviderServiceClient
+	ScimProtection() ScimProtectionServiceClient
+	ScimDeactivation() ScimDeactivationServiceClient
 	Badge() BadgeServiceClient
 	Connection() ConnectionServiceClient
 	Continuation() ContinuationServiceClient
@@ -333,6 +365,8 @@ type Client interface {
 	Access() AccessServiceClient
 	Archived() ArchivedServiceClient
 	Audit() AuditServiceClient
+	Event() EventServiceClient
+	Fact() FactServiceClient
 	Outbox() OutboxServiceClient
 	Owed() OwedServiceClient
 	RowSeal() RowSealServiceClient
@@ -341,123 +375,135 @@ type Client interface {
 
 func NewClient(c *grpc.ClientConn) Client {
 	return &client{
-		_Tenant:          NewTenantServiceClient(c),
-		_Holder:          NewHolderServiceClient(c),
-		_ApiKey:          NewApiKeyServiceClient(c),
-		_Consent:         NewConsentServiceClient(c),
-		_ProfileProvider: NewProfileProviderServiceClient(c),
-		_Badge:           NewBadgeServiceClient(c),
-		_Connection:      NewConnectionServiceClient(c),
-		_Continuation:    NewContinuationServiceClient(c),
-		_Credential:      NewCredentialServiceClient(c),
-		_Identity:        NewIdentityServiceClient(c),
-		_Email:           NewEmailServiceClient(c),
-		_Delegation:      NewDelegationServiceClient(c),
-		_Site:            NewSiteServiceClient(c),
-		_Group:           NewGroupServiceClient(c),
-		_GroupExposure:   NewGroupExposureServiceClient(c),
-		_Host:            NewHostServiceClient(c),
-		_MailDomain:      NewMailDomainServiceClient(c),
-		_HostProof:       NewHostProofServiceClient(c),
-		_Link:            NewLinkServiceClient(c),
-		_Team:            NewTeamServiceClient(c),
-		_Role:            NewRoleServiceClient(c),
-		_Binding:         NewBindingServiceClient(c),
-		_SiteMembership:  NewSiteMembershipServiceClient(c),
-		_TeamMembership:  NewTeamMembershipServiceClient(c),
-		_GroupMembership: NewGroupMembershipServiceClient(c),
-		_Nomination:      NewNominationServiceClient(c),
-		_Phone:           NewPhoneServiceClient(c),
-		_ProfileSource:   NewProfileSourceServiceClient(c),
-		_Relation:        NewRelationServiceClient(c),
-		_Session:         NewSessionServiceClient(c),
-		_Access:          NewAccessServiceClient(c),
-		_Archived:        NewArchivedServiceClient(c),
-		_Audit:           NewAuditServiceClient(c),
-		_Outbox:          NewOutboxServiceClient(c),
-		_Owed:            NewOwedServiceClient(c),
-		_RowSeal:         NewRowSealServiceClient(c),
-		_StoreMark:       NewStoreMarkServiceClient(c),
+		_Tenant:           NewTenantServiceClient(c),
+		_Holder:           NewHolderServiceClient(c),
+		_ApiKey:           NewApiKeyServiceClient(c),
+		_Consent:          NewConsentServiceClient(c),
+		_ProfileProvider:  NewProfileProviderServiceClient(c),
+		_ScimProtection:   NewScimProtectionServiceClient(c),
+		_ScimDeactivation: NewScimDeactivationServiceClient(c),
+		_Badge:            NewBadgeServiceClient(c),
+		_Connection:       NewConnectionServiceClient(c),
+		_Continuation:     NewContinuationServiceClient(c),
+		_Credential:       NewCredentialServiceClient(c),
+		_Identity:         NewIdentityServiceClient(c),
+		_Email:            NewEmailServiceClient(c),
+		_Delegation:       NewDelegationServiceClient(c),
+		_Site:             NewSiteServiceClient(c),
+		_Group:            NewGroupServiceClient(c),
+		_GroupExposure:    NewGroupExposureServiceClient(c),
+		_Host:             NewHostServiceClient(c),
+		_MailDomain:       NewMailDomainServiceClient(c),
+		_HostProof:        NewHostProofServiceClient(c),
+		_Link:             NewLinkServiceClient(c),
+		_Team:             NewTeamServiceClient(c),
+		_Role:             NewRoleServiceClient(c),
+		_Binding:          NewBindingServiceClient(c),
+		_SiteMembership:   NewSiteMembershipServiceClient(c),
+		_TeamMembership:   NewTeamMembershipServiceClient(c),
+		_GroupMembership:  NewGroupMembershipServiceClient(c),
+		_Nomination:       NewNominationServiceClient(c),
+		_Phone:            NewPhoneServiceClient(c),
+		_ProfileSource:    NewProfileSourceServiceClient(c),
+		_Relation:         NewRelationServiceClient(c),
+		_Session:          NewSessionServiceClient(c),
+		_Access:           NewAccessServiceClient(c),
+		_Archived:         NewArchivedServiceClient(c),
+		_Audit:            NewAuditServiceClient(c),
+		_Event:            NewEventServiceClient(c),
+		_Fact:             NewFactServiceClient(c),
+		_Outbox:           NewOutboxServiceClient(c),
+		_Owed:             NewOwedServiceClient(c),
+		_RowSeal:          NewRowSealServiceClient(c),
+		_StoreMark:        NewStoreMarkServiceClient(c),
 	}
 }
 
 type client struct {
-	_Tenant          TenantServiceClient
-	_Holder          HolderServiceClient
-	_ApiKey          ApiKeyServiceClient
-	_Consent         ConsentServiceClient
-	_ProfileProvider ProfileProviderServiceClient
-	_Badge           BadgeServiceClient
-	_Connection      ConnectionServiceClient
-	_Continuation    ContinuationServiceClient
-	_Credential      CredentialServiceClient
-	_Identity        IdentityServiceClient
-	_Email           EmailServiceClient
-	_Delegation      DelegationServiceClient
-	_Site            SiteServiceClient
-	_Group           GroupServiceClient
-	_GroupExposure   GroupExposureServiceClient
-	_Host            HostServiceClient
-	_MailDomain      MailDomainServiceClient
-	_HostProof       HostProofServiceClient
-	_Link            LinkServiceClient
-	_Team            TeamServiceClient
-	_Role            RoleServiceClient
-	_Binding         BindingServiceClient
-	_SiteMembership  SiteMembershipServiceClient
-	_TeamMembership  TeamMembershipServiceClient
-	_GroupMembership GroupMembershipServiceClient
-	_Nomination      NominationServiceClient
-	_Phone           PhoneServiceClient
-	_ProfileSource   ProfileSourceServiceClient
-	_Relation        RelationServiceClient
-	_Session         SessionServiceClient
-	_Access          AccessServiceClient
-	_Archived        ArchivedServiceClient
-	_Audit           AuditServiceClient
-	_Outbox          OutboxServiceClient
-	_Owed            OwedServiceClient
-	_RowSeal         RowSealServiceClient
-	_StoreMark       StoreMarkServiceClient
+	_Tenant           TenantServiceClient
+	_Holder           HolderServiceClient
+	_ApiKey           ApiKeyServiceClient
+	_Consent          ConsentServiceClient
+	_ProfileProvider  ProfileProviderServiceClient
+	_ScimProtection   ScimProtectionServiceClient
+	_ScimDeactivation ScimDeactivationServiceClient
+	_Badge            BadgeServiceClient
+	_Connection       ConnectionServiceClient
+	_Continuation     ContinuationServiceClient
+	_Credential       CredentialServiceClient
+	_Identity         IdentityServiceClient
+	_Email            EmailServiceClient
+	_Delegation       DelegationServiceClient
+	_Site             SiteServiceClient
+	_Group            GroupServiceClient
+	_GroupExposure    GroupExposureServiceClient
+	_Host             HostServiceClient
+	_MailDomain       MailDomainServiceClient
+	_HostProof        HostProofServiceClient
+	_Link             LinkServiceClient
+	_Team             TeamServiceClient
+	_Role             RoleServiceClient
+	_Binding          BindingServiceClient
+	_SiteMembership   SiteMembershipServiceClient
+	_TeamMembership   TeamMembershipServiceClient
+	_GroupMembership  GroupMembershipServiceClient
+	_Nomination       NominationServiceClient
+	_Phone            PhoneServiceClient
+	_ProfileSource    ProfileSourceServiceClient
+	_Relation         RelationServiceClient
+	_Session          SessionServiceClient
+	_Access           AccessServiceClient
+	_Archived         ArchivedServiceClient
+	_Audit            AuditServiceClient
+	_Event            EventServiceClient
+	_Fact             FactServiceClient
+	_Outbox           OutboxServiceClient
+	_Owed             OwedServiceClient
+	_RowSeal          RowSealServiceClient
+	_StoreMark        StoreMarkServiceClient
 }
 
-func (c *client) Tenant() TenantServiceClient                   { return c._Tenant }
-func (c *client) Holder() HolderServiceClient                   { return c._Holder }
-func (c *client) ApiKey() ApiKeyServiceClient                   { return c._ApiKey }
-func (c *client) Consent() ConsentServiceClient                 { return c._Consent }
-func (c *client) ProfileProvider() ProfileProviderServiceClient { return c._ProfileProvider }
-func (c *client) Badge() BadgeServiceClient                     { return c._Badge }
-func (c *client) Connection() ConnectionServiceClient           { return c._Connection }
-func (c *client) Continuation() ContinuationServiceClient       { return c._Continuation }
-func (c *client) Credential() CredentialServiceClient           { return c._Credential }
-func (c *client) Identity() IdentityServiceClient               { return c._Identity }
-func (c *client) Email() EmailServiceClient                     { return c._Email }
-func (c *client) Delegation() DelegationServiceClient           { return c._Delegation }
-func (c *client) Site() SiteServiceClient                       { return c._Site }
-func (c *client) Group() GroupServiceClient                     { return c._Group }
-func (c *client) GroupExposure() GroupExposureServiceClient     { return c._GroupExposure }
-func (c *client) Host() HostServiceClient                       { return c._Host }
-func (c *client) MailDomain() MailDomainServiceClient           { return c._MailDomain }
-func (c *client) HostProof() HostProofServiceClient             { return c._HostProof }
-func (c *client) Link() LinkServiceClient                       { return c._Link }
-func (c *client) Team() TeamServiceClient                       { return c._Team }
-func (c *client) Role() RoleServiceClient                       { return c._Role }
-func (c *client) Binding() BindingServiceClient                 { return c._Binding }
-func (c *client) SiteMembership() SiteMembershipServiceClient   { return c._SiteMembership }
-func (c *client) TeamMembership() TeamMembershipServiceClient   { return c._TeamMembership }
-func (c *client) GroupMembership() GroupMembershipServiceClient { return c._GroupMembership }
-func (c *client) Nomination() NominationServiceClient           { return c._Nomination }
-func (c *client) Phone() PhoneServiceClient                     { return c._Phone }
-func (c *client) ProfileSource() ProfileSourceServiceClient     { return c._ProfileSource }
-func (c *client) Relation() RelationServiceClient               { return c._Relation }
-func (c *client) Session() SessionServiceClient                 { return c._Session }
-func (c *client) Access() AccessServiceClient                   { return c._Access }
-func (c *client) Archived() ArchivedServiceClient               { return c._Archived }
-func (c *client) Audit() AuditServiceClient                     { return c._Audit }
-func (c *client) Outbox() OutboxServiceClient                   { return c._Outbox }
-func (c *client) Owed() OwedServiceClient                       { return c._Owed }
-func (c *client) RowSeal() RowSealServiceClient                 { return c._RowSeal }
-func (c *client) StoreMark() StoreMarkServiceClient             { return c._StoreMark }
+func (c *client) Tenant() TenantServiceClient                     { return c._Tenant }
+func (c *client) Holder() HolderServiceClient                     { return c._Holder }
+func (c *client) ApiKey() ApiKeyServiceClient                     { return c._ApiKey }
+func (c *client) Consent() ConsentServiceClient                   { return c._Consent }
+func (c *client) ProfileProvider() ProfileProviderServiceClient   { return c._ProfileProvider }
+func (c *client) ScimProtection() ScimProtectionServiceClient     { return c._ScimProtection }
+func (c *client) ScimDeactivation() ScimDeactivationServiceClient { return c._ScimDeactivation }
+func (c *client) Badge() BadgeServiceClient                       { return c._Badge }
+func (c *client) Connection() ConnectionServiceClient             { return c._Connection }
+func (c *client) Continuation() ContinuationServiceClient         { return c._Continuation }
+func (c *client) Credential() CredentialServiceClient             { return c._Credential }
+func (c *client) Identity() IdentityServiceClient                 { return c._Identity }
+func (c *client) Email() EmailServiceClient                       { return c._Email }
+func (c *client) Delegation() DelegationServiceClient             { return c._Delegation }
+func (c *client) Site() SiteServiceClient                         { return c._Site }
+func (c *client) Group() GroupServiceClient                       { return c._Group }
+func (c *client) GroupExposure() GroupExposureServiceClient       { return c._GroupExposure }
+func (c *client) Host() HostServiceClient                         { return c._Host }
+func (c *client) MailDomain() MailDomainServiceClient             { return c._MailDomain }
+func (c *client) HostProof() HostProofServiceClient               { return c._HostProof }
+func (c *client) Link() LinkServiceClient                         { return c._Link }
+func (c *client) Team() TeamServiceClient                         { return c._Team }
+func (c *client) Role() RoleServiceClient                         { return c._Role }
+func (c *client) Binding() BindingServiceClient                   { return c._Binding }
+func (c *client) SiteMembership() SiteMembershipServiceClient     { return c._SiteMembership }
+func (c *client) TeamMembership() TeamMembershipServiceClient     { return c._TeamMembership }
+func (c *client) GroupMembership() GroupMembershipServiceClient   { return c._GroupMembership }
+func (c *client) Nomination() NominationServiceClient             { return c._Nomination }
+func (c *client) Phone() PhoneServiceClient                       { return c._Phone }
+func (c *client) ProfileSource() ProfileSourceServiceClient       { return c._ProfileSource }
+func (c *client) Relation() RelationServiceClient                 { return c._Relation }
+func (c *client) Session() SessionServiceClient                   { return c._Session }
+func (c *client) Access() AccessServiceClient                     { return c._Access }
+func (c *client) Archived() ArchivedServiceClient                 { return c._Archived }
+func (c *client) Audit() AuditServiceClient                       { return c._Audit }
+func (c *client) Event() EventServiceClient                       { return c._Event }
+func (c *client) Fact() FactServiceClient                         { return c._Fact }
+func (c *client) Outbox() OutboxServiceClient                     { return c._Outbox }
+func (c *client) Owed() OwedServiceClient                         { return c._Owed }
+func (c *client) RowSeal() RowSealServiceClient                   { return c._RowSeal }
+func (c *client) StoreMark() StoreMarkServiceClient               { return c._StoreMark }
 
 // Middleware is a server that delegates to another server.
 type Middleware interface {

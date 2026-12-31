@@ -37,6 +37,10 @@ import (
 
 	entemail "github.com/lesomnus/roster/internal/ent/email"
 
+	entevent "github.com/lesomnus/roster/internal/ent/event"
+
+	entfact "github.com/lesomnus/roster/internal/ent/fact"
+
 	entgroup "github.com/lesomnus/roster/internal/ent/group"
 
 	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
@@ -72,6 +76,10 @@ import (
 	entrole "github.com/lesomnus/roster/internal/ent/role"
 
 	entrowseal "github.com/lesomnus/roster/internal/ent/rowseal"
+
+	entscimdeactivation "github.com/lesomnus/roster/internal/ent/scimdeactivation"
+
+	entscimprotection "github.com/lesomnus/roster/internal/ent/scimprotection"
 
 	entsession "github.com/lesomnus/roster/internal/ent/session"
 
@@ -146,43 +154,47 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			entaccess.Table:          entaccess.ValidColumn,
-			entapikey.Table:          entapikey.ValidColumn,
-			entarchived.Table:        entarchived.ValidColumn,
-			entaudit.Table:           entaudit.ValidColumn,
-			entbadge.Table:           entbadge.ValidColumn,
-			entbinding.Table:         entbinding.ValidColumn,
-			entconnection.Table:      entconnection.ValidColumn,
-			entconsent.Table:         entconsent.ValidColumn,
-			entcontinuation.Table:    entcontinuation.ValidColumn,
-			entcredential.Table:      entcredential.ValidColumn,
-			entdelegation.Table:      entdelegation.ValidColumn,
-			entemail.Table:           entemail.ValidColumn,
-			entgroup.Table:           entgroup.ValidColumn,
-			entgroupexposure.Table:   entgroupexposure.ValidColumn,
-			entgroupmembership.Table: entgroupmembership.ValidColumn,
-			entholder.Table:          entholder.ValidColumn,
-			enthost.Table:            enthost.ValidColumn,
-			enthostproof.Table:       enthostproof.ValidColumn,
-			entidentity.Table:        entidentity.ValidColumn,
-			entlink.Table:            entlink.ValidColumn,
-			entmaildomain.Table:      entmaildomain.ValidColumn,
-			entnomination.Table:      entnomination.ValidColumn,
-			entoutbox.Table:          entoutbox.ValidColumn,
-			entowed.Table:            entowed.ValidColumn,
-			entphone.Table:           entphone.ValidColumn,
-			entprofileprovider.Table: entprofileprovider.ValidColumn,
-			entprofilesource.Table:   entprofilesource.ValidColumn,
-			entrelation.Table:        entrelation.ValidColumn,
-			entrole.Table:            entrole.ValidColumn,
-			entrowseal.Table:         entrowseal.ValidColumn,
-			entsession.Table:         entsession.ValidColumn,
-			entsite.Table:            entsite.ValidColumn,
-			entsitemembership.Table:  entsitemembership.ValidColumn,
-			entstoremark.Table:       entstoremark.ValidColumn,
-			entteam.Table:            entteam.ValidColumn,
-			entteammembership.Table:  entteammembership.ValidColumn,
-			enttenant.Table:          enttenant.ValidColumn,
+			entaccess.Table:           entaccess.ValidColumn,
+			entapikey.Table:           entapikey.ValidColumn,
+			entarchived.Table:         entarchived.ValidColumn,
+			entaudit.Table:            entaudit.ValidColumn,
+			entbadge.Table:            entbadge.ValidColumn,
+			entbinding.Table:          entbinding.ValidColumn,
+			entconnection.Table:       entconnection.ValidColumn,
+			entconsent.Table:          entconsent.ValidColumn,
+			entcontinuation.Table:     entcontinuation.ValidColumn,
+			entcredential.Table:       entcredential.ValidColumn,
+			entdelegation.Table:       entdelegation.ValidColumn,
+			entemail.Table:            entemail.ValidColumn,
+			entevent.Table:            entevent.ValidColumn,
+			entfact.Table:             entfact.ValidColumn,
+			entgroup.Table:            entgroup.ValidColumn,
+			entgroupexposure.Table:    entgroupexposure.ValidColumn,
+			entgroupmembership.Table:  entgroupmembership.ValidColumn,
+			entholder.Table:           entholder.ValidColumn,
+			enthost.Table:             enthost.ValidColumn,
+			enthostproof.Table:        enthostproof.ValidColumn,
+			entidentity.Table:         entidentity.ValidColumn,
+			entlink.Table:             entlink.ValidColumn,
+			entmaildomain.Table:       entmaildomain.ValidColumn,
+			entnomination.Table:       entnomination.ValidColumn,
+			entoutbox.Table:           entoutbox.ValidColumn,
+			entowed.Table:             entowed.ValidColumn,
+			entphone.Table:            entphone.ValidColumn,
+			entprofileprovider.Table:  entprofileprovider.ValidColumn,
+			entprofilesource.Table:    entprofilesource.ValidColumn,
+			entrelation.Table:         entrelation.ValidColumn,
+			entrole.Table:             entrole.ValidColumn,
+			entrowseal.Table:          entrowseal.ValidColumn,
+			entscimdeactivation.Table: entscimdeactivation.ValidColumn,
+			entscimprotection.Table:   entscimprotection.ValidColumn,
+			entsession.Table:          entsession.ValidColumn,
+			entsite.Table:             entsite.ValidColumn,
+			entsitemembership.Table:   entsitemembership.ValidColumn,
+			entstoremark.Table:        entstoremark.ValidColumn,
+			entteam.Table:             entteam.ValidColumn,
+			entteammembership.Table:   entteammembership.ValidColumn,
+			enttenant.Table:           enttenant.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

@@ -75,6 +75,7 @@ import { tenantConsole } from './runtime.js'
 import { AccessDirectory } from './records.js'
 import { TrailDirectory } from './trail.js'
 import { GroupDetails } from './groups.js'
+import { ScimProtection } from './scim-protection.js'
 import { SiteFilteredList } from './site-filter.js'
 import { SiteDetails, SiteList } from './sites.js'
 import { TeamDetails, TeamList } from './teams.js'
@@ -199,11 +200,13 @@ export function TenantPages(props: ScreenProps & { tenant: { id: Uint8Array } })
 		<>
 			{props.at === 'tenant' && <ScrollArea key={props.alias} className="tenant-detail-scroll"
 				contentClassName="tenant-detail-content" scrollbarLabel="Scroll tenant settings" scrollbarOffset={3}>
-				<SectionGroup className="tenant-detail-columns" columns="2fr 3fr" collapseAt={1030}>
-					{props.may('/roster.TenantService/Get') && <TenantScreen tenant={tenant} may={props.may} overview />}
-					<TenantDomains tenant={tenant.id} may={props.may} />
-				</SectionGroup>
-				{tenantConsole && props.may('/roster.HostProofService/List') && <HostClaims tenant={tenant.id} may={props.may} />}
+				<ScimProtection tenant={tenant.id} alias={props.alias} may={props.may}>
+					<SectionGroup className="tenant-detail-columns" columns="2fr 3fr" collapseAt={1030}>
+						{props.may('/roster.TenantService/Get') && <TenantScreen tenant={tenant} may={props.may} overview />}
+						<TenantDomains tenant={tenant.id} may={props.may} />
+					</SectionGroup>
+					{tenantConsole && props.may('/roster.HostProofService/List') && <HostClaims tenant={tenant.id} may={props.may} />}
+				</ScimProtection>
 			</ScrollArea>}
 			{props.at === 'holders' && (props.who === null
 				? <HolderList key={props.alias} tenant={tenant.id} alias={props.alias} writes={props.writes}

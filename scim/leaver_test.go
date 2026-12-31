@@ -30,6 +30,8 @@ import (
 func TestADirectorysWordThatSomebodyLeftIsWrittenFirst(t *testing.T) {
 	d := stand(t)
 	x := require.New(t)
+	// Exercise the writes after a permitted suspension in every case.
+	d.limits(t, 5, 100)
 
 	patch := func(ops ...map[string]any) map[string]any {
 		return map[string]any{"schemas": []string{"urn:ietf:params:scim:api:messages:2.0:PatchOp"}, "Operations": ops}

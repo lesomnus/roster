@@ -58,10 +58,13 @@ func (s Core) provisioning(ctx context.Context, tenant pdid.Id) (*app.Connection
 // no identity at the connection it provisions through. So what a directory may
 // suspend is the people who arrive through it -- not an app's holder, not the
 // front door's, not somebody who signs in another way.
-func (s Core) speaksFor(ctx context.Context, holder []byte, tenant pdid.Id) error {
+func (s Core) speaksFor(ctx context.Context, holder []byte, tenant pdid.Id, connection []byte) (*app.Connection, *app.Identity, error) {
 	c, err := s.provisioning(ctx, tenant)
 	if err != nil {
-		return err
+		return nil, nil, err
+	}
+	if len(connection) != 0 && !bytesEq(connection, c.GetId()) {
+		return nil, nil, status.Error(codes.FailedPrecondition, "the provisioning connection has changed")
 	}
 
 	after := ""
@@ -70,20 +73,21 @@ func (s Core) speaksFor(ctx context.Context, holder []byte, tenant pdid.Id) erro
 			Filters: []*app.IdentityFilter{app.IdentityFilter_builder{
 				Holder: app.HolderRef_builder{Id: holder}.Build(),
 			}.Build()},
-			After: after,
+			Select: app.IdentitySelect_builder{Provider: z.Ptr(true), DateUpdated: z.Ptr(true)}.Build(),
+			After:  after,
 		}.Build())
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
 		for _, v := range vs.GetItems() {
 			if v.GetProvider() == c.GetName() {
-				return nil
+				return c, v, nil
 			}
 		}
 
 		after = vs.GetNext()
 		if after == "" {
-			return status.Errorf(codes.PermissionDenied,
+			return nil, nil, status.Errorf(codes.PermissionDenied,
 				"the directory speaks for the people who sign in through %s, and this is not one of them", c.GetName())
 		}
 	}
@@ -170,10 +174,17 @@ func (s coreHolder) Provision(ctx context.Context, req *app.HolderProvisionReque
 	}.Build()
 	var out *app.Holder
 	run := func(at Core) error {
-		h, err := coreHolder{at, at.Next().Holder()}.add(ctx, app.HolderAddRequest_builder{
+		person := app.HolderAddRequest_builder{
 			Tenant: app.TenantRef_builder{Id: t.GetId()}.Build(),
 			Alias:  alias,
-		}.Build())
+		}
+		// Somebody new and already inactive never had access. Make the
+		// first row say so, even if the caller never asks again.
+		if req.GetInactive() {
+			person.DateDisabled = timestamppb.Now()
+			person.DirectoryStanding = app.DirectoryStanding_DIRECTORY_STANDING_INACTIVE
+		}
+		h, err := coreHolder{at, at.Next().Holder()}.add(ctx, person.Build())
 		if err != nil {
 			return err
 		}
@@ -269,14 +280,14 @@ func (s coreHolder) freeAlias(ctx context.Context, tenant []byte, want string) (
 // same -- the directory will not speak of them again, and that is no power to
 // lift anything (`Activate` refuses the deleted).
 func (s coreHolder) Deactivate(ctx context.Context, req *app.HolderDeactivateRequest) (*app.Holder, error) {
-	return s.said(ctx, req.GetRef(), req.GetDateUpdated(), func(v *app.Holder) (*app.HolderPatchRequest_builder, error) {
+	return s.said(ctx, req.GetRef(), req.GetDateUpdated(), req.GetConnection(), func(v *app.Holder) (*app.HolderPatchRequest_builder, error) {
 		patch := &app.HolderPatchRequest_builder{}
 		switch {
-		case req.GetDeleted():
-			patch.DirectoryStanding = z.Ptr(app.DirectoryStanding_DIRECTORY_STANDING_DELETED)
 		case v.GetDirectoryStanding() == app.DirectoryStanding_DIRECTORY_STANDING_DELETED:
 			return nil, nil
-		case v.GetDateDisabled() != nil && v.GetDirectoryStanding() == app.DirectoryStanding_DIRECTORY_STANDING_UNSPECIFIED:
+		case req.GetDeleted():
+			patch.DirectoryStanding = z.Ptr(app.DirectoryStanding_DIRECTORY_STANDING_DELETED)
+		case v.GetDateDisabled() != nil:
 			return nil, nil
 		default:
 			patch.DirectoryStanding = z.Ptr(app.DirectoryStanding_DIRECTORY_STANDING_INACTIVE)
@@ -291,7 +302,7 @@ func (s coreHolder) Deactivate(ctx context.Context, req *app.HolderDeactivateReq
 
 // Activate lifts the suspension the directory made, and refuses the rest.
 func (s coreHolder) Activate(ctx context.Context, req *app.HolderActivateRequest) (*app.Holder, error) {
-	return s.said(ctx, req.GetRef(), req.GetDateUpdated(), func(v *app.Holder) (*app.HolderPatchRequest_builder, error) {
+	return s.said(ctx, req.GetRef(), req.GetDateUpdated(), req.GetConnection(), func(v *app.Holder) (*app.HolderPatchRequest_builder, error) {
 		switch v.GetDirectoryStanding() {
 		case app.DirectoryStanding_DIRECTORY_STANDING_INACTIVE:
 		case app.DirectoryStanding_DIRECTORY_STANDING_DELETED:
@@ -343,72 +354,87 @@ func (s coreHolder) Activate(ctx context.Context, req *app.HolderActivateRequest
 //
 // # The caller's version
 //
-// The lock moves the row's version, so a version the caller sent is compared
-// with the row as it was read before the lock, and the decision is made on
-// the row as it is behind it. The directory's endpoint sends none.
-//
-// Who they are and whether the directory speaks for them is asked before the
-// lock ([coreHolder.directed]): none of it is what these two write. And a
-// call that would write nothing, or be refused, by the row as it was read
-// takes no lock at all: the directory says the same thing about everybody
-// whenever it is set going again, and the lock is a write.
-func (s coreHolder) said(ctx context.Context, ref *app.HolderRef, was *timestamppb.Timestamp,
+// The directory's endpoint sends none. Check a version somebody sent both
+// before the lock and behind it. Recheck the provisioning connection, link
+// and standing behind both locks, the person's before the tenant's. A
+// correction to active can cancel a pending departure even though the
+// person was never suspended.
+func (s coreHolder) said(ctx context.Context, ref *app.HolderRef, was *timestamppb.Timestamp, connection []byte,
 	decide func(v *app.Holder) (*app.HolderPatchRequest_builder, error),
 ) (*app.Holder, error) {
-	v, err := s.directed(ctx, ref)
+	first, err := s.directed(ctx, ref, connection)
 	if err != nil {
 		return nil, err
 	}
+	v, tenant := first.holder, first.tenant
 	if was != nil && !was.AsTime().Equal(v.GetDateUpdated().AsTime()) {
 		return nil, errMoved
 	}
 
-	// Nothing to write, or a refusal, by what the row says now: answered as it
-	// is, with no lock taken. Neither writes anything to be wrong about.
 	switch patch, err := decide(v); {
 	case err != nil:
 		return nil, err
 	case patch == nil:
-		return v, nil
+		pending, err := scimPending(ctx, s.Next(), tenant, v.GetId())
+		if err != nil {
+			return nil, err
+		}
+		if pending == nil {
+			return v, nil
+		}
 	}
-	who := app.HolderRef_builder{Id: v.GetId()}.Build()
-
 	var out *app.Holder
-	err = s.only(ctx, v.GetId(), func(next app.Server, _ dialect.Driver) error {
-		now, err := next.Holder().Get(ctx, app.HolderGetRequest_builder{
-			Ref: who,
-			Select: app.HolderSelect_builder{
-				Tenant:            app.TenantSelect_builder{}.Build(),
-				DateDisabled:      z.Ptr(true),
-				DirectoryStanding: z.Ptr(true),
-				DateUpdated:       z.Ptr(true),
-			}.Build(),
-		}.Build())
-		if err != nil {
+	var held *app.ScimDeactivation
+	err = s.only(ctx, v.GetId(), func(next app.Server, tx dialect.Driver) error {
+		return s.locked(ctx, tx, next, tenant.Bytes(), func(next app.Server, tx dialect.Driver) error {
+			in := coreHolder{s.over(next, tx), next.Holder()}
+			// Even a direct caller that supplied no connection ID spoke
+			// for the one we first found, never a replacement.
+			now, err := in.directed(ctx, v.Ref(), first.connection.GetId())
+			if err != nil {
+				return err
+			}
+			if was != nil && !was.AsTime().Equal(now.holder.GetDateUpdated().AsTime()) {
+				return errMoved
+			}
+			patch, err := decide(now.holder)
+			if err != nil {
+				return err
+			}
+			held, err = in.guardSCIM(ctx, now, patch)
+			if err != nil || held != nil {
+				// The refusal goes to the caller after the transaction commits.
+				return err
+			}
+			if patch == nil {
+				out = now.holder
+				return nil
+			}
+			patch.Ref = now.holder.Ref()
+			patch.DateUpdatedForce = z.Ptr(true)
+			out, err = next.Holder().Patch(ctx, patch.Build())
 			return err
-		}
-
-		patch, err := decide(now)
-		if err != nil {
-			return err
-		}
-		if patch == nil {
-			out = now
-
-			return nil
-		}
-		patch.Ref = who
-		patch.DateUpdatedForce = z.Ptr(true)
-
-		out, err = next.Holder().Patch(ctx, patch.Build())
-
-		return err
+		})
 	})
 	if err != nil {
 		return nil, err
 	}
-
+	if held != nil {
+		return nil, scimRefusal(ctx, tenant, v.GetTenant().GetAlias(), held)
+	}
 	return out, nil
+}
+
+func directoryStanding(ref *app.HolderRef) *app.HolderGetRequest {
+	return app.HolderGetRequest_builder{
+		Ref: ref,
+		Select: app.HolderSelect_builder{
+			Tenant:            app.TenantSelect_builder{Alias: z.Ptr(true)}.Build(),
+			DateDisabled:      z.Ptr(true),
+			DirectoryStanding: z.Ptr(true),
+			DateUpdated:       z.Ptr(true),
+		}.Build(),
+	}.Build()
 }
 
 // Tell keeps what a directory calls somebody -- its id for them, their address
@@ -546,23 +572,22 @@ func (s coreHolder) toldOf(ctx context.Context, ref *app.HolderRef) error {
 		"ref: this row is what the app %s acts as, and a directory says nothing of it", got.GetLabels()[app.LabelApp])
 }
 
+type directoryAccount struct {
+	holder     *app.Holder
+	tenant     pdid.Id
+	connection *app.Connection
+	identity   *app.Identity
+}
+
 // directed is somebody a directory may speak for, read with what deciding
 // about their suspension needs: never a row a file declared, and only a
 // person who signs in through the connection the directory provisions.
-func (s coreHolder) directed(ctx context.Context, ref *app.HolderRef) (*app.Holder, error) {
+func (s coreHolder) directed(ctx context.Context, ref *app.HolderRef, connection []byte) (*directoryAccount, error) {
 	if err := s.declaredHolder(ctx, ref); err != nil {
 		return nil, err
 	}
 
-	v, err := s.HolderServiceServer.Get(ctx, app.HolderGetRequest_builder{
-		Ref: ref,
-		Select: app.HolderSelect_builder{
-			Tenant:            app.TenantSelect_builder{}.Build(),
-			DateDisabled:      z.Ptr(true),
-			DirectoryStanding: z.Ptr(true),
-			DateUpdated:       z.Ptr(true),
-		}.Build(),
-	}.Build())
+	v, err := s.HolderServiceServer.Get(ctx, directoryStanding(ref))
 	if err != nil {
 		return nil, err
 	}
@@ -570,9 +595,10 @@ func (s coreHolder) directed(ctx context.Context, ref *app.HolderRef) (*app.Hold
 	if err != nil {
 		return nil, err
 	}
-	if err := s.speaksFor(ctx, v.GetId(), tenant); err != nil {
+	c, link, err := s.speaksFor(ctx, v.GetId(), tenant, connection)
+	if err != nil {
 		return nil, err
 	}
 
-	return v, nil
+	return &directoryAccount{holder: v, tenant: tenant, connection: c, identity: link}, nil
 }

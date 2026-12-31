@@ -1682,7 +1682,7 @@ const transport = sandbox?.transport(calls.interceptor) ?? createConnectTranspor
 	baseUrl: location.origin,
 	fetch: (input, init) => request(input, { ...init, credentials: 'include' }),
 	// What an event's `Any` holds, which Connect's JSON reads only with its type
-	// registered (`ts/gen/events.ts`): empty while roster keeps no past.
+	// registered (`ts/gen/events.ts`).
 	jsonOptions: { registry: events },
 	interceptors: [calls.interceptor],
 })

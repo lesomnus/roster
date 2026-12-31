@@ -300,9 +300,11 @@ func tenantNamed(ctx context.Context, cl *xli.Command, next xli.Next) error {
 // mode: the trail's `add`, which payday's recorder calls in process and no
 // server takes from a caller (*the trail is written by what happened, not by
 // anybody asking*). It was offered by `--help` on both planes, and could only
-// refuse (#284). A function because both trees have them, as [overlays] is.
+// refuse (#284). The SCIM guard's rows and Payday Past are internal to the
+// operations that write them. Even a shell uses the scoped review methods.
+// A function because both trees have them, as [overlays] is.
 func nowhere(t *pdcmd.Tree) {
-	for _, path := range []string{"audit/add"} {
+	for _, path := range []string{"audit/add", "event", "fact", "scim-protection", "scim-deactivation"} {
 		if err := t.Drop(path); err != nil {
 			// A path the schema no longer has, which is a mistake in this
 			// file rather than something a deployment can cause.
@@ -660,10 +662,10 @@ func piped(s *cmd.Server, at *cmd.Server, by cmd.Operator) (pdcmd.Conn, func(), 
 // connection to it, with what reaches it recorded as `by`'s (#221). The
 // returned func closes the connection and the server, and not `at`.
 //
-// Two things are in front of the server, and nothing else of the serving
-// chain is: the access record, as [cmd.Server.Shell] configures it for a call
-// at a shell, and -- where this plane's broker hears no other process -- a
-// refusal of every stream, which here is a watch that would hear nothing.
+// The pipe records a shell call as [cmd.Server.Shell] configures it. SCIM
+// decisions also record the operator's intent on the control plane. Where
+// this plane's broker hears no other process it refuses every stream, which
+// here is a watch that would hear nothing.
 // `TestEveryPipeIsRecorded` holds every server a command stands up to this
 // function.
 //
@@ -674,6 +676,9 @@ func pipe(at *cmd.Server, by cmd.Operator) (pdcmd.Conn, func(), error) {
 	chain := grpcx.Chain{}
 	if at.HearsOnlyItself() {
 		chain = chain.WithStream(unheard)
+	}
+	if at.Control != nil {
+		chain = chain.WithUnary(scimIntent(at, by))
 	}
 	chain = chain.With(at.Shell(by).Interceptor())
 

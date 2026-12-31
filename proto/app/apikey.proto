@@ -14,7 +14,7 @@ option go_package = "github.com/lesomnus/roster/rstr";
 // since a second package beside it, `roster.hook.v1`, is the contract of a
 // service a deployment serves and roster calls (`hook.proto`). One file of
 // the package says it for all of them, and this is the first.
-option (payday.app) = {};
+option (payday.app) = {past: {event: 35, fact: 36}};
 
 // ApiKey is what one service may call this deployment for.
 //

@@ -471,6 +471,7 @@ func (s *Server) createUser(ctx context.Context, w http.ResponseWriter, r *http.
 		Tenant:     rstr.TenantRef_builder{Id: t.tenant}.Build(),
 		Alias:      arrives.AliasOf(alias),
 		Connection: t.connection,
+		Inactive:   u.active != nil && !*u.active,
 		Profile:    profile.Build(),
 		Provider:   t.provider,
 		Subject:    u.externalId,
@@ -497,18 +498,12 @@ func (s *Server) createUser(ctx context.Context, w http.ResponseWriter, r *http.
 	return s.created(ctx, w, t, p)
 }
 
-// named is what a create writes after `Provision`: the directory's word that
-// they left, first, by [Server.change]'s rule; then the name it made them by,
+// named is what a create writes after `Provision`: the name it made them by,
 // where that is not the address they were made with -- a sign-in name beside
 // a mail alias, or a name that is no address at all. Kept, so that the lookup
 // by it that comes next, and every one after a restart, finds who was made.
 func (s *Server) named(ctx context.Context, u *incoming, address string, id []byte) error {
 	ref := rstr.HolderRef_builder{Id: id}.Build()
-	if u.active != nil && !*u.active {
-		if _, err := s.roster.Holder().Deactivate(ctx, rstr.HolderDeactivateRequest_builder{Ref: ref}.Build()); err != nil {
-			return err
-		}
-	}
 	if n := front.Address(u.userName); n != address {
 		if _, err := s.roster.Holder().Tell(ctx, rstr.HolderTellRequest_builder{Ref: ref, Entry: rstr.DirectoryEntry_builder{Name: proto.String(n)}.Build()}.Build()); err != nil {
 			return err
@@ -519,10 +514,17 @@ func (s *Server) named(ctx context.Context, u *incoming, address string, id []by
 }
 
 // finish is a create of somebody already here by its `externalId` and its
-// address and not by its `userName`: what [Server.named] writes, and nothing
-// else of the body -- no name, no profile, no number -- since they were made,
-// or were here, already. Answered as a create is, with them as they are.
+// address and not by its `userName`. This person already exists, so a
+// suspension needs the same review as a change and must also go first.
+// Then write only what [Server.named] writes.
 func (s *Server) finish(ctx context.Context, w http.ResponseWriter, t *tenancy, u *incoming, address string, id []byte) error {
+	if u.active != nil && !*u.active {
+		if _, err := s.roster.Holder().Deactivate(ctx, rstr.HolderDeactivateRequest_builder{
+			Ref: rstr.HolderById(id), Connection: t.connection,
+		}.Build()); err != nil {
+			return err
+		}
+	}
 	if err := s.named(ctx, u, address, id); err != nil {
 		return err
 	}
@@ -603,7 +605,7 @@ func (s *Server) change(ctx context.Context, w http.ResponseWriter, r *http.Requ
 	ref := rstr.HolderRef_builder{Id: id}.Build()
 
 	if c.active != nil && !*c.active {
-		if _, err := s.roster.Holder().Deactivate(ctx, rstr.HolderDeactivateRequest_builder{Ref: ref}.Build()); err != nil {
+		if _, err := s.roster.Holder().Deactivate(ctx, rstr.HolderDeactivateRequest_builder{Ref: ref, Connection: t.connection}.Build()); err != nil {
 			return err
 		}
 	}
@@ -632,7 +634,7 @@ func (s *Server) change(ctx context.Context, w http.ResponseWriter, r *http.Requ
 	}
 
 	if c.active != nil && *c.active {
-		if _, err := s.roster.Holder().Activate(ctx, rstr.HolderActivateRequest_builder{Ref: ref}.Build()); err != nil {
+		if _, err := s.roster.Holder().Activate(ctx, rstr.HolderActivateRequest_builder{Ref: ref, Connection: t.connection}.Build()); err != nil {
 			return err
 		}
 	}
@@ -669,8 +671,9 @@ func (s *Server) deleteUser(ctx context.Context, w http.ResponseWriter, r *http.
 		return err
 	}
 	if _, err := s.roster.Holder().Deactivate(ctx, rstr.HolderDeactivateRequest_builder{
-		Ref:     rstr.HolderRef_builder{Id: id}.Build(),
-		Deleted: true,
+		Ref:        rstr.HolderRef_builder{Id: id}.Build(),
+		Connection: t.connection,
+		Deleted:    true,
 	}.Build()); err != nil {
 		return err
 	}

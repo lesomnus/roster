@@ -996,28 +996,15 @@ func Administered(db *ent.Client) core.Administered {
 			c = ent.NewClient(ent.Driver(drv))
 		}
 
-		rs, err := c.Role.Query().
-			Where(entrole.TenantIdEQ(tenant.Uuid()), entrole.AppIdIsNil(), entrole.DateErasedIsNil()).
-			Select(entrole.FieldId, entrole.FieldMethods, entrole.FieldAppId).
-			All(ctx)
-		if err != nil {
+		across, err := administering(ctx, c, tenant, method)
+		if err != nil || len(across) == 0 {
 			return false, err
-		}
-		var ids []uuid.UUID
-		for _, r := range rs {
-			if allows(r, method) {
-				ids = append(ids, r.Id)
-			}
-		}
-		if len(ids) == 0 {
-			return false, nil
 		}
 
 		// A scheduled start may still be ahead, and an end can pass without
 		// a write. Preserve an active administrator with no scheduled end.
 		live := []predicate.Holder{holder.DateErasedIsNil(), holder.DateDisabledIsNil(),
 			holder.DateExpiredIsNil(), holder.Or(holder.DateStartedIsNil(), holder.DateStartedLTE(time.Now()))}
-		across := []predicate.Binding{binding.RoleIdIn(ids...), binding.DateErasedIsNil(), binding.Not(binding.HasSite()), binding.AppIdIsNil()}
 		ok, err := c.Binding.Query().Where(append(across, binding.HasHolderWith(live...))...).Exist(ctx)
 		if err != nil || ok {
 			return ok, err
@@ -1036,6 +1023,29 @@ func Administered(db *ent.Client) core.Administered {
 			).
 			Exist(ctx)
 	}
+}
+
+// administering is the tenant-wide bindings that count for both
+// [Administered] and [Recovery]. An empty result means none.
+func administering(ctx context.Context, c *ent.Client, tenant pdid.Id, method string) ([]predicate.Binding, error) {
+	rs, err := c.Role.Query().
+		Where(entrole.TenantIdEQ(tenant.Uuid()), entrole.AppIdIsNil(), entrole.DateErasedIsNil()).
+		Select(entrole.FieldId, entrole.FieldMethods, entrole.FieldAppId).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []uuid.UUID
+	for _, r := range rs {
+		if allows(r, method) {
+			ids = append(ids, r.Id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+
+	return []predicate.Binding{binding.RoleIdIn(ids...), binding.DateErasedIsNil(), binding.Not(binding.HasSite()), binding.AppIdIsNil()}, nil
 }
 
 // Rules is everything `server/core` has to know about a caller and cannot work
@@ -1058,6 +1068,7 @@ func Rules(db *ent.Client, sources ...rbac.Source) core.Rules {
 		Held:         HeldAt(db, sources...),
 		Everywhere:   Everywhere(db, sources...),
 		Administered: Administered(db),
+		Recovery:     Recovery(db),
 		Releasing:    Releasing(db, audit.Contents{}, nil),
 		SigningOut:   SigningOut(db, audit.Contents{}, nil),
 		Named:        Named(db),

@@ -44,7 +44,7 @@ func NewCmdScim(l *cfg.Loader[cmd.Config], c *cmd.Config) *xli.Command {
 	return &xli.Command{
 		Name:     "scim",
 		Brief:    "roster as a SCIM 2.0 endpoint, where a directory provisions its people",
-		Commands: xli.Commands{newCmdScimServe(l, c), newCmdScimProvision(c), newCmdScimAdopt(c)},
+		Commands: xli.Commands{newCmdScimServe(l, c), newCmdScimProvision(c), newCmdScimAdopt(c), newCmdScimProtection(connector{c})},
 		Handler:  xli.RequireSubcommand(),
 	}
 }

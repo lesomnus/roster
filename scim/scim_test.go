@@ -50,6 +50,7 @@ const (
 // through `entra`, and the SCIM endpoint in front of it.
 type deployment struct {
 	s          *cmd.Server
+	config     cmd.Config
 	contoso    pdid.Id
 	connection []byte
 	key        string // the directory's
@@ -103,12 +104,13 @@ func stand(t *testing.T, opts ...grpc.ServerOption) *deployment {
 	_, err := rand.Read(seal)
 	x.NoError(err)
 
-	s, err := cmd.Build(ctx, cmd.Config{
+	cfg := cmd.Config{
 		Db:      config.DbConfig{Driver: drv, Dsn: dsn},
 		Watch:   config.WatchConfig{Broker: config.BrokerMemory},
 		Control: cmd.ControlConfig{Db: config.DbConfig{Driver: cdrv, Dsn: cdsn}},
 		Vouch:   cmd.VouchConfig{Keys: []string{"one:" + base64.StdEncoding.EncodeToString(seal)}},
-	})
+	}
+	s, err := cmd.Build(ctx, cfg)
 	x.NoError(err)
 	t.Cleanup(func() { s.Close() })
 	x.NoError(entmigrate.NewSchema(s.Drv).Create(ctx))
@@ -120,7 +122,7 @@ func stand(t *testing.T, opts ...grpc.ServerOption) *deployment {
 		Ref: rstr.TenantRef_builder{Alias: proto.String("contoso")}.Build(),
 	}.Build())
 	x.NoError(err)
-	d := &deployment{s: s}
+	d := &deployment{s: s, config: cfg}
 	d.contoso, err = pdid.From(tn.GetId())
 	x.NoError(err)
 	at := rstr.TenantRef_builder{Id: tn.GetId()}.Build()

@@ -631,6 +631,109 @@ var (
 			},
 		},
 	}
+	// EventColumns holds the columns for the "event" table.
+	EventColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "kind", Type: field.TypeString},
+		{Name: "actor_id", Type: field.TypeUuid, Nullable: true},
+		{Name: "date_occurred", Type: field.TypeTime, Nullable: true},
+		{Name: "reason", Type: field.TypeString},
+		{Name: "subject_id", Type: field.TypeUuid, Nullable: true},
+		{Name: "date_updated", Type: field.TypeTime},
+		{Name: "date_created", Type: field.TypeTime, Nullable: true},
+		{Name: "trace_id", Type: field.TypeBytes, Nullable: true},
+		{Name: "cause_id", Type: field.TypeUuid, Nullable: true},
+		{Name: "value", Type: field.TypeJson, Nullable: true},
+		{Name: "tenant_id", Type: field.TypeUuid},
+	}
+	// EventTable holds the schema information for the "event" table.
+	EventTable = &schema.Table{
+		Name:       "event",
+		Columns:    EventColumns,
+		PrimaryKey: []*schema.Column{EventColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "event_tenant_tenant",
+				Columns:    []*schema.Column{EventColumns[11]},
+				RefColumns: []*schema.Column{TenantColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "event_page",
+				Unique:  false,
+				Columns: []*schema.Column{EventColumns[11], EventColumns[7], EventColumns[0]},
+			},
+			{
+				Name:    "event_subject",
+				Unique:  false,
+				Columns: []*schema.Column{EventColumns[5], EventColumns[3]},
+			},
+			{
+				Name:    "event_cause",
+				Unique:  false,
+				Columns: []*schema.Column{EventColumns[9]},
+			},
+		},
+	}
+	// FactColumns holds the columns for the "fact" table.
+	FactColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "subject_id", Type: field.TypeUuid},
+		{Name: "key", Type: field.TypeString},
+		{Name: "value", Type: field.TypeString},
+		{Name: "field_number", Type: field.TypeUint32},
+		{Name: "date_updated", Type: field.TypeTime},
+		{Name: "date_created", Type: field.TypeTime, Nullable: true},
+		{Name: "domain", Type: field.TypeUint32},
+		{Name: "date_start", Type: field.TypeTime, Nullable: true},
+		{Name: "event_id", Type: field.TypeUuid},
+		{Name: "date_superseded", Type: field.TypeTime, Nullable: true},
+		{Name: "superseded_by", Type: field.TypeUuid, Nullable: true},
+		{Name: "tenant_id", Type: field.TypeUuid},
+	}
+	// FactTable holds the schema information for the "fact" table.
+	FactTable = &schema.Table{
+		Name:       "fact",
+		Columns:    FactColumns,
+		PrimaryKey: []*schema.Column{FactColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "fact_tenant_tenant",
+				Columns:    []*schema.Column{FactColumns[12]},
+				RefColumns: []*schema.Column{TenantColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "fact_page",
+				Unique:  false,
+				Columns: []*schema.Column{FactColumns[12], FactColumns[6], FactColumns[0]},
+			},
+			{
+				Name:    "fact_subject",
+				Unique:  false,
+				Columns: []*schema.Column{FactColumns[1], FactColumns[4], FactColumns[2], FactColumns[8]},
+			},
+			{
+				Name:    "fact_field",
+				Unique:  false,
+				Columns: []*schema.Column{FactColumns[12], FactColumns[7], FactColumns[4], FactColumns[2], FactColumns[8]},
+			},
+			{
+				Name:    "fact_event",
+				Unique:  false,
+				Columns: []*schema.Column{FactColumns[9]},
+			},
+			{
+				Name:    "fact_superseded",
+				Unique:  false,
+				Columns: []*schema.Column{FactColumns[11]},
+			},
+		},
+	}
 	// GroupColumns holds the columns for the "group" table.
 	GroupColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUuid, Unique: true},
@@ -1431,6 +1534,88 @@ var (
 		Columns:    RowsealColumns,
 		PrimaryKey: []*schema.Column{RowsealColumns[0]},
 	}
+	// ScimdeactivationColumns holds the columns for the "scimdeactivation" table.
+	ScimdeactivationColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "holder_id", Type: field.TypeUuid},
+		{Name: "connection_id", Type: field.TypeUuid},
+		{Name: "state", Type: field.TypeString},
+		{Name: "date_applied", Type: field.TypeTime, Nullable: true},
+		{Name: "data", Type: field.TypeJson, Nullable: true},
+		{Name: "date_updated", Type: field.TypeTime},
+		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
+		{Name: "date_created", Type: field.TypeTime, Nullable: true},
+		{Name: "tenant_id", Type: field.TypeUuid},
+	}
+	// ScimdeactivationTable holds the schema information for the "scimdeactivation" table.
+	ScimdeactivationTable = &schema.Table{
+		Name:       "scimdeactivation",
+		Columns:    ScimdeactivationColumns,
+		PrimaryKey: []*schema.Column{ScimdeactivationColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "scimdeactivation_tenant_tenant",
+				Columns:    []*schema.Column{ScimdeactivationColumns[9]},
+				RefColumns: []*schema.Column{TenantColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "scimdeactivation_page",
+				Unique:  false,
+				Columns: []*schema.Column{ScimdeactivationColumns[9], ScimdeactivationColumns[8], ScimdeactivationColumns[0]},
+			},
+			{
+				Name:    "scimdeactivation_window",
+				Unique:  false,
+				Columns: []*schema.Column{ScimdeactivationColumns[9], ScimdeactivationColumns[4], ScimdeactivationColumns[1]},
+			},
+			{
+				Name:    "scimdeactivation_pending",
+				Unique:  false,
+				Columns: []*schema.Column{ScimdeactivationColumns[9], ScimdeactivationColumns[3], ScimdeactivationColumns[1]},
+			},
+		},
+	}
+	// ScimprotectionColumns holds the columns for the "scimprotection" table.
+	ScimprotectionColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUuid, Unique: true},
+		{Name: "data", Type: field.TypeJson, Nullable: true},
+		{Name: "date_updated", Type: field.TypeTime},
+		{Name: "date_erased", Type: field.TypeTime, Nullable: true},
+		{Name: "date_created", Type: field.TypeTime, Nullable: true},
+		{Name: "tenant_id", Type: field.TypeUuid},
+	}
+	// ScimprotectionTable holds the schema information for the "scimprotection" table.
+	ScimprotectionTable = &schema.Table{
+		Name:       "scimprotection",
+		Columns:    ScimprotectionColumns,
+		PrimaryKey: []*schema.Column{ScimprotectionColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "scimprotection_tenant_tenant",
+				Columns:    []*schema.Column{ScimprotectionColumns[5]},
+				RefColumns: []*schema.Column{TenantColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "scimprotection_page",
+				Unique:  false,
+				Columns: []*schema.Column{ScimprotectionColumns[5], ScimprotectionColumns[4], ScimprotectionColumns[0]},
+			},
+			{
+				Name:    "scimprotection_scope",
+				Unique:  true,
+				Columns: []*schema.Column{ScimprotectionColumns[5]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "date_erased IS NULL",
+				},
+			},
+		},
+	}
 	// SessionColumns holds the columns for the "session" table.
 	SessionColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUuid, Unique: true},
@@ -1724,6 +1909,8 @@ var (
 		CredentialTable,
 		DelegationTable,
 		EmailTable,
+		EventTable,
+		FactTable,
 		GroupTable,
 		GroupexposureTable,
 		GroupmembershipTable,
@@ -1742,6 +1929,8 @@ var (
 		RelationTable,
 		RoleTable,
 		RowsealTable,
+		ScimdeactivationTable,
+		ScimprotectionTable,
 		SessionTable,
 		SiteTable,
 		SitemembershipTable,
@@ -1803,6 +1992,14 @@ func init() {
 	EmailTable.ForeignKeys[1].RefTable = IdentityTable
 	EmailTable.Annotation = &entsql.Annotation{
 		Table: "email",
+	}
+	EventTable.ForeignKeys[0].RefTable = TenantTable
+	EventTable.Annotation = &entsql.Annotation{
+		Table: "event",
+	}
+	FactTable.ForeignKeys[0].RefTable = TenantTable
+	FactTable.Annotation = &entsql.Annotation{
+		Table: "fact",
 	}
 	GroupTable.ForeignKeys[0].RefTable = TenantTable
 	GroupTable.ForeignKeys[1].RefTable = SiteTable
@@ -1883,6 +2080,14 @@ func init() {
 	}
 	RowsealTable.Annotation = &entsql.Annotation{
 		Table: "rowseal",
+	}
+	ScimdeactivationTable.ForeignKeys[0].RefTable = TenantTable
+	ScimdeactivationTable.Annotation = &entsql.Annotation{
+		Table: "scimdeactivation",
+	}
+	ScimprotectionTable.ForeignKeys[0].RefTable = TenantTable
+	ScimprotectionTable.Annotation = &entsql.Annotation{
+		Table: "scimprotection",
 	}
 	SessionTable.ForeignKeys[0].RefTable = HolderTable
 	SessionTable.Annotation = &entsql.Annotation{

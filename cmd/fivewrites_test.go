@@ -268,6 +268,14 @@ func TestADirectorysWordAndAnOperatorsSuspensionAtOnce(t *testing.T) {
 
 	const people = 60
 
+	// This test deliberately races two groups of sixty departures. Let
+	// every request reach the operator-versus-directory write below.
+	_, err := b.Ungated.Tenant().ConfigureScim(ctx, app.TenantConfigureScimRequest_builder{
+		Ref: app.TenantById(b.Contoso.Bytes()), Revision: 1, Reason: "exercise concurrent offboarding",
+		Policy: app.ScimPolicy_builder{WindowSeconds: 600, Maximum: 2 * people, Percent: 100}.Build(),
+	}.Build())
+	require.NoError(t, err)
+
 	// The two calls, the operator's beginning a little after the directory's:
 	// the gap is swept, since the moment that matters is between a read and a
 	// write a millisecond apart.

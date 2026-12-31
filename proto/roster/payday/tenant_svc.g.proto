@@ -1,6 +1,8 @@
 edition = "2023";
 package roster;
 
+import "app/scim.proto";
+import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 import "orm.proto";
 import "patch/patch.proto";
@@ -19,6 +21,17 @@ service TenantService {
   rpc Apply(TenantApplyRequest) returns (Tenant);
   // List reads Tenants a page at a time.
   rpc List(TenantListRequest) returns (TenantListResponse);
+  // Inspect this tenant's directory guard and its bounded review queue.
+  rpc ScimProtection(TenantScimProtectionRequest) returns (ScimOverview);
+  // The guard's operations, including reasons. No general audit access.
+  rpc ScimHistory(TenantScimHistoryRequest) returns (ScimHistoryPage);
+  // Acknowledge a scope change or allow a fresh, matching delivery.
+  rpc ReviewScim(TenantReviewScimRequest) returns (google.protobuf.Empty);
+  // Replace only the limits. A hold survives a policy change.
+  rpc ConfigureScim(TenantConfigureScimRequest) returns (google.protobuf.Empty);
+  // Deployment operators designate and drill recovery administrators or
+  // suspend one holder immediately, independently of tenant sign-in.
+  rpc RecoverScim(TenantRecoverScimRequest) returns (google.protobuf.Empty);
   // Update replaces what a tenant says about itself, under the version read.
   rpc Update(TenantUpdateRequest) returns (Tenant);
   // Close shuts everybody of a tenant out, and destroys nothing.
@@ -260,6 +273,48 @@ message TenantListResponse {
 // field numbered n are 1000 + 2n and 1001 + 2n.
 message TenantFilter {
   TenantRef ref = 1;
+}
+
+message TenantScimProtectionRequest {
+  TenantRef ref = 1;
+  string state = 2 [features.field_presence = IMPLICIT];
+  uint32 page = 3 [features.field_presence = IMPLICIT];
+}
+
+message TenantScimHistoryRequest {
+  TenantRef ref = 1;
+  bytes review = 2 [
+    features.field_presence = IMPLICIT,
+    (orm.field) = {type: TYPE_UUID}
+  ];
+  uint32 page = 3 [features.field_presence = IMPLICIT];
+}
+
+message TenantReviewScimRequest {
+  TenantRef ref = 1;
+  uint32 revision = 2 [features.field_presence = IMPLICIT];
+  string reason = 3 [features.field_presence = IMPLICIT];
+  string decision = 4 [features.field_presence = IMPLICIT];
+  repeated ScimSelection items = 5;
+  uint32 ttl_seconds = 6 [features.field_presence = IMPLICIT];
+}
+
+message TenantConfigureScimRequest {
+  TenantRef ref = 1;
+  uint32 revision = 2 [features.field_presence = IMPLICIT];
+  string reason = 3 [features.field_presence = IMPLICIT];
+  ScimPolicy policy = 4;
+}
+
+message TenantRecoverScimRequest {
+  TenantRef ref = 1;
+  uint32 revision = 2 [features.field_presence = IMPLICIT];
+  string reason = 3 [features.field_presence = IMPLICIT];
+  bytes holder = 4 [
+    features.field_presence = IMPLICIT,
+    (orm.field) = {type: TYPE_UUID}
+  ];
+  string action = 5 [features.field_presence = IMPLICIT];
 }
 
 message TenantUpdateRequest {

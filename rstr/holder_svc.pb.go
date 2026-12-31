@@ -7834,6 +7834,7 @@ func (b0 HolderOriginalResponse_builder) Build() *HolderOriginalResponse {
 
 type HolderProvisionRequest struct {
 	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Inactive   bool                   `protobuf:"varint,9,opt,name=inactive"`
 	xxx_hidden_Tenant     *TenantRef             `protobuf:"bytes,1,opt,name=tenant"`
 	xxx_hidden_Alias      string                 `protobuf:"bytes,2,opt,name=alias"`
 	xxx_hidden_Name       string                 `protobuf:"bytes,3,opt,name=name"`
@@ -7869,6 +7870,13 @@ func (x *HolderProvisionRequest) ProtoReflect() protoreflect.Message {
 		return ms
 	}
 	return mi.MessageOf(x)
+}
+
+func (x *HolderProvisionRequest) GetInactive() bool {
+	if x != nil {
+		return x.xxx_hidden_Inactive
+	}
+	return false
 }
 
 func (x *HolderProvisionRequest) GetTenant() *TenantRef {
@@ -7925,6 +7933,10 @@ func (x *HolderProvisionRequest) GetConnection() []byte {
 		return x.xxx_hidden_Connection
 	}
 	return nil
+}
+
+func (x *HolderProvisionRequest) SetInactive(v bool) {
+	x.xxx_hidden_Inactive = v
 }
 
 func (x *HolderProvisionRequest) SetTenant(v *TenantRef) {
@@ -7987,7 +7999,9 @@ func (x *HolderProvisionRequest) ClearProfile() {
 type HolderProvisionRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	Tenant *TenantRef
+	// Create the directory-owned suspension together with the new holder.
+	Inactive bool
+	Tenant   *TenantRef
 	// What roster calls them. Taken already, a suffix is added, as a sign-in
 	// that enrols somebody adds one.
 	Alias string
@@ -8010,6 +8024,7 @@ func (b0 HolderProvisionRequest_builder) Build() *HolderProvisionRequest {
 	m0 := &HolderProvisionRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
+	x.xxx_hidden_Inactive = b.Inactive
 	x.xxx_hidden_Tenant = b.Tenant
 	x.xxx_hidden_Alias = b.Alias
 	x.xxx_hidden_Name = b.Name
@@ -8023,6 +8038,7 @@ func (b0 HolderProvisionRequest_builder) Build() *HolderProvisionRequest {
 
 type HolderDeactivateRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Connection  []byte                 `protobuf:"bytes,3,opt,name=connection"`
 	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_Deleted     bool                   `protobuf:"varint,2,opt,name=deleted"`
@@ -8055,6 +8071,13 @@ func (x *HolderDeactivateRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
+func (x *HolderDeactivateRequest) GetConnection() []byte {
+	if x != nil {
+		return x.xxx_hidden_Connection
+	}
+	return nil
+}
+
 func (x *HolderDeactivateRequest) GetRef() *HolderRef {
 	if x != nil {
 		return x.xxx_hidden_Ref
@@ -8074,6 +8097,13 @@ func (x *HolderDeactivateRequest) GetDeleted() bool {
 		return x.xxx_hidden_Deleted
 	}
 	return false
+}
+
+func (x *HolderDeactivateRequest) SetConnection(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Connection = v
 }
 
 func (x *HolderDeactivateRequest) SetRef(v *HolderRef) {
@@ -8113,7 +8143,9 @@ func (x *HolderDeactivateRequest) ClearDateUpdated() {
 type HolderDeactivateRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	Ref *HolderRef
+	// Bind this decision to the provisioning connection the caller saw.
+	Connection []byte
+	Ref        *HolderRef
 	// The version this caller read, or nothing, as `Disable` takes it: left
 	// out, the row is taken as whatever it is now. One that has moved since is
 	// answered `Aborted`, and the caller reads again.
@@ -8126,6 +8158,7 @@ func (b0 HolderDeactivateRequest_builder) Build() *HolderDeactivateRequest {
 	m0 := &HolderDeactivateRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
+	x.xxx_hidden_Connection = b.Connection
 	x.xxx_hidden_Ref = b.Ref
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	x.xxx_hidden_Deleted = b.Deleted
@@ -8134,6 +8167,7 @@ func (b0 HolderDeactivateRequest_builder) Build() *HolderDeactivateRequest {
 
 type HolderActivateRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Connection  []byte                 `protobuf:"bytes,3,opt,name=connection"`
 	xxx_hidden_Ref         *HolderRef             `protobuf:"bytes,1,opt,name=ref"`
 	xxx_hidden_DateUpdated *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
 	unknownFields          protoimpl.UnknownFields
@@ -8165,6 +8199,13 @@ func (x *HolderActivateRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
+func (x *HolderActivateRequest) GetConnection() []byte {
+	if x != nil {
+		return x.xxx_hidden_Connection
+	}
+	return nil
+}
+
 func (x *HolderActivateRequest) GetRef() *HolderRef {
 	if x != nil {
 		return x.xxx_hidden_Ref
@@ -8177,6 +8218,13 @@ func (x *HolderActivateRequest) GetDateUpdated() *timestamppb.Timestamp {
 		return x.xxx_hidden_DateUpdated
 	}
 	return nil
+}
+
+func (x *HolderActivateRequest) SetConnection(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Connection = v
 }
 
 func (x *HolderActivateRequest) SetRef(v *HolderRef) {
@@ -8212,6 +8260,8 @@ func (x *HolderActivateRequest) ClearDateUpdated() {
 type HolderActivateRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// Bind this decision to the provisioning connection the caller saw.
+	Connection  []byte
 	Ref         *HolderRef
 	DateUpdated *timestamppb.Timestamp
 }
@@ -8220,6 +8270,7 @@ func (b0 HolderActivateRequest_builder) Build() *HolderActivateRequest {
 	m0 := &HolderActivateRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
+	x.xxx_hidden_Connection = b.Connection
 	x.xxx_hidden_Ref = b.Ref
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	return m0
@@ -8994,8 +9045,9 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"media_type\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\tmediaType\x12\x1d\n" +
 	"\x06digest\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06digest\x12\x1b\n" +
 	"\x05width\x18\x04 \x01(\rB\x05\xaa\x01\x02\b\x02R\x05width\x12\x1d\n" +
-	"\x06height\x18\x05 \x01(\rB\x05\xaa\x01\x02\b\x02R\x06height\"\xb8\x02\n" +
-	"\x16HolderProvisionRequest\x12)\n" +
+	"\x06height\x18\x05 \x01(\rB\x05\xaa\x01\x02\b\x02R\x06height\"\xdb\x02\n" +
+	"\x16HolderProvisionRequest\x12!\n" +
+	"\binactive\x18\t \x01(\bB\x05\xaa\x01\x02\b\x02R\binactive\x12)\n" +
 	"\x06tenant\x18\x01 \x01(\v2\x11.roster.TenantRefR\x06tenant\x12\x1b\n" +
 	"\x05alias\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x19\n" +
 	"\x04name\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12)\n" +
@@ -9005,12 +9057,18 @@ const file_roster_payday_holder_svc_g_proto_rawDesc = "" +
 	"\aaddress\x18\a \x01(\tB\x05\xaa\x01\x02\b\x02R\aaddress\x12+\n" +
 	"\n" +
 	"connection\x18\b \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\n" +
-	"connection\"\x9e\x01\n" +
-	"\x17HolderDeactivateRequest\x12#\n" +
+	"connection\"\xcb\x01\n" +
+	"\x17HolderDeactivateRequest\x12+\n" +
+	"\n" +
+	"connection\x18\x03 \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\n" +
+	"connection\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x1f\n" +
-	"\adeleted\x18\x02 \x01(\bB\x05\xaa\x01\x02\b\x02R\adeleted\"{\n" +
-	"\x15HolderActivateRequest\x12#\n" +
+	"\adeleted\x18\x02 \x01(\bB\x05\xaa\x01\x02\b\x02R\adeleted\"\xa8\x01\n" +
+	"\x15HolderActivateRequest\x12+\n" +
+	"\n" +
+	"connection\x18\x03 \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\n" +
+	"connection\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.HolderRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\"\xab\x01\n" +
 	"\x11HolderTellRequest\x12#\n" +

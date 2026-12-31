@@ -264,14 +264,16 @@ person (`server/core/escalate.go`, `mayReach`).
 | A tenant is made with somebody who administers it, whole or not at all: a refusal or a failure part way leaves nothing, and the alias free -- at the data plane, at `admin.addr`, at the box, and for a tenant a file declares | `server/core/tenant.go`, `cmd/admin.go` | `TestATenantIsMadeWithSomebodyWhoCanAdministerIt` · `TestATenantMadeAtTheOperatorsPortIsWholeOrNotThere` · `TestAFilesTenantIsWholeOrNotThere` |
 | Ordinary tenant changes must leave an active administrator without a scheduled end. A future start or any end disqualifies a holder from this count | `server/core/administered.go` · `cmd/policy.go` | `TestATenantKeepsSomebodyAdministeringIt` · `TestEveryWriteThatEndsTheLastAdministrationIsRefused` · `TestAnAdministratorThroughAGroupCounts` · `TestTwoNarrowingsCannotBothTakeTheLast` |
 | And administering it is holding `/roster.*/*` at roster: a role of an app's naming it administers nothing | `cmd/policy.go` | `TestTheRulesThatProtectATenantReadRostersRoles` |
+| SCIM holds a request that would remove the last administrator, the last working sign-in or the last independent sign-in. A designated recovery administrator remains protected even if their eligibility changes | `server/core/recovery.go` · `cmd/recovery.go` | `TestADirectoryCannotSuspendTheLastAdministrator` · `TestADirectoryKeepsAWorkingAdministrator` · `TestTwoDeparturesKeepAnIndependentAdministrator` · `TestRecoveryNeedsAnActiveAdministratorWithoutAnEnd` · `TestRecoveryChecksTheTenantAndTheDirectory` |
+| A deployment operator can designate an administrator, record a successful drill or suspend a holder during an outage. The suspension, event and operator's intent share a trace | `server/core/scim_review.go` · `cmd/admin.go` | `TestOnlyAnOperatorControlsScimRecovery` · `TestAnOperatorRecoversScimWithoutTenantSignIn` |
 | Leaving is signed out everywhere and erased, both or neither: the last administrator who asks to leave is refused, and stays signed in | `server/me/me.go` | `TestTheLastAdministratorWhoAsksToLeaveStaysSignedIn` |
 | Nor the deployment with nobody operating it, by a key | `server/core/administered.go` | `TestAKeyOfTheDeploymentsIsNotTheDeployment` |
 | Nobody removes their last way in, and what is left is one that works: an account at a provider the tenant has a connection to, or a password where the tenant takes one | `server/core/identity.go` | `TestNobodyRemovesTheirLastWayIn` · `TestTheLastWayInSurvivesTwoCallersAtOnce` · `TestALastWayInIsOneThatWorks` |
 | A tenant is not closed where nobody could undo it | `server/core/close.go` | `TestClosingIsRefusedWhereNobodyCouldUndoIt` |
 
-A command at the box and an operator at `admin.addr` are not held to the
-second: that is who puts it right. Nor is a directory suspending somebody it
-removed (`TestADirectoryMaySuspendTheLastAdministrator`).
+An operator at the box or at `admin.addr` can restore administration or
+deliberately suspend the last administrator. Use `TenantService/RecoverScim`
+to record an urgent suspension and its reason during an outage.
 
 ### A name is somebody's by proof
 
@@ -569,6 +571,14 @@ how many requests are worked on at once is `scim.concurrency`.
 
 ### What a directory may do
 
+Hold `TenantService/ScimProtection` to inspect the guard and
+`TenantService/ScimHistory` to read its events.
+`TenantService/ReviewScim` authorizes review decisions and resuming a sync.
+`TenantService/ConfigureScim` changes the limits. The deployment operator
+alone designates a recovery administrator, records a successful drill or
+makes an emergency suspension with `TenantService/RecoverScim`. See
+[SCIM](../scim.md) for the recovery procedure.
+
 A tenant's directory holds a key, and a key on the internet is what these are
 written against (`server/core/directory.go`). The last four are not limits:
 they are what the key reaches past the people it makes and signs in, which is
@@ -577,7 +587,7 @@ decided, and which a tenant gives whoever holds it.
 | | held to it by |
 | --- | --- |
 | It makes people, and only new ones; somebody already here is matched and not made again, and a create that meets the person it was making finishes them rather than make a second | `TestADirectoryMakesPeopleAndOnlyNewOnes` · `TestSomebodyAlreadyHereIsMatchedAndNotMadeAgain` · `TestACreateThatMeetsThePersonItWasMakingFinishesThem` |
-| It suspends who signs in through its connection, and lifts only a suspension it made. Its word that somebody left is written before anything said beside it, and stands though the rest is refused; its word that they are back is written after | `TestADirectoryLiftsOnlyItsOwnSuspension` · `TestTheDirectoryDoesNotLiftAnOperatorsSuspension` · `TestSomebodyMatchedIsNotSuspendedByTheirDirectoryUntilTheyAreLinked` · `TestADirectorysWordThatSomebodyLeftIsWrittenFirst` |
+| It suspends linked people within the tenant's SCIM limits and lifts only a suspension it made. A held departure leaves other attributes untouched. An allowed departure applies first and remains effective even if a later field fails. Reactivation applies last | `TestADirectoryLiftsOnlyItsOwnSuspension` · `TestTheDirectoryDoesNotLiftAnOperatorsSuspension` · `TestSomebodyMatchedIsNotSuspendedByTheirDirectoryUntilTheyAreLinked` · `TestADirectorysWordThatSomebodyLeftIsWrittenFirst` |
 | An operator's suspension that answered OK stands, whatever the directory says at the same moment: what the directory says of somebody's standing is read, decided and written as one act, behind a lock on their row | `TestADirectorysWordAndAnOperatorsSuspensionAtOnce` |
 | What it says it calls somebody already here -- its id for them, their address -- is kept beside them and believed by nothing: no rule reads it and nobody signs in by it | `TestWhatADirectorySaysIsKeptAndBelievedByNothing` |
 | It says nothing of itself: what it calls somebody is refused of the caller's own row, whoever holds the verb. And what an operator links from what it said is people: `roster scim adopt` leaves out a holder an app acts as, says so, and never links it | `TestADirectorySaysNothingOfItself` · `TestAdoptListsPeopleAndNotWhatAnAppActsAs` |

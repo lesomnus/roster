@@ -377,7 +377,7 @@ address (`roster email add`), after which the lookup finds them.
 
 **Whoever already signs in through the connection is the directory's from its
 first cycle.** They have an identity at it, which is all *speaks for* asks, so
-its `active: false` suspends them the first time it says so, and `adopt` has
+its first `active: false` is subject to [SCIM protection](#scim-protection) and `adopt` has
 nothing to list of them. Until they next sign in they are read back under the
 subject their identity has: where the connection moved from `sub` to `oid`, that
 is the old one, and the directory's `externalId` for them is kept beside it and
@@ -455,7 +455,8 @@ sign-in -- and not the person's own doing, nor a grant made in a site. The
 directory's own word that somebody has left removes no account, and is heard
 as before.
 
-**Leaving.** `active: false` suspends them -- the same suspension `Disable`
+**Leaving.** Once [SCIM protection](#scim-protection) permits it,
+`active: false` suspends them -- the same suspension `Disable`
 writes, refused everywhere -- and `active: true` lifts it. A request is not
 all or nothing, as RFC 7644 §3.5.2 would have a PATCH: the endpoint writes it
 through roster in several calls and nothing takes back the ones before a
@@ -511,6 +512,131 @@ suspension is,
 `Activate` refuses an operator's, an operator's `Disable` or `Enable` makes a
 suspension theirs, and somebody the directory deleted is an operator's to bring
 back ([operating.md](operating.md) § *Stopping somebody*).
+
+## SCIM protection
+
+**A held departure can leave somebody with access.** Monitor the warning
+`SCIM suspension held for review` and route it to the on-call operator. Open
+**Tenant settings → SCIM protection** in the admin console. The first
+warning for each decision links to that tenant. An unchanged retry updates
+the last delivery time and retry count. The decision and its history remain
+available even if the process stops before the warning reaches the log.
+
+### Choosing the limits
+
+Every tenant starts with a rolling ten-minute window, a maximum of five
+people and a cap of 10% of people linked to the provisioning connection.
+Use the smaller allowance. The percentage rounds down with a minimum of one.
+With 40 people, four routine suspensions fit. The fifth gets HTTP 409 and a
+review ID, and puts the tenant on hold. With 100 people the sixth does.
+Count distinct people whose suspension committed in the window, including
+approved departures once applied. A suspension keeps the link, so it cannot
+shrink the population. The count spans connections in the tenant.
+
+Measure the busiest legitimate offboarding period and choose a window long
+enough to cover a provisioning burst. Set the maximum to bound the number
+of mistakes a person on call can handle and use the percentage to protect
+small directories. The window can be one minute to 24 hours, the maximum
+one to a million and the percentage 1 to 100. Editing these limits or
+waiting out the window leaves an existing hold in place. A resume also
+preserves the count. Another departure over the limit trips the guard again.
+
+The guard runs on PATCH, PUT and DELETE. A held request changes none of the
+holder's attributes, even when it also updates a profile. A previously
+unlinked holder still gets 403. A new person arriving inactive starts out
+inactive in the same transaction. Creation, retries, an already inactive
+person and manual suspensions use no places. Other updates and valid
+reactivations can proceed during a hold.
+
+With Entra, also configure [accidental deletion prevention](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/accidental-deletions?pivots=app-provisioning)
+and its notification address. Entra sees the provisioning cycle. Roster
+sees individual requests. Verify a scope change with a small assignment
+before widening it. Microsoft's validator intentionally cycles through
+several departures. Its disposable test tenant in `scripts/scim-check.sh`
+uses a separate 100% limit.
+
+### Reviewing a hold
+
+1. Pause the mistaken sync and check the filter, assignments and affected
+   people at the source. Check **Applied** separately. A corrected sync
+   can lift directory-owned inactivity. An operator's suspension stays in
+   place, including one made later. Review directory deletions individually
+   before enabling anybody.
+2. Select the mistaken **Held** requests and discard them. For a legitimate
+   departure, select the exact requests, check the confirmation count and
+   approve with a reason and an expiry of 1 to 60 minutes. Up to 100 reviews
+   may be decided together. A protected administrator requires the individual
+   operator path below.
+3. Ask the directory for a fresh sync of approved departures before expiry.
+   Roster never queues a SCIM body for replay. Approval permits one fresh
+   request matching the person, connection, link and action. A change to
+   the relevant rows or policy requires fresh review. Check for HTTP 409
+   and the review ID in the provisioning log. Do not rely on automatic retries.
+4. When no review or approval is outstanding, explicitly resume and run the
+   corrected sync. Check **Resolved** for discards, expirations and replaced
+   requests. Confirm the resulting access for each intended departure.
+
+### Recovery administrators and urgent departures
+
+Only a deployment operator can designate an existing eligible administrator
+by holder UUID. Designation grants no roles. There is no automatic selection
+or required minimum. Aim for two accounts outside SCIM with direct
+tenant-wide grants. An administrator needs an active grant across the
+tenant, no scheduled end and a sign-in independent of the provisioning
+directory. Check the admin console for a lost grant or unavailable path.
+A second issuer can still depend on the same upstream directory.
+
+Test the alternate sign-in with the directory unavailable, including the
+required factors, and verify that an administrator can open the review
+page. Record a successful drill only after doing it. Repeat after sign-in
+or role changes. A designation continues to block automatic suspension if
+eligibility lapses. Losing the last usable administrative path also stops
+that request, even below the threshold. Neither case alone puts unrelated
+departures on hold.
+
+If somebody must lose access now, use the deployment operator's **suspend**
+operation, even for a protected holder. This makes the suspension manual.
+Verify the holder UUID and have an independent way back in before suspending
+the last administrator. The operator command works on the deployment's
+database when tenant sign-in is unavailable.
+
+### CLI and permissions
+
+Start with the revision returned by **inspect**. Each command below shows
+an independent example. Replace the sample revision, tenant and UUIDs with
+the values just reviewed. A selection uses the review UUID and its own
+revision. Read the state again after an aborted decision. Use `--reason -`
+to read an explanation from standard input and avoid private details in
+shell history. Give the exact `--count` when acting on multiple reviews.
+
+```sh
+roster --HAL --as admin scim protection inspect --state held @contoso
+roster --HAL --as admin scim protection history --page 0 @contoso
+roster --HAL --as admin scim protection configure --revision 1 --reason - --window 10m --maximum 5 --percent 10 @contoso
+roster --HAL --as admin scim protection approve --revision 2 --reason - --ttl 10m --count 2 @contoso "$first:1" "$second:1"
+roster --HAL --as admin scim protection discard --revision 2 --reason - @contoso "$review:1"
+roster --HAL --as admin scim protection resume --revision 2 --reason - @contoso
+roster --HAL --as admin scim protection designate --revision 1 --reason - @contoso "$holder"
+roster --HAL --as admin scim protection drill --revision 2 --reason - @contoso "$holder"
+roster --HAL --as admin scim protection remove --revision 3 --reason - @contoso "$holder"
+roster --HAL --as admin scim protection suspend --revision 3 --reason - @contoso "$holder"
+```
+
+Grant each method across the whole tenant as needed. Never give the
+directory its own approval authority.
+
+| TenantService method | What it permits |
+| --- | --- |
+| `ScimProtection` | Inspect limits, the hold, recovery readiness and pages of 50 decisions |
+| `ScimHistory` | Read SCIM decisions and reasons, including one review's timeline with `--review` |
+| `ReviewScim` | Approve, discard and resume |
+| `ConfigureScim` | Change the three limits |
+| `RecoverScim` | Designate, remove, record a drill or suspend a holder, for deployment operators only |
+
+The history shows the actor, time and reason. One batch decision has a
+child per review. A later application has its own event. A control-plane
+operator's intent and the data-plane action share a trace. See
+[SCIM review retention](operating.md#scim-review-retention).
 
 ## What it does with a group
 

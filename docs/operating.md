@@ -4023,6 +4023,36 @@ record of having acted. There is a second, sharper reason in roster's own wiring
 generated, with nobody deciding. So both doors need the database: a shell on the
 box, or `serve` applying the policy on its own clock.
 
+### SCIM review retention
+
+The [SCIM guard](scim.md) keeps approval state separately from the history
+that explains it. The data plane checks unconsumed approvals every minute.
+Delivery also checks the deadline in the transaction, so a delayed sweep
+never extends an approval. The volume hold survives every sweep. Only an
+explicit resume releases it.
+
+The history pass runs on the audit schedule (`audit.every`, daily by
+default). It uses the effective audit window of each kind. A policy with
+`discard` ends at `retain`. With an archive, `destroy` sets the end.
+Without an end, the rows stay until erasure.
+
+- A resolved `scimdeactivation` stays at least 24 hours after the last
+  decision or application to cover the longest counting window. Pending
+  requests and approvals remain until a decision resolves them.
+- Payday Past expires `event` rows according to the event window. A batch
+  keeps its parent while any of its children remain. Review history can
+  expire while a request still awaits a decision.
+- An operator's legal hold keeps both kinds past their scheduled end. It
+  does not extend an approval or stop a person being forgotten by name.
+  Forgetting removes that person's review items and recovery designation.
+  History retains stable identifiers against the blank holder. The reason
+  on a decision by or about the person, including a batch's shared reason,
+  is cleared during the forget or on the first successful history pass
+  after a hold lifts. Use case references in reasons. A person's name in
+  unrelated free text cannot be identified from the subject of a review.
+- Destroying a tenant removes its protection settings, reviews and Past
+  rows together with its other tenant data.
+
 ## Destroying somebody, which an erase does not
 
 `roster holder erase` makes somebody **unreachable and destroys nothing**: the row

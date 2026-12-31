@@ -1341,6 +1341,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 				"after", c.Tenant.RestoreWithin, "alias held", c.Tenant.Hold())
 		}
 
+		s.Spin = append(s.Spin, loop(prefix, "scim", s.sweepScim()), loop(prefix, "scim.history", s.sweepScimHistory(p, content)))
 		s.Spin = append(s.Spin, loop(prefix, "tenants", forget.SweepTenants(s.Ent, s.Assets, s.Ungated, c.Tenant.RestoreWithin, c.Tenant.Hold(), p, content, s.Queue, c.Tenant.Every)))
 	}
 

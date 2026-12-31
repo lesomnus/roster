@@ -23,6 +23,8 @@ import (
 	frame "github.com/lesomnus/payday/frame"
 	gate "github.com/lesomnus/payday/gate"
 	grpcx "github.com/lesomnus/payday/grpcx"
+	header "github.com/lesomnus/payday/header"
+	past "github.com/lesomnus/payday/past"
 	pderr "github.com/lesomnus/payday/pderr"
 	pdid "github.com/lesomnus/payday/pdid"
 	pdpb "github.com/lesomnus/payday/pdpb"
@@ -51,6 +53,8 @@ import (
 	entCredential "github.com/lesomnus/roster/internal/ent/credential"
 	entDelegation "github.com/lesomnus/roster/internal/ent/delegation"
 	entEmail "github.com/lesomnus/roster/internal/ent/email"
+	entEvent "github.com/lesomnus/roster/internal/ent/event"
+	entFact "github.com/lesomnus/roster/internal/ent/fact"
 	entGroup "github.com/lesomnus/roster/internal/ent/group"
 	entGroupExposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 	entGroupMembership "github.com/lesomnus/roster/internal/ent/groupmembership"
@@ -70,6 +74,8 @@ import (
 	entRelation "github.com/lesomnus/roster/internal/ent/relation"
 	entRole "github.com/lesomnus/roster/internal/ent/role"
 	entRowSeal "github.com/lesomnus/roster/internal/ent/rowseal"
+	entScimDeactivation "github.com/lesomnus/roster/internal/ent/scimdeactivation"
+	entScimProtection "github.com/lesomnus/roster/internal/ent/scimprotection"
 	entSession "github.com/lesomnus/roster/internal/ent/session"
 	entSite "github.com/lesomnus/roster/internal/ent/site"
 	entSiteMembership "github.com/lesomnus/roster/internal/ent/sitemembership"
@@ -165,43 +171,47 @@ func moment(at time.Time) time.Time {
 // trail says what kind of thing it was long after the row is gone. So a
 // number is chosen once and never given to something else.
 const (
-	AccessDomain          pdid.Domain = 6   // "access"
-	ApiKeyDomain          pdid.Domain = 14  // "api-key"
-	ArchivedDomain        pdid.Domain = 5   // "archived"
-	AuditDomain           pdid.Domain = 3   // "audit"
-	BadgeDomain           pdid.Domain = 32  // "badge"
-	BindingDomain         pdid.Domain = 18  // "binding"
-	ConnectionDomain      pdid.Domain = 25  // "connection"
-	ConsentDomain         pdid.Domain = 29  // "consent"
-	ContinuationDomain    pdid.Domain = 22  // "continuation"
-	CredentialDomain      pdid.Domain = 13  // "credential"
-	DelegationDomain      pdid.Domain = 19  // "delegation"
-	EmailDomain           pdid.Domain = 9   // "email"
-	GroupDomain           pdid.Domain = 16  // "group"
-	GroupExposureDomain   pdid.Domain = 28  // "group-exposure"
-	GroupMembershipDomain pdid.Domain = 17  // "group-membership"
-	HolderDomain          pdid.Domain = 2   // "holder"
-	HostDomain            pdid.Domain = 20  // "host"
-	HostProofDomain       pdid.Domain = 26  // "host-proof"
-	IdentityDomain        pdid.Domain = 8   // "identity"
-	LinkDomain            pdid.Domain = 23  // "link"
-	MailDomainDomain      pdid.Domain = 21  // "mail-domain"
-	NominationDomain      pdid.Domain = 27  // "nomination"
-	OutboxDomain          pdid.Domain = 4   // "outbox"
-	OwedDomain            pdid.Domain = 254 // "owed"
-	PhoneDomain           pdid.Domain = 30  // "phone"
-	ProfileProviderDomain pdid.Domain = 33  // "profile-provider"
-	ProfileSourceDomain   pdid.Domain = 34  // "profile-source"
-	RelationDomain        pdid.Domain = 31  // "relation"
-	RoleDomain            pdid.Domain = 15  // "role"
-	RowSealDomain         pdid.Domain = 255 // "row-seal"
-	SessionDomain         pdid.Domain = 24  // "session"
-	SiteDomain            pdid.Domain = 7   // "site"
-	SiteMembershipDomain  pdid.Domain = 11  // "site-membership"
-	StoreMarkDomain       pdid.Domain = 253 // "store-mark"
-	TeamDomain            pdid.Domain = 10  // "team"
-	TeamMembershipDomain  pdid.Domain = 12  // "team-membership"
-	TenantDomain          pdid.Domain = 1   // "tenant"
+	AccessDomain           pdid.Domain = 6   // "access"
+	ApiKeyDomain           pdid.Domain = 14  // "api-key"
+	ArchivedDomain         pdid.Domain = 5   // "archived"
+	AuditDomain            pdid.Domain = 3   // "audit"
+	BadgeDomain            pdid.Domain = 32  // "badge"
+	BindingDomain          pdid.Domain = 18  // "binding"
+	ConnectionDomain       pdid.Domain = 25  // "connection"
+	ConsentDomain          pdid.Domain = 29  // "consent"
+	ContinuationDomain     pdid.Domain = 22  // "continuation"
+	CredentialDomain       pdid.Domain = 13  // "credential"
+	DelegationDomain       pdid.Domain = 19  // "delegation"
+	EmailDomain            pdid.Domain = 9   // "email"
+	EventDomain            pdid.Domain = 35  // "event"
+	FactDomain             pdid.Domain = 36  // "fact"
+	GroupDomain            pdid.Domain = 16  // "group"
+	GroupExposureDomain    pdid.Domain = 28  // "group-exposure"
+	GroupMembershipDomain  pdid.Domain = 17  // "group-membership"
+	HolderDomain           pdid.Domain = 2   // "holder"
+	HostDomain             pdid.Domain = 20  // "host"
+	HostProofDomain        pdid.Domain = 26  // "host-proof"
+	IdentityDomain         pdid.Domain = 8   // "identity"
+	LinkDomain             pdid.Domain = 23  // "link"
+	MailDomainDomain       pdid.Domain = 21  // "mail-domain"
+	NominationDomain       pdid.Domain = 27  // "nomination"
+	OutboxDomain           pdid.Domain = 4   // "outbox"
+	OwedDomain             pdid.Domain = 254 // "owed"
+	PhoneDomain            pdid.Domain = 30  // "phone"
+	ProfileProviderDomain  pdid.Domain = 33  // "profile-provider"
+	ProfileSourceDomain    pdid.Domain = 34  // "profile-source"
+	RelationDomain         pdid.Domain = 31  // "relation"
+	RoleDomain             pdid.Domain = 15  // "role"
+	RowSealDomain          pdid.Domain = 255 // "row-seal"
+	ScimDeactivationDomain pdid.Domain = 38  // "scim-deactivation"
+	ScimProtectionDomain   pdid.Domain = 37  // "scim-protection"
+	SessionDomain          pdid.Domain = 24  // "session"
+	SiteDomain             pdid.Domain = 7   // "site"
+	SiteMembershipDomain   pdid.Domain = 11  // "site-membership"
+	StoreMarkDomain        pdid.Domain = 253 // "store-mark"
+	TeamDomain             pdid.Domain = 10  // "team"
+	TeamMembershipDomain   pdid.Domain = 12  // "team-membership"
+	TenantDomain           pdid.Domain = 1   // "tenant"
 )
 
 func init() {
@@ -217,6 +227,8 @@ func init() {
 	pdid.Register("roster.Credential", CredentialDomain, "credential")
 	pdid.Register("roster.Delegation", DelegationDomain, "delegation")
 	pdid.Register("roster.Email", EmailDomain, "email")
+	pdid.Register("roster.Event", EventDomain, "event")
+	pdid.Register("roster.Fact", FactDomain, "fact")
 	pdid.Register("roster.Group", GroupDomain, "group")
 	pdid.Register("roster.GroupExposure", GroupExposureDomain, "group-exposure")
 	pdid.Register("roster.GroupMembership", GroupMembershipDomain, "group-membership")
@@ -235,6 +247,8 @@ func init() {
 	pdid.Register("roster.Relation", RelationDomain, "relation")
 	pdid.Register("roster.Role", RoleDomain, "role")
 	pdid.Register("roster.RowSeal", RowSealDomain, "row-seal")
+	pdid.Register("roster.ScimDeactivation", ScimDeactivationDomain, "scim-deactivation")
+	pdid.Register("roster.ScimProtection", ScimProtectionDomain, "scim-protection")
 	pdid.Register("roster.Session", SessionDomain, "session")
 	pdid.Register("roster.Site", SiteDomain, "site")
 	pdid.Register("roster.SiteMembership", SiteMembershipDomain, "site-membership")
@@ -249,43 +263,72 @@ func init() {
 // Domains is the domain of each entity by the full name of its message,
 // which is the name a [Minter] is asked about.
 var Domains = map[string]pdid.Domain{
-	"roster.Access":          AccessDomain,
-	"roster.ApiKey":          ApiKeyDomain,
-	"roster.Archived":        ArchivedDomain,
-	"roster.Audit":           AuditDomain,
-	"roster.Badge":           BadgeDomain,
-	"roster.Binding":         BindingDomain,
-	"roster.Connection":      ConnectionDomain,
-	"roster.Consent":         ConsentDomain,
-	"roster.Continuation":    ContinuationDomain,
-	"roster.Credential":      CredentialDomain,
-	"roster.Delegation":      DelegationDomain,
-	"roster.Email":           EmailDomain,
-	"roster.Group":           GroupDomain,
-	"roster.GroupExposure":   GroupExposureDomain,
-	"roster.GroupMembership": GroupMembershipDomain,
-	"roster.Holder":          HolderDomain,
-	"roster.Host":            HostDomain,
-	"roster.HostProof":       HostProofDomain,
-	"roster.Identity":        IdentityDomain,
-	"roster.Link":            LinkDomain,
-	"roster.MailDomain":      MailDomainDomain,
-	"roster.Nomination":      NominationDomain,
-	"roster.Outbox":          OutboxDomain,
-	"roster.Owed":            OwedDomain,
-	"roster.Phone":           PhoneDomain,
-	"roster.ProfileProvider": ProfileProviderDomain,
-	"roster.ProfileSource":   ProfileSourceDomain,
-	"roster.Relation":        RelationDomain,
-	"roster.Role":            RoleDomain,
-	"roster.RowSeal":         RowSealDomain,
-	"roster.Session":         SessionDomain,
-	"roster.Site":            SiteDomain,
-	"roster.SiteMembership":  SiteMembershipDomain,
-	"roster.StoreMark":       StoreMarkDomain,
-	"roster.Team":            TeamDomain,
-	"roster.TeamMembership":  TeamMembershipDomain,
-	"roster.Tenant":          TenantDomain,
+	"roster.Access":           AccessDomain,
+	"roster.ApiKey":           ApiKeyDomain,
+	"roster.Archived":         ArchivedDomain,
+	"roster.Audit":            AuditDomain,
+	"roster.Badge":            BadgeDomain,
+	"roster.Binding":          BindingDomain,
+	"roster.Connection":       ConnectionDomain,
+	"roster.Consent":          ConsentDomain,
+	"roster.Continuation":     ContinuationDomain,
+	"roster.Credential":       CredentialDomain,
+	"roster.Delegation":       DelegationDomain,
+	"roster.Email":            EmailDomain,
+	"roster.Event":            EventDomain,
+	"roster.Fact":             FactDomain,
+	"roster.Group":            GroupDomain,
+	"roster.GroupExposure":    GroupExposureDomain,
+	"roster.GroupMembership":  GroupMembershipDomain,
+	"roster.Holder":           HolderDomain,
+	"roster.Host":             HostDomain,
+	"roster.HostProof":        HostProofDomain,
+	"roster.Identity":         IdentityDomain,
+	"roster.Link":             LinkDomain,
+	"roster.MailDomain":       MailDomainDomain,
+	"roster.Nomination":       NominationDomain,
+	"roster.Outbox":           OutboxDomain,
+	"roster.Owed":             OwedDomain,
+	"roster.Phone":            PhoneDomain,
+	"roster.ProfileProvider":  ProfileProviderDomain,
+	"roster.ProfileSource":    ProfileSourceDomain,
+	"roster.Relation":         RelationDomain,
+	"roster.Role":             RoleDomain,
+	"roster.RowSeal":          RowSealDomain,
+	"roster.ScimDeactivation": ScimDeactivationDomain,
+	"roster.ScimProtection":   ScimProtectionDomain,
+	"roster.Session":          SessionDomain,
+	"roster.Site":             SiteDomain,
+	"roster.SiteMembership":   SiteMembershipDomain,
+	"roster.StoreMark":        StoreMarkDomain,
+	"roster.Team":             TeamDomain,
+	"roster.TeamMembership":   TeamMembershipDomain,
+	"roster.Tenant":           TenantDomain,
+}
+
+// EventKinds is the message each kind of this app's events holds, by kind:
+// every kind a message's `option (payday.event) = {kinds: ...}` says, or its
+// full name when it says none. Several kinds may hold one message.
+//
+// A row of payday's Event says which message its `value` holds by its kind,
+// so this is how a kind is read back into a message -- and the lock beside
+// the schema, `past.lock`, is what keeps every kind in it, and the message
+// it holds, for as long as a row of it may be.
+var EventKinds = map[string]protoreflect.MessageType{
+	"scim.applied":    (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.approved":   (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.configured": (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.designated": (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.discarded":  (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.drilled":    (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.expired":    (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.held":       (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.removed":    (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.resumed":    (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.reviewed":   (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.stale":      (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.suspended":  (*rstr.ScimChange)(nil).ProtoReflect().Type(),
+	"scim.tripped":    (*rstr.ScimChange)(nil).ProtoReflect().Type(),
 }
 
 // TableRenames are the tables of this schema's entities that an earlier
@@ -321,6 +364,8 @@ var Tables = []tables.Table{
 	{Name: "continuation", Domain: ContinuationDomain, Of: tables.OfTenant},
 	{Name: "credential", Domain: CredentialDomain, Of: tables.OfTenant},
 	{Name: "delegation", Domain: DelegationDomain, Of: tables.OfTenant},
+	{Name: "event", Domain: EventDomain, Of: tables.OfTenant},
+	{Name: "fact", Domain: FactDomain, Of: tables.OfTenant},
 	{Name: "groupexposure", Domain: GroupExposureDomain, Of: tables.OfTenant},
 	{Name: "groupmembership", Domain: GroupMembershipDomain, Of: tables.OfTenant},
 	{Name: "group", Domain: GroupDomain, Of: tables.OfTenant},
@@ -338,6 +383,8 @@ var Tables = []tables.Table{
 	{Name: "profileprovider", Domain: ProfileProviderDomain, Of: tables.OfTenant},
 	{Name: "relation", Domain: RelationDomain, Of: tables.OfTenant},
 	{Name: "rowseal", Domain: RowSealDomain, Of: tables.OfPayday},
+	{Name: "scimdeactivation", Domain: ScimDeactivationDomain, Of: tables.OfTenant},
+	{Name: "scimprotection", Domain: ScimProtectionDomain, Of: tables.OfTenant},
 	{Name: "session", Domain: SessionDomain, Of: tables.OfTenant},
 	{Name: "sitemembership", Domain: SiteMembershipDomain, Of: tables.OfTenant},
 	{Name: "storemark", Domain: StoreMarkDomain, Of: tables.OfPayday},
@@ -566,6 +613,34 @@ func (wall) EmailScope(ctx context.Context) (predicate.Email, error) {
 	}
 
 	return entEmail.TenantIdIn(vs...), nil
+}
+
+// EventScope: a row belongs to the tenant its "tenant" reaches.
+func (wall) EventScope(ctx context.Context) (predicate.Event, error) {
+	if _, ok := frame.AccountOf(ctx); ok {
+		return nothing[predicate.Event](), nil
+	}
+
+	vs, all, err := frame.Narrow(ctx)
+	if all || err != nil {
+		return nil, err
+	}
+
+	return entEvent.TenantIdIn(vs...), nil
+}
+
+// FactScope: a row belongs to the tenant its "tenant" reaches.
+func (wall) FactScope(ctx context.Context) (predicate.Fact, error) {
+	if _, ok := frame.AccountOf(ctx); ok {
+		return nothing[predicate.Fact](), nil
+	}
+
+	vs, all, err := frame.Narrow(ctx)
+	if all || err != nil {
+		return nil, err
+	}
+
+	return entFact.TenantIdIn(vs...), nil
 }
 
 // GroupScope: a row belongs to the tenant its "tenant" reaches.
@@ -814,6 +889,34 @@ func (wall) RowSealScope(ctx context.Context) (predicate.RowSeal, error) {
 	return entRowSeal.TenantIdIn(vs...), nil
 }
 
+// ScimDeactivationScope: a row belongs to the tenant its "tenant" reaches.
+func (wall) ScimDeactivationScope(ctx context.Context) (predicate.ScimDeactivation, error) {
+	if _, ok := frame.AccountOf(ctx); ok {
+		return nothing[predicate.ScimDeactivation](), nil
+	}
+
+	vs, all, err := frame.Narrow(ctx)
+	if all || err != nil {
+		return nil, err
+	}
+
+	return entScimDeactivation.TenantIdIn(vs...), nil
+}
+
+// ScimProtectionScope: a row belongs to the tenant its "tenant" reaches.
+func (wall) ScimProtectionScope(ctx context.Context) (predicate.ScimProtection, error) {
+	if _, ok := frame.AccountOf(ctx); ok {
+		return nothing[predicate.ScimProtection](), nil
+	}
+
+	vs, all, err := frame.Narrow(ctx)
+	if all || err != nil {
+		return nil, err
+	}
+
+	return entScimProtection.TenantIdIn(vs...), nil
+}
+
 // SessionScope: a row belongs to the tenant its "holder.tenant" reaches.
 func (wall) SessionScope(ctx context.Context) (predicate.Session, error) {
 	if _, ok := frame.AccountOf(ctx); ok {
@@ -1012,6 +1115,16 @@ func (x grouped) EmailScope(ctx context.Context) (predicate.Email, error) {
 	return nil, nil
 }
 
+// EventScope: in no set -- it declared no field 3, so this narrows nothing.
+func (x grouped) EventScope(ctx context.Context) (predicate.Event, error) {
+	return nil, nil
+}
+
+// FactScope: in no set -- it declared no field 3, so this narrows nothing.
+func (x grouped) FactScope(ctx context.Context) (predicate.Fact, error) {
+	return nil, nil
+}
+
 // GroupScope: in the Site its "site" names.
 func (x grouped) GroupScope(ctx context.Context) (predicate.Group, error) {
 	if _, ok := frame.AccountOf(ctx); ok {
@@ -1117,6 +1230,16 @@ func (x grouped) RoleScope(ctx context.Context) (predicate.Role, error) {
 
 // RowSealScope: in no set -- it declared no field 3, so this narrows nothing.
 func (x grouped) RowSealScope(ctx context.Context) (predicate.RowSeal, error) {
+	return nil, nil
+}
+
+// ScimDeactivationScope: in no set -- it declared no field 3, so this narrows nothing.
+func (x grouped) ScimDeactivationScope(ctx context.Context) (predicate.ScimDeactivation, error) {
+	return nil, nil
+}
+
+// ScimProtectionScope: in no set -- it declared no field 3, so this narrows nothing.
+func (x grouped) ScimProtectionScope(ctx context.Context) (predicate.ScimProtection, error) {
 	return nil, nil
 }
 
@@ -8201,6 +8324,670 @@ func (s sinkEmail) decideList(ctx context.Context, req *rstr.EmailListRequest) (
 	}
 
 	return ctx, req, nil
+}
+
+type sinkEvent struct {
+	rstr.EventServiceServer
+	store     bare.Store
+	w         *watch.Watch
+	namer     slug.Namer
+	joined    bool
+	relations *relation.Guard
+}
+
+func (s Sink) Event() rstr.EventServiceServer {
+	return sinkEvent{s.Server.Event(), s.Server.Store, s.w, s.namer, s.joined, s.relations}
+}
+
+// orderEvent is how Events come back.
+//
+// The last column is the key, and it is not decoration: a cursor cannot
+// tell apart two rows equal in every column of the order, so the page after
+// the first of them either repeats the second or skips it. Rows written by
+// one request are stamped a moment apart at best.
+var orderEvent = []sqlpage.Order{
+	{Column: entEvent.FieldDateCreated, Desc: true},
+	{Column: entEvent.FieldId, Desc: true},
+}
+
+func afterEvent(v string, by []sqlpage.Order, tag string) (func(*sql.Selector), error) {
+	var (
+		at0 time.Time
+		at1 uuid.UUID
+	)
+	if err := pdAfter(v, tag, &at0, &at1); err != nil {
+		return nil, err
+	}
+
+	return sqlpage.After(by, []any{at0, at1})
+}
+
+func nextEvent(last *ent.Event, tag string) (string, error) {
+	return pdNext(tag, last.DateCreated, last.Id)
+}
+
+// orderByEvent is an order as ent orders a query by it.
+func orderByEvent(by []sqlpage.Order) []entEvent.OrderOption {
+	out := make([]entEvent.OrderOption, len(by))
+	for i, o := range by {
+		if o.Desc {
+			out[i] = sql.OrderByField(o.Column, sql.OrderDesc()).ToFunc()
+			continue
+		}
+
+		out[i] = sql.OrderByField(o.Column).ToFunc()
+	}
+
+	return out
+}
+
+const (
+	// EventPageSize is what a request that did not say gets, and
+	// EventPageLimit is the most it gets however loudly it asks.
+	EventPageSize  = 50
+	EventPageLimit = 500
+
+	// EventFilterLimit is how many filters one request may carry. Each is a
+	// predicate in the same query, so it is what says how much of the
+	// database a request may ask to read -- and it is refused rather than
+	// clamped, because dropping half the filters would answer a question
+	// nobody asked.
+	EventFilterLimit = 32
+)
+
+// List answers with the Events that match any of the given filters, or with
+// every one there is if the request named none, a page at a time.
+func (s sinkEvent) List(ctx context.Context, req *rstr.EventListRequest) (*rstr.EventListResponse, error) {
+	q := s.store.Db.Event.Query()
+
+	// Through the same narrowing every generated read goes through, and not
+	// by asking the scope alone: what narrows a read is the wall today and
+	// the wall and something else tomorrow, and a list that reached past it
+	// would be the one read that missed the something else.
+	if p, err := bare.EventNarrow(ctx, s.store.Scope, nil); err != nil {
+		return nil, err
+	} else if p != nil {
+		q.Where(p)
+	}
+
+	if fs := req.GetFilters(); len(fs) > 0 {
+		if len(fs) > EventFilterLimit {
+			return nil, pderr.Invalidf("filters",
+				"%d of them, and %d is the most one list carries", len(fs), EventFilterLimit)
+		}
+
+		ps := make([]predicate.Event, 0, len(fs))
+		for i, f := range fs {
+			p, err := filterEvent(f)
+			if err != nil {
+				return nil, pderr.At(fmt.Sprintf("filters[%d]", i), err)
+			}
+
+			ps = append(ps, p)
+		}
+
+		q.Where(entEvent.Or(ps...))
+	}
+
+	// Which order, and which way: one the schema declared, and never one a
+	// request makes up, since an order is a walk of an index.
+	by, after, next, tag := orderEvent, afterEvent, nextEvent, ""
+	if req.GetReverse() {
+		// The same index, walked from the other end.
+		by, tag = pdReverse(by), tag+"/reverse"
+	}
+
+	if v := req.GetAfter(); v != "" {
+		p, err := after(v, by, tag)
+		if err != nil {
+			return nil, pderr.At("after", err)
+		}
+
+		q.Where(p)
+	}
+
+	if sel := req.GetSelect(); sel != nil {
+		if err := pdSelectDepthOf(sel.ProtoReflect()); err != nil {
+			return nil, err
+		}
+
+		// As a Get with it reads one row, each edge through the narrowing of
+		// the entity it reaches; one query for the rows and one for each
+		// edge, whatever the size of the page.
+		if err := bare.EventSelect(ctx, s.store.Scope, q, sel); err != nil {
+			return nil, err
+		}
+		if !sel.GetAll() {
+			// And the columns the order walks, which the cursor is made of,
+			// whether or not the select asked for them.
+			have := bare.EventSelectedFields(sel)
+			for _, o := range by {
+				if !slices.Contains(have, o.Column) {
+					q.Select(o.Column)
+					have = append(have, o.Column)
+				}
+			}
+		}
+	}
+
+	// One row more than the page, which is how "is there another" is answered
+	// without a second query and without a count. The extra is dropped before
+	// the answer is built; it was only ever asked for to see whether it was
+	// there -- so a full last page answers with no cursor rather than sending
+	// the caller back for an empty one.
+	size := sqlpage.Size(int(req.GetSize()), EventPageSize, EventPageLimit)
+	us, err := q.Order(orderByEvent(by)...).Limit(size + 1).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	more := len(us) > size
+	if more {
+		us = us[:size]
+	}
+
+	items := make([]*rstr.Event, len(us))
+	for i, u := range us {
+		items[i] = u.Proto()
+	}
+
+	res := rstr.EventListResponse_builder{Items: items}.Build()
+	if more {
+		v, err := next(us[len(us)-1], tag)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "next: %s", err)
+		}
+
+		res.SetNext(v)
+	}
+
+	// And without what the select did not ask for, as a Get answers, now
+	// that the cursor -- which may be made of a column it did not ask
+	// for -- is made.
+	if m := req.GetSelect(); m != nil {
+		for _, v := range items {
+			pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+		}
+	}
+	if s.relations != nil {
+		rows := make([]proto.Message, len(items))
+		for i, v := range items {
+			rows[i] = v
+		}
+		if err := s.relations.Carried(ctx, rstr.EventService_List_FullMethodName, rows...); err != nil {
+			return nil, err
+		}
+	}
+
+	return res, nil
+}
+
+// filterEvent turns one filter into the predicate that selects what it
+// names. Naming nothing is refused, since the request asked for "these" and
+// did not say which.
+func filterEvent(f *rstr.EventFilter) (predicate.Event, error) {
+	ps := make([]predicate.Event, 0, 1)
+	if f.HasRef() {
+		p, err := bare.EventPick(f.GetRef())
+		if err != nil {
+			return nil, pderr.At("ref", err)
+		}
+
+		ps = append(ps, p)
+	}
+	if f.HasSubjectId() {
+		k, err := entuuid.FromBytes(f.GetSubjectId())
+		if err != nil {
+			return nil, pderr.At("subject_id", err)
+		}
+
+		ps = append(ps, entEvent.SubjectIdEQ(k))
+	}
+	if f.HasKind() {
+		ps = append(ps, entEvent.KindEQ(f.GetKind()))
+	}
+	if f.HasActorId() {
+		k, err := entuuid.FromBytes(f.GetActorId())
+		if err != nil {
+			return nil, pderr.At("actor_id", err)
+		}
+
+		ps = append(ps, entEvent.ActorIdEQ(k))
+	}
+	if f.HasCauseId() {
+		k, err := entuuid.FromBytes(f.GetCauseId())
+		if err != nil {
+			return nil, pderr.At("cause_id", err)
+		}
+
+		ps = append(ps, entEvent.CauseIdEQ(k))
+	}
+	if len(ps) == 0 {
+		return nil, pderr.Invalidf("", "a filter that names nothing")
+	}
+
+	return entEvent.And(ps...), nil
+}
+
+// Get answers with the Event as the generated one reads it, and without
+// what its select did not ask for; see [pdUnselect].
+func (s sinkEvent) Get(ctx context.Context, req *rstr.EventGetRequest) (*rstr.Event, error) {
+	if err := pdSelectDepthOf(req.GetSelect().ProtoReflect()); err != nil {
+		return nil, err
+	}
+	v, err := s.EventServiceServer.Get(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if m := req.GetSelect(); m != nil {
+		pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+	}
+
+	if s.relations != nil {
+		if err := s.relations.Carried(ctx, rstr.EventService_Get_FullMethodName, v); err != nil {
+			return nil, err
+		}
+	}
+
+	return v, nil
+}
+
+// adds answers `reqs` with the names they carry of rows the relations
+// decide resolved to keys, as a Patch's are, so that the server behind
+// does not resolve them again with no regard for what the relations hide;
+// an error is at the index of the item it is about, or -1. This entity is
+// never asked about itself.
+//
+// `unfound[i]` is the entity of the edge of item i a name was sent on as
+// pdid.None for, if any; see pdAddAnswered.
+func (s sinkEvent) adds(ctx context.Context, by string, reqs ...*rstr.EventAddRequest) (out []*rstr.EventAddRequest, unfound []string, at int, err error) {
+	out, unfound = make([]*rstr.EventAddRequest, len(reqs)), make([]string, len(reqs))
+	for i, v := range reqs {
+		named, err := pdNamed(ctx, s.store, s.relations, by, "", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		out[i], unfound[i] = named, pdUnfound("roster.Event", v, named)
+	}
+	return out, unfound, -1, nil
+}
+
+// Add resolves the names its request carries of rows the relations
+// decide; see [sinkEvent.adds].
+func (s sinkEvent) Add(ctx context.Context, req *rstr.EventAddRequest) (*rstr.Event, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, nf, _, err := s.adds(ctx, rstr.EventService_Add_FullMethodName, req)
+		if err != nil {
+			return nil, err
+		}
+		req = named[0]
+		pdDecisionOf(ctx).unfound(nf)
+	}
+
+	res, err := s.EventServiceServer.Add(ctx, req)
+	if s.relations != nil {
+		err = pdAddAnswered(ctx, false, err)
+	}
+	return res, err
+}
+
+// AddMany resolves the names its items carry of rows the relations
+// decide; see [sinkEvent.adds].
+func (s sinkEvent) AddMany(ctx context.Context, req *rstr.EventAddManyRequest) (*rstr.EventAddManyResponse, error) {
+	if s.relations != nil && len(req.GetItems()) <= bare.EventAddManyMax {
+		ctx = pdDecide(ctx)
+		named, nf, at, err := s.adds(ctx, rstr.EventService_AddMany_FullMethodName, req.GetItems()...)
+		if err != nil {
+			if at >= 0 {
+				// Named as the add rule names an item it refuses.
+				err = bare.ItemError(at, err)
+			}
+			return nil, err
+		}
+		req = proto.CloneOf(req)
+		req.SetItems(named)
+		pdDecisionOf(ctx).unfound(nf)
+	}
+
+	res, err := s.EventServiceServer.AddMany(ctx, req)
+	if s.relations != nil {
+		err = pdAddAnswered(ctx, true, err)
+	}
+	return res, err
+}
+
+type sinkFact struct {
+	rstr.FactServiceServer
+	store     bare.Store
+	w         *watch.Watch
+	namer     slug.Namer
+	joined    bool
+	relations *relation.Guard
+}
+
+func (s Sink) Fact() rstr.FactServiceServer {
+	return sinkFact{writtenFact{s.Server.Fact()}, s.Server.Store, s.w, s.namer, s.joined, s.relations}
+}
+
+// writtenFact is the server behind, with the reason beside what it refuses a
+// write with; see [pderr.Written].
+type writtenFact struct{ rstr.FactServiceServer }
+
+func (s writtenFact) Patch(ctx context.Context, req *rstr.FactPatchRequest) (*rstr.Fact, error) {
+	v, err := s.FactServiceServer.Patch(ctx, req)
+	return v, pderr.Written(err)
+}
+
+// Patch forgets what the transaction was told about the row, before it is
+// written: a request may move it to a set the caller cannot see. See
+// [seen.Forget].
+func (s sinkFact) Patch(ctx context.Context, req *rstr.FactPatchRequest) (*rstr.Fact, error) {
+	seen.Forget(s.store.Db.Driver(), "Fact", req.GetRef())
+
+	return s.FactServiceServer.Patch(ctx, req)
+}
+
+// orderFact is how Facts come back.
+//
+// The last column is the key, and it is not decoration: a cursor cannot
+// tell apart two rows equal in every column of the order, so the page after
+// the first of them either repeats the second or skips it. Rows written by
+// one request are stamped a moment apart at best.
+var orderFact = []sqlpage.Order{
+	{Column: entFact.FieldDateCreated, Desc: false},
+	{Column: entFact.FieldId, Desc: false},
+}
+
+func afterFact(v string, by []sqlpage.Order, tag string) (func(*sql.Selector), error) {
+	var (
+		at0 time.Time
+		at1 uuid.UUID
+	)
+	if err := pdAfter(v, tag, &at0, &at1); err != nil {
+		return nil, err
+	}
+
+	return sqlpage.After(by, []any{at0, at1})
+}
+
+func nextFact(last *ent.Fact, tag string) (string, error) {
+	return pdNext(tag, last.DateCreated, last.Id)
+}
+
+// orderByFact is an order as ent orders a query by it.
+func orderByFact(by []sqlpage.Order) []entFact.OrderOption {
+	out := make([]entFact.OrderOption, len(by))
+	for i, o := range by {
+		if o.Desc {
+			out[i] = sql.OrderByField(o.Column, sql.OrderDesc()).ToFunc()
+			continue
+		}
+
+		out[i] = sql.OrderByField(o.Column).ToFunc()
+	}
+
+	return out
+}
+
+const (
+	// FactPageSize is what a request that did not say gets, and
+	// FactPageLimit is the most it gets however loudly it asks.
+	FactPageSize  = 100
+	FactPageLimit = 1000
+
+	// FactFilterLimit is how many filters one request may carry. Each is a
+	// predicate in the same query, so it is what says how much of the
+	// database a request may ask to read -- and it is refused rather than
+	// clamped, because dropping half the filters would answer a question
+	// nobody asked.
+	FactFilterLimit = 32
+)
+
+// List answers with the Facts that match any of the given filters, or with
+// every one there is if the request named none, a page at a time.
+func (s sinkFact) List(ctx context.Context, req *rstr.FactListRequest) (*rstr.FactListResponse, error) {
+	q := s.store.Db.Fact.Query()
+
+	// Through the same narrowing every generated read goes through, and not
+	// by asking the scope alone: what narrows a read is the wall today and
+	// the wall and something else tomorrow, and a list that reached past it
+	// would be the one read that missed the something else.
+	if p, err := bare.FactNarrow(ctx, s.store.Scope, nil); err != nil {
+		return nil, err
+	} else if p != nil {
+		q.Where(p)
+	}
+
+	if fs := req.GetFilters(); len(fs) > 0 {
+		if len(fs) > FactFilterLimit {
+			return nil, pderr.Invalidf("filters",
+				"%d of them, and %d is the most one list carries", len(fs), FactFilterLimit)
+		}
+
+		ps := make([]predicate.Fact, 0, len(fs))
+		for i, f := range fs {
+			p, err := filterFact(f)
+			if err != nil {
+				return nil, pderr.At(fmt.Sprintf("filters[%d]", i), err)
+			}
+
+			ps = append(ps, p)
+		}
+
+		q.Where(entFact.Or(ps...))
+	}
+
+	// Which order, and which way: one the schema declared, and never one a
+	// request makes up, since an order is a walk of an index.
+	by, after, next, tag := orderFact, afterFact, nextFact, ""
+	if req.GetReverse() {
+		// The same index, walked from the other end.
+		by, tag = pdReverse(by), tag+"/reverse"
+	}
+
+	if v := req.GetAfter(); v != "" {
+		p, err := after(v, by, tag)
+		if err != nil {
+			return nil, pderr.At("after", err)
+		}
+
+		q.Where(p)
+	}
+
+	if sel := req.GetSelect(); sel != nil {
+		if err := pdSelectDepthOf(sel.ProtoReflect()); err != nil {
+			return nil, err
+		}
+
+		// As a Get with it reads one row, each edge through the narrowing of
+		// the entity it reaches; one query for the rows and one for each
+		// edge, whatever the size of the page.
+		if err := bare.FactSelect(ctx, s.store.Scope, q, sel); err != nil {
+			return nil, err
+		}
+		if !sel.GetAll() {
+			// And the columns the order walks, which the cursor is made of,
+			// whether or not the select asked for them.
+			have := bare.FactSelectedFields(sel)
+			for _, o := range by {
+				if !slices.Contains(have, o.Column) {
+					q.Select(o.Column)
+					have = append(have, o.Column)
+				}
+			}
+		}
+	}
+
+	// One row more than the page, which is how "is there another" is answered
+	// without a second query and without a count. The extra is dropped before
+	// the answer is built; it was only ever asked for to see whether it was
+	// there -- so a full last page answers with no cursor rather than sending
+	// the caller back for an empty one.
+	size := sqlpage.Size(int(req.GetSize()), FactPageSize, FactPageLimit)
+	us, err := q.Order(orderByFact(by)...).Limit(size + 1).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	more := len(us) > size
+	if more {
+		us = us[:size]
+	}
+
+	items := make([]*rstr.Fact, len(us))
+	for i, u := range us {
+		items[i] = u.Proto()
+	}
+
+	res := rstr.FactListResponse_builder{Items: items}.Build()
+	if more {
+		v, err := next(us[len(us)-1], tag)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "next: %s", err)
+		}
+
+		res.SetNext(v)
+	}
+
+	// And without what the select did not ask for, as a Get answers, now
+	// that the cursor -- which may be made of a column it did not ask
+	// for -- is made.
+	if m := req.GetSelect(); m != nil {
+		for _, v := range items {
+			pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+		}
+	}
+	if s.relations != nil {
+		rows := make([]proto.Message, len(items))
+		for i, v := range items {
+			rows[i] = v
+		}
+		if err := s.relations.Carried(ctx, rstr.FactService_List_FullMethodName, rows...); err != nil {
+			return nil, err
+		}
+	}
+
+	return res, nil
+}
+
+// filterFact turns one filter into the predicate that selects what it
+// names. Naming nothing is refused, since the request asked for "these" and
+// did not say which.
+func filterFact(f *rstr.FactFilter) (predicate.Fact, error) {
+	ps := make([]predicate.Fact, 0, 1)
+	if f.HasRef() {
+		p, err := bare.FactPick(f.GetRef())
+		if err != nil {
+			return nil, pderr.At("ref", err)
+		}
+
+		ps = append(ps, p)
+	}
+	if f.HasSubjectId() {
+		k, err := entuuid.FromBytes(f.GetSubjectId())
+		if err != nil {
+			return nil, pderr.At("subject_id", err)
+		}
+
+		ps = append(ps, entFact.SubjectIdEQ(k))
+	}
+	if f.HasFieldNumber() {
+		ps = append(ps, entFact.FieldNumberEQ(f.GetFieldNumber()))
+	}
+	if len(ps) == 0 {
+		return nil, pderr.Invalidf("", "a filter that names nothing")
+	}
+
+	return entFact.And(ps...), nil
+}
+
+// Get answers with the Fact as the generated one reads it, and without
+// what its select did not ask for; see [pdUnselect].
+func (s sinkFact) Get(ctx context.Context, req *rstr.FactGetRequest) (*rstr.Fact, error) {
+	if err := pdSelectDepthOf(req.GetSelect().ProtoReflect()); err != nil {
+		return nil, err
+	}
+	v, err := s.FactServiceServer.Get(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if m := req.GetSelect(); m != nil {
+		pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+	}
+
+	if s.relations != nil {
+		if err := s.relations.Carried(ctx, rstr.FactService_Get_FullMethodName, v); err != nil {
+			return nil, err
+		}
+	}
+
+	return v, nil
+}
+
+// adds answers `reqs` with the names they carry of rows the relations
+// decide resolved to keys, as a Patch's are, so that the server behind
+// does not resolve them again with no regard for what the relations hide;
+// an error is at the index of the item it is about, or -1. This entity is
+// never asked about itself.
+//
+// `unfound[i]` is the entity of the edge of item i a name was sent on as
+// pdid.None for, if any; see pdAddAnswered.
+func (s sinkFact) adds(ctx context.Context, by string, reqs ...*rstr.FactAddRequest) (out []*rstr.FactAddRequest, unfound []string, at int, err error) {
+	out, unfound = make([]*rstr.FactAddRequest, len(reqs)), make([]string, len(reqs))
+	for i, v := range reqs {
+		named, err := pdNamed(ctx, s.store, s.relations, by, "", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		out[i], unfound[i] = named, pdUnfound("roster.Fact", v, named)
+	}
+	return out, unfound, -1, nil
+}
+
+// Add resolves the names its request carries of rows the relations
+// decide; see [sinkFact.adds].
+func (s sinkFact) Add(ctx context.Context, req *rstr.FactAddRequest) (*rstr.Fact, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, nf, _, err := s.adds(ctx, rstr.FactService_Add_FullMethodName, req)
+		if err != nil {
+			return nil, err
+		}
+		req = named[0]
+		pdDecisionOf(ctx).unfound(nf)
+	}
+
+	res, err := s.FactServiceServer.Add(ctx, req)
+	if s.relations != nil {
+		err = pdAddAnswered(ctx, false, err)
+	}
+	return res, err
+}
+
+// AddMany resolves the names its items carry of rows the relations
+// decide; see [sinkFact.adds].
+func (s sinkFact) AddMany(ctx context.Context, req *rstr.FactAddManyRequest) (*rstr.FactAddManyResponse, error) {
+	if s.relations != nil && len(req.GetItems()) <= bare.FactAddManyMax {
+		ctx = pdDecide(ctx)
+		named, nf, at, err := s.adds(ctx, rstr.FactService_AddMany_FullMethodName, req.GetItems()...)
+		if err != nil {
+			if at >= 0 {
+				// Named as the add rule names an item it refuses.
+				err = bare.ItemError(at, err)
+			}
+			return nil, err
+		}
+		req = proto.CloneOf(req)
+		req.SetItems(named)
+		pdDecisionOf(ctx).unfound(nf)
+	}
+
+	res, err := s.FactServiceServer.AddMany(ctx, req)
+	if s.relations != nil {
+		err = pdAddAnswered(ctx, true, err)
+	}
+	return res, err
 }
 
 type sinkGroup struct {
@@ -18829,6 +19616,1229 @@ func (s sinkRole) decideList(ctx context.Context, req *rstr.RoleListRequest) (co
 	return ctx, req, nil
 }
 
+type sinkScimDeactivation struct {
+	rstr.ScimDeactivationServiceServer
+	store     bare.Store
+	w         *watch.Watch
+	namer     slug.Namer
+	joined    bool
+	relations *relation.Guard
+}
+
+func (s Sink) ScimDeactivation() rstr.ScimDeactivationServiceServer {
+	return sinkScimDeactivation{writtenScimDeactivation{s.Server.ScimDeactivation()}, s.Server.Store, s.w, s.namer, s.joined, s.relations}
+}
+
+// writtenScimDeactivation is the server behind, with the reason beside what it refuses a
+// write with; see [pderr.Written].
+type writtenScimDeactivation struct {
+	rstr.ScimDeactivationServiceServer
+}
+
+func (s writtenScimDeactivation) Patch(ctx context.Context, req *rstr.ScimDeactivationPatchRequest) (*rstr.ScimDeactivation, error) {
+	v, err := s.ScimDeactivationServiceServer.Patch(ctx, req)
+	return v, pderr.Written(err)
+}
+
+func (s writtenScimDeactivation) Erase(ctx context.Context, req *rstr.ScimDeactivationRef) (*rstr.ScimDeactivationEraseResponse, error) {
+	v, err := s.ScimDeactivationServiceServer.Erase(ctx, req)
+	return v, pderr.Written(err)
+}
+
+// Erase forgets what the transaction was told about the row, before it is
+// erased: whether a frame may see it, and where a walk from it arrives.
+// Neither is true of a row that is gone, nor of another put under its
+// key. See [seen.Forget].
+func (s sinkScimDeactivation) Erase(ctx context.Context, req *rstr.ScimDeactivationRef) (*rstr.ScimDeactivationEraseResponse, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ScimDeactivationService_Erase_FullMethodName, "", req)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ScimDeactivationService_Erase_FullMethodName, pdDeny, pdWrite{action: relation.Erase}, named)
+		if err != nil {
+			return nil, err
+		}
+		req = refs[0]
+	}
+
+	seen.Forget(s.store.Db.Driver(), "ScimDeactivation", req)
+
+	return s.ScimDeactivationServiceServer.Erase(ctx, req)
+}
+
+// Patch forgets what the transaction was told about the row, before it is
+// written: a request may move it to a set the caller cannot see. See
+// [seen.Forget].
+func (s sinkScimDeactivation) Patch(ctx context.Context, req *rstr.ScimDeactivationPatchRequest) (*rstr.ScimDeactivation, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ScimDeactivationService_Patch_FullMethodName, "ref", req)
+		if err != nil {
+			return nil, err
+		}
+		edges, _, err := pdEdges(s.relations, "roster.ScimDeactivation", named)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ScimDeactivationService_Patch_FullMethodName, pdDeny, pdWrite{action: relation.Patch, edges: edges}, named.GetRef())
+		if err != nil {
+			return nil, err
+		}
+		named.SetRef(refs[0])
+		req = named
+	}
+
+	seen.Forget(s.store.Db.Driver(), "ScimDeactivation", req.GetRef())
+
+	if s.relations != nil {
+		out, err := s.ScimDeactivationServiceServer.Patch(ctx, req)
+		return out, pdAnswered(ctx, "roster.ScimDeactivation", "ScimDeactivation not found", err)
+	}
+	return s.ScimDeactivationServiceServer.Patch(ctx, req)
+}
+
+// orderScimDeactivation is how ScimDeactivations come back.
+//
+// The last column is the key, and it is not decoration: a cursor cannot
+// tell apart two rows equal in every column of the order, so the page after
+// the first of them either repeats the second or skips it. Rows written by
+// one request are stamped a moment apart at best.
+var orderScimDeactivation = []sqlpage.Order{
+	{Column: entScimDeactivation.FieldDateCreated, Desc: false},
+	{Column: entScimDeactivation.FieldId, Desc: false},
+}
+
+func afterScimDeactivation(v string, by []sqlpage.Order, tag string) (func(*sql.Selector), error) {
+	var (
+		at0 time.Time
+		at1 uuid.UUID
+	)
+	if err := pdAfter(v, tag, &at0, &at1); err != nil {
+		return nil, err
+	}
+
+	return sqlpage.After(by, []any{at0, at1})
+}
+
+func nextScimDeactivation(last *ent.ScimDeactivation, tag string) (string, error) {
+	return pdNext(tag, last.DateCreated, last.Id)
+}
+
+// orderByScimDeactivation is an order as ent orders a query by it.
+func orderByScimDeactivation(by []sqlpage.Order) []entScimDeactivation.OrderOption {
+	out := make([]entScimDeactivation.OrderOption, len(by))
+	for i, o := range by {
+		if o.Desc {
+			out[i] = sql.OrderByField(o.Column, sql.OrderDesc()).ToFunc()
+			continue
+		}
+
+		out[i] = sql.OrderByField(o.Column).ToFunc()
+	}
+
+	return out
+}
+
+const (
+	// ScimDeactivationPageSize is what a request that did not say gets, and
+	// ScimDeactivationPageLimit is the most it gets however loudly it asks.
+	ScimDeactivationPageSize  = 20
+	ScimDeactivationPageLimit = 100
+
+	// ScimDeactivationFilterLimit is how many filters one request may carry. Each is a
+	// predicate in the same query, so it is what says how much of the
+	// database a request may ask to read -- and it is refused rather than
+	// clamped, because dropping half the filters would answer a question
+	// nobody asked.
+	ScimDeactivationFilterLimit = 32
+)
+
+// List answers with the ScimDeactivations that match any of the given filters, or with
+// every one there is if the request named none, a page at a time.
+func (s sinkScimDeactivation) List(ctx context.Context, req *rstr.ScimDeactivationListRequest) (*rstr.ScimDeactivationListResponse, error) {
+	// Which rows it may match, decided before the query is built; see
+	// [sinkScimDeactivation.decideList].
+	if s.relations != nil {
+		var err error
+		if ctx, req, err = s.decideList(ctx, req); err != nil {
+			return nil, err
+		}
+	}
+
+	q := s.store.Db.ScimDeactivation.Query()
+
+	// Through the same narrowing every generated read goes through, and not
+	// by asking the scope alone: what narrows a read is the wall today and
+	// the wall and something else tomorrow, and a list that reached past it
+	// would be the one read that missed the something else.
+	if p, err := bare.ScimDeactivationNarrow(ctx, s.store.Scope, nil); err != nil {
+		return nil, err
+	} else if p != nil {
+		q.Where(p)
+	}
+
+	if fs := req.GetFilters(); len(fs) > 0 {
+		if len(fs) > ScimDeactivationFilterLimit {
+			return nil, pderr.Invalidf("filters",
+				"%d of them, and %d is the most one list carries", len(fs), ScimDeactivationFilterLimit)
+		}
+
+		ps := make([]predicate.ScimDeactivation, 0, len(fs))
+		for i, f := range fs {
+			p, err := filterScimDeactivation(f)
+			if err != nil {
+				return nil, pderr.At(fmt.Sprintf("filters[%d]", i), err)
+			}
+
+			ps = append(ps, p)
+		}
+
+		q.Where(entScimDeactivation.Or(ps...))
+	}
+
+	// Which order, and which way: one the schema declared, and never one a
+	// request makes up, since an order is a walk of an index.
+	by, after, next, tag := orderScimDeactivation, afterScimDeactivation, nextScimDeactivation, ""
+	if req.GetReverse() {
+		// The same index, walked from the other end.
+		by, tag = pdReverse(by), tag+"/reverse"
+	}
+
+	if v := req.GetAfter(); v != "" {
+		p, err := after(v, by, tag)
+		if err != nil {
+			return nil, pderr.At("after", err)
+		}
+
+		q.Where(p)
+	}
+
+	if sel := req.GetSelect(); sel != nil {
+		if err := pdSelectDepthOf(sel.ProtoReflect()); err != nil {
+			return nil, err
+		}
+
+		// As a Get with it reads one row, each edge through the narrowing of
+		// the entity it reaches; one query for the rows and one for each
+		// edge, whatever the size of the page.
+		if err := bare.ScimDeactivationSelect(ctx, s.store.Scope, q, sel); err != nil {
+			return nil, err
+		}
+		if !sel.GetAll() {
+			// And the columns the order walks, which the cursor is made of,
+			// whether or not the select asked for them.
+			have := bare.ScimDeactivationSelectedFields(sel)
+			for _, o := range by {
+				if !slices.Contains(have, o.Column) {
+					q.Select(o.Column)
+					have = append(have, o.Column)
+				}
+			}
+		}
+	}
+
+	// One row more than the page, which is how "is there another" is answered
+	// without a second query and without a count. The extra is dropped before
+	// the answer is built; it was only ever asked for to see whether it was
+	// there -- so a full last page answers with no cursor rather than sending
+	// the caller back for an empty one.
+	size := sqlpage.Size(int(req.GetSize()), ScimDeactivationPageSize, ScimDeactivationPageLimit)
+	us, err := q.Order(orderByScimDeactivation(by)...).Limit(size + 1).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	more := len(us) > size
+	if more {
+		us = us[:size]
+	}
+
+	items := make([]*rstr.ScimDeactivation, len(us))
+	for i, u := range us {
+		items[i] = u.Proto()
+	}
+
+	res := rstr.ScimDeactivationListResponse_builder{Items: items}.Build()
+	if more {
+		v, err := next(us[len(us)-1], tag)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "next: %s", err)
+		}
+
+		res.SetNext(v)
+	}
+
+	// And without what the select did not ask for, as a Get answers, now
+	// that the cursor -- which may be made of a column it did not ask
+	// for -- is made.
+	if m := req.GetSelect(); m != nil {
+		for _, v := range items {
+			pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+		}
+	}
+	if s.relations != nil {
+		rows := make([]proto.Message, len(items))
+		for i, v := range items {
+			rows[i] = v
+		}
+		if err := s.relations.Carried(ctx, rstr.ScimDeactivationService_List_FullMethodName, rows...); err != nil {
+			return nil, err
+		}
+	}
+
+	return res, nil
+}
+
+// filterScimDeactivation turns one filter into the predicate that selects what it
+// names. Naming nothing is refused, since the request asked for "these" and
+// did not say which.
+func filterScimDeactivation(f *rstr.ScimDeactivationFilter) (predicate.ScimDeactivation, error) {
+	ps := make([]predicate.ScimDeactivation, 0, 1)
+	if f.HasRef() {
+		p, err := bare.ScimDeactivationPick(f.GetRef())
+		if err != nil {
+			return nil, pderr.At("ref", err)
+		}
+
+		ps = append(ps, p)
+	}
+	if f.HasTenant() {
+		w := f.GetTenant()
+		if b := w.GetId(); len(b) > 0 {
+			// The **foreign key column** on this row, which is what an
+			// edge is. A subquery for a comparison against an indexed
+			// column is work nobody asked for.
+			k, err := entuuid.FromBytes(b)
+			if err != nil {
+				return nil, pderr.At("tenant.id", err)
+			}
+
+			ps = append(ps, entScimDeactivation.TenantIdEQ(k))
+		} else {
+			// Named some other way -- an alias, a slug. Resolving it
+			// would be a read, and a predicate is built without one, so
+			// it becomes a condition on the target instead. One hop,
+			// against whatever index that column has.
+			q, err := bare.TenantPick(w)
+			if err != nil {
+				return nil, pderr.At("tenant", err)
+			}
+
+			ps = append(ps, entScimDeactivation.HasTenantWith(q))
+		}
+	}
+	if f.HasHolderId() {
+		k, err := entuuid.FromBytes(f.GetHolderId())
+		if err != nil {
+			return nil, pderr.At("holder_id", err)
+		}
+
+		ps = append(ps, entScimDeactivation.HolderIdEQ(k))
+	}
+	if f.HasState() {
+		ps = append(ps, entScimDeactivation.StateEQ(f.GetState()))
+	}
+	if len(ps) == 0 {
+		return nil, pderr.Invalidf("", "a filter that names nothing")
+	}
+
+	return entScimDeactivation.And(ps...), nil
+}
+
+// Get answers with the ScimDeactivation as the generated one reads it, and without
+// what its select did not ask for; see [pdUnselect].
+func (s sinkScimDeactivation) Get(ctx context.Context, req *rstr.ScimDeactivationGetRequest) (*rstr.ScimDeactivation, error) {
+	if err := pdSelectDepthOf(req.GetSelect().ProtoReflect()); err != nil {
+		return nil, err
+	}
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ScimDeactivationService_Get_FullMethodName, "ref", req)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ScimDeactivationService_Get_FullMethodName, pdDeny, pdWrite{}, named.GetRef())
+		if err != nil {
+			return nil, err
+		}
+		named.SetRef(refs[0])
+		req = named
+	}
+
+	v, err := s.ScimDeactivationServiceServer.Get(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if m := req.GetSelect(); m != nil {
+		pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+	}
+
+	if s.relations != nil {
+		if err := s.relations.Carried(ctx, rstr.ScimDeactivationService_Get_FullMethodName, v); err != nil {
+			return nil, err
+		}
+	}
+
+	return v, nil
+}
+
+// adds asks the relations, in one Check, whether this caller may add each
+// row `reqs` would write, and answers them with the names they carry of
+// rows the relations decide resolved to keys -- so that the parent asked
+// about is the parent written. The first refused is PermissionDenied, at
+// its index; a failure is no item's, at -1. The names are resolved
+// whether or not this entity is asked about: a Patch's are.
+//
+// An item's object is the identifier the request supplies, or this
+// entity's pdid.None when the server will mint one -- and when what it
+// supplies is no identifier of this entity's, which the minter refuses.
+//
+// `unfound[i]` is the entity of the edge of item i a name was sent on as
+// pdid.None for, if any; see pdAddAnswered.
+func (s sinkScimDeactivation) adds(ctx context.Context, by string, reqs ...*rstr.ScimDeactivationAddRequest) (out []*rstr.ScimDeactivationAddRequest, unfound []string, at int, err error) {
+	out, unfound = make([]*rstr.ScimDeactivationAddRequest, len(reqs)), make([]string, len(reqs))
+	for i, v := range reqs {
+		named, err := pdNamed(ctx, s.store, s.relations, by, "", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		out[i], unfound[i] = named, pdUnfound("roster.ScimDeactivation", v, named)
+	}
+	if !s.relations.Decides(ctx, by, "roster.ScimDeactivation") {
+		return out, unfound, -1, nil
+	}
+
+	items := make([]relation.Item, len(out))
+	for i, v := range out {
+		id := pdid.None(ScimDeactivationDomain)
+		if k, ok := s.relations.Identifies("roster.ScimDeactivation", pdSupplied(v)); ok {
+			id = k
+		}
+		// An Add clears nothing: what it does not set it leaves unset.
+		edges, _, err := pdEdges(s.relations, "roster.ScimDeactivation", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		items[i] = relation.Item{Action: relation.Add, Entity: "roster.ScimDeactivation", Object: id, Edges: edges}
+	}
+	allowed, err := s.relations.Check(ctx, by, items)
+	if err != nil {
+		return nil, nil, -1, err
+	}
+	for i, ok := range allowed {
+		if !ok {
+			return nil, nil, i, s.relations.Refused(ctx, by, items[i])
+		}
+	}
+
+	return out, unfound, -1, nil
+}
+
+// Add asks the relations whether this caller may add the row; see [sinkScimDeactivation.adds].
+func (s sinkScimDeactivation) Add(ctx context.Context, req *rstr.ScimDeactivationAddRequest) (*rstr.ScimDeactivation, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, nf, _, err := s.adds(ctx, rstr.ScimDeactivationService_Add_FullMethodName, req)
+		if err != nil {
+			return nil, err
+		}
+		req = named[0]
+		pdDecisionOf(ctx).unfound(nf)
+	}
+
+	res, err := s.ScimDeactivationServiceServer.Add(ctx, req)
+	if s.relations != nil {
+		err = pdAddAnswered(ctx, false, err)
+	}
+	return res, err
+}
+
+// own answers `refs` with each one that names its row by anything but its
+// key rewritten to a key, and decides each row they name before anything
+// of it is read: refused a read, it is PermissionDenied when `r` is pdDeny
+// -- a call that names one row -- and kept out of this call when it is
+// pdLeave, a List's; see [pdDecide]. Every identifier and every name is
+// asked about in one Check, whether or not a row has it -- and, for a
+// write, `w` asked about each beside its read, in the same Check; see
+// [pdExclude]. A key that is no identifier is left out unasked, and a
+// reference that names nothing is sent on as it is, for the server behind
+// to refuse.
+//
+// A name that names no row the wall lets this caller see is not refused:
+// it is sent on as pdid.None and answered as a name nobody has. One the
+// wall lets it see and the relations do not is refused as its key is, so
+// what a refusal of a name tells is that the name names a row in the
+// caller's own tenant -- never which row.
+//
+// A write the engine refuses of a row it lets the caller read is
+// PermissionDenied only when the caller can see the row -- when its Get
+// would answer it. An engine says read-yes of an object it holds tuples
+// about, and holds them from when the row was made: so read-yes,
+// write-no of a key the wall hides is, more often than not, a row of
+// another tenant's, or one erased, and saying PermissionDenied of it
+// would tell the caller what a Get of it never does. Such a key is kept
+// out of the call instead, and the server behind answers as for a row
+// behind the wall. Whether the caller can see it is one query, through
+// the scope and the call's decision, as a name is resolved; a key a name
+// was resolved to here was found that way already.
+func (s sinkScimDeactivation) own(ctx context.Context, by string, r pdRefusal, w pdWrite, refs ...*rstr.ScimDeactivationRef) ([]*rstr.ScimDeactivationRef, error) {
+	if !s.relations.Decides(ctx, by, "roster.ScimDeactivation") {
+		return refs, nil
+	}
+
+	d := pdDecisionOf(ctx)
+	none := pdid.None(ScimDeactivationDomain).Bytes()
+	out := make([]*rstr.ScimDeactivationRef, len(refs))
+	keys := [][]byte{}
+	named := []int{}
+	// seen[k] is whether k is the key of a row the wall let this caller see
+	// by a name of refs, whatever the relations say of it.
+	seen := map[string]bool{}
+	for _, v := range refs {
+		if k := v.GetId(); len(k) > 0 {
+			keys = append(keys, k)
+		}
+	}
+	for i, v := range refs {
+		out[i] = v
+		if len(v.GetId()) > 0 {
+			continue
+		}
+		at, err := d.lookup("roster.ScimDeactivationRef", v, func() ([]byte, bool, error) { return pdKeyOfScimDeactivation(ctx, s.store, v) })
+		if err != nil {
+			return nil, err
+		}
+		if !at.picked {
+			// It names nothing: sent on as it is, and refused by the server
+			// behind as with no Guard, by the same Pick, before any query.
+			continue
+		}
+		k := at.key
+		if _, ok := s.relations.Identifies("roster.ScimDeactivation", k); !at.found || !ok {
+			// Nothing, or a row the engine cannot be told of: either way a
+			// name of no row it can answer for, asked about as one.
+			k = none
+		} else {
+			seen[string(k)] = true
+		}
+		out[i] = rstr.ScimDeactivationRef_builder{Id: k}.Build()
+		keys = append(keys, k)
+		named = append(named, i)
+	}
+
+	refused, denied, err := pdExclude(ctx, s.relations, by, "roster.ScimDeactivation", w, keys)
+	if err != nil {
+		return nil, err
+	}
+	if r == pdDeny {
+		for i, v := range refs {
+			k := out[i].GetId()
+			switch {
+			case len(v.GetId()) > 0 && refused[string(k)]:
+				// By key, the engine's verdict alone: the row was not looked
+				// for, so this is the answer whether or not it is there.
+			case seen[string(k)] && refused[string(k)]:
+				// By a name the wall let this caller see a row by.
+			default:
+				continue
+			}
+			return nil, s.relations.Unread()
+		}
+	}
+	for _, k := range keys {
+		if !denied[string(k)] {
+			continue
+		}
+		if !seen[string(k)] {
+			_, visible, err := pdKeyOfScimDeactivation(ctx, s.store, rstr.ScimDeactivationRef_builder{Id: k}.Build())
+			if err != nil && !errors.Is(err, pdUnpicked) {
+				return nil, err
+			}
+			if !visible {
+				// Behind the wall, erased, or not there: what the server
+				// behind answers of such a row, and kept out of the call
+				// so that a row that comes into sight meanwhile is not
+				// written either.
+				d.exclude("roster.ScimDeactivation", k)
+				continue
+			}
+		}
+		v, _ := s.relations.Identifies("roster.ScimDeactivation", k)
+		return nil, s.relations.Refused(ctx, by, relation.Item{Action: w.action, Entity: "roster.ScimDeactivation", Object: v})
+	}
+	for _, i := range named {
+		if k := out[i].GetId(); refused[string(k)] || string(k) == string(none) {
+			out[i] = rstr.ScimDeactivationRef_builder{Id: none}.Build()
+			d.unnamed("roster.ScimDeactivation")
+		}
+	}
+
+	return out, nil
+}
+
+// decideList opens the call's decision and makes it, before the List's
+// query is built: the keys every filter names by `ref` asked about, or,
+// for a List that does not name its rows, what the Lister says the caller
+// may read. See [pdDecide].
+//
+// Before the request is validated, so a malformed one -- a bad `after`, an
+// order there is not -- may be answered Unimplemented, FailedPrecondition or
+// Unavailable by the relations where it was InvalidArgument. Which says
+// nothing about any row: the decision depends on the caller and the keys
+// it named, never on what the rows hold.
+func (s sinkScimDeactivation) decideList(ctx context.Context, req *rstr.ScimDeactivationListRequest) (context.Context, *rstr.ScimDeactivationListRequest, error) {
+	ctx = pdDecide(ctx)
+	fs := req.GetFilters()
+	if len(fs) > ScimDeactivationFilterLimit {
+		// Refused by the List, before anything is read.
+		return ctx, req, nil
+	}
+
+	open := len(fs) == 0
+	out := make([]*rstr.ScimDeactivationFilter, len(fs))
+	refs := []*rstr.ScimDeactivationRef{}
+	for i, f := range fs {
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ScimDeactivationService_List_FullMethodName, "ref", f)
+		if err != nil {
+			return ctx, req, err
+		}
+		out[i] = named
+		if named.HasRef() {
+			refs = append(refs, named.GetRef())
+		} else {
+			open = true
+		}
+	}
+	refs, err := s.own(ctx, rstr.ScimDeactivationService_List_FullMethodName, pdLeave, pdWrite{}, refs...)
+	if err != nil {
+		return ctx, req, err
+	}
+	for _, f := range out {
+		if f.HasRef() {
+			f.SetRef(refs[0])
+			refs = refs[1:]
+		}
+	}
+
+	req = proto.CloneOf(req)
+	req.SetFilters(out)
+	if open {
+		if err := pdLimit(ctx, s.relations, rstr.ScimDeactivationService_List_FullMethodName, "roster.ScimDeactivation"); err != nil {
+			return ctx, req, err
+		}
+	}
+
+	return ctx, req, nil
+}
+
+type sinkScimProtection struct {
+	rstr.ScimProtectionServiceServer
+	store     bare.Store
+	w         *watch.Watch
+	namer     slug.Namer
+	joined    bool
+	relations *relation.Guard
+}
+
+func (s Sink) ScimProtection() rstr.ScimProtectionServiceServer {
+	return sinkScimProtection{writtenScimProtection{s.Server.ScimProtection()}, s.Server.Store, s.w, s.namer, s.joined, s.relations}
+}
+
+// writtenScimProtection is the server behind, with the reason beside what it refuses a
+// write with; see [pderr.Written].
+type writtenScimProtection struct {
+	rstr.ScimProtectionServiceServer
+}
+
+func (s writtenScimProtection) Patch(ctx context.Context, req *rstr.ScimProtectionPatchRequest) (*rstr.ScimProtection, error) {
+	v, err := s.ScimProtectionServiceServer.Patch(ctx, req)
+	return v, pderr.Written(err)
+}
+
+func (s writtenScimProtection) Erase(ctx context.Context, req *rstr.ScimProtectionRef) (*rstr.ScimProtectionEraseResponse, error) {
+	v, err := s.ScimProtectionServiceServer.Erase(ctx, req)
+	return v, pderr.Written(err)
+}
+
+// Erase forgets what the transaction was told about the row, before it is
+// erased: whether a frame may see it, and where a walk from it arrives.
+// Neither is true of a row that is gone, nor of another put under its
+// key. See [seen.Forget].
+func (s sinkScimProtection) Erase(ctx context.Context, req *rstr.ScimProtectionRef) (*rstr.ScimProtectionEraseResponse, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ScimProtectionService_Erase_FullMethodName, "", req)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ScimProtectionService_Erase_FullMethodName, pdDeny, pdWrite{action: relation.Erase}, named)
+		if err != nil {
+			return nil, err
+		}
+		req = refs[0]
+	}
+
+	seen.Forget(s.store.Db.Driver(), "ScimProtection", req)
+
+	return s.ScimProtectionServiceServer.Erase(ctx, req)
+}
+
+// Patch forgets what the transaction was told about the row, before it is
+// written: a request may move it to a set the caller cannot see. See
+// [seen.Forget].
+func (s sinkScimProtection) Patch(ctx context.Context, req *rstr.ScimProtectionPatchRequest) (*rstr.ScimProtection, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ScimProtectionService_Patch_FullMethodName, "ref", req)
+		if err != nil {
+			return nil, err
+		}
+		edges, _, err := pdEdges(s.relations, "roster.ScimProtection", named)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ScimProtectionService_Patch_FullMethodName, pdDeny, pdWrite{action: relation.Patch, edges: edges}, named.GetRef())
+		if err != nil {
+			return nil, err
+		}
+		named.SetRef(refs[0])
+		req = named
+	}
+
+	seen.Forget(s.store.Db.Driver(), "ScimProtection", req.GetRef())
+
+	if s.relations != nil {
+		out, err := s.ScimProtectionServiceServer.Patch(ctx, req)
+		return out, pdAnswered(ctx, "roster.ScimProtection", "ScimProtection not found", err)
+	}
+	return s.ScimProtectionServiceServer.Patch(ctx, req)
+}
+
+// orderScimProtection is how ScimProtections come back.
+//
+// The last column is the key, and it is not decoration: a cursor cannot
+// tell apart two rows equal in every column of the order, so the page after
+// the first of them either repeats the second or skips it. Rows written by
+// one request are stamped a moment apart at best.
+var orderScimProtection = []sqlpage.Order{
+	{Column: entScimProtection.FieldDateCreated, Desc: false},
+	{Column: entScimProtection.FieldId, Desc: false},
+}
+
+func afterScimProtection(v string, by []sqlpage.Order, tag string) (func(*sql.Selector), error) {
+	var (
+		at0 time.Time
+		at1 uuid.UUID
+	)
+	if err := pdAfter(v, tag, &at0, &at1); err != nil {
+		return nil, err
+	}
+
+	return sqlpage.After(by, []any{at0, at1})
+}
+
+func nextScimProtection(last *ent.ScimProtection, tag string) (string, error) {
+	return pdNext(tag, last.DateCreated, last.Id)
+}
+
+// orderByScimProtection is an order as ent orders a query by it.
+func orderByScimProtection(by []sqlpage.Order) []entScimProtection.OrderOption {
+	out := make([]entScimProtection.OrderOption, len(by))
+	for i, o := range by {
+		if o.Desc {
+			out[i] = sql.OrderByField(o.Column, sql.OrderDesc()).ToFunc()
+			continue
+		}
+
+		out[i] = sql.OrderByField(o.Column).ToFunc()
+	}
+
+	return out
+}
+
+const (
+	// ScimProtectionPageSize is what a request that did not say gets, and
+	// ScimProtectionPageLimit is the most it gets however loudly it asks.
+	ScimProtectionPageSize  = 20
+	ScimProtectionPageLimit = 100
+
+	// ScimProtectionFilterLimit is how many filters one request may carry. Each is a
+	// predicate in the same query, so it is what says how much of the
+	// database a request may ask to read -- and it is refused rather than
+	// clamped, because dropping half the filters would answer a question
+	// nobody asked.
+	ScimProtectionFilterLimit = 32
+)
+
+// List answers with the ScimProtections that match any of the given filters, or with
+// every one there is if the request named none, a page at a time.
+func (s sinkScimProtection) List(ctx context.Context, req *rstr.ScimProtectionListRequest) (*rstr.ScimProtectionListResponse, error) {
+	// Which rows it may match, decided before the query is built; see
+	// [sinkScimProtection.decideList].
+	if s.relations != nil {
+		var err error
+		if ctx, req, err = s.decideList(ctx, req); err != nil {
+			return nil, err
+		}
+	}
+
+	q := s.store.Db.ScimProtection.Query()
+
+	// Through the same narrowing every generated read goes through, and not
+	// by asking the scope alone: what narrows a read is the wall today and
+	// the wall and something else tomorrow, and a list that reached past it
+	// would be the one read that missed the something else.
+	if p, err := bare.ScimProtectionNarrow(ctx, s.store.Scope, nil); err != nil {
+		return nil, err
+	} else if p != nil {
+		q.Where(p)
+	}
+
+	if fs := req.GetFilters(); len(fs) > 0 {
+		if len(fs) > ScimProtectionFilterLimit {
+			return nil, pderr.Invalidf("filters",
+				"%d of them, and %d is the most one list carries", len(fs), ScimProtectionFilterLimit)
+		}
+
+		ps := make([]predicate.ScimProtection, 0, len(fs))
+		for i, f := range fs {
+			p, err := filterScimProtection(f)
+			if err != nil {
+				return nil, pderr.At(fmt.Sprintf("filters[%d]", i), err)
+			}
+
+			ps = append(ps, p)
+		}
+
+		q.Where(entScimProtection.Or(ps...))
+	}
+
+	// Which order, and which way: one the schema declared, and never one a
+	// request makes up, since an order is a walk of an index.
+	by, after, next, tag := orderScimProtection, afterScimProtection, nextScimProtection, ""
+	if req.GetReverse() {
+		// The same index, walked from the other end.
+		by, tag = pdReverse(by), tag+"/reverse"
+	}
+
+	if v := req.GetAfter(); v != "" {
+		p, err := after(v, by, tag)
+		if err != nil {
+			return nil, pderr.At("after", err)
+		}
+
+		q.Where(p)
+	}
+
+	if sel := req.GetSelect(); sel != nil {
+		if err := pdSelectDepthOf(sel.ProtoReflect()); err != nil {
+			return nil, err
+		}
+
+		// As a Get with it reads one row, each edge through the narrowing of
+		// the entity it reaches; one query for the rows and one for each
+		// edge, whatever the size of the page.
+		if err := bare.ScimProtectionSelect(ctx, s.store.Scope, q, sel); err != nil {
+			return nil, err
+		}
+		if !sel.GetAll() {
+			// And the columns the order walks, which the cursor is made of,
+			// whether or not the select asked for them.
+			have := bare.ScimProtectionSelectedFields(sel)
+			for _, o := range by {
+				if !slices.Contains(have, o.Column) {
+					q.Select(o.Column)
+					have = append(have, o.Column)
+				}
+			}
+		}
+	}
+
+	// One row more than the page, which is how "is there another" is answered
+	// without a second query and without a count. The extra is dropped before
+	// the answer is built; it was only ever asked for to see whether it was
+	// there -- so a full last page answers with no cursor rather than sending
+	// the caller back for an empty one.
+	size := sqlpage.Size(int(req.GetSize()), ScimProtectionPageSize, ScimProtectionPageLimit)
+	us, err := q.Order(orderByScimProtection(by)...).Limit(size + 1).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	more := len(us) > size
+	if more {
+		us = us[:size]
+	}
+
+	items := make([]*rstr.ScimProtection, len(us))
+	for i, u := range us {
+		items[i] = u.Proto()
+	}
+
+	res := rstr.ScimProtectionListResponse_builder{Items: items}.Build()
+	if more {
+		v, err := next(us[len(us)-1], tag)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "next: %s", err)
+		}
+
+		res.SetNext(v)
+	}
+
+	// And without what the select did not ask for, as a Get answers, now
+	// that the cursor -- which may be made of a column it did not ask
+	// for -- is made.
+	if m := req.GetSelect(); m != nil {
+		for _, v := range items {
+			pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+		}
+	}
+	if s.relations != nil {
+		rows := make([]proto.Message, len(items))
+		for i, v := range items {
+			rows[i] = v
+		}
+		if err := s.relations.Carried(ctx, rstr.ScimProtectionService_List_FullMethodName, rows...); err != nil {
+			return nil, err
+		}
+	}
+
+	return res, nil
+}
+
+// filterScimProtection turns one filter into the predicate that selects what it
+// names. Naming nothing is refused, since the request asked for "these" and
+// did not say which.
+func filterScimProtection(f *rstr.ScimProtectionFilter) (predicate.ScimProtection, error) {
+	ps := make([]predicate.ScimProtection, 0, 1)
+	if f.HasRef() {
+		p, err := bare.ScimProtectionPick(f.GetRef())
+		if err != nil {
+			return nil, pderr.At("ref", err)
+		}
+
+		ps = append(ps, p)
+	}
+	if f.HasTenant() {
+		w := f.GetTenant()
+		if b := w.GetId(); len(b) > 0 {
+			// The **foreign key column** on this row, which is what an
+			// edge is. A subquery for a comparison against an indexed
+			// column is work nobody asked for.
+			k, err := entuuid.FromBytes(b)
+			if err != nil {
+				return nil, pderr.At("tenant.id", err)
+			}
+
+			ps = append(ps, entScimProtection.TenantIdEQ(k))
+		} else {
+			// Named some other way -- an alias, a slug. Resolving it
+			// would be a read, and a predicate is built without one, so
+			// it becomes a condition on the target instead. One hop,
+			// against whatever index that column has.
+			q, err := bare.TenantPick(w)
+			if err != nil {
+				return nil, pderr.At("tenant", err)
+			}
+
+			ps = append(ps, entScimProtection.HasTenantWith(q))
+		}
+	}
+	if len(ps) == 0 {
+		return nil, pderr.Invalidf("", "a filter that names nothing")
+	}
+
+	return entScimProtection.And(ps...), nil
+}
+
+// Get answers with the ScimProtection as the generated one reads it, and without
+// what its select did not ask for; see [pdUnselect].
+func (s sinkScimProtection) Get(ctx context.Context, req *rstr.ScimProtectionGetRequest) (*rstr.ScimProtection, error) {
+	if err := pdSelectDepthOf(req.GetSelect().ProtoReflect()); err != nil {
+		return nil, err
+	}
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ScimProtectionService_Get_FullMethodName, "ref", req)
+		if err != nil {
+			return nil, err
+		}
+		refs, err := s.own(ctx, rstr.ScimProtectionService_Get_FullMethodName, pdDeny, pdWrite{}, named.GetRef())
+		if err != nil {
+			return nil, err
+		}
+		named.SetRef(refs[0])
+		req = named
+	}
+
+	v, err := s.ScimProtectionServiceServer.Get(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if m := req.GetSelect(); m != nil {
+		pdUnselect(v.ProtoReflect(), m.ProtoReflect())
+	}
+
+	if s.relations != nil {
+		if err := s.relations.Carried(ctx, rstr.ScimProtectionService_Get_FullMethodName, v); err != nil {
+			return nil, err
+		}
+	}
+
+	return v, nil
+}
+
+// adds asks the relations, in one Check, whether this caller may add each
+// row `reqs` would write, and answers them with the names they carry of
+// rows the relations decide resolved to keys -- so that the parent asked
+// about is the parent written. The first refused is PermissionDenied, at
+// its index; a failure is no item's, at -1. The names are resolved
+// whether or not this entity is asked about: a Patch's are.
+//
+// An item's object is the identifier the request supplies, or this
+// entity's pdid.None when the server will mint one -- and when what it
+// supplies is no identifier of this entity's, which the minter refuses.
+//
+// `unfound[i]` is the entity of the edge of item i a name was sent on as
+// pdid.None for, if any; see pdAddAnswered.
+func (s sinkScimProtection) adds(ctx context.Context, by string, reqs ...*rstr.ScimProtectionAddRequest) (out []*rstr.ScimProtectionAddRequest, unfound []string, at int, err error) {
+	out, unfound = make([]*rstr.ScimProtectionAddRequest, len(reqs)), make([]string, len(reqs))
+	for i, v := range reqs {
+		named, err := pdNamed(ctx, s.store, s.relations, by, "", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		out[i], unfound[i] = named, pdUnfound("roster.ScimProtection", v, named)
+	}
+	if !s.relations.Decides(ctx, by, "roster.ScimProtection") {
+		return out, unfound, -1, nil
+	}
+
+	items := make([]relation.Item, len(out))
+	for i, v := range out {
+		id := pdid.None(ScimProtectionDomain)
+		if k, ok := s.relations.Identifies("roster.ScimProtection", pdSupplied(v)); ok {
+			id = k
+		}
+		// An Add clears nothing: what it does not set it leaves unset.
+		edges, _, err := pdEdges(s.relations, "roster.ScimProtection", v)
+		if err != nil {
+			return nil, nil, -1, err
+		}
+		items[i] = relation.Item{Action: relation.Add, Entity: "roster.ScimProtection", Object: id, Edges: edges}
+	}
+	allowed, err := s.relations.Check(ctx, by, items)
+	if err != nil {
+		return nil, nil, -1, err
+	}
+	for i, ok := range allowed {
+		if !ok {
+			return nil, nil, i, s.relations.Refused(ctx, by, items[i])
+		}
+	}
+
+	return out, unfound, -1, nil
+}
+
+// Add asks the relations whether this caller may add the row; see [sinkScimProtection.adds].
+func (s sinkScimProtection) Add(ctx context.Context, req *rstr.ScimProtectionAddRequest) (*rstr.ScimProtection, error) {
+	if s.relations != nil {
+		ctx = pdDecide(ctx)
+		named, nf, _, err := s.adds(ctx, rstr.ScimProtectionService_Add_FullMethodName, req)
+		if err != nil {
+			return nil, err
+		}
+		req = named[0]
+		pdDecisionOf(ctx).unfound(nf)
+	}
+
+	res, err := s.ScimProtectionServiceServer.Add(ctx, req)
+	if s.relations != nil {
+		err = pdAddAnswered(ctx, false, err)
+	}
+	return res, err
+}
+
+// own answers `refs` with each one that names its row by anything but its
+// key rewritten to a key, and decides each row they name before anything
+// of it is read: refused a read, it is PermissionDenied when `r` is pdDeny
+// -- a call that names one row -- and kept out of this call when it is
+// pdLeave, a List's; see [pdDecide]. Every identifier and every name is
+// asked about in one Check, whether or not a row has it -- and, for a
+// write, `w` asked about each beside its read, in the same Check; see
+// [pdExclude]. A key that is no identifier is left out unasked, and a
+// reference that names nothing is sent on as it is, for the server behind
+// to refuse.
+//
+// A name that names no row the wall lets this caller see is not refused:
+// it is sent on as pdid.None and answered as a name nobody has. One the
+// wall lets it see and the relations do not is refused as its key is, so
+// what a refusal of a name tells is that the name names a row in the
+// caller's own tenant -- never which row.
+//
+// A write the engine refuses of a row it lets the caller read is
+// PermissionDenied only when the caller can see the row -- when its Get
+// would answer it. An engine says read-yes of an object it holds tuples
+// about, and holds them from when the row was made: so read-yes,
+// write-no of a key the wall hides is, more often than not, a row of
+// another tenant's, or one erased, and saying PermissionDenied of it
+// would tell the caller what a Get of it never does. Such a key is kept
+// out of the call instead, and the server behind answers as for a row
+// behind the wall. Whether the caller can see it is one query, through
+// the scope and the call's decision, as a name is resolved; a key a name
+// was resolved to here was found that way already.
+func (s sinkScimProtection) own(ctx context.Context, by string, r pdRefusal, w pdWrite, refs ...*rstr.ScimProtectionRef) ([]*rstr.ScimProtectionRef, error) {
+	if !s.relations.Decides(ctx, by, "roster.ScimProtection") {
+		return refs, nil
+	}
+
+	d := pdDecisionOf(ctx)
+	none := pdid.None(ScimProtectionDomain).Bytes()
+	out := make([]*rstr.ScimProtectionRef, len(refs))
+	keys := [][]byte{}
+	named := []int{}
+	// seen[k] is whether k is the key of a row the wall let this caller see
+	// by a name of refs, whatever the relations say of it.
+	seen := map[string]bool{}
+	for _, v := range refs {
+		if k := v.GetId(); len(k) > 0 {
+			keys = append(keys, k)
+		}
+	}
+	for i, v := range refs {
+		out[i] = v
+		if len(v.GetId()) > 0 {
+			continue
+		}
+		at, err := d.lookup("roster.ScimProtectionRef", v, func() ([]byte, bool, error) { return pdKeyOfScimProtection(ctx, s.store, v) })
+		if err != nil {
+			return nil, err
+		}
+		if !at.picked {
+			// It names nothing: sent on as it is, and refused by the server
+			// behind as with no Guard, by the same Pick, before any query.
+			continue
+		}
+		k := at.key
+		if _, ok := s.relations.Identifies("roster.ScimProtection", k); !at.found || !ok {
+			// Nothing, or a row the engine cannot be told of: either way a
+			// name of no row it can answer for, asked about as one.
+			k = none
+		} else {
+			seen[string(k)] = true
+		}
+		out[i] = rstr.ScimProtectionRef_builder{Id: k}.Build()
+		keys = append(keys, k)
+		named = append(named, i)
+	}
+
+	refused, denied, err := pdExclude(ctx, s.relations, by, "roster.ScimProtection", w, keys)
+	if err != nil {
+		return nil, err
+	}
+	if r == pdDeny {
+		for i, v := range refs {
+			k := out[i].GetId()
+			switch {
+			case len(v.GetId()) > 0 && refused[string(k)]:
+				// By key, the engine's verdict alone: the row was not looked
+				// for, so this is the answer whether or not it is there.
+			case seen[string(k)] && refused[string(k)]:
+				// By a name the wall let this caller see a row by.
+			default:
+				continue
+			}
+			return nil, s.relations.Unread()
+		}
+	}
+	for _, k := range keys {
+		if !denied[string(k)] {
+			continue
+		}
+		if !seen[string(k)] {
+			_, visible, err := pdKeyOfScimProtection(ctx, s.store, rstr.ScimProtectionRef_builder{Id: k}.Build())
+			if err != nil && !errors.Is(err, pdUnpicked) {
+				return nil, err
+			}
+			if !visible {
+				// Behind the wall, erased, or not there: what the server
+				// behind answers of such a row, and kept out of the call
+				// so that a row that comes into sight meanwhile is not
+				// written either.
+				d.exclude("roster.ScimProtection", k)
+				continue
+			}
+		}
+		v, _ := s.relations.Identifies("roster.ScimProtection", k)
+		return nil, s.relations.Refused(ctx, by, relation.Item{Action: w.action, Entity: "roster.ScimProtection", Object: v})
+	}
+	for _, i := range named {
+		if k := out[i].GetId(); refused[string(k)] || string(k) == string(none) {
+			out[i] = rstr.ScimProtectionRef_builder{Id: none}.Build()
+			d.unnamed("roster.ScimProtection")
+		}
+	}
+
+	return out, nil
+}
+
+// decideList opens the call's decision and makes it, before the List's
+// query is built: the keys every filter names by `ref` asked about, or,
+// for a List that does not name its rows, what the Lister says the caller
+// may read. See [pdDecide].
+//
+// Before the request is validated, so a malformed one -- a bad `after`, an
+// order there is not -- may be answered Unimplemented, FailedPrecondition or
+// Unavailable by the relations where it was InvalidArgument. Which says
+// nothing about any row: the decision depends on the caller and the keys
+// it named, never on what the rows hold.
+func (s sinkScimProtection) decideList(ctx context.Context, req *rstr.ScimProtectionListRequest) (context.Context, *rstr.ScimProtectionListRequest, error) {
+	ctx = pdDecide(ctx)
+	fs := req.GetFilters()
+	if len(fs) > ScimProtectionFilterLimit {
+		// Refused by the List, before anything is read.
+		return ctx, req, nil
+	}
+
+	open := len(fs) == 0
+	out := make([]*rstr.ScimProtectionFilter, len(fs))
+	refs := []*rstr.ScimProtectionRef{}
+	for i, f := range fs {
+		named, err := pdNamed(ctx, s.store, s.relations, rstr.ScimProtectionService_List_FullMethodName, "ref", f)
+		if err != nil {
+			return ctx, req, err
+		}
+		out[i] = named
+		if named.HasRef() {
+			refs = append(refs, named.GetRef())
+		} else {
+			open = true
+		}
+	}
+	refs, err := s.own(ctx, rstr.ScimProtectionService_List_FullMethodName, pdLeave, pdWrite{}, refs...)
+	if err != nil {
+		return ctx, req, err
+	}
+	for _, f := range out {
+		if f.HasRef() {
+			f.SetRef(refs[0])
+			refs = refs[1:]
+		}
+	}
+
+	req = proto.CloneOf(req)
+	req.SetFilters(out)
+	if open {
+		if err := pdLimit(ctx, s.relations, rstr.ScimProtectionService_List_FullMethodName, "roster.ScimProtection"); err != nil {
+			return ctx, req, err
+		}
+	}
+
+	return ctx, req, nil
+}
+
 type sinkSession struct {
 	rstr.SessionServiceServer
 	store     bare.Store
@@ -24417,6 +26427,14 @@ func (relationsScope) EmailScope(ctx context.Context) (predicate.Email, error) {
 	}
 }
 
+func (relationsScope) EventScope(ctx context.Context) (predicate.Event, error) {
+	return nil, nil
+}
+
+func (relationsScope) FactScope(ctx context.Context) (predicate.Fact, error) {
+	return nil, nil
+}
+
 func (relationsScope) GroupScope(ctx context.Context) (predicate.Group, error) {
 	out, only, limited := pdDecisionOf(ctx).of("roster.Group")
 	// Never the identifier of no row, whatever was decided: it is what a
@@ -24877,6 +26895,66 @@ func (relationsScope) RoleScope(ctx context.Context) (predicate.Role, error) {
 
 func (relationsScope) RowSealScope(ctx context.Context) (predicate.RowSeal, error) {
 	return nil, nil
+}
+
+func (relationsScope) ScimDeactivationScope(ctx context.Context) (predicate.ScimDeactivation, error) {
+	out, only, limited := pdDecisionOf(ctx).of("roster.ScimDeactivation")
+	// Never the identifier of no row, whatever was decided: it is what a
+	// name of no row is sent on as, so a row that holds it -- written
+	// around the servers, or before pdid.Mint refused it -- would be the
+	// row every such name landed on.
+	ps := []predicate.ScimDeactivation{entScimDeactivation.IdNEQ(pdid.None(ScimDeactivationDomain).Uuid())}
+	if len(out) > 0 {
+		ks := make([]uuid.UUID, len(out))
+		for i, v := range out {
+			ks[i] = v.Uuid()
+		}
+		ps = append(ps, entScimDeactivation.IdNotIn(ks...))
+	}
+	if limited {
+		// None is IN () -- FALSE -- and matches nothing.
+		ks := make([]uuid.UUID, len(only))
+		for i, v := range only {
+			ks[i] = v.Uuid()
+		}
+		ps = append(ps, entScimDeactivation.IdIn(ks...))
+	}
+	switch len(ps) {
+	case 1:
+		return ps[0], nil
+	default:
+		return entScimDeactivation.And(ps...), nil
+	}
+}
+
+func (relationsScope) ScimProtectionScope(ctx context.Context) (predicate.ScimProtection, error) {
+	out, only, limited := pdDecisionOf(ctx).of("roster.ScimProtection")
+	// Never the identifier of no row, whatever was decided: it is what a
+	// name of no row is sent on as, so a row that holds it -- written
+	// around the servers, or before pdid.Mint refused it -- would be the
+	// row every such name landed on.
+	ps := []predicate.ScimProtection{entScimProtection.IdNEQ(pdid.None(ScimProtectionDomain).Uuid())}
+	if len(out) > 0 {
+		ks := make([]uuid.UUID, len(out))
+		for i, v := range out {
+			ks[i] = v.Uuid()
+		}
+		ps = append(ps, entScimProtection.IdNotIn(ks...))
+	}
+	if limited {
+		// None is IN () -- FALSE -- and matches nothing.
+		ks := make([]uuid.UUID, len(only))
+		for i, v := range only {
+			ks[i] = v.Uuid()
+		}
+		ps = append(ps, entScimProtection.IdIn(ks...))
+	}
+	switch len(ps) {
+	case 1:
+		return ps[0], nil
+	default:
+		return entScimProtection.And(ps...), nil
+	}
 }
 
 func (relationsScope) SessionScope(ctx context.Context) (predicate.Session, error) {
@@ -25687,6 +27765,58 @@ func pdKeyOfRole(ctx context.Context, st bare.Store, ref *rstr.RoleRef) ([]byte,
 	return k[:], true, nil
 }
 
+// pdKeyOfScimDeactivation is the key of the ScimDeactivation `ref` names, read through the
+// wall and the call's decision, and false when it names none. A name is
+// resolved by the rule the server behind resolves it by (`ScimDeactivationPickWithin`).
+func pdKeyOfScimDeactivation(ctx context.Context, st bare.Store, ref *rstr.ScimDeactivationRef) ([]byte, bool, error) {
+	p, err := bare.ScimDeactivationPick(ref)
+	if err != nil {
+		// Not a reference: it names nothing, and Pick read nothing to say
+		// so. The server behind says so in its own words.
+		return nil, false, pdUnpicked
+	}
+	// Resolved as the server behind resolves it: the row and every row the
+	// name goes through, each narrowed by its own scope.
+	if p, err = bare.ScimDeactivationPickWithin(ctx, st.Scope, ref); err != nil {
+		return nil, false, err
+	}
+	k, err := st.Db.ScimDeactivation.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+
+	return k[:], true, nil
+}
+
+// pdKeyOfScimProtection is the key of the ScimProtection `ref` names, read through the
+// wall and the call's decision, and false when it names none. A name is
+// resolved by the rule the server behind resolves it by (`ScimProtectionPickWithin`).
+func pdKeyOfScimProtection(ctx context.Context, st bare.Store, ref *rstr.ScimProtectionRef) ([]byte, bool, error) {
+	p, err := bare.ScimProtectionPick(ref)
+	if err != nil {
+		// Not a reference: it names nothing, and Pick read nothing to say
+		// so. The server behind says so in its own words.
+		return nil, false, pdUnpicked
+	}
+	// Resolved as the server behind resolves it: the row and every row the
+	// name goes through, each narrowed by its own scope.
+	if p, err = bare.ScimProtectionPickWithin(ctx, st.Scope, ref); err != nil {
+		return nil, false, err
+	}
+	k, err := st.Db.ScimProtection.Query().Where(p).OnlyId(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+
+	return k[:], true, nil
+}
+
 // pdKeyOfSession is the key of the Session `ref` names, read through the
 // wall and the call's decision, and false when it names none. A name is
 // resolved by the rule the server behind resolves it by (`SessionPickWithin`).
@@ -26474,6 +28604,58 @@ var pdNamers = map[protoreflect.FullName]func(context.Context, bare.Store, *rela
 		}
 		return to, ok, nil
 	},
+	"roster.ScimDeactivationRef": func(ctx context.Context, st bare.Store, g *relation.Guard, by string, m proto.Message) ([]byte, bool, error) {
+		if !g.Decides(ctx, by, "roster.ScimDeactivation") {
+			return nil, false, nil
+		}
+		ref := m.(*rstr.ScimDeactivationRef)
+		to, ok, err := pdDecisionOf(ctx).rewritten("roster.ScimDeactivationRef", ref, func() ([]byte, bool, error) { return pdKeyOfScimDeactivation(ctx, st, ref) }, func(at pdResolved) ([]byte, error) {
+			none := pdid.None(ScimDeactivationDomain)
+			id, named := g.Identifies("roster.ScimDeactivation", at.key)
+			if !at.found || !named {
+				// Nothing, or a row the engine cannot be told of.
+				id = none
+			}
+			allowed, err := g.Check(ctx, by, []relation.Item{{Action: relation.Read, Entity: "roster.ScimDeactivation", Object: id}})
+			if err != nil {
+				return nil, err
+			}
+			if id == none || !allowed[0] {
+				return none.Bytes(), nil
+			}
+			return at.key, nil
+		})
+		if err != nil {
+			return nil, false, err
+		}
+		return to, ok, nil
+	},
+	"roster.ScimProtectionRef": func(ctx context.Context, st bare.Store, g *relation.Guard, by string, m proto.Message) ([]byte, bool, error) {
+		if !g.Decides(ctx, by, "roster.ScimProtection") {
+			return nil, false, nil
+		}
+		ref := m.(*rstr.ScimProtectionRef)
+		to, ok, err := pdDecisionOf(ctx).rewritten("roster.ScimProtectionRef", ref, func() ([]byte, bool, error) { return pdKeyOfScimProtection(ctx, st, ref) }, func(at pdResolved) ([]byte, error) {
+			none := pdid.None(ScimProtectionDomain)
+			id, named := g.Identifies("roster.ScimProtection", at.key)
+			if !at.found || !named {
+				// Nothing, or a row the engine cannot be told of.
+				id = none
+			}
+			allowed, err := g.Check(ctx, by, []relation.Item{{Action: relation.Read, Entity: "roster.ScimProtection", Object: id}})
+			if err != nil {
+				return nil, err
+			}
+			if id == none || !allowed[0] {
+				return none.Bytes(), nil
+			}
+			return at.key, nil
+		})
+		if err != nil {
+			return nil, false, err
+		}
+		return to, ok, nil
+	},
 	"roster.SessionRef": func(ctx context.Context, st bare.Store, g *relation.Guard, by string, m proto.Message) ([]byte, bool, error) {
 		if !g.Decides(ctx, by, "roster.Session") {
 			return nil, false, nil
@@ -26768,6 +28950,13 @@ func (b gateBuilder) Build(next rstr.Server) (rstr.Server, error) {
 type gateTenant struct {
 	Gate
 	rstr.TenantServiceServer
+}
+
+// ScimProtection is the service's: Gate answers to the name as well, and
+// where the two are at one depth neither is promoted. This is what
+// promotion would have been.
+func (s gateTenant) ScimProtection(ctx context.Context, req *rstr.TenantScimProtectionRequest) (*rstr.ScimOverview, error) {
+	return s.TenantServiceServer.ScimProtection(ctx, req)
 }
 
 func (s Gate) Tenant() rstr.TenantServiceServer {
@@ -27415,6 +29604,98 @@ func (s gateEmail) Patch(ctx context.Context, req *rstr.EmailPatchRequest) (*rst
 	}
 
 	return s.EmailServiceServer.Patch(ctx, req)
+}
+
+type gateEvent struct {
+	Gate
+	rstr.EventServiceServer
+}
+
+func (s Gate) Event() rstr.EventServiceServer {
+	v := gateEvent{s, s.Next().Event()}
+	v.EventServiceServer = bare.EventWithAddRule(v.EventServiceServer, v.admit)
+	return guardedEvent{v}
+}
+
+// admit refuses a Event put into a Tenant this caller cannot see.
+//
+// The wall is a predicate and an Add has no query, so without this the
+// identifier in `tenant` becomes a foreign key with nothing consulted.
+// The row is then invisible to whoever planted it and visible to whoever
+// holds that Tenant, which is the shape of the bug rather than a
+// mitigation of it.
+//
+// NotFound rather than a refusal, for the reason on `gateHolder.admit`:
+// that a row exists is itself something a caller who may not see it
+// should not be told.
+//
+// It is what an Add is asked, and an AddMany of every item it carries;
+// see [Gate.Event].
+func (s gateEvent) admit(ctx context.Context, req *rstr.EventAddRequest) (*rstr.EventAddRequest, error) {
+	if ref := req.GetTenant(); ref != nil {
+		if err := seen.Visible(ctx, s.Gate.drv, "Tenant", ref, func() error {
+			_, err := s.Gate.Next().Tenant().Get(ctx, rstr.TenantGetRequest_builder{
+				Ref: ref,
+			}.Build())
+			return err
+		}); err != nil {
+			if status.Code(err) == codes.NotFound {
+				return nil, gate.ErrNotFound("Tenant")
+			}
+
+			return nil, err
+		}
+	}
+
+	return req, nil
+}
+
+type gateFact struct {
+	Gate
+	rstr.FactServiceServer
+}
+
+func (s Gate) Fact() rstr.FactServiceServer {
+	v := gateFact{s, s.Next().Fact()}
+	v.FactServiceServer = bare.FactWithAddRule(v.FactServiceServer, v.admit)
+	return guardedFact{v}
+}
+
+// admit refuses a Fact put into a Tenant this caller cannot see.
+//
+// The wall is a predicate and an Add has no query, so without this the
+// identifier in `tenant` becomes a foreign key with nothing consulted.
+// The row is then invisible to whoever planted it and visible to whoever
+// holds that Tenant, which is the shape of the bug rather than a
+// mitigation of it.
+//
+// NotFound rather than a refusal, for the reason on `gateHolder.admit`:
+// that a row exists is itself something a caller who may not see it
+// should not be told.
+//
+// It is what an Add is asked, and an AddMany of every item it carries;
+// see [Gate.Fact].
+func (s gateFact) admit(ctx context.Context, req *rstr.FactAddRequest) (*rstr.FactAddRequest, error) {
+	if req.HasDateSuperseded() {
+		return nil, pderr.Invalidf("date_superseded", "is established by this deployment and not asserted by a request")
+	}
+
+	if ref := req.GetTenant(); ref != nil {
+		if err := seen.Visible(ctx, s.Gate.drv, "Tenant", ref, func() error {
+			_, err := s.Gate.Next().Tenant().Get(ctx, rstr.TenantGetRequest_builder{
+				Ref: ref,
+			}.Build())
+			return err
+		}); err != nil {
+			if status.Code(err) == codes.NotFound {
+				return nil, gate.ErrNotFound("Tenant")
+			}
+
+			return nil, err
+		}
+	}
+
+	return req, nil
 }
 
 type gateGroup struct {
@@ -28252,6 +30533,94 @@ func (s gateRole) admit(ctx context.Context, req *rstr.RoleAddRequest) (*rstr.Ro
 	return req, nil
 }
 
+type gateScimDeactivation struct {
+	Gate
+	rstr.ScimDeactivationServiceServer
+}
+
+func (s Gate) ScimDeactivation() rstr.ScimDeactivationServiceServer {
+	v := gateScimDeactivation{s, s.Next().ScimDeactivation()}
+	v.ScimDeactivationServiceServer = bare.ScimDeactivationWithAddRule(v.ScimDeactivationServiceServer, v.admit)
+	return guardedScimDeactivation{v}
+}
+
+// admit refuses a ScimDeactivation put into a Tenant this caller cannot see.
+//
+// The wall is a predicate and an Add has no query, so without this the
+// identifier in `tenant` becomes a foreign key with nothing consulted.
+// The row is then invisible to whoever planted it and visible to whoever
+// holds that Tenant, which is the shape of the bug rather than a
+// mitigation of it.
+//
+// NotFound rather than a refusal, for the reason on `gateHolder.admit`:
+// that a row exists is itself something a caller who may not see it
+// should not be told.
+//
+// It is what an Add is asked, and an AddMany of every item it carries;
+// see [Gate.ScimDeactivation].
+func (s gateScimDeactivation) admit(ctx context.Context, req *rstr.ScimDeactivationAddRequest) (*rstr.ScimDeactivationAddRequest, error) {
+	if ref := req.GetTenant(); ref != nil {
+		if err := seen.Visible(ctx, s.Gate.drv, "Tenant", ref, func() error {
+			_, err := s.Gate.Next().Tenant().Get(ctx, rstr.TenantGetRequest_builder{
+				Ref: ref,
+			}.Build())
+			return err
+		}); err != nil {
+			if status.Code(err) == codes.NotFound {
+				return nil, gate.ErrNotFound("Tenant")
+			}
+
+			return nil, err
+		}
+	}
+
+	return req, nil
+}
+
+type gateScimProtection struct {
+	Gate
+	rstr.ScimProtectionServiceServer
+}
+
+func (s Gate) ScimProtection() rstr.ScimProtectionServiceServer {
+	v := gateScimProtection{s, s.Next().ScimProtection()}
+	v.ScimProtectionServiceServer = bare.ScimProtectionWithAddRule(v.ScimProtectionServiceServer, v.admit)
+	return guardedScimProtection{v}
+}
+
+// admit refuses a ScimProtection put into a Tenant this caller cannot see.
+//
+// The wall is a predicate and an Add has no query, so without this the
+// identifier in `tenant` becomes a foreign key with nothing consulted.
+// The row is then invisible to whoever planted it and visible to whoever
+// holds that Tenant, which is the shape of the bug rather than a
+// mitigation of it.
+//
+// NotFound rather than a refusal, for the reason on `gateHolder.admit`:
+// that a row exists is itself something a caller who may not see it
+// should not be told.
+//
+// It is what an Add is asked, and an AddMany of every item it carries;
+// see [Gate.ScimProtection].
+func (s gateScimProtection) admit(ctx context.Context, req *rstr.ScimProtectionAddRequest) (*rstr.ScimProtectionAddRequest, error) {
+	if ref := req.GetTenant(); ref != nil {
+		if err := seen.Visible(ctx, s.Gate.drv, "Tenant", ref, func() error {
+			_, err := s.Gate.Next().Tenant().Get(ctx, rstr.TenantGetRequest_builder{
+				Ref: ref,
+			}.Build())
+			return err
+		}); err != nil {
+			if status.Code(err) == codes.NotFound {
+				return nil, gate.ErrNotFound("Tenant")
+			}
+
+			return nil, err
+		}
+	}
+
+	return req, nil
+}
+
 type gateSite struct {
 	Gate
 	rstr.SiteServiceServer
@@ -28558,6 +30927,46 @@ func (s guardedTenant) List(ctx context.Context, req *rstr.TenantListRequest) (*
 	}
 
 	return s.TenantServiceServer.List(ctx, req)
+}
+
+func (s guardedTenant) ScimProtection(ctx context.Context, req *rstr.TenantScimProtectionRequest) (*rstr.ScimOverview, error) {
+	if err := gate.Direct(ctx, rstr.TenantService_ScimProtection_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TenantServiceServer.ScimProtection(ctx, req)
+}
+
+func (s guardedTenant) ScimHistory(ctx context.Context, req *rstr.TenantScimHistoryRequest) (*rstr.ScimHistoryPage, error) {
+	if err := gate.Direct(ctx, rstr.TenantService_ScimHistory_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TenantServiceServer.ScimHistory(ctx, req)
+}
+
+func (s guardedTenant) ReviewScim(ctx context.Context, req *rstr.TenantReviewScimRequest) (*emptypb.Empty, error) {
+	if err := gate.Direct(ctx, rstr.TenantService_ReviewScim_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TenantServiceServer.ReviewScim(ctx, req)
+}
+
+func (s guardedTenant) ConfigureScim(ctx context.Context, req *rstr.TenantConfigureScimRequest) (*emptypb.Empty, error) {
+	if err := gate.Direct(ctx, rstr.TenantService_ConfigureScim_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TenantServiceServer.ConfigureScim(ctx, req)
+}
+
+func (s guardedTenant) RecoverScim(ctx context.Context, req *rstr.TenantRecoverScimRequest) (*emptypb.Empty, error) {
+	if err := gate.Direct(ctx, rstr.TenantService_RecoverScim_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.TenantServiceServer.RecoverScim(ctx, req)
 }
 
 func (s guardedTenant) Update(ctx context.Context, req *rstr.TenantUpdateRequest) (*rstr.Tenant, error) {
@@ -30440,6 +32849,96 @@ func (s guardedRelation) Update(ctx context.Context, req *rstr.RelationUpdateReq
 	return s.RelationServiceServer.Update(ctx, req)
 }
 
+// guardedScimProtection enforces method declarations on in-process calls too.
+type guardedScimProtection struct {
+	rstr.ScimProtectionServiceServer
+}
+
+func (s guardedScimProtection) Add(ctx context.Context, req *rstr.ScimProtectionAddRequest) (*rstr.ScimProtection, error) {
+	if err := gate.Direct(ctx, rstr.ScimProtectionService_Add_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimProtectionServiceServer.Add(ctx, req)
+}
+
+func (s guardedScimProtection) Get(ctx context.Context, req *rstr.ScimProtectionGetRequest) (*rstr.ScimProtection, error) {
+	if err := gate.Direct(ctx, rstr.ScimProtectionService_Get_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimProtectionServiceServer.Get(ctx, req)
+}
+
+func (s guardedScimProtection) Patch(ctx context.Context, req *rstr.ScimProtectionPatchRequest) (*rstr.ScimProtection, error) {
+	if err := gate.Direct(ctx, rstr.ScimProtectionService_Patch_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimProtectionServiceServer.Patch(ctx, req)
+}
+
+func (s guardedScimProtection) Erase(ctx context.Context, req *rstr.ScimProtectionRef) (*rstr.ScimProtectionEraseResponse, error) {
+	if err := gate.Direct(ctx, rstr.ScimProtectionService_Erase_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimProtectionServiceServer.Erase(ctx, req)
+}
+
+func (s guardedScimProtection) List(ctx context.Context, req *rstr.ScimProtectionListRequest) (*rstr.ScimProtectionListResponse, error) {
+	if err := gate.Direct(ctx, rstr.ScimProtectionService_List_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimProtectionServiceServer.List(ctx, req)
+}
+
+// guardedScimDeactivation enforces method declarations on in-process calls too.
+type guardedScimDeactivation struct {
+	rstr.ScimDeactivationServiceServer
+}
+
+func (s guardedScimDeactivation) Add(ctx context.Context, req *rstr.ScimDeactivationAddRequest) (*rstr.ScimDeactivation, error) {
+	if err := gate.Direct(ctx, rstr.ScimDeactivationService_Add_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimDeactivationServiceServer.Add(ctx, req)
+}
+
+func (s guardedScimDeactivation) Get(ctx context.Context, req *rstr.ScimDeactivationGetRequest) (*rstr.ScimDeactivation, error) {
+	if err := gate.Direct(ctx, rstr.ScimDeactivationService_Get_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimDeactivationServiceServer.Get(ctx, req)
+}
+
+func (s guardedScimDeactivation) Patch(ctx context.Context, req *rstr.ScimDeactivationPatchRequest) (*rstr.ScimDeactivation, error) {
+	if err := gate.Direct(ctx, rstr.ScimDeactivationService_Patch_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimDeactivationServiceServer.Patch(ctx, req)
+}
+
+func (s guardedScimDeactivation) Erase(ctx context.Context, req *rstr.ScimDeactivationRef) (*rstr.ScimDeactivationEraseResponse, error) {
+	if err := gate.Direct(ctx, rstr.ScimDeactivationService_Erase_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimDeactivationServiceServer.Erase(ctx, req)
+}
+
+func (s guardedScimDeactivation) List(ctx context.Context, req *rstr.ScimDeactivationListRequest) (*rstr.ScimDeactivationListResponse, error) {
+	if err := gate.Direct(ctx, rstr.ScimDeactivationService_List_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.ScimDeactivationServiceServer.List(ctx, req)
+}
+
 func (s Gate) Session() rstr.SessionServiceServer {
 	return guardedSession{s.Next().Session()}
 }
@@ -30515,6 +33014,84 @@ func (s guardedAudit) List(ctx context.Context, req *rstr.AuditListRequest) (*rs
 	}
 
 	return s.AuditServiceServer.List(ctx, req)
+}
+
+// guardedEvent enforces method declarations on in-process calls too.
+type guardedEvent struct{ rstr.EventServiceServer }
+
+func (s guardedEvent) Add(ctx context.Context, req *rstr.EventAddRequest) (*rstr.Event, error) {
+	if err := gate.Direct(ctx, rstr.EventService_Add_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.EventServiceServer.Add(ctx, req)
+}
+
+func (s guardedEvent) AddMany(ctx context.Context, req *rstr.EventAddManyRequest) (*rstr.EventAddManyResponse, error) {
+	if err := gate.Direct(ctx, rstr.EventService_AddMany_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.EventServiceServer.AddMany(ctx, req)
+}
+
+func (s guardedEvent) Get(ctx context.Context, req *rstr.EventGetRequest) (*rstr.Event, error) {
+	if err := gate.Direct(ctx, rstr.EventService_Get_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.EventServiceServer.Get(ctx, req)
+}
+
+func (s guardedEvent) List(ctx context.Context, req *rstr.EventListRequest) (*rstr.EventListResponse, error) {
+	if err := gate.Direct(ctx, rstr.EventService_List_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.EventServiceServer.List(ctx, req)
+}
+
+// guardedFact enforces method declarations on in-process calls too.
+type guardedFact struct{ rstr.FactServiceServer }
+
+func (s guardedFact) Add(ctx context.Context, req *rstr.FactAddRequest) (*rstr.Fact, error) {
+	if err := gate.Direct(ctx, rstr.FactService_Add_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.FactServiceServer.Add(ctx, req)
+}
+
+func (s guardedFact) AddMany(ctx context.Context, req *rstr.FactAddManyRequest) (*rstr.FactAddManyResponse, error) {
+	if err := gate.Direct(ctx, rstr.FactService_AddMany_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.FactServiceServer.AddMany(ctx, req)
+}
+
+func (s guardedFact) Get(ctx context.Context, req *rstr.FactGetRequest) (*rstr.Fact, error) {
+	if err := gate.Direct(ctx, rstr.FactService_Get_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.FactServiceServer.Get(ctx, req)
+}
+
+func (s guardedFact) Patch(ctx context.Context, req *rstr.FactPatchRequest) (*rstr.Fact, error) {
+	if err := gate.Direct(ctx, rstr.FactService_Patch_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.FactServiceServer.Patch(ctx, req)
+}
+
+func (s guardedFact) List(ctx context.Context, req *rstr.FactListRequest) (*rstr.FactListResponse, error) {
+	if err := gate.Direct(ctx, rstr.FactService_List_FullMethodName); err != nil {
+		return nil, err
+	}
+
+	return s.FactServiceServer.List(ctx, req)
 }
 
 // Closed is the layer that refuses the generated writes the schema says are
@@ -30719,6 +33296,10 @@ func AssetErase(ctx context.Context, db *ent.Client, store *asset.Store, tenant 
 
 // Audit is the layer that refuses a trail row written by hand.
 //
+// And, of this app's past, a row of its Event or its Fact that the
+// `past` package did not write (payday#151): what no read of the past could
+// be sure of, written by whoever asked. See [pastWrite].
+//
 // The RPCs exist because the trail is an entity like any other and a test is
 // far plainer for having them. A deployment serves none of the ones that
 // write: a trail somebody can edit is evidence of nothing.
@@ -30773,6 +33354,99 @@ func (s auditService) Add(ctx context.Context, req *rstr.AuditAddRequest) (*rstr
 func errTrail() error {
 	return status.Error(codes.Unimplemented,
 		"the trail is written by what happened, not by anybody asking")
+}
+
+// Event is the past's Event as the Audit layer serves it: read as any
+// entity is, and written by the `past` package alone ([pastWrite]).
+func (s Audit) Event() rstr.EventServiceServer {
+	return auditEvent{s, s.Next().Event()}
+}
+
+type auditEvent struct {
+	Audit
+	rstr.EventServiceServer
+}
+
+func (s auditEvent) Add(ctx context.Context, req *rstr.EventAddRequest) (*rstr.Event, error) {
+	if !isPastWrite(ctx) {
+		return nil, errPast()
+	}
+
+	return s.EventServiceServer.Add(ctx, req)
+}
+
+func (s auditEvent) AddMany(ctx context.Context, req *rstr.EventAddManyRequest) (*rstr.EventAddManyResponse, error) {
+	if !isPastWrite(ctx) {
+		return nil, errPast()
+	}
+
+	return s.EventServiceServer.AddMany(ctx, req)
+}
+
+// Fact is the past's Fact as the Audit layer serves it: read as any
+// entity is, and written by the `past` package alone ([pastWrite]).
+func (s Audit) Fact() rstr.FactServiceServer {
+	return auditFact{s, s.Next().Fact()}
+}
+
+type auditFact struct {
+	Audit
+	rstr.FactServiceServer
+}
+
+func (s auditFact) Add(ctx context.Context, req *rstr.FactAddRequest) (*rstr.Fact, error) {
+	if !isPastWrite(ctx) {
+		return nil, errPast()
+	}
+
+	return s.FactServiceServer.Add(ctx, req)
+}
+
+func (s auditFact) AddMany(ctx context.Context, req *rstr.FactAddManyRequest) (*rstr.FactAddManyResponse, error) {
+	if !isPastWrite(ctx) {
+		return nil, errPast()
+	}
+
+	return s.FactServiceServer.AddMany(ctx, req)
+}
+
+func (s auditFact) Patch(ctx context.Context, req *rstr.FactPatchRequest) (*rstr.Fact, error) {
+	if !isPastWrite(ctx) {
+		return nil, errPast()
+	}
+
+	return s.FactServiceServer.Patch(ctx, req)
+}
+
+// pastWrite marks a context the past's store hands the servers (`Past`):
+// the one thing the Audit layer lets a write of Event or Fact through
+// on (payday#151).
+//
+// Unexported, so that nothing outside this package can put one on a
+// context: not an app's code, not a call over the wire. And
+// the store marks the contexts it hands the servers and no other -- not the
+// one an operation goes on with, nor the one `PastIn` hands its work -- so
+// a mark goes no further than the write it is on.
+type pastWrite struct{}
+
+// pastWriting is `ctx` as the past's store hands it to the servers.
+func pastWriting(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pastWrite{}, pastWrite{})
+}
+
+// isPastWrite is whether `ctx` is one the past's store handed the servers.
+func isPastWrite(ctx context.Context) bool {
+	_, ok := ctx.Value(pastWrite{}).(pastWrite)
+	return ok
+}
+
+// errPast is PermissionDenied, to every caller alike. Not the trail's
+// Unimplemented: these verbs are served, to the store's writes. What is
+// refused is what wrote the request, which no credential changes -- so the
+// sentence says what does write one.
+func errPast() error {
+	return status.Error(codes.PermissionDenied,
+		"a past is written by the past package: an event by past.Begin, and a fact by the op it answers")
 }
 
 // Recorder writes one row of the trail for every write the generated
@@ -31000,6 +33674,10 @@ func described(key pdid.Id) (protoreflect.MessageDescriptor, []protoreflect.Fiel
 		return describedDelegation.md, describedDelegation.secret, describedDelegation.personal
 	case EmailDomain:
 		return describedEmail.md, describedEmail.secret, describedEmail.personal
+	case EventDomain:
+		return describedEvent.md, describedEvent.secret, describedEvent.personal
+	case FactDomain:
+		return describedFact.md, describedFact.secret, describedFact.personal
 	case GroupDomain:
 		return describedGroup.md, describedGroup.secret, describedGroup.personal
 	case GroupExposureDomain:
@@ -31036,6 +33714,10 @@ func described(key pdid.Id) (protoreflect.MessageDescriptor, []protoreflect.Fiel
 		return describedRole.md, describedRole.secret, describedRole.personal
 	case RowSealDomain:
 		return describedRowSeal.md, describedRowSeal.secret, describedRowSeal.personal
+	case ScimDeactivationDomain:
+		return describedScimDeactivation.md, describedScimDeactivation.secret, describedScimDeactivation.personal
+	case ScimProtectionDomain:
+		return describedScimProtection.md, describedScimProtection.secret, describedScimProtection.personal
 	case SessionDomain:
 		return describedSession.md, describedSession.secret, describedSession.personal
 	case SiteDomain:
@@ -31111,6 +33793,12 @@ var (
 	describedEmail = describe((*rstr.Email)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{8})
+	describedEvent = describe((*rstr.Event)(nil),
+		[]protoreflect.FieldNumber{},
+		[]protoreflect.FieldNumber{11})
+	describedFact = describe((*rstr.Fact)(nil),
+		[]protoreflect.FieldNumber{},
+		[]protoreflect.FieldNumber{})
 	describedGroup = describe((*rstr.Group)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{})
@@ -31165,6 +33853,12 @@ var (
 	describedRowSeal = describe((*rstr.RowSeal)(nil),
 		[]protoreflect.FieldNumber{},
 		[]protoreflect.FieldNumber{})
+	describedScimDeactivation = describe((*rstr.ScimDeactivation)(nil),
+		[]protoreflect.FieldNumber{},
+		[]protoreflect.FieldNumber{9, 8})
+	describedScimProtection = describe((*rstr.ScimProtection)(nil),
+		[]protoreflect.FieldNumber{},
+		[]protoreflect.FieldNumber{8})
 	describedSession = describe((*rstr.Session)(nil),
 		[]protoreflect.FieldNumber{9},
 		[]protoreflect.FieldNumber{})
@@ -31216,6 +33910,10 @@ func added(by string) bool {
 		rstr.CredentialService_Add_FullMethodName,
 		rstr.DelegationService_Add_FullMethodName,
 		rstr.EmailService_Add_FullMethodName,
+		rstr.EventService_Add_FullMethodName,
+		rstr.EventService_AddMany_FullMethodName,
+		rstr.FactService_Add_FullMethodName,
+		rstr.FactService_AddMany_FullMethodName,
 		rstr.GroupService_Add_FullMethodName,
 		rstr.GroupExposureService_Add_FullMethodName,
 		rstr.GroupMembershipService_Add_FullMethodName,
@@ -31231,6 +33929,8 @@ func added(by string) bool {
 		rstr.ProfileSourceService_Add_FullMethodName,
 		rstr.RelationService_Add_FullMethodName,
 		rstr.RoleService_Add_FullMethodName,
+		rstr.ScimDeactivationService_Add_FullMethodName,
+		rstr.ScimProtectionService_Add_FullMethodName,
 		rstr.SiteService_Add_FullMethodName,
 		rstr.SiteMembershipService_Add_FullMethodName,
 		rstr.TeamService_Add_FullMethodName,
@@ -31657,6 +34357,65 @@ func subject(ctx context.Context, s bare.Server, key pdid.Id, image proto.Messag
 		}
 
 		k, _, err := subject(ctx, s, up, parent, false)
+		if err != nil {
+			return uuid.Nil(), nil, err
+		}
+
+		return k, b, nil
+
+	case EventDomain:
+		row, ok := image.(*rstr.Event)
+		if !ok {
+			return uuid.Nil(), []byte{}, nil
+		}
+
+		b := []byte{}
+		if keep {
+			kept := row
+			kept = proto.Clone(row).(*rstr.Event)
+			_, secret, personal := described(key)
+			audit.Clear(kept, secret)
+			audit.Clear(kept, personal)
+
+			v, err := proto.Marshal(kept)
+			if err != nil {
+				return uuid.Nil(), nil, err
+			}
+			b = v
+		}
+
+		if !row.HasTenant() {
+			return uuid.Nil(), b, nil
+		}
+
+		k, err := entuuid.FromBytes(row.GetTenant().GetId())
+		if err != nil {
+			return uuid.Nil(), nil, err
+		}
+
+		return k, b, nil
+
+	case FactDomain:
+		row, ok := image.(*rstr.Fact)
+		if !ok {
+			return uuid.Nil(), []byte{}, nil
+		}
+
+		b := []byte{}
+		if keep {
+			kept := row
+			v, err := proto.Marshal(kept)
+			if err != nil {
+				return uuid.Nil(), nil, err
+			}
+			b = v
+		}
+
+		if !row.HasTenant() {
+			return uuid.Nil(), b, nil
+		}
+
+		k, err := entuuid.FromBytes(row.GetTenant().GetId())
 		if err != nil {
 			return uuid.Nil(), nil, err
 		}
@@ -32178,6 +34937,70 @@ func subject(ctx context.Context, s bare.Server, key pdid.Id, image proto.Messag
 
 		return k, b, nil
 
+	case ScimDeactivationDomain:
+		row, ok := image.(*rstr.ScimDeactivation)
+		if !ok {
+			return uuid.Nil(), []byte{}, nil
+		}
+
+		b := []byte{}
+		if keep {
+			kept := row
+			kept = proto.Clone(row).(*rstr.ScimDeactivation)
+			_, secret, personal := described(key)
+			audit.Clear(kept, secret)
+			audit.Clear(kept, personal)
+
+			v, err := proto.Marshal(kept)
+			if err != nil {
+				return uuid.Nil(), nil, err
+			}
+			b = v
+		}
+
+		if !row.HasTenant() {
+			return uuid.Nil(), b, nil
+		}
+
+		k, err := entuuid.FromBytes(row.GetTenant().GetId())
+		if err != nil {
+			return uuid.Nil(), nil, err
+		}
+
+		return k, b, nil
+
+	case ScimProtectionDomain:
+		row, ok := image.(*rstr.ScimProtection)
+		if !ok {
+			return uuid.Nil(), []byte{}, nil
+		}
+
+		b := []byte{}
+		if keep {
+			kept := row
+			kept = proto.Clone(row).(*rstr.ScimProtection)
+			_, secret, personal := described(key)
+			audit.Clear(kept, secret)
+			audit.Clear(kept, personal)
+
+			v, err := proto.Marshal(kept)
+			if err != nil {
+				return uuid.Nil(), nil, err
+			}
+			b = v
+		}
+
+		if !row.HasTenant() {
+			return uuid.Nil(), b, nil
+		}
+
+		k, err := entuuid.FromBytes(row.GetTenant().GetId())
+		if err != nil {
+			return uuid.Nil(), nil, err
+		}
+
+		return k, b, nil
+
 	case SessionDomain:
 		row, ok := image.(*rstr.Session)
 		if !ok {
@@ -32409,6 +35232,10 @@ func left(ctx context.Context, s bare.Server, key pdid.Id, image proto.Message) 
 		vs, err = rowsDelegation(ctx, s.Db, entDelegation.IdEQ(uuid.UUID(key)))
 	case EmailDomain:
 		vs, err = rowsEmail(ctx, s.Db, entEmail.IdEQ(uuid.UUID(key)))
+	case EventDomain:
+		vs, err = rowsEvent(ctx, s.Db, entEvent.IdEQ(uuid.UUID(key)))
+	case FactDomain:
+		vs, err = rowsFact(ctx, s.Db, entFact.IdEQ(uuid.UUID(key)))
 	case GroupDomain:
 		vs, err = rowsGroup(ctx, s.Db, entGroup.IdEQ(uuid.UUID(key)))
 	case GroupExposureDomain:
@@ -32439,6 +35266,10 @@ func left(ctx context.Context, s bare.Server, key pdid.Id, image proto.Message) 
 		vs, err = rowsRelation(ctx, s.Db, entRelation.IdEQ(uuid.UUID(key)))
 	case RoleDomain:
 		vs, err = rowsRole(ctx, s.Db, entRole.IdEQ(uuid.UUID(key)))
+	case ScimDeactivationDomain:
+		vs, err = rowsScimDeactivation(ctx, s.Db, entScimDeactivation.IdEQ(uuid.UUID(key)))
+	case ScimProtectionDomain:
+		vs, err = rowsScimProtection(ctx, s.Db, entScimProtection.IdEQ(uuid.UUID(key)))
 	case SessionDomain:
 		vs, err = rowsSession(ctx, s.Db, entSession.IdEQ(uuid.UUID(key)))
 	case SiteDomain:
@@ -32595,7 +35426,7 @@ func (v *keptTrail) write(ctx context.Context) error {
 // row's seal covers (payday#115).
 func isSealed(key pdid.Id) bool {
 	switch key.Domain() {
-	case ApiKeyDomain, BadgeDomain, BindingDomain, CredentialDomain, EmailDomain, HolderDomain, IdentityDomain, NominationDomain, PhoneDomain, ProfileProviderDomain, ProfileSourceDomain, RelationDomain:
+	case ApiKeyDomain, BadgeDomain, BindingDomain, CredentialDomain, EmailDomain, EventDomain, HolderDomain, IdentityDomain, NominationDomain, PhoneDomain, ProfileProviderDomain, ProfileSourceDomain, RelationDomain, ScimDeactivationDomain, ScimProtectionDomain:
 		return true
 	}
 
@@ -32840,6 +35671,12 @@ func Digests(ctx context.Context, db *ent.Client, d *audit.Digest, p trail.Polic
 	if err := audit.CheckKind(ctx, d, checkedEmail(db), archived, &out); err != nil {
 		return out, fmt.Errorf("email: %w", err)
 	}
+	if err := audit.CheckKind(ctx, d, checkedEvent(db), archived, &out); err != nil {
+		return out, fmt.Errorf("event: %w", err)
+	}
+	if err := audit.CheckKind(ctx, d, checkedFact(db), archived, &out); err != nil {
+		return out, fmt.Errorf("fact: %w", err)
+	}
 	if err := audit.CheckKind(ctx, d, checkedGroup(db), archived, &out); err != nil {
 		return out, fmt.Errorf("group: %w", err)
 	}
@@ -32884,6 +35721,12 @@ func Digests(ctx context.Context, db *ent.Client, d *audit.Digest, p trail.Polic
 	}
 	if err := audit.CheckKind(ctx, d, checkedRole(db), archived, &out); err != nil {
 		return out, fmt.Errorf("role: %w", err)
+	}
+	if err := audit.CheckKind(ctx, d, checkedScimDeactivation(db), archived, &out); err != nil {
+		return out, fmt.Errorf("scim-deactivation: %w", err)
+	}
+	if err := audit.CheckKind(ctx, d, checkedScimProtection(db), archived, &out); err != nil {
+		return out, fmt.Errorf("scim-protection: %w", err)
 	}
 	if err := audit.CheckKind(ctx, d, checkedSession(db), archived, &out); err != nil {
 		return out, fmt.Errorf("session: %w", err)
@@ -33338,6 +36181,104 @@ func checkedEmail(db *ent.Client) audit.Kind {
 			var out map[pdid.Id]*audit.Recorded
 			err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
 				rows, err := rowsEmail(ctx, db, entEmail.IdIn(uuids(ids)...))
+				if err != nil {
+					return err
+				}
+
+				out, err = goneOf(ctx, db, ids, rows)
+				return err
+			})
+
+			return out, err
+		},
+	}
+}
+
+// checkedEvent is what a check of the rows reads of the event kind.
+func checkedEvent(db *ent.Client) audit.Kind {
+	read := func(ctx context.Context, ps ...predicate.Event) (audit.Page, error) {
+		var out audit.Page
+		err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+			rows, err := rowsEvent(ctx, db, ps...)
+			if err != nil {
+				return err
+			}
+
+			recorded, err := newestDigests(ctx, db, objects(rows))
+			if err != nil {
+				return err
+			}
+
+			seals, err := sealsOf(ctx, db, objects(rows))
+			out = audit.Page{Rows: rows, Recorded: recorded, Seals: seals}
+			return err
+		})
+
+		return out, err
+	}
+
+	return audit.Kind{
+		Domain: EventDomain,
+		Sealed: true,
+		After: func(ctx context.Context, after pdid.Id) (audit.Page, error) {
+			return read(ctx, entEvent.IdGT(uuid.UUID(after)))
+		},
+		Of: func(ctx context.Context, ids []pdid.Id) (audit.Page, error) {
+			return read(ctx, entEvent.IdIn(uuids(ids)...))
+		},
+		Trail: func(ctx context.Context, yield func([]pdid.Id) error) error {
+			return trailObjects(ctx, db, EventDomain, yield)
+		},
+		Gone: func(ctx context.Context, ids []pdid.Id) (map[pdid.Id]*audit.Recorded, error) {
+			var out map[pdid.Id]*audit.Recorded
+			err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+				rows, err := rowsEvent(ctx, db, entEvent.IdIn(uuids(ids)...))
+				if err != nil {
+					return err
+				}
+
+				out, err = goneOf(ctx, db, ids, rows)
+				return err
+			})
+
+			return out, err
+		},
+	}
+}
+
+// checkedFact is what a check of the rows reads of the fact kind.
+func checkedFact(db *ent.Client) audit.Kind {
+	read := func(ctx context.Context, ps ...predicate.Fact) (audit.Page, error) {
+		var out audit.Page
+		err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+			rows, err := rowsFact(ctx, db, ps...)
+			if err != nil {
+				return err
+			}
+
+			recorded, err := newestDigests(ctx, db, objects(rows))
+			out = audit.Page{Rows: rows, Recorded: recorded}
+			return err
+		})
+
+		return out, err
+	}
+
+	return audit.Kind{
+		Domain: FactDomain,
+		After: func(ctx context.Context, after pdid.Id) (audit.Page, error) {
+			return read(ctx, entFact.IdGT(uuid.UUID(after)))
+		},
+		Of: func(ctx context.Context, ids []pdid.Id) (audit.Page, error) {
+			return read(ctx, entFact.IdIn(uuids(ids)...))
+		},
+		Trail: func(ctx context.Context, yield func([]pdid.Id) error) error {
+			return trailObjects(ctx, db, FactDomain, yield)
+		},
+		Gone: func(ctx context.Context, ids []pdid.Id) (map[pdid.Id]*audit.Recorded, error) {
+			var out map[pdid.Id]*audit.Recorded
+			err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+				rows, err := rowsFact(ctx, db, entFact.IdIn(uuids(ids)...))
 				if err != nil {
 					return err
 				}
@@ -34083,6 +37024,110 @@ func checkedRole(db *ent.Client) audit.Kind {
 	}
 }
 
+// checkedScimDeactivation is what a check of the rows reads of the scim-deactivation kind.
+func checkedScimDeactivation(db *ent.Client) audit.Kind {
+	read := func(ctx context.Context, ps ...predicate.ScimDeactivation) (audit.Page, error) {
+		var out audit.Page
+		err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+			rows, err := rowsScimDeactivation(ctx, db, ps...)
+			if err != nil {
+				return err
+			}
+
+			recorded, err := newestDigests(ctx, db, objects(rows))
+			if err != nil {
+				return err
+			}
+
+			seals, err := sealsOf(ctx, db, objects(rows))
+			out = audit.Page{Rows: rows, Recorded: recorded, Seals: seals}
+			return err
+		})
+
+		return out, err
+	}
+
+	return audit.Kind{
+		Domain: ScimDeactivationDomain,
+		Sealed: true,
+		After: func(ctx context.Context, after pdid.Id) (audit.Page, error) {
+			return read(ctx, entScimDeactivation.IdGT(uuid.UUID(after)))
+		},
+		Of: func(ctx context.Context, ids []pdid.Id) (audit.Page, error) {
+			return read(ctx, entScimDeactivation.IdIn(uuids(ids)...))
+		},
+		Trail: func(ctx context.Context, yield func([]pdid.Id) error) error {
+			return trailObjects(ctx, db, ScimDeactivationDomain, yield)
+		},
+		Gone: func(ctx context.Context, ids []pdid.Id) (map[pdid.Id]*audit.Recorded, error) {
+			var out map[pdid.Id]*audit.Recorded
+			err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+				rows, err := rowsScimDeactivation(ctx, db, entScimDeactivation.IdIn(uuids(ids)...))
+				if err != nil {
+					return err
+				}
+
+				out, err = goneOf(ctx, db, ids, rows)
+				return err
+			})
+
+			return out, err
+		},
+	}
+}
+
+// checkedScimProtection is what a check of the rows reads of the scim-protection kind.
+func checkedScimProtection(db *ent.Client) audit.Kind {
+	read := func(ctx context.Context, ps ...predicate.ScimProtection) (audit.Page, error) {
+		var out audit.Page
+		err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+			rows, err := rowsScimProtection(ctx, db, ps...)
+			if err != nil {
+				return err
+			}
+
+			recorded, err := newestDigests(ctx, db, objects(rows))
+			if err != nil {
+				return err
+			}
+
+			seals, err := sealsOf(ctx, db, objects(rows))
+			out = audit.Page{Rows: rows, Recorded: recorded, Seals: seals}
+			return err
+		})
+
+		return out, err
+	}
+
+	return audit.Kind{
+		Domain: ScimProtectionDomain,
+		Sealed: true,
+		After: func(ctx context.Context, after pdid.Id) (audit.Page, error) {
+			return read(ctx, entScimProtection.IdGT(uuid.UUID(after)))
+		},
+		Of: func(ctx context.Context, ids []pdid.Id) (audit.Page, error) {
+			return read(ctx, entScimProtection.IdIn(uuids(ids)...))
+		},
+		Trail: func(ctx context.Context, yield func([]pdid.Id) error) error {
+			return trailObjects(ctx, db, ScimProtectionDomain, yield)
+		},
+		Gone: func(ctx context.Context, ids []pdid.Id) (map[pdid.Id]*audit.Recorded, error) {
+			var out map[pdid.Id]*audit.Recorded
+			err := snapshot(ctx, db, func(ctx context.Context, db *ent.Client) error {
+				rows, err := rowsScimProtection(ctx, db, entScimProtection.IdIn(uuids(ids)...))
+				if err != nil {
+					return err
+				}
+
+				out, err = goneOf(ctx, db, ids, rows)
+				return err
+			})
+
+			return out, err
+		},
+	}
+}
+
 // checkedSession is what a check of the rows reads of the session kind.
 func checkedSession(db *ent.Client) audit.Kind {
 	read := func(ctx context.Context, ps ...predicate.Session) (audit.Page, error) {
@@ -34557,6 +37602,50 @@ func rowsEmail(ctx context.Context, db *ent.Client, ps ...predicate.Email) ([]au
 	return out, nil
 }
 
+// rowsEvent is the rows `ps` says of the event kind -- every row there is,
+// live or erased softly -- at most a page of them in identifier order, each as
+// a Get reads it.
+func rowsEvent(ctx context.Context, db *ent.Client, ps ...predicate.Event) ([]audit.Live, error) {
+	q := db.Event.Query().Where(ps...)
+	if err := bare.EventSelectInit(ctx, nil, q, nil); err != nil {
+		return nil, err
+	}
+
+	vs, err := q.Order(entEvent.ById()).Limit(audit.RowsPage).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]audit.Live, len(vs))
+	for i, v := range vs {
+		out[i] = audit.Live{Object: pdid.Id(v.Id), Row: v.Proto()}
+	}
+
+	return out, nil
+}
+
+// rowsFact is the rows `ps` says of the fact kind -- every row there is,
+// live or erased softly -- at most a page of them in identifier order, each as
+// a Get reads it.
+func rowsFact(ctx context.Context, db *ent.Client, ps ...predicate.Fact) ([]audit.Live, error) {
+	q := db.Fact.Query().Where(ps...)
+	if err := bare.FactSelectInit(ctx, nil, q, nil); err != nil {
+		return nil, err
+	}
+
+	vs, err := q.Order(entFact.ById()).Limit(audit.RowsPage).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]audit.Live, len(vs))
+	for i, v := range vs {
+		out[i] = audit.Live{Object: pdid.Id(v.Id), Row: v.Proto()}
+	}
+
+	return out, nil
+}
+
 // rowsGroup is the rows `ps` says of the group kind -- every row there is,
 // live or erased softly -- at most a page of them in identifier order, each as
 // a Get reads it.
@@ -34875,6 +37964,50 @@ func rowsRole(ctx context.Context, db *ent.Client, ps ...predicate.Role) ([]audi
 	}
 
 	vs, err := q.Order(entRole.ById()).Limit(audit.RowsPage).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]audit.Live, len(vs))
+	for i, v := range vs {
+		out[i] = audit.Live{Object: pdid.Id(v.Id), Row: v.Proto()}
+	}
+
+	return out, nil
+}
+
+// rowsScimDeactivation is the rows `ps` says of the scim-deactivation kind -- every row there is,
+// live or erased softly -- at most a page of them in identifier order, each as
+// a Get reads it.
+func rowsScimDeactivation(ctx context.Context, db *ent.Client, ps ...predicate.ScimDeactivation) ([]audit.Live, error) {
+	q := db.ScimDeactivation.Query().Where(ps...)
+	if err := bare.ScimDeactivationSelectInit(ctx, nil, q, nil); err != nil {
+		return nil, err
+	}
+
+	vs, err := q.Order(entScimDeactivation.ById()).Limit(audit.RowsPage).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]audit.Live, len(vs))
+	for i, v := range vs {
+		out[i] = audit.Live{Object: pdid.Id(v.Id), Row: v.Proto()}
+	}
+
+	return out, nil
+}
+
+// rowsScimProtection is the rows `ps` says of the scim-protection kind -- every row there is,
+// live or erased softly -- at most a page of them in identifier order, each as
+// a Get reads it.
+func rowsScimProtection(ctx context.Context, db *ent.Client, ps ...predicate.ScimProtection) ([]audit.Live, error) {
+	q := db.ScimProtection.Query().Where(ps...)
+	if err := bare.ScimProtectionSelectInit(ctx, nil, q, nil); err != nil {
+		return nil, err
+	}
+
+	vs, err := q.Order(entScimProtection.ById()).Limit(audit.RowsPage).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -35266,6 +38399,10 @@ func record(ctx context.Context, db *ent.Client, content audit.Contents, action 
 				rows, err = rowsDelegation(ctx, db, entDelegation.IdIn(uuids(page)...))
 			case EmailDomain:
 				rows, err = rowsEmail(ctx, db, entEmail.IdIn(uuids(page)...))
+			case EventDomain:
+				rows, err = rowsEvent(ctx, db, entEvent.IdIn(uuids(page)...))
+			case FactDomain:
+				rows, err = rowsFact(ctx, db, entFact.IdIn(uuids(page)...))
 			case GroupDomain:
 				rows, err = rowsGroup(ctx, db, entGroup.IdIn(uuids(page)...))
 			case GroupExposureDomain:
@@ -35296,6 +38433,10 @@ func record(ctx context.Context, db *ent.Client, content audit.Contents, action 
 				rows, err = rowsRelation(ctx, db, entRelation.IdIn(uuids(page)...))
 			case RoleDomain:
 				rows, err = rowsRole(ctx, db, entRole.IdIn(uuids(page)...))
+			case ScimDeactivationDomain:
+				rows, err = rowsScimDeactivation(ctx, db, entScimDeactivation.IdIn(uuids(page)...))
+			case ScimProtectionDomain:
+				rows, err = rowsScimProtection(ctx, db, entScimProtection.IdIn(uuids(page)...))
 			case SessionDomain:
 				rows, err = rowsSession(ctx, db, entSession.IdIn(uuids(page)...))
 			case SiteDomain:
@@ -35476,6 +38617,10 @@ func (s trailStore) Carry(ctx context.Context, digest *audit.Digest, d pdid.Doma
 			rows, err = rowsDelegation(ctx, s.db, entDelegation.IdIn(uuids(ids)...))
 		case EmailDomain:
 			rows, err = rowsEmail(ctx, s.db, entEmail.IdIn(uuids(ids)...))
+		case EventDomain:
+			rows, err = rowsEvent(ctx, s.db, entEvent.IdIn(uuids(ids)...))
+		case FactDomain:
+			rows, err = rowsFact(ctx, s.db, entFact.IdIn(uuids(ids)...))
 		case GroupDomain:
 			rows, err = rowsGroup(ctx, s.db, entGroup.IdIn(uuids(ids)...))
 		case GroupExposureDomain:
@@ -35506,6 +38651,10 @@ func (s trailStore) Carry(ctx context.Context, digest *audit.Digest, d pdid.Doma
 			rows, err = rowsRelation(ctx, s.db, entRelation.IdIn(uuids(ids)...))
 		case RoleDomain:
 			rows, err = rowsRole(ctx, s.db, entRole.IdIn(uuids(ids)...))
+		case ScimDeactivationDomain:
+			rows, err = rowsScimDeactivation(ctx, s.db, entScimDeactivation.IdIn(uuids(ids)...))
+		case ScimProtectionDomain:
+			rows, err = rowsScimProtection(ctx, s.db, entScimProtection.IdIn(uuids(ids)...))
 		case SessionDomain:
 			rows, err = rowsSession(ctx, s.db, entSession.IdIn(uuids(ids)...))
 		case SiteDomain:
@@ -36474,6 +39623,31 @@ func (s interceptTenant) Apply(ctx context.Context, req *rstr.TenantApplyRequest
 func (s interceptTenant) List(ctx context.Context, req *rstr.TenantListRequest) (*rstr.TenantListResponse, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
 		rstr.TenantService_List_FullMethodName, req, s.TenantServiceServer.List)
+}
+
+func (s interceptTenant) ScimProtection(ctx context.Context, req *rstr.TenantScimProtectionRequest) (*rstr.ScimOverview, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
+		rstr.TenantService_ScimProtection_FullMethodName, req, s.TenantServiceServer.ScimProtection)
+}
+
+func (s interceptTenant) ScimHistory(ctx context.Context, req *rstr.TenantScimHistoryRequest) (*rstr.ScimHistoryPage, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
+		rstr.TenantService_ScimHistory_FullMethodName, req, s.TenantServiceServer.ScimHistory)
+}
+
+func (s interceptTenant) ReviewScim(ctx context.Context, req *rstr.TenantReviewScimRequest) (*emptypb.Empty, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
+		rstr.TenantService_ReviewScim_FullMethodName, req, s.TenantServiceServer.ReviewScim)
+}
+
+func (s interceptTenant) ConfigureScim(ctx context.Context, req *rstr.TenantConfigureScimRequest) (*emptypb.Empty, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
+		rstr.TenantService_ConfigureScim_FullMethodName, req, s.TenantServiceServer.ConfigureScim)
+}
+
+func (s interceptTenant) RecoverScim(ctx context.Context, req *rstr.TenantRecoverScimRequest) (*emptypb.Empty, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.TenantServiceServer,
+		rstr.TenantService_RecoverScim_FullMethodName, req, s.TenantServiceServer.RecoverScim)
 }
 
 func (s interceptTenant) Update(ctx context.Context, req *rstr.TenantUpdateRequest) (*rstr.Tenant, error) {
@@ -37843,6 +41017,74 @@ func (s interceptRelation) Update(ctx context.Context, req *rstr.RelationUpdateR
 		rstr.RelationService_Update_FullMethodName, req, s.RelationServiceServer.Update)
 }
 
+func (s Intercept) ScimProtection() rstr.ScimProtectionServiceServer {
+	return interceptScimProtection{s, s.Next().ScimProtection()}
+}
+
+type interceptScimProtection struct {
+	Intercept
+	rstr.ScimProtectionServiceServer
+}
+
+func (s interceptScimProtection) Add(ctx context.Context, req *rstr.ScimProtectionAddRequest) (*rstr.ScimProtection, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimProtectionServiceServer,
+		rstr.ScimProtectionService_Add_FullMethodName, req, s.ScimProtectionServiceServer.Add)
+}
+
+func (s interceptScimProtection) Get(ctx context.Context, req *rstr.ScimProtectionGetRequest) (*rstr.ScimProtection, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimProtectionServiceServer,
+		rstr.ScimProtectionService_Get_FullMethodName, req, s.ScimProtectionServiceServer.Get)
+}
+
+func (s interceptScimProtection) Patch(ctx context.Context, req *rstr.ScimProtectionPatchRequest) (*rstr.ScimProtection, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimProtectionServiceServer,
+		rstr.ScimProtectionService_Patch_FullMethodName, req, s.ScimProtectionServiceServer.Patch)
+}
+
+func (s interceptScimProtection) Erase(ctx context.Context, req *rstr.ScimProtectionRef) (*rstr.ScimProtectionEraseResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimProtectionServiceServer,
+		rstr.ScimProtectionService_Erase_FullMethodName, req, s.ScimProtectionServiceServer.Erase)
+}
+
+func (s interceptScimProtection) List(ctx context.Context, req *rstr.ScimProtectionListRequest) (*rstr.ScimProtectionListResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimProtectionServiceServer,
+		rstr.ScimProtectionService_List_FullMethodName, req, s.ScimProtectionServiceServer.List)
+}
+
+func (s Intercept) ScimDeactivation() rstr.ScimDeactivationServiceServer {
+	return interceptScimDeactivation{s, s.Next().ScimDeactivation()}
+}
+
+type interceptScimDeactivation struct {
+	Intercept
+	rstr.ScimDeactivationServiceServer
+}
+
+func (s interceptScimDeactivation) Add(ctx context.Context, req *rstr.ScimDeactivationAddRequest) (*rstr.ScimDeactivation, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimDeactivationServiceServer,
+		rstr.ScimDeactivationService_Add_FullMethodName, req, s.ScimDeactivationServiceServer.Add)
+}
+
+func (s interceptScimDeactivation) Get(ctx context.Context, req *rstr.ScimDeactivationGetRequest) (*rstr.ScimDeactivation, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimDeactivationServiceServer,
+		rstr.ScimDeactivationService_Get_FullMethodName, req, s.ScimDeactivationServiceServer.Get)
+}
+
+func (s interceptScimDeactivation) Patch(ctx context.Context, req *rstr.ScimDeactivationPatchRequest) (*rstr.ScimDeactivation, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimDeactivationServiceServer,
+		rstr.ScimDeactivationService_Patch_FullMethodName, req, s.ScimDeactivationServiceServer.Patch)
+}
+
+func (s interceptScimDeactivation) Erase(ctx context.Context, req *rstr.ScimDeactivationRef) (*rstr.ScimDeactivationEraseResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimDeactivationServiceServer,
+		rstr.ScimDeactivationService_Erase_FullMethodName, req, s.ScimDeactivationServiceServer.Erase)
+}
+
+func (s interceptScimDeactivation) List(ctx context.Context, req *rstr.ScimDeactivationListRequest) (*rstr.ScimDeactivationListResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.ScimDeactivationServiceServer,
+		rstr.ScimDeactivationService_List_FullMethodName, req, s.ScimDeactivationServiceServer.List)
+}
+
 func (s Intercept) Session() rstr.SessionServiceServer {
 	return interceptSession{s, s.Next().Session()}
 }
@@ -37903,6 +41145,69 @@ func (s interceptAudit) Get(ctx context.Context, req *rstr.AuditGetRequest) (*rs
 func (s interceptAudit) List(ctx context.Context, req *rstr.AuditListRequest) (*rstr.AuditListResponse, error) {
 	return grpcx.RunUnary(ctx, s.unary, s.AuditServiceServer,
 		rstr.AuditService_List_FullMethodName, req, s.AuditServiceServer.List)
+}
+
+func (s Intercept) Event() rstr.EventServiceServer {
+	return interceptEvent{s, s.Next().Event()}
+}
+
+type interceptEvent struct {
+	Intercept
+	rstr.EventServiceServer
+}
+
+func (s interceptEvent) Add(ctx context.Context, req *rstr.EventAddRequest) (*rstr.Event, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.EventServiceServer,
+		rstr.EventService_Add_FullMethodName, req, s.EventServiceServer.Add)
+}
+
+func (s interceptEvent) AddMany(ctx context.Context, req *rstr.EventAddManyRequest) (*rstr.EventAddManyResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.EventServiceServer,
+		rstr.EventService_AddMany_FullMethodName, req, s.EventServiceServer.AddMany)
+}
+
+func (s interceptEvent) Get(ctx context.Context, req *rstr.EventGetRequest) (*rstr.Event, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.EventServiceServer,
+		rstr.EventService_Get_FullMethodName, req, s.EventServiceServer.Get)
+}
+
+func (s interceptEvent) List(ctx context.Context, req *rstr.EventListRequest) (*rstr.EventListResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.EventServiceServer,
+		rstr.EventService_List_FullMethodName, req, s.EventServiceServer.List)
+}
+
+func (s Intercept) Fact() rstr.FactServiceServer {
+	return interceptFact{s, s.Next().Fact()}
+}
+
+type interceptFact struct {
+	Intercept
+	rstr.FactServiceServer
+}
+
+func (s interceptFact) Add(ctx context.Context, req *rstr.FactAddRequest) (*rstr.Fact, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.FactServiceServer,
+		rstr.FactService_Add_FullMethodName, req, s.FactServiceServer.Add)
+}
+
+func (s interceptFact) AddMany(ctx context.Context, req *rstr.FactAddManyRequest) (*rstr.FactAddManyResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.FactServiceServer,
+		rstr.FactService_AddMany_FullMethodName, req, s.FactServiceServer.AddMany)
+}
+
+func (s interceptFact) Get(ctx context.Context, req *rstr.FactGetRequest) (*rstr.Fact, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.FactServiceServer,
+		rstr.FactService_Get_FullMethodName, req, s.FactServiceServer.Get)
+}
+
+func (s interceptFact) Patch(ctx context.Context, req *rstr.FactPatchRequest) (*rstr.Fact, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.FactServiceServer,
+		rstr.FactService_Patch_FullMethodName, req, s.FactServiceServer.Patch)
+}
+
+func (s interceptFact) List(ctx context.Context, req *rstr.FactListRequest) (*rstr.FactListResponse, error) {
+	return grpcx.RunUnary(ctx, s.unary, s.FactServiceServer,
+		rstr.FactService_List_FullMethodName, req, s.FactServiceServer.List)
 }
 
 // routingSnapshots captures notification metadata in the write transaction.
@@ -39097,6 +42402,731 @@ func TrailOf(fn func(*rstr.Audit) error) func(doc []byte) error {
 	}
 }
 
+// Past is this app's past as the `past` package writes and reads it
+// (payday#151): its Event and Fact, written through `next` -- the stack an
+// operation writes through -- on `drv`, and read through ent on `drv`.
+// `content` is the trail's (`audit.content`, `audit.digest.key`), what an
+// act of the past beneath the servers is recorded with: see [Record].
+//
+//	drv, tx, err := dialect.BeginTx(ctx, s.drv)
+//	...
+//	st, err := pd.Past(s.Next(), drv, content)
+//	ctx, op, err := past.Begin(ctx, st, past.Event{Subject: id, Value: moved})
+//
+// `next` is put on `drv` here rather than trusted to be, so that every
+// write of the past is in the transaction its operation is; it answers
+// an error for a stack a layer of which cannot be put on another driver,
+// whose writes would go around that layer.
+//
+// Its writes are the only ones of Event and Fact the Audit layer lets
+// through, wherever in `next` that layer is: each is marked for it, on the
+// context handed to the servers and no other ([pastWrite]).
+func Past(next rstr.Server, drv dialect.Driver, content audit.Contents) (past.Store, error) {
+	s, err := enttx.Rebind(next, drv)
+	if err != nil {
+		return nil, err
+	}
+
+	return pastStore{next: s, drv: drv, db: ent.NewClient(ent.Driver(drv)), content: content}, nil
+}
+
+type pastStore struct {
+	next    rstr.Server
+	drv     dialect.Driver
+	db      *ent.Client
+	content audit.Contents
+}
+
+var _ past.Store = pastStore{}
+
+// Kinds is [EventKinds].
+func (pastStore) Kinds() map[string]protoreflect.MessageType { return EventKinds }
+
+func (s pastStore) Driver() dialect.Driver { return s.drv }
+
+// AddEvents writes each event through the Event server: an Add for one, an
+// AddMany of at most a page for more. On a context marked as the past's
+// write, which is what the Audit layer lets one through on.
+func (s pastStore) AddEvents(ctx context.Context, vs []past.EventRow) ([]pdid.Id, error) {
+	ctx = pastWriting(ctx)
+
+	reqs := make([]*rstr.EventAddRequest, len(vs))
+	for i, v := range vs {
+		req := rstr.EventAddRequest_builder{
+			Tenant:       rstr.TenantRef_builder{Id: v.Tenant.Bytes()}.Build(),
+			Kind:         v.Kind,
+			DateOccurred: timestamppb.New(v.DateOccurred),
+			Reason:       v.Reason,
+			DateCreated:  timestamppb.New(v.Recorded),
+			Value:        v.Value,
+		}.Build()
+		if !v.Id.IsZero() {
+			req.SetId(v.Id.Bytes())
+		}
+		if !v.Actor.IsZero() {
+			req.SetActorId(v.Actor.Bytes())
+		}
+		if !v.Subject.IsZero() {
+			req.SetSubjectId(v.Subject.Bytes())
+		}
+		if !v.Cause.IsZero() {
+			req.SetCauseId(v.Cause.Bytes())
+		}
+		if len(v.Trace) > 0 {
+			req.SetTraceId(v.Trace)
+		}
+		reqs[i] = req
+	}
+
+	out := make([]pdid.Id, 0, len(reqs))
+	if len(reqs) == 1 {
+		v, err := s.next.Event().Add(ctx, reqs[0])
+		if err != nil {
+			return nil, err
+		}
+		id, err := pdid.From(v.GetId())
+		if err != nil {
+			return nil, err
+		}
+
+		return append(out, id), nil
+	}
+	for page := range slices.Chunk(reqs, bare.EventAddManyMax) {
+		res, err := s.next.Event().AddMany(ctx, rstr.EventAddManyRequest_builder{Items: page}.Build())
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range res.GetItems() {
+			id, err := pdid.From(v.GetId())
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, id)
+		}
+	}
+
+	return out, nil
+}
+
+// AddFacts writes each fact through the Fact server, as [pastStore.AddEvents]
+// writes events.
+func (s pastStore) AddFacts(ctx context.Context, vs []past.FactRow) error {
+	ctx = pastWriting(ctx)
+
+	reqs := make([]*rstr.FactAddRequest, len(vs))
+	for i, v := range vs {
+		field, domain := uint32(v.Field), uint32(v.Domain)
+		reqs[i] = rstr.FactAddRequest_builder{
+			Tenant:      rstr.TenantRef_builder{Id: v.Tenant.Bytes()}.Build(),
+			SubjectId:   v.Subject.Bytes(),
+			Key:         v.Key,
+			Value:       v.Value,
+			FieldNumber: field,
+			Domain:      domain,
+			DateStart:   timestamppb.New(v.DateStart),
+			EventId:     v.Event.Bytes(),
+			DateCreated: timestamppb.New(v.Recorded),
+		}.Build()
+	}
+
+	if len(reqs) == 1 {
+		_, err := s.next.Fact().Add(ctx, reqs[0])
+		return err
+	}
+	for page := range slices.Chunk(reqs, bare.FactAddManyMax) {
+		if _, err := s.next.Fact().AddMany(ctx, rstr.FactAddManyRequest_builder{Items: page}.Build()); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// Supersede is a Patch of each fact, held to the version it was read at,
+// on a context marked as the past's write.
+func (s pastStore) Supersede(ctx context.Context, vs []past.FactRow, at time.Time, by pdid.Id) error {
+	ctx = pastWriting(ctx)
+
+	for _, v := range vs {
+		if _, err := s.next.Fact().Patch(ctx, rstr.FactPatchRequest_builder{
+			Ref:            rstr.FactRef_builder{Id: v.Id.Bytes()}.Build(),
+			DateUpdated:    timestamppb.New(v.Version),
+			DateSuperseded: timestamppb.New(at),
+			SupersededBy:   by.Bytes(),
+		}.Build()); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// Events reads events through ent, by the predicates the package built.
+func (s pastStore) Events(ctx context.Context, q past.Select) ([]past.EventRow, error) {
+	query := s.db.Event.Query()
+	for _, v := range q.Where {
+		query = query.Where(predicate.Event(v))
+	}
+	for _, v := range q.Order {
+		query = query.Order(entEvent.OrderOption(v))
+	}
+	if q.Limit > 0 {
+		query = query.Limit(q.Limit)
+	}
+
+	vs, err := query.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]past.EventRow, len(vs))
+	for i, v := range vs {
+		r := past.EventRow{
+			Id:           pdid.Id(v.Id),
+			Tenant:       pdid.Id(v.TenantId),
+			Kind:         v.Kind,
+			DateOccurred: v.DateOccurred,
+			Reason:       v.Reason,
+			Trace:        v.TraceId,
+			Value:        v.Value,
+			Recorded:     v.DateCreated,
+		}
+		if v.ActorId != nil {
+			r.Actor = pdid.Id(*v.ActorId)
+		}
+		if v.SubjectId != nil {
+			r.Subject = pdid.Id(*v.SubjectId)
+		}
+		if v.CauseId != nil {
+			r.Cause = pdid.Id(*v.CauseId)
+		}
+		out[i] = r
+	}
+
+	return out, nil
+}
+
+// Facts reads facts through ent, by the predicates the package built.
+func (s pastStore) Facts(ctx context.Context, q past.Select) ([]past.FactRow, error) {
+	query := s.db.Fact.Query()
+	for _, v := range q.Where {
+		query = query.Where(predicate.Fact(v))
+	}
+	for _, v := range q.Order {
+		query = query.Order(entFact.OrderOption(v))
+	}
+	if q.Limit > 0 {
+		query = query.Limit(q.Limit)
+	}
+
+	vs, err := query.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]past.FactRow, len(vs))
+	for i, v := range vs {
+		r := past.FactRow{
+			Id:             pdid.Id(v.Id),
+			Tenant:         pdid.Id(v.TenantId),
+			Subject:        pdid.Id(v.SubjectId),
+			Domain:         pdid.Domain(v.Domain),
+			Field:          protoreflect.FieldNumber(v.FieldNumber),
+			Key:            v.Key,
+			Value:          v.Value,
+			DateStart:      v.DateStart,
+			Recorded:       v.DateCreated,
+			Event:          pdid.Id(v.EventId),
+			Version:        v.DateUpdated,
+			DateSuperseded: v.DateSuperseded,
+		}
+		if v.SupersededBy != nil {
+			r.SupersededBy = pdid.Id(*v.SupersededBy)
+		}
+		out[i] = r
+	}
+
+	return out, nil
+}
+
+// Describe is [described]: what the trail withholds of a row is what a
+// fact withholds of a field.
+func (pastStore) Describe(subject pdid.Id) (past.Description, bool) {
+	md, secret, personal := described(subject)
+	if md == nil {
+		return past.Description{}, false
+	}
+
+	return past.Description{Message: md, Secret: secret, Personal: personal}, true
+}
+
+// TenantOf reads each row as a check of the rows reads it, past the wall,
+// and its tenant as the recorder finds the one a write is filed under
+// ([subject]): the same answer to the same question, which is whose a row is.
+func (s pastStore) TenantOf(ctx context.Context, ids []pdid.Id) (map[pdid.Id]pdid.Id, error) {
+	srv, err := bare.NewServer(s.db)
+	if err != nil {
+		return nil, err
+	}
+
+	byKind := map[pdid.Domain][]pdid.Id{}
+	for _, v := range ids {
+		byKind[v.Domain()] = append(byKind[v.Domain()], v)
+	}
+
+	out := map[pdid.Id]pdid.Id{}
+	for _, d := range slices.Sorted(maps.Keys(byKind)) {
+		for page := range slices.Chunk(byKind[d], audit.RowsPage) {
+			var rows []audit.Live
+			global := false
+			switch d {
+			case ApiKeyDomain:
+				rows, err = rowsApiKey(ctx, s.db, entApiKey.IdIn(uuids(page)...))
+			case BadgeDomain:
+				rows, err = rowsBadge(ctx, s.db, entBadge.IdIn(uuids(page)...))
+			case BindingDomain:
+				rows, err = rowsBinding(ctx, s.db, entBinding.IdIn(uuids(page)...))
+			case ConnectionDomain:
+				rows, err = rowsConnection(ctx, s.db, entConnection.IdIn(uuids(page)...))
+			case ConsentDomain:
+				rows, err = rowsConsent(ctx, s.db, entConsent.IdIn(uuids(page)...))
+			case ContinuationDomain:
+				rows, err = rowsContinuation(ctx, s.db, entContinuation.IdIn(uuids(page)...))
+			case CredentialDomain:
+				rows, err = rowsCredential(ctx, s.db, entCredential.IdIn(uuids(page)...))
+			case DelegationDomain:
+				rows, err = rowsDelegation(ctx, s.db, entDelegation.IdIn(uuids(page)...))
+			case EmailDomain:
+				rows, err = rowsEmail(ctx, s.db, entEmail.IdIn(uuids(page)...))
+			case EventDomain:
+				rows, err = rowsEvent(ctx, s.db, entEvent.IdIn(uuids(page)...))
+			case FactDomain:
+				rows, err = rowsFact(ctx, s.db, entFact.IdIn(uuids(page)...))
+			case GroupDomain:
+				rows, err = rowsGroup(ctx, s.db, entGroup.IdIn(uuids(page)...))
+			case GroupExposureDomain:
+				rows, err = rowsGroupExposure(ctx, s.db, entGroupExposure.IdIn(uuids(page)...))
+			case GroupMembershipDomain:
+				rows, err = rowsGroupMembership(ctx, s.db, entGroupMembership.IdIn(uuids(page)...))
+			case HolderDomain:
+				rows, err = rowsHolder(ctx, s.db, entHolder.IdIn(uuids(page)...))
+			case HostDomain:
+				rows, err = rowsHost(ctx, s.db, entHost.IdIn(uuids(page)...))
+			case HostProofDomain:
+				rows, err = rowsHostProof(ctx, s.db, entHostProof.IdIn(uuids(page)...))
+			case IdentityDomain:
+				rows, err = rowsIdentity(ctx, s.db, entIdentity.IdIn(uuids(page)...))
+			case LinkDomain:
+				rows, err = rowsLink(ctx, s.db, entLink.IdIn(uuids(page)...))
+			case MailDomainDomain:
+				rows, err = rowsMailDomain(ctx, s.db, entMailDomain.IdIn(uuids(page)...))
+			case NominationDomain:
+				rows, err = rowsNomination(ctx, s.db, entNomination.IdIn(uuids(page)...))
+			case PhoneDomain:
+				rows, err = rowsPhone(ctx, s.db, entPhone.IdIn(uuids(page)...))
+			case ProfileProviderDomain:
+				rows, err = rowsProfileProvider(ctx, s.db, entProfileProvider.IdIn(uuids(page)...))
+			case ProfileSourceDomain:
+				rows, err = rowsProfileSource(ctx, s.db, entProfileSource.IdIn(uuids(page)...))
+			case RelationDomain:
+				rows, err = rowsRelation(ctx, s.db, entRelation.IdIn(uuids(page)...))
+			case RoleDomain:
+				rows, err = rowsRole(ctx, s.db, entRole.IdIn(uuids(page)...))
+			case ScimDeactivationDomain:
+				rows, err = rowsScimDeactivation(ctx, s.db, entScimDeactivation.IdIn(uuids(page)...))
+			case ScimProtectionDomain:
+				rows, err = rowsScimProtection(ctx, s.db, entScimProtection.IdIn(uuids(page)...))
+			case SessionDomain:
+				rows, err = rowsSession(ctx, s.db, entSession.IdIn(uuids(page)...))
+			case SiteDomain:
+				rows, err = rowsSite(ctx, s.db, entSite.IdIn(uuids(page)...))
+			case SiteMembershipDomain:
+				rows, err = rowsSiteMembership(ctx, s.db, entSiteMembership.IdIn(uuids(page)...))
+			case TeamDomain:
+				rows, err = rowsTeam(ctx, s.db, entTeam.IdIn(uuids(page)...))
+			case TeamMembershipDomain:
+				rows, err = rowsTeamMembership(ctx, s.db, entTeamMembership.IdIn(uuids(page)...))
+			case TenantDomain:
+				rows, err = rowsTenant(ctx, s.db, entTenant.IdIn(uuids(page)...))
+			default:
+				return nil, fmt.Errorf("%s is of a kind whose tenant this app cannot say, so it is the subject of no past", page[0])
+			}
+			if err != nil {
+				return nil, err
+			}
+
+			for _, v := range rows {
+				if global {
+					out[v.Object] = pdid.Nil
+					continue
+				}
+
+				t, _, err := subject(ctx, srv, v.Object, v.Row, false)
+				if err != nil {
+					return nil, err
+				}
+				if t == uuid.Nil() {
+					// Behind the wall and reaching no tenant -- a first hop
+					// left empty -- which the wall shows to nobody: as no row.
+					continue
+				}
+				out[v.Object] = pdid.Id(t)
+			}
+		}
+	}
+
+	return out, nil
+}
+
+// Redact blanks the reason of an event through ent -- an event has no
+// Patch -- and puts that on the trail as `action`, in the same transaction:
+// a line by whoever `ctx` is framed as, with the event's digest as it is
+// now and its seal made again ([Record]).
+func (s pastStore) Redact(ctx context.Context, id pdid.Id, action string) error {
+	n, err := s.db.Event.Update().Where(entEvent.IdEQ(uuid.UUID(id))).SetReason("").Save(ctx)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return status.Error(codes.NotFound, "Event not found")
+	}
+
+	_, err = Record(ctx, s.db, s.content, action, []pdid.Id{id})
+	return err
+}
+
+// PastNames is what names the people and things a sentence of this app's
+// past names, as they are called when it is read (payday#151): a row of any
+// entity with a name or an alias, by `header.Of(row).Title()` -- its name,
+// else its alias -- read on `drv` through the wall, so that a sentence names
+// nothing the wall keeps from its reader.
+//
+// Through the wall alone: a relation.Guard installed on the sink is not
+// asked here, so a row the relations hide from its reader is still named
+// by its title.
+//
+// A title read off a field the entity declares `personal` -- a holder's --
+// is that person's data, and it answers the row as whose it is, which the
+// `past` package puts on the access record of the call that said it. An
+// identifier of a row that is gone, of one the caller may not see, or of a
+// kind with nothing to be called by is named by nothing.
+//
+//	r := sentences.Read(ctx, pd.PastNames(drv), locale, zone)
+func PastNames(drv dialect.Driver) past.Names {
+	return pastNames{db: ent.NewClient(ent.Driver(drv))}
+}
+
+type pastNames struct{ db *ent.Client }
+
+var _ past.Names = pastNames{}
+
+// Name reads the row `id` names through the wall, and answers what it is
+// called and -- where that was read off a field declared `personal` -- the
+// row, as whose data saying it is.
+func (n pastNames) Name(ctx context.Context, id pdid.Id) (string, []access.Subject, error) {
+	var row proto.Message
+	var alias, name bool
+	switch id.Domain() {
+	case ApiKeyDomain:
+		p, err := bare.ApiKeyNarrow(ctx, Wall(), entApiKey.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.ApiKey.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), true, true
+	case ConnectionDomain:
+		p, err := bare.ConnectionNarrow(ctx, Wall(), entConnection.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Connection.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, false
+	case CredentialDomain:
+		p, err := bare.CredentialNarrow(ctx, Wall(), entCredential.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Credential.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, true
+	case GroupDomain:
+		p, err := bare.GroupNarrow(ctx, Wall(), entGroup.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Group.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, false
+	case HolderDomain:
+		p, err := bare.HolderNarrow(ctx, Wall(), entHolder.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Holder.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), true, true
+	case HostDomain:
+		p, err := bare.HostNarrow(ctx, Wall(), entHost.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Host.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, false
+	case HostProofDomain:
+		p, err := bare.HostProofNarrow(ctx, Wall(), entHostProof.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.HostProof.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, false
+	case MailDomainDomain:
+		p, err := bare.MailDomainNarrow(ctx, Wall(), entMailDomain.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.MailDomain.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, false
+	case NominationDomain:
+		p, err := bare.NominationNarrow(ctx, Wall(), entNomination.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Nomination.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, true
+	case ProfileProviderDomain:
+		p, err := bare.ProfileProviderNarrow(ctx, Wall(), entProfileProvider.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.ProfileProvider.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, true
+	case RoleDomain:
+		p, err := bare.RoleNarrow(ctx, Wall(), entRole.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Role.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, false
+	case SiteDomain:
+		p, err := bare.SiteNarrow(ctx, Wall(), entSite.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Site.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, false
+	case TeamDomain:
+		p, err := bare.TeamNarrow(ctx, Wall(), entTeam.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Team.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, false
+	case TenantDomain:
+		p, err := bare.TenantNarrow(ctx, Wall(), entTenant.IdEQ(id.Uuid()))
+		if err != nil {
+			return "", nil, err
+		}
+		v, err := n.db.Tenant.Query().Where(p).Only(ctx)
+		if err != nil {
+			return pastUnnamed(err)
+		}
+		row, alias, name = v.Proto(), false, false
+	default:
+		return "", nil, nil
+	}
+
+	h := header.Of(row)
+	if h.Name != "" && name || h.Name == "" && h.Alias != "" && alias {
+		return h.Title(), []access.Subject{{Id: id, Tenant: h.Tenant}}, nil
+	}
+
+	return h.Title(), nil, nil
+}
+
+// pastUnnamed is a row that could not be read: named by nothing when there
+// is none to read -- gone, or behind the wall -- and the error otherwise.
+func pastUnnamed(err error) (string, []access.Subject, error) {
+	if ent.IsNotFound(err) {
+		return "", nil, nil
+	}
+
+	return "", nil, err
+}
+
+// Pointers is [pastPointers].
+func (pastStore) Pointers() []past.Pointer { return pastPointers }
+
+// pastPointers is every column of this app's that names an event,
+// `(payday.field) = {event: true}`: what the expiry asks of each event it
+// would take, whether a row that stays names it.
+var pastPointers = []past.Pointer{
+	{Domain: EventDomain, Table: entEvent.Table, Column: entEvent.FieldCauseId, Own: pdpb.Own_OWN_EVENT},
+	{Domain: FactDomain, Table: entFact.Table, Column: entFact.FieldEventId, Own: pdpb.Own_OWN_FACT},
+	{Domain: FactDomain, Table: entFact.Table, Column: entFact.FieldSupersededBy, Own: pdpb.Own_OWN_FACT},
+}
+
+// DeleteEvents deletes the rows `ids` names through ent, a page at a time:
+// Event has no Erase, and its rows leave by expiry or with their tenant.
+// What it takes is put on the trail by [pastStore.Erased].
+func (s pastStore) DeleteEvents(ctx context.Context, ids []pdid.Id) (int, error) {
+	n := 0
+	for page := range slices.Chunk(ids, audit.RowsPage) {
+		k, err := s.db.Event.Delete().Where(entEvent.IdIn(uuids(page)...)).Exec(ctx)
+		n += k
+		if err != nil {
+			return n, err
+		}
+	}
+
+	return n, nil
+}
+
+// CountEvents counts the rows `where` takes, through ent.
+func (s pastStore) CountEvents(ctx context.Context, where []func(*sql.Selector)) (int, error) {
+	query := s.db.Event.Query()
+	for _, v := range where {
+		query = query.Where(predicate.Event(v))
+	}
+
+	return query.Count(ctx)
+}
+
+// DeleteFacts deletes the rows `ids` names through ent, a page at a time:
+// Fact has no Erase, and its rows leave by expiry or with their tenant.
+// What it takes is put on the trail by [pastStore.Erased].
+func (s pastStore) DeleteFacts(ctx context.Context, ids []pdid.Id) (int, error) {
+	n := 0
+	for page := range slices.Chunk(ids, audit.RowsPage) {
+		k, err := s.db.Fact.Delete().Where(entFact.IdIn(uuids(page)...)).Exec(ctx)
+		n += k
+		if err != nil {
+			return n, err
+		}
+	}
+
+	return n, nil
+}
+
+// CountFacts counts the rows `where` takes, through ent.
+func (s pastStore) CountFacts(ctx context.Context, where []func(*sql.Selector)) (int, error) {
+	query := s.db.Fact.Query()
+	for _, v := range where {
+		query = query.Where(predicate.Fact(v))
+	}
+
+	return query.Count(ctx)
+}
+
+// Erased puts on the trail the rows `ids`, deleted beneath the servers, as the
+// act `action` ([RecordErased]): by whoever `ctx` is framed as, filed under
+// its tenant, in the same transaction.
+func (s pastStore) Erased(ctx context.Context, action string, ids []pdid.Id) error {
+	_, err := RecordErased(ctx, s.db, s.content, action, ids)
+	return err
+}
+
+// PastIn is where the past's expiry does a tenant's (payday#151): `f`, in a
+// transaction of its own on `drv`, with the context framed as the
+// deployment's work in `tenant` -- nobody's, and of that tenant alone -- and a
+// store of the past through `ungated` put on that transaction. Committed when
+// `f` answers nil, and rolled back otherwise. What `past.Expirer.In` is.
+//
+// `ungated` is the stack with no wall, as for every sweep: an expiry is the
+// deployment acting on itself, and nobody's in the tenant. Never one a caller
+// reaches.
+//
+// What `f` is handed writes the past through the store and no other way:
+// the store marks what it hands the servers, and the context `f` is given
+// is no write of the past's, so a row `f` writes by hand with it is refused
+// as any other is ([pastWrite]).
+func PastIn(ungated rstr.Server, drv dialect.Driver, content audit.Contents) func(ctx context.Context, tenant pdid.Id, f func(ctx context.Context, s past.Store) error) error {
+	return func(ctx context.Context, tenant pdid.Id, f func(ctx context.Context, s past.Store) error) error {
+		ctx = frame.Into(ctx, frame.New(pdid.Nil, tenant, frame.Grant{}).WithScope(frame.Only(tenant)))
+
+		tdrv, tx, err := dialect.BeginTx(ctx, drv)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+
+		s, err := Past(ungated, tdrv, content)
+		if err != nil {
+			return err
+		}
+		if err := f(ctx, s); err != nil {
+			return err
+		}
+
+		return tx.Commit()
+	}
+}
+
+// PastTenants is every tenant with a past, a page of at most `limit` after
+// `after` in the order of their identifiers: what `past.Expirer.Tenants` is.
+// One seek per tenant, the next `tenant_id` of the Event after the last, which
+// its index on the tenant answers without reading the rows between. A fact
+// names the event that wrote it, which stays while it does, so a tenant with
+// facts has events.
+func PastTenants(db *ent.Client) func(ctx context.Context, after pdid.Id, limit int) ([]pdid.Id, error) {
+	return func(ctx context.Context, after pdid.Id, limit int) ([]pdid.Id, error) {
+		out := []pdid.Id{}
+		last := after.Uuid()
+		for len(out) < limit {
+			v, err := db.Event.Query().
+				Where(predicate.Event(sql.FieldGT(entEvent.FieldTenantId, last))).
+				Order(ent.Asc(entEvent.FieldTenantId)).
+				First(ctx)
+			switch {
+			case ent.IsNotFound(err):
+				return out, nil
+			case err != nil:
+				return out, err
+			}
+
+			out = append(out, pdid.Id(v.TenantId))
+			last = v.TenantId
+		}
+
+		return out, nil
+	}
+}
+
 // personal is what a message holding a field declared `personal` is to the
 // access record: its key, those fields, and how to read the tenant it is in.
 type personal struct {
@@ -39191,6 +43221,21 @@ func init() {
 			},
 		}
 		r := (&rstr.EmailRef{}).ProtoReflect().Descriptor()
+		refs[r.FullName()] = r.Fields().ByName("id")
+	}
+	{
+		md := (&rstr.Event{}).ProtoReflect().Descriptor()
+		fs := md.Fields()
+		personals[md.FullName()] = personal{
+			key: fs.ByNumber(1),
+			fields: []protoreflect.FieldDescriptor{
+				fs.ByNumber(11),
+			},
+			tenant: func(m protoreflect.Message) pdid.Id {
+				return accessKeyOf(m.Get(fs.ByName("tenant")).Message())
+			},
+		}
+		r := (&rstr.EventRef{}).ProtoReflect().Descriptor()
 		refs[r.FullName()] = r.Fields().ByName("id")
 	}
 	{
@@ -39313,6 +43358,37 @@ func init() {
 			},
 		}
 		r := (&rstr.RelationRef{}).ProtoReflect().Descriptor()
+		refs[r.FullName()] = r.Fields().ByName("id")
+	}
+	{
+		md := (&rstr.ScimDeactivation{}).ProtoReflect().Descriptor()
+		fs := md.Fields()
+		personals[md.FullName()] = personal{
+			key: fs.ByNumber(1),
+			fields: []protoreflect.FieldDescriptor{
+				fs.ByNumber(9),
+				fs.ByNumber(8),
+			},
+			tenant: func(m protoreflect.Message) pdid.Id {
+				return accessKeyOf(m.Get(fs.ByName("tenant")).Message())
+			},
+		}
+		r := (&rstr.ScimDeactivationRef{}).ProtoReflect().Descriptor()
+		refs[r.FullName()] = r.Fields().ByName("id")
+	}
+	{
+		md := (&rstr.ScimProtection{}).ProtoReflect().Descriptor()
+		fs := md.Fields()
+		personals[md.FullName()] = personal{
+			key: fs.ByNumber(1),
+			fields: []protoreflect.FieldDescriptor{
+				fs.ByNumber(8),
+			},
+			tenant: func(m protoreflect.Message) pdid.Id {
+				return accessKeyOf(m.Get(fs.ByName("tenant")).Message())
+			},
+		}
+		r := (&rstr.ScimProtectionRef{}).ProtoReflect().Descriptor()
 		refs[r.FullName()] = r.Fields().ByName("id")
 	}
 }
@@ -39568,6 +43644,8 @@ func (accessRecorder) Snapshots(method string) bare.SnapshotOptions {
 		rstr.CredentialService_Patch_FullMethodName,
 		rstr.EmailService_Add_FullMethodName,
 		rstr.EmailService_Patch_FullMethodName,
+		rstr.EventService_Add_FullMethodName,
+		rstr.EventService_AddMany_FullMethodName,
 		rstr.HolderService_Add_FullMethodName,
 		rstr.HolderService_Patch_FullMethodName,
 		rstr.IdentityService_Add_FullMethodName,
@@ -39581,7 +43659,11 @@ func (accessRecorder) Snapshots(method string) bare.SnapshotOptions {
 		rstr.ProfileSourceService_Add_FullMethodName,
 		rstr.ProfileSourceService_Patch_FullMethodName,
 		rstr.RelationService_Add_FullMethodName,
-		rstr.RelationService_Patch_FullMethodName:
+		rstr.RelationService_Patch_FullMethodName,
+		rstr.ScimDeactivationService_Add_FullMethodName,
+		rstr.ScimDeactivationService_Patch_FullMethodName,
+		rstr.ScimProtectionService_Add_FullMethodName,
+		rstr.ScimProtectionService_Patch_FullMethodName:
 		return bare.SnapshotOptions{Value: true}
 	case rstr.ApiKeyService_Erase_FullMethodName,
 		rstr.BadgeService_Erase_FullMethodName,
@@ -39594,7 +43676,9 @@ func (accessRecorder) Snapshots(method string) bare.SnapshotOptions {
 		rstr.PhoneService_Erase_FullMethodName,
 		rstr.ProfileProviderService_Erase_FullMethodName,
 		rstr.ProfileSourceService_Erase_FullMethodName,
-		rstr.RelationService_Erase_FullMethodName:
+		rstr.RelationService_Erase_FullMethodName,
+		rstr.ScimDeactivationService_Erase_FullMethodName,
+		rstr.ScimProtectionService_Erase_FullMethodName:
 		return bare.SnapshotOptions{Previous: true}
 	}
 
@@ -39716,6 +43800,17 @@ func accessDoc(doc []byte) bool {
 // An app that weighs RPCs of its own writes a Cost that asks this one for
 // the rest.
 func Cost(method string, req any) int {
+	switch method {
+	case rstr.EventService_AddMany_FullMethodName:
+		if v, ok := req.(*rstr.EventAddManyRequest); ok {
+			return max(len(v.GetItems()), 1)
+		}
+	case rstr.FactService_AddMany_FullMethodName:
+		if v, ok := req.(*rstr.FactAddManyRequest); ok {
+			return max(len(v.GetItems()), 1)
+		}
+	}
+
 	return 1
 }
 
@@ -39747,6 +43842,8 @@ func Resources(w *watch.Watch, project resource.Project, opts ...resource.Option
 		&rstr.Credential{},
 		&rstr.Delegation{},
 		&rstr.Email{},
+		&rstr.Event{},
+		&rstr.Fact{},
 		&rstr.Group{},
 		&rstr.GroupExposure{},
 		&rstr.GroupMembership{},
@@ -39765,6 +43862,8 @@ func Resources(w *watch.Watch, project resource.Project, opts ...resource.Option
 		&rstr.Relation{},
 		&rstr.Role{},
 		&rstr.RowSeal{},
+		&rstr.ScimDeactivation{},
+		&rstr.ScimProtection{},
 		&rstr.Session{},
 		&rstr.Site{},
 		&rstr.SiteMembership{},
@@ -40304,6 +44403,86 @@ func resourceProjector(db *ent.Client, scope bare.Scope, guard resource.Guard, r
 				if ok, err := resourceReadable(ctx, relations, rstr.EmailService_Get_FullMethodName, "roster.Email", v.GetId()); err != nil || !ok {
 					return nil, err
 				}
+			}
+			return publicResource(v), nil
+		case *rstr.Event:
+			ctx, err := guard.Allow(ctx, rstr.EventService_Get_FullMethodName)
+			if err != nil {
+				if gate.IsRefusal(err) {
+					return nil, nil
+				}
+				return nil, err
+			}
+			pred, err := bare.EventNarrow(ctx, scope, nil)
+			if err != nil {
+				switch status.Code(err) {
+				case codes.PermissionDenied, codes.Unauthenticated:
+					return nil, nil
+				}
+				return nil, err
+			}
+			row, err := resourcesql.Row(db.Dialect(), entEvent.Table, []resourcesql.Column{
+				{Number: 1, Name: entEvent.FieldId, Type: 64, Nullable: false, Key: 0},
+				{Number: 2, Name: entEvent.TenantColumn, Type: 64, Nullable: false, Key: 1},
+				{Number: 8, Name: entEvent.FieldKind, Type: 9, Nullable: false, Key: 0},
+				{Number: 10, Name: entEvent.FieldDateOccurred, Type: 65, Nullable: false, Key: 0},
+				{Number: 11, Name: entEvent.FieldReason, Type: 9, Nullable: false, Key: 0},
+				{Number: 13, Name: entEvent.FieldDateUpdated, Type: 65, Nullable: false, Key: 0},
+				{Number: 15, Name: entEvent.FieldDateCreated, Type: 65, Nullable: false, Key: 0},
+				{Number: 16, Name: entEvent.FieldTraceId, Type: 12, Nullable: false, Key: 0},
+			}, v)
+			if err != nil {
+				return nil, err
+			}
+			query := db.Event.Query()
+			if pred != nil {
+				query.Where(pred)
+			}
+			ok, err := query.Modify(func(q *sql.Selector) { q.From(row) }).Exist(ctx)
+			if err != nil || !ok {
+				return nil, err
+			}
+			return publicResource(v), nil
+		case *rstr.Fact:
+			ctx, err := guard.Allow(ctx, rstr.FactService_Get_FullMethodName)
+			if err != nil {
+				if gate.IsRefusal(err) {
+					return nil, nil
+				}
+				return nil, err
+			}
+			pred, err := bare.FactNarrow(ctx, scope, nil)
+			if err != nil {
+				switch status.Code(err) {
+				case codes.PermissionDenied, codes.Unauthenticated:
+					return nil, nil
+				}
+				return nil, err
+			}
+			row, err := resourcesql.Row(db.Dialect(), entFact.Table, []resourcesql.Column{
+				{Number: 1, Name: entFact.FieldId, Type: 64, Nullable: false, Key: 0},
+				{Number: 2, Name: entFact.TenantColumn, Type: 64, Nullable: false, Key: 1},
+				{Number: 8, Name: entFact.FieldSubjectId, Type: 64, Nullable: false, Key: 0},
+				{Number: 9, Name: entFact.FieldKey, Type: 9, Nullable: false, Key: 0},
+				{Number: 10, Name: entFact.FieldValue, Type: 9, Nullable: false, Key: 0},
+				{Number: 12, Name: entFact.FieldFieldNumber, Type: 13, Nullable: false, Key: 0},
+				{Number: 13, Name: entFact.FieldDateUpdated, Type: 65, Nullable: false, Key: 0},
+				{Number: 15, Name: entFact.FieldDateCreated, Type: 65, Nullable: false, Key: 0},
+				{Number: 16, Name: entFact.FieldDomain, Type: 13, Nullable: false, Key: 0},
+				{Number: 17, Name: entFact.FieldDateStart, Type: 65, Nullable: false, Key: 0},
+				{Number: 19, Name: entFact.FieldEventId, Type: 64, Nullable: false, Key: 0},
+				{Number: 20, Name: entFact.FieldDateSuperseded, Type: 65, Nullable: true, Key: 0},
+			}, v)
+			if err != nil {
+				return nil, err
+			}
+			query := db.Fact.Query()
+			if pred != nil {
+				query.Where(pred)
+			}
+			ok, err := query.Modify(func(q *sql.Selector) { q.From(row) }).Exist(ctx)
+			if err != nil || !ok {
+				return nil, err
 			}
 			return publicResource(v), nil
 		case *rstr.Group:
@@ -40963,6 +45142,90 @@ func resourceProjector(db *ent.Client, scope bare.Scope, guard resource.Guard, r
 				}
 			}
 			return publicResource(v), nil
+		case *rstr.ScimDeactivation:
+			ctx, err := guard.Allow(ctx, rstr.ScimDeactivationService_Get_FullMethodName)
+			if err != nil {
+				if gate.IsRefusal(err) {
+					return nil, nil
+				}
+				return nil, err
+			}
+			pred, err := bare.ScimDeactivationNarrow(ctx, scope, nil)
+			if err != nil {
+				switch status.Code(err) {
+				case codes.PermissionDenied, codes.Unauthenticated:
+					return nil, nil
+				}
+				return nil, err
+			}
+			row, err := resourcesql.Row(db.Dialect(), entScimDeactivation.Table, []resourcesql.Column{
+				{Number: 1, Name: entScimDeactivation.FieldId, Type: 64, Nullable: false, Key: 0},
+				{Number: 2, Name: entScimDeactivation.TenantColumn, Type: 64, Nullable: false, Key: 1},
+				{Number: 9, Name: entScimDeactivation.FieldHolderId, Type: 64, Nullable: false, Key: 0},
+				{Number: 10, Name: entScimDeactivation.FieldConnectionId, Type: 64, Nullable: false, Key: 0},
+				{Number: 11, Name: entScimDeactivation.FieldState, Type: 9, Nullable: false, Key: 0},
+				{Number: 12, Name: entScimDeactivation.FieldDateApplied, Type: 65, Nullable: true, Key: 0},
+				{Number: 13, Name: entScimDeactivation.FieldDateUpdated, Type: 65, Nullable: false, Key: 0},
+				{Number: 14, Name: entScimDeactivation.FieldDateErased, Type: 65, Nullable: true, Key: 0},
+				{Number: 15, Name: entScimDeactivation.FieldDateCreated, Type: 65, Nullable: false, Key: 0},
+			}, v)
+			if err != nil {
+				return nil, err
+			}
+			query := db.ScimDeactivation.Query()
+			if pred != nil {
+				query.Where(pred)
+			}
+			ok, err := query.Modify(func(q *sql.Selector) { q.From(row) }).Exist(ctx)
+			if err != nil || !ok {
+				return nil, err
+			}
+			if relations != nil {
+				if ok, err := resourceReadable(ctx, relations, rstr.ScimDeactivationService_Get_FullMethodName, "roster.ScimDeactivation", v.GetId()); err != nil || !ok {
+					return nil, err
+				}
+			}
+			return publicResource(v), nil
+		case *rstr.ScimProtection:
+			ctx, err := guard.Allow(ctx, rstr.ScimProtectionService_Get_FullMethodName)
+			if err != nil {
+				if gate.IsRefusal(err) {
+					return nil, nil
+				}
+				return nil, err
+			}
+			pred, err := bare.ScimProtectionNarrow(ctx, scope, nil)
+			if err != nil {
+				switch status.Code(err) {
+				case codes.PermissionDenied, codes.Unauthenticated:
+					return nil, nil
+				}
+				return nil, err
+			}
+			row, err := resourcesql.Row(db.Dialect(), entScimProtection.Table, []resourcesql.Column{
+				{Number: 1, Name: entScimProtection.FieldId, Type: 64, Nullable: false, Key: 0},
+				{Number: 2, Name: entScimProtection.TenantColumn, Type: 64, Nullable: false, Key: 1},
+				{Number: 13, Name: entScimProtection.FieldDateUpdated, Type: 65, Nullable: false, Key: 0},
+				{Number: 14, Name: entScimProtection.FieldDateErased, Type: 65, Nullable: true, Key: 0},
+				{Number: 15, Name: entScimProtection.FieldDateCreated, Type: 65, Nullable: false, Key: 0},
+			}, v)
+			if err != nil {
+				return nil, err
+			}
+			query := db.ScimProtection.Query()
+			if pred != nil {
+				query.Where(pred)
+			}
+			ok, err := query.Modify(func(q *sql.Selector) { q.From(row) }).Exist(ctx)
+			if err != nil || !ok {
+				return nil, err
+			}
+			if relations != nil {
+				if ok, err := resourceReadable(ctx, relations, rstr.ScimProtectionService_Get_FullMethodName, "roster.ScimProtection", v.GetId()); err != nil || !ok {
+					return nil, err
+				}
+			}
+			return publicResource(v), nil
 		case *rstr.Session:
 			ctx, err := guard.Allow(ctx, rstr.SessionService_Get_FullMethodName)
 			if err != nil {
@@ -41339,6 +45602,16 @@ func resourceChangeKind(method string) pdpb.ChangeKind {
 		return pdpb.ChangeKind_CHANGE_KIND_UPDATED
 	case rstr.EmailService_Erase_FullMethodName:
 		return pdpb.ChangeKind_CHANGE_KIND_DELETED
+	case rstr.EventService_Add_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_CREATED
+	case rstr.EventService_AddMany_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_CREATED
+	case rstr.FactService_Add_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_CREATED
+	case rstr.FactService_AddMany_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_CREATED
+	case rstr.FactService_Patch_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_UPDATED
 	case rstr.GroupService_Add_FullMethodName:
 		return pdpb.ChangeKind_CHANGE_KIND_CREATED
 	case rstr.GroupService_Patch_FullMethodName:
@@ -41429,6 +45702,18 @@ func resourceChangeKind(method string) pdpb.ChangeKind {
 		return pdpb.ChangeKind_CHANGE_KIND_UPDATED
 	case rstr.RoleService_Erase_FullMethodName:
 		return pdpb.ChangeKind_CHANGE_KIND_DELETED
+	case rstr.ScimDeactivationService_Add_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_CREATED
+	case rstr.ScimDeactivationService_Patch_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_UPDATED
+	case rstr.ScimDeactivationService_Erase_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_DELETED
+	case rstr.ScimProtectionService_Add_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_CREATED
+	case rstr.ScimProtectionService_Patch_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_UPDATED
+	case rstr.ScimProtectionService_Erase_FullMethodName:
+		return pdpb.ChangeKind_CHANGE_KIND_DELETED
 	case rstr.SiteService_Add_FullMethodName:
 		return pdpb.ChangeKind_CHANGE_KIND_CREATED
 	case rstr.SiteService_Patch_FullMethodName:
@@ -41477,7 +45762,7 @@ func (r resourceRecorder) Record(ctx context.Context, s bare.Server, c bare.Chan
 		return nil
 	}
 	switch image.ProtoReflect().Descriptor().FullName() {
-	case "roster.Access", "roster.ApiKey", "roster.Audit", "roster.Badge", "roster.Binding", "roster.Connection", "roster.Consent", "roster.Continuation", "roster.Credential", "roster.Delegation", "roster.Email", "roster.Group", "roster.GroupExposure", "roster.GroupMembership", "roster.Holder", "roster.Host", "roster.HostProof", "roster.Identity", "roster.Link", "roster.MailDomain", "roster.Nomination", "roster.Phone", "roster.ProfileProvider", "roster.ProfileSource", "roster.Relation", "roster.Role", "roster.Session", "roster.Site", "roster.SiteMembership", "roster.Team", "roster.TeamMembership", "roster.Tenant":
+	case "roster.Access", "roster.ApiKey", "roster.Audit", "roster.Badge", "roster.Binding", "roster.Connection", "roster.Consent", "roster.Continuation", "roster.Credential", "roster.Delegation", "roster.Email", "roster.Event", "roster.Fact", "roster.Group", "roster.GroupExposure", "roster.GroupMembership", "roster.Holder", "roster.Host", "roster.HostProof", "roster.Identity", "roster.Link", "roster.MailDomain", "roster.Nomination", "roster.Phone", "roster.ProfileProvider", "roster.ProfileSource", "roster.Relation", "roster.Role", "roster.ScimDeactivation", "roster.ScimProtection", "roster.Session", "roster.Site", "roster.SiteMembership", "roster.Team", "roster.TeamMembership", "roster.Tenant":
 	default:
 		return nil
 	}
@@ -41562,6 +45847,8 @@ func Admission(policy admission.Policy, options admission.Options) bare.Option {
 			"roster.ProfileSource",
 			"roster.Relation",
 			"roster.Role",
+			"roster.ScimDeactivation",
+			"roster.ScimProtection",
 			"roster.Session",
 			"roster.Site",
 			"roster.SiteMembership",
@@ -41624,6 +45911,15 @@ func Admission(policy admission.Policy, options admission.Options) bare.Option {
 				&rstr.EmailRef{},
 				&rstr.EmailAddRequest{},
 				&rstr.EmailPatchRequest{},
+			}},
+			{Row: &rstr.Event{}, Requests: []proto.Message{
+				&rstr.EventRef{},
+				&rstr.EventAddRequest{},
+			}},
+			{Row: &rstr.Fact{}, Requests: []proto.Message{
+				&rstr.FactRef{},
+				&rstr.FactAddRequest{},
+				&rstr.FactPatchRequest{},
 			}},
 			{Row: &rstr.Group{}, Requests: []proto.Message{
 				&rstr.GroupRef{},
@@ -41702,6 +45998,16 @@ func Admission(policy admission.Policy, options admission.Options) bare.Option {
 				&rstr.RolePatchRequest{},
 			}},
 			{Row: &rstr.RowSeal{}, Requests: []proto.Message{}},
+			{Row: &rstr.ScimDeactivation{}, Requests: []proto.Message{
+				&rstr.ScimDeactivationRef{},
+				&rstr.ScimDeactivationAddRequest{},
+				&rstr.ScimDeactivationPatchRequest{},
+			}},
+			{Row: &rstr.ScimProtection{}, Requests: []proto.Message{
+				&rstr.ScimProtectionRef{},
+				&rstr.ScimProtectionAddRequest{},
+				&rstr.ScimProtectionPatchRequest{},
+			}},
 			{Row: &rstr.Session{}, Requests: []proto.Message{
 				&rstr.SessionRef{},
 			}},
@@ -41884,6 +46190,28 @@ var RelationNames = relation.NewNames(
 		},
 		Parents: []string{
 			"holder",
+		},
+	},
+	relation.Name{
+		Entity: "roster.Event",
+		Type:   entEvent.Table,
+		Domain: EventDomain,
+		Edges: []relation.Edge{
+			{Field: "tenant", Entity: "roster.Tenant"},
+		},
+		Parents: []string{
+			"tenant",
+		},
+	},
+	relation.Name{
+		Entity: "roster.Fact",
+		Type:   entFact.Table,
+		Domain: FactDomain,
+		Edges: []relation.Edge{
+			{Field: "tenant", Entity: "roster.Tenant"},
+		},
+		Parents: []string{
+			"tenant",
 		},
 	},
 	relation.Name{
@@ -42081,6 +46409,28 @@ var RelationNames = relation.NewNames(
 		Domain: RowSealDomain,
 	},
 	relation.Name{
+		Entity: "roster.ScimDeactivation",
+		Type:   entScimDeactivation.Table,
+		Domain: ScimDeactivationDomain,
+		Edges: []relation.Edge{
+			{Field: "tenant", Entity: "roster.Tenant"},
+		},
+		Parents: []string{
+			"tenant",
+		},
+	},
+	relation.Name{
+		Entity: "roster.ScimProtection",
+		Type:   entScimProtection.Table,
+		Domain: ScimProtectionDomain,
+		Edges: []relation.Edge{
+			{Field: "tenant", Entity: "roster.Tenant"},
+		},
+		Parents: []string{
+			"tenant",
+		},
+	},
+	relation.Name{
 		Entity: "roster.Session",
 		Type:   entSession.Table,
 		Domain: SessionDomain,
@@ -42193,6 +46543,8 @@ func NewRelations(checker relation.Checker, o relation.Options) (*relation.Guard
 		"roster.ProfileSource",
 		"roster.Relation",
 		"roster.Role",
+		"roster.ScimDeactivation",
+		"roster.ScimProtection",
 		"roster.Session",
 		"roster.Site",
 		"roster.SiteMembership",

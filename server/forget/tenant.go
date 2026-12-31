@@ -24,6 +24,8 @@ import (
 	"github.com/lesomnus/roster/internal/ent/binding"
 	"github.com/lesomnus/roster/internal/ent/connection"
 	"github.com/lesomnus/roster/internal/ent/consent"
+	"github.com/lesomnus/roster/internal/ent/event"
+	"github.com/lesomnus/roster/internal/ent/fact"
 	"github.com/lesomnus/roster/internal/ent/group"
 	"github.com/lesomnus/roster/internal/ent/groupexposure"
 	"github.com/lesomnus/roster/internal/ent/groupmembership"
@@ -36,6 +38,8 @@ import (
 	"github.com/lesomnus/roster/internal/ent/profileprovider"
 	"github.com/lesomnus/roster/internal/ent/profilesource"
 	"github.com/lesomnus/roster/internal/ent/role"
+	"github.com/lesomnus/roster/internal/ent/scimdeactivation"
+	"github.com/lesomnus/roster/internal/ent/scimprotection"
 	"github.com/lesomnus/roster/internal/ent/site"
 	"github.com/lesomnus/roster/internal/ent/sitemembership"
 	"github.com/lesomnus/roster/internal/ent/team"
@@ -348,6 +352,28 @@ func tenanted() []subject {
 	}
 
 	return []subject{
+		// Reviews, recovery designations and their history belong to this
+		// tenant. Facts precede the events that would have written them.
+		own(scimdeactivation.Table, scimdeactivation.FieldTenantId, "scim deactivation", func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+			return db.ScimDeactivation.Query().Where(scimdeactivation.TenantId(k)).Ids(ctx)
+		}, func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+			return db.ScimDeactivation.Delete().Where(scimdeactivation.TenantId(k)).Exec(ctx)
+		}),
+		own(scimprotection.Table, scimprotection.FieldTenantId, "scim protection", func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+			return db.ScimProtection.Query().Where(scimprotection.TenantId(k)).Ids(ctx)
+		}, func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+			return db.ScimProtection.Delete().Where(scimprotection.TenantId(k)).Exec(ctx)
+		}),
+		own(fact.Table, fact.FieldTenantId, "fact", func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+			return db.Fact.Query().Where(fact.TenantId(k)).Ids(ctx)
+		}, func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+			return db.Fact.Delete().Where(fact.TenantId(k)).Exec(ctx)
+		}),
+		own(event.Table, event.FieldTenantId, "event", func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+			return db.Event.Query().Where(event.TenantId(k)).Ids(ctx)
+		}, func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+			return db.Event.Delete().Where(event.TenantId(k)).Exec(ctx)
+		}),
 		// The people took their own observations and private definitions.
 		// Sweep any remaining observations before the shared definitions.
 		own(profilesource.Table, profilesource.FieldTenantId, "profile source", func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {

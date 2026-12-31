@@ -23,6 +23,8 @@ import (
 	entcredential "github.com/lesomnus/roster/internal/ent/credential"
 	entdelegation "github.com/lesomnus/roster/internal/ent/delegation"
 	entemail "github.com/lesomnus/roster/internal/ent/email"
+	entevent "github.com/lesomnus/roster/internal/ent/event"
+	entfact "github.com/lesomnus/roster/internal/ent/fact"
 	entgroup "github.com/lesomnus/roster/internal/ent/group"
 	entgroupexposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 	entgroupmembership "github.com/lesomnus/roster/internal/ent/groupmembership"
@@ -41,6 +43,8 @@ import (
 	entrelation "github.com/lesomnus/roster/internal/ent/relation"
 	entrole "github.com/lesomnus/roster/internal/ent/role"
 	entrowseal "github.com/lesomnus/roster/internal/ent/rowseal"
+	entscimdeactivation "github.com/lesomnus/roster/internal/ent/scimdeactivation"
+	entscimprotection "github.com/lesomnus/roster/internal/ent/scimprotection"
 	entsession "github.com/lesomnus/roster/internal/ent/session"
 	entsite "github.com/lesomnus/roster/internal/ent/site"
 	entsitemembership "github.com/lesomnus/roster/internal/ent/sitemembership"
@@ -81,6 +85,10 @@ type Client struct {
 	Delegation *DelegationClient
 	// Email is the client for interacting with the Email builders.
 	Email *EmailClient
+	// Event is the client for interacting with the Event builders.
+	Event *EventClient
+	// Fact is the client for interacting with the Fact builders.
+	Fact *FactClient
 	// Group is the client for interacting with the Group builders.
 	Group *GroupClient
 	// GroupExposure is the client for interacting with the GroupExposure builders.
@@ -117,6 +125,10 @@ type Client struct {
 	Role *RoleClient
 	// RowSeal is the client for interacting with the RowSeal builders.
 	RowSeal *RowSealClient
+	// ScimDeactivation is the client for interacting with the ScimDeactivation builders.
+	ScimDeactivation *ScimDeactivationClient
+	// ScimProtection is the client for interacting with the ScimProtection builders.
+	ScimProtection *ScimProtectionClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// Site is the client for interacting with the Site builders.
@@ -153,6 +165,8 @@ func (c *Client) init() {
 	c.Credential = NewCredentialClient(c.config)
 	c.Delegation = NewDelegationClient(c.config)
 	c.Email = NewEmailClient(c.config)
+	c.Event = NewEventClient(c.config)
+	c.Fact = NewFactClient(c.config)
 	c.Group = NewGroupClient(c.config)
 	c.GroupExposure = NewGroupExposureClient(c.config)
 	c.GroupMembership = NewGroupMembershipClient(c.config)
@@ -171,6 +185,8 @@ func (c *Client) init() {
 	c.Relation = NewRelationClient(c.config)
 	c.Role = NewRoleClient(c.config)
 	c.RowSeal = NewRowSealClient(c.config)
+	c.ScimDeactivation = NewScimDeactivationClient(c.config)
+	c.ScimProtection = NewScimProtectionClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.Site = NewSiteClient(c.config)
 	c.SiteMembership = NewSiteMembershipClient(c.config)
@@ -268,45 +284,49 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		Access:          NewAccessClient(cfg),
-		ApiKey:          NewApiKeyClient(cfg),
-		Archived:        NewArchivedClient(cfg),
-		Audit:           NewAuditClient(cfg),
-		Badge:           NewBadgeClient(cfg),
-		Binding:         NewBindingClient(cfg),
-		Connection:      NewConnectionClient(cfg),
-		Consent:         NewConsentClient(cfg),
-		Continuation:    NewContinuationClient(cfg),
-		Credential:      NewCredentialClient(cfg),
-		Delegation:      NewDelegationClient(cfg),
-		Email:           NewEmailClient(cfg),
-		Group:           NewGroupClient(cfg),
-		GroupExposure:   NewGroupExposureClient(cfg),
-		GroupMembership: NewGroupMembershipClient(cfg),
-		Holder:          NewHolderClient(cfg),
-		Host:            NewHostClient(cfg),
-		HostProof:       NewHostProofClient(cfg),
-		Identity:        NewIdentityClient(cfg),
-		Link:            NewLinkClient(cfg),
-		MailDomain:      NewMailDomainClient(cfg),
-		Nomination:      NewNominationClient(cfg),
-		Outbox:          NewOutboxClient(cfg),
-		Owed:            NewOwedClient(cfg),
-		Phone:           NewPhoneClient(cfg),
-		ProfileProvider: NewProfileProviderClient(cfg),
-		ProfileSource:   NewProfileSourceClient(cfg),
-		Relation:        NewRelationClient(cfg),
-		Role:            NewRoleClient(cfg),
-		RowSeal:         NewRowSealClient(cfg),
-		Session:         NewSessionClient(cfg),
-		Site:            NewSiteClient(cfg),
-		SiteMembership:  NewSiteMembershipClient(cfg),
-		StoreMark:       NewStoreMarkClient(cfg),
-		Team:            NewTeamClient(cfg),
-		TeamMembership:  NewTeamMembershipClient(cfg),
-		Tenant:          NewTenantClient(cfg),
+		ctx:              ctx,
+		config:           cfg,
+		Access:           NewAccessClient(cfg),
+		ApiKey:           NewApiKeyClient(cfg),
+		Archived:         NewArchivedClient(cfg),
+		Audit:            NewAuditClient(cfg),
+		Badge:            NewBadgeClient(cfg),
+		Binding:          NewBindingClient(cfg),
+		Connection:       NewConnectionClient(cfg),
+		Consent:          NewConsentClient(cfg),
+		Continuation:     NewContinuationClient(cfg),
+		Credential:       NewCredentialClient(cfg),
+		Delegation:       NewDelegationClient(cfg),
+		Email:            NewEmailClient(cfg),
+		Event:            NewEventClient(cfg),
+		Fact:             NewFactClient(cfg),
+		Group:            NewGroupClient(cfg),
+		GroupExposure:    NewGroupExposureClient(cfg),
+		GroupMembership:  NewGroupMembershipClient(cfg),
+		Holder:           NewHolderClient(cfg),
+		Host:             NewHostClient(cfg),
+		HostProof:        NewHostProofClient(cfg),
+		Identity:         NewIdentityClient(cfg),
+		Link:             NewLinkClient(cfg),
+		MailDomain:       NewMailDomainClient(cfg),
+		Nomination:       NewNominationClient(cfg),
+		Outbox:           NewOutboxClient(cfg),
+		Owed:             NewOwedClient(cfg),
+		Phone:            NewPhoneClient(cfg),
+		ProfileProvider:  NewProfileProviderClient(cfg),
+		ProfileSource:    NewProfileSourceClient(cfg),
+		Relation:         NewRelationClient(cfg),
+		Role:             NewRoleClient(cfg),
+		RowSeal:          NewRowSealClient(cfg),
+		ScimDeactivation: NewScimDeactivationClient(cfg),
+		ScimProtection:   NewScimProtectionClient(cfg),
+		Session:          NewSessionClient(cfg),
+		Site:             NewSiteClient(cfg),
+		SiteMembership:   NewSiteMembershipClient(cfg),
+		StoreMark:        NewStoreMarkClient(cfg),
+		Team:             NewTeamClient(cfg),
+		TeamMembership:   NewTeamMembershipClient(cfg),
+		Tenant:           NewTenantClient(cfg),
 	}, nil
 }
 
@@ -324,45 +344,49 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		Access:          NewAccessClient(cfg),
-		ApiKey:          NewApiKeyClient(cfg),
-		Archived:        NewArchivedClient(cfg),
-		Audit:           NewAuditClient(cfg),
-		Badge:           NewBadgeClient(cfg),
-		Binding:         NewBindingClient(cfg),
-		Connection:      NewConnectionClient(cfg),
-		Consent:         NewConsentClient(cfg),
-		Continuation:    NewContinuationClient(cfg),
-		Credential:      NewCredentialClient(cfg),
-		Delegation:      NewDelegationClient(cfg),
-		Email:           NewEmailClient(cfg),
-		Group:           NewGroupClient(cfg),
-		GroupExposure:   NewGroupExposureClient(cfg),
-		GroupMembership: NewGroupMembershipClient(cfg),
-		Holder:          NewHolderClient(cfg),
-		Host:            NewHostClient(cfg),
-		HostProof:       NewHostProofClient(cfg),
-		Identity:        NewIdentityClient(cfg),
-		Link:            NewLinkClient(cfg),
-		MailDomain:      NewMailDomainClient(cfg),
-		Nomination:      NewNominationClient(cfg),
-		Outbox:          NewOutboxClient(cfg),
-		Owed:            NewOwedClient(cfg),
-		Phone:           NewPhoneClient(cfg),
-		ProfileProvider: NewProfileProviderClient(cfg),
-		ProfileSource:   NewProfileSourceClient(cfg),
-		Relation:        NewRelationClient(cfg),
-		Role:            NewRoleClient(cfg),
-		RowSeal:         NewRowSealClient(cfg),
-		Session:         NewSessionClient(cfg),
-		Site:            NewSiteClient(cfg),
-		SiteMembership:  NewSiteMembershipClient(cfg),
-		StoreMark:       NewStoreMarkClient(cfg),
-		Team:            NewTeamClient(cfg),
-		TeamMembership:  NewTeamMembershipClient(cfg),
-		Tenant:          NewTenantClient(cfg),
+		ctx:              ctx,
+		config:           cfg,
+		Access:           NewAccessClient(cfg),
+		ApiKey:           NewApiKeyClient(cfg),
+		Archived:         NewArchivedClient(cfg),
+		Audit:            NewAuditClient(cfg),
+		Badge:            NewBadgeClient(cfg),
+		Binding:          NewBindingClient(cfg),
+		Connection:       NewConnectionClient(cfg),
+		Consent:          NewConsentClient(cfg),
+		Continuation:     NewContinuationClient(cfg),
+		Credential:       NewCredentialClient(cfg),
+		Delegation:       NewDelegationClient(cfg),
+		Email:            NewEmailClient(cfg),
+		Event:            NewEventClient(cfg),
+		Fact:             NewFactClient(cfg),
+		Group:            NewGroupClient(cfg),
+		GroupExposure:    NewGroupExposureClient(cfg),
+		GroupMembership:  NewGroupMembershipClient(cfg),
+		Holder:           NewHolderClient(cfg),
+		Host:             NewHostClient(cfg),
+		HostProof:        NewHostProofClient(cfg),
+		Identity:         NewIdentityClient(cfg),
+		Link:             NewLinkClient(cfg),
+		MailDomain:       NewMailDomainClient(cfg),
+		Nomination:       NewNominationClient(cfg),
+		Outbox:           NewOutboxClient(cfg),
+		Owed:             NewOwedClient(cfg),
+		Phone:            NewPhoneClient(cfg),
+		ProfileProvider:  NewProfileProviderClient(cfg),
+		ProfileSource:    NewProfileSourceClient(cfg),
+		Relation:         NewRelationClient(cfg),
+		Role:             NewRoleClient(cfg),
+		RowSeal:          NewRowSealClient(cfg),
+		ScimDeactivation: NewScimDeactivationClient(cfg),
+		ScimProtection:   NewScimProtectionClient(cfg),
+		Session:          NewSessionClient(cfg),
+		Site:             NewSiteClient(cfg),
+		SiteMembership:   NewSiteMembershipClient(cfg),
+		StoreMark:        NewStoreMarkClient(cfg),
+		Team:             NewTeamClient(cfg),
+		TeamMembership:   NewTeamMembershipClient(cfg),
+		Tenant:           NewTenantClient(cfg),
 	}, nil
 }
 
@@ -439,11 +463,12 @@ func (c *Client) InTx() bool {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Access, c.ApiKey, c.Archived, c.Audit, c.Badge, c.Binding, c.Connection,
-		c.Consent, c.Continuation, c.Credential, c.Delegation, c.Email, c.Group,
-		c.GroupExposure, c.GroupMembership, c.Holder, c.Host, c.HostProof, c.Identity,
-		c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed, c.Phone,
-		c.ProfileProvider, c.ProfileSource, c.Relation, c.Role, c.RowSeal, c.Session,
-		c.Site, c.SiteMembership, c.StoreMark, c.Team, c.TeamMembership, c.Tenant,
+		c.Consent, c.Continuation, c.Credential, c.Delegation, c.Email, c.Event,
+		c.Fact, c.Group, c.GroupExposure, c.GroupMembership, c.Holder, c.Host,
+		c.HostProof, c.Identity, c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed,
+		c.Phone, c.ProfileProvider, c.ProfileSource, c.Relation, c.Role, c.RowSeal,
+		c.ScimDeactivation, c.ScimProtection, c.Session, c.Site, c.SiteMembership,
+		c.StoreMark, c.Team, c.TeamMembership, c.Tenant,
 	} {
 		n.Use(hooks...)
 	}
@@ -454,11 +479,12 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Access, c.ApiKey, c.Archived, c.Audit, c.Badge, c.Binding, c.Connection,
-		c.Consent, c.Continuation, c.Credential, c.Delegation, c.Email, c.Group,
-		c.GroupExposure, c.GroupMembership, c.Holder, c.Host, c.HostProof, c.Identity,
-		c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed, c.Phone,
-		c.ProfileProvider, c.ProfileSource, c.Relation, c.Role, c.RowSeal, c.Session,
-		c.Site, c.SiteMembership, c.StoreMark, c.Team, c.TeamMembership, c.Tenant,
+		c.Consent, c.Continuation, c.Credential, c.Delegation, c.Email, c.Event,
+		c.Fact, c.Group, c.GroupExposure, c.GroupMembership, c.Holder, c.Host,
+		c.HostProof, c.Identity, c.Link, c.MailDomain, c.Nomination, c.Outbox, c.Owed,
+		c.Phone, c.ProfileProvider, c.ProfileSource, c.Relation, c.Role, c.RowSeal,
+		c.ScimDeactivation, c.ScimProtection, c.Session, c.Site, c.SiteMembership,
+		c.StoreMark, c.Team, c.TeamMembership, c.Tenant,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -491,6 +517,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Delegation.mutate(ctx, m)
 	case *EmailMutation:
 		return c.Email.mutate(ctx, m)
+	case *EventMutation:
+		return c.Event.mutate(ctx, m)
+	case *FactMutation:
+		return c.Fact.mutate(ctx, m)
 	case *GroupMutation:
 		return c.Group.mutate(ctx, m)
 	case *GroupExposureMutation:
@@ -527,6 +557,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Role.mutate(ctx, m)
 	case *RowSealMutation:
 		return c.RowSeal.mutate(ctx, m)
+	case *ScimDeactivationMutation:
+		return c.ScimDeactivation.mutate(ctx, m)
+	case *ScimProtectionMutation:
+		return c.ScimProtection.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
 	case *SiteMutation:
@@ -2379,6 +2413,304 @@ func (c *EmailClient) mutate(ctx context.Context, m *EmailMutation) (Value, erro
 		return (&EmailDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Email mutation op: %q", m.Op())
+	}
+}
+
+// EventClient is a client for the Event schema.
+type EventClient struct {
+	config
+}
+
+// NewEventClient returns a client for the Event from the given config.
+func NewEventClient(c config) *EventClient {
+	return &EventClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `event.Hooks(f(g(h())))`.
+func (c *EventClient) Use(hooks ...Hook) {
+	c.hooks.Event = append(c.hooks.Event, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `event.Intercept(f(g(h())))`.
+func (c *EventClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Event = append(c.inters.Event, interceptors...)
+}
+
+// Create returns a builder for creating a Event entity.
+func (c *EventClient) Create() *EventCreate {
+	mutation := newEventMutation(c.config, OpCreate)
+	return &EventCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Event entities.
+func (c *EventClient) CreateBulk(builders ...*EventCreate) *EventCreateBulk {
+	return &EventCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EventClient) MapCreateBulk(slice any, setFunc func(*EventCreate, int)) *EventCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EventCreateBulk{err: fmt.Errorf("calling to EventClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EventCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EventCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Event.
+func (c *EventClient) Update() *EventUpdate {
+	mutation := newEventMutation(c.config, OpUpdate)
+	return &EventUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EventClient) UpdateOne(_m *Event) *EventUpdateOne {
+	mutation := newEventMutation(c.config, OpUpdateOne, withEvent(_m))
+	return &EventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneId returns an update builder for the given id.
+func (c *EventClient) UpdateOneId(id uuid.UUID) *EventUpdateOne {
+	mutation := newEventMutation(c.config, OpUpdateOne, withEventId(id))
+	return &EventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Event.
+func (c *EventClient) Delete() *EventDelete {
+	mutation := newEventMutation(c.config, OpDelete)
+	return &EventDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EventClient) DeleteOne(_m *Event) *EventDeleteOne {
+	return c.DeleteOneId(_m.Id)
+}
+
+// DeleteOneId returns a builder for deleting the given entity by its id.
+func (c *EventClient) DeleteOneId(id uuid.UUID) *EventDeleteOne {
+	builder := c.Delete().Where(entevent.Id(id))
+	builder.mutation.id = &id
+	builder.mutation.SetOp(OpDeleteOne)
+	return &EventDeleteOne{builder}
+}
+
+// Query returns a query builder for Event.
+func (c *EventClient) Query() *EventQuery {
+	return &EventQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEvent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Event entity by its id.
+func (c *EventClient) Get(ctx context.Context, id uuid.UUID) (*Event, error) {
+	return c.Query().Where(entevent.Id(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EventClient) GetX(ctx context.Context, id uuid.UUID) *Event {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTenant queries the tenant edge of a Event.
+func (c *EventClient) QueryTenant(_m *Event) *TenantQuery {
+	query := (&TenantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.Id
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entevent.Table, entevent.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entevent.TenantTable, entevent.TenantColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *EventClient) Hooks() []Hook {
+	return c.hooks.Event
+}
+
+// Interceptors returns the client interceptors.
+func (c *EventClient) Interceptors() []Interceptor {
+	return c.inters.Event
+}
+
+func (c *EventClient) mutate(ctx context.Context, m *EventMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EventCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EventUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Event mutation op: %q", m.Op())
+	}
+}
+
+// FactClient is a client for the Fact schema.
+type FactClient struct {
+	config
+}
+
+// NewFactClient returns a client for the Fact from the given config.
+func NewFactClient(c config) *FactClient {
+	return &FactClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `fact.Hooks(f(g(h())))`.
+func (c *FactClient) Use(hooks ...Hook) {
+	c.hooks.Fact = append(c.hooks.Fact, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `fact.Intercept(f(g(h())))`.
+func (c *FactClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Fact = append(c.inters.Fact, interceptors...)
+}
+
+// Create returns a builder for creating a Fact entity.
+func (c *FactClient) Create() *FactCreate {
+	mutation := newFactMutation(c.config, OpCreate)
+	return &FactCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Fact entities.
+func (c *FactClient) CreateBulk(builders ...*FactCreate) *FactCreateBulk {
+	return &FactCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FactClient) MapCreateBulk(slice any, setFunc func(*FactCreate, int)) *FactCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FactCreateBulk{err: fmt.Errorf("calling to FactClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FactCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FactCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Fact.
+func (c *FactClient) Update() *FactUpdate {
+	mutation := newFactMutation(c.config, OpUpdate)
+	return &FactUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FactClient) UpdateOne(_m *Fact) *FactUpdateOne {
+	mutation := newFactMutation(c.config, OpUpdateOne, withFact(_m))
+	return &FactUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneId returns an update builder for the given id.
+func (c *FactClient) UpdateOneId(id uuid.UUID) *FactUpdateOne {
+	mutation := newFactMutation(c.config, OpUpdateOne, withFactId(id))
+	return &FactUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Fact.
+func (c *FactClient) Delete() *FactDelete {
+	mutation := newFactMutation(c.config, OpDelete)
+	return &FactDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FactClient) DeleteOne(_m *Fact) *FactDeleteOne {
+	return c.DeleteOneId(_m.Id)
+}
+
+// DeleteOneId returns a builder for deleting the given entity by its id.
+func (c *FactClient) DeleteOneId(id uuid.UUID) *FactDeleteOne {
+	builder := c.Delete().Where(entfact.Id(id))
+	builder.mutation.id = &id
+	builder.mutation.SetOp(OpDeleteOne)
+	return &FactDeleteOne{builder}
+}
+
+// Query returns a query builder for Fact.
+func (c *FactClient) Query() *FactQuery {
+	return &FactQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFact},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Fact entity by its id.
+func (c *FactClient) Get(ctx context.Context, id uuid.UUID) (*Fact, error) {
+	return c.Query().Where(entfact.Id(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FactClient) GetX(ctx context.Context, id uuid.UUID) *Fact {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTenant queries the tenant edge of a Fact.
+func (c *FactClient) QueryTenant(_m *Fact) *TenantQuery {
+	query := (&TenantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.Id
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entfact.Table, entfact.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entfact.TenantTable, entfact.TenantColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *FactClient) Hooks() []Hook {
+	return c.hooks.Fact
+}
+
+// Interceptors returns the client interceptors.
+func (c *FactClient) Interceptors() []Interceptor {
+	return c.inters.Fact
+}
+
+func (c *FactClient) mutate(ctx context.Context, m *FactMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FactCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FactUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FactUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FactDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Fact mutation op: %q", m.Op())
 	}
 }
 
@@ -5192,6 +5524,304 @@ func (c *RowSealClient) mutate(ctx context.Context, m *RowSealMutation) (Value, 
 	}
 }
 
+// ScimDeactivationClient is a client for the ScimDeactivation schema.
+type ScimDeactivationClient struct {
+	config
+}
+
+// NewScimDeactivationClient returns a client for the ScimDeactivation from the given config.
+func NewScimDeactivationClient(c config) *ScimDeactivationClient {
+	return &ScimDeactivationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `scimdeactivation.Hooks(f(g(h())))`.
+func (c *ScimDeactivationClient) Use(hooks ...Hook) {
+	c.hooks.ScimDeactivation = append(c.hooks.ScimDeactivation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `scimdeactivation.Intercept(f(g(h())))`.
+func (c *ScimDeactivationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ScimDeactivation = append(c.inters.ScimDeactivation, interceptors...)
+}
+
+// Create returns a builder for creating a ScimDeactivation entity.
+func (c *ScimDeactivationClient) Create() *ScimDeactivationCreate {
+	mutation := newScimDeactivationMutation(c.config, OpCreate)
+	return &ScimDeactivationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ScimDeactivation entities.
+func (c *ScimDeactivationClient) CreateBulk(builders ...*ScimDeactivationCreate) *ScimDeactivationCreateBulk {
+	return &ScimDeactivationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ScimDeactivationClient) MapCreateBulk(slice any, setFunc func(*ScimDeactivationCreate, int)) *ScimDeactivationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ScimDeactivationCreateBulk{err: fmt.Errorf("calling to ScimDeactivationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ScimDeactivationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ScimDeactivationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ScimDeactivation.
+func (c *ScimDeactivationClient) Update() *ScimDeactivationUpdate {
+	mutation := newScimDeactivationMutation(c.config, OpUpdate)
+	return &ScimDeactivationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ScimDeactivationClient) UpdateOne(_m *ScimDeactivation) *ScimDeactivationUpdateOne {
+	mutation := newScimDeactivationMutation(c.config, OpUpdateOne, withScimDeactivation(_m))
+	return &ScimDeactivationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneId returns an update builder for the given id.
+func (c *ScimDeactivationClient) UpdateOneId(id uuid.UUID) *ScimDeactivationUpdateOne {
+	mutation := newScimDeactivationMutation(c.config, OpUpdateOne, withScimDeactivationId(id))
+	return &ScimDeactivationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ScimDeactivation.
+func (c *ScimDeactivationClient) Delete() *ScimDeactivationDelete {
+	mutation := newScimDeactivationMutation(c.config, OpDelete)
+	return &ScimDeactivationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ScimDeactivationClient) DeleteOne(_m *ScimDeactivation) *ScimDeactivationDeleteOne {
+	return c.DeleteOneId(_m.Id)
+}
+
+// DeleteOneId returns a builder for deleting the given entity by its id.
+func (c *ScimDeactivationClient) DeleteOneId(id uuid.UUID) *ScimDeactivationDeleteOne {
+	builder := c.Delete().Where(entscimdeactivation.Id(id))
+	builder.mutation.id = &id
+	builder.mutation.SetOp(OpDeleteOne)
+	return &ScimDeactivationDeleteOne{builder}
+}
+
+// Query returns a query builder for ScimDeactivation.
+func (c *ScimDeactivationClient) Query() *ScimDeactivationQuery {
+	return &ScimDeactivationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeScimDeactivation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ScimDeactivation entity by its id.
+func (c *ScimDeactivationClient) Get(ctx context.Context, id uuid.UUID) (*ScimDeactivation, error) {
+	return c.Query().Where(entscimdeactivation.Id(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ScimDeactivationClient) GetX(ctx context.Context, id uuid.UUID) *ScimDeactivation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTenant queries the tenant edge of a ScimDeactivation.
+func (c *ScimDeactivationClient) QueryTenant(_m *ScimDeactivation) *TenantQuery {
+	query := (&TenantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.Id
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entscimdeactivation.Table, entscimdeactivation.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entscimdeactivation.TenantTable, entscimdeactivation.TenantColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ScimDeactivationClient) Hooks() []Hook {
+	return c.hooks.ScimDeactivation
+}
+
+// Interceptors returns the client interceptors.
+func (c *ScimDeactivationClient) Interceptors() []Interceptor {
+	return c.inters.ScimDeactivation
+}
+
+func (c *ScimDeactivationClient) mutate(ctx context.Context, m *ScimDeactivationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ScimDeactivationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ScimDeactivationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ScimDeactivationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ScimDeactivationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ScimDeactivation mutation op: %q", m.Op())
+	}
+}
+
+// ScimProtectionClient is a client for the ScimProtection schema.
+type ScimProtectionClient struct {
+	config
+}
+
+// NewScimProtectionClient returns a client for the ScimProtection from the given config.
+func NewScimProtectionClient(c config) *ScimProtectionClient {
+	return &ScimProtectionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `scimprotection.Hooks(f(g(h())))`.
+func (c *ScimProtectionClient) Use(hooks ...Hook) {
+	c.hooks.ScimProtection = append(c.hooks.ScimProtection, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `scimprotection.Intercept(f(g(h())))`.
+func (c *ScimProtectionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ScimProtection = append(c.inters.ScimProtection, interceptors...)
+}
+
+// Create returns a builder for creating a ScimProtection entity.
+func (c *ScimProtectionClient) Create() *ScimProtectionCreate {
+	mutation := newScimProtectionMutation(c.config, OpCreate)
+	return &ScimProtectionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ScimProtection entities.
+func (c *ScimProtectionClient) CreateBulk(builders ...*ScimProtectionCreate) *ScimProtectionCreateBulk {
+	return &ScimProtectionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ScimProtectionClient) MapCreateBulk(slice any, setFunc func(*ScimProtectionCreate, int)) *ScimProtectionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ScimProtectionCreateBulk{err: fmt.Errorf("calling to ScimProtectionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ScimProtectionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ScimProtectionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ScimProtection.
+func (c *ScimProtectionClient) Update() *ScimProtectionUpdate {
+	mutation := newScimProtectionMutation(c.config, OpUpdate)
+	return &ScimProtectionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ScimProtectionClient) UpdateOne(_m *ScimProtection) *ScimProtectionUpdateOne {
+	mutation := newScimProtectionMutation(c.config, OpUpdateOne, withScimProtection(_m))
+	return &ScimProtectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneId returns an update builder for the given id.
+func (c *ScimProtectionClient) UpdateOneId(id uuid.UUID) *ScimProtectionUpdateOne {
+	mutation := newScimProtectionMutation(c.config, OpUpdateOne, withScimProtectionId(id))
+	return &ScimProtectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ScimProtection.
+func (c *ScimProtectionClient) Delete() *ScimProtectionDelete {
+	mutation := newScimProtectionMutation(c.config, OpDelete)
+	return &ScimProtectionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ScimProtectionClient) DeleteOne(_m *ScimProtection) *ScimProtectionDeleteOne {
+	return c.DeleteOneId(_m.Id)
+}
+
+// DeleteOneId returns a builder for deleting the given entity by its id.
+func (c *ScimProtectionClient) DeleteOneId(id uuid.UUID) *ScimProtectionDeleteOne {
+	builder := c.Delete().Where(entscimprotection.Id(id))
+	builder.mutation.id = &id
+	builder.mutation.SetOp(OpDeleteOne)
+	return &ScimProtectionDeleteOne{builder}
+}
+
+// Query returns a query builder for ScimProtection.
+func (c *ScimProtectionClient) Query() *ScimProtectionQuery {
+	return &ScimProtectionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeScimProtection},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ScimProtection entity by its id.
+func (c *ScimProtectionClient) Get(ctx context.Context, id uuid.UUID) (*ScimProtection, error) {
+	return c.Query().Where(entscimprotection.Id(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ScimProtectionClient) GetX(ctx context.Context, id uuid.UUID) *ScimProtection {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTenant queries the tenant edge of a ScimProtection.
+func (c *ScimProtectionClient) QueryTenant(_m *ScimProtection) *TenantQuery {
+	query := (&TenantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.Id
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entscimprotection.Table, entscimprotection.FieldId, id),
+			sqlgraph.To(enttenant.Table, enttenant.FieldId),
+			sqlgraph.Edge(sqlgraph.M2O, false, entscimprotection.TenantTable, entscimprotection.TenantColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ScimProtectionClient) Hooks() []Hook {
+	return c.hooks.ScimProtection
+}
+
+// Interceptors returns the client interceptors.
+func (c *ScimProtectionClient) Interceptors() []Interceptor {
+	return c.inters.ScimProtection
+}
+
+func (c *ScimProtectionClient) mutate(ctx context.Context, m *ScimProtectionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ScimProtectionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ScimProtectionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ScimProtectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ScimProtectionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ScimProtection mutation op: %q", m.Op())
+	}
+}
+
 // SessionClient is a client for the Session schema.
 type SessionClient struct {
 	config
@@ -6271,18 +6901,18 @@ func (c *TenantClient) mutate(ctx context.Context, m *TenantMutation) (Value, er
 type (
 	hooks struct {
 		Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent,
-		Continuation, Credential, Delegation, Email, Group, GroupExposure,
+		Continuation, Credential, Delegation, Email, Event, Fact, Group, GroupExposure,
 		GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain,
 		Nomination, Outbox, Owed, Phone, ProfileProvider, ProfileSource, Relation,
-		Role, RowSeal, Session, Site, SiteMembership, StoreMark, Team, TeamMembership,
-		Tenant []ent.Hook
+		Role, RowSeal, ScimDeactivation, ScimProtection, Session, Site, SiteMembership,
+		StoreMark, Team, TeamMembership, Tenant []ent.Hook
 	}
 	inters struct {
 		Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent,
-		Continuation, Credential, Delegation, Email, Group, GroupExposure,
+		Continuation, Credential, Delegation, Email, Event, Fact, Group, GroupExposure,
 		GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain,
 		Nomination, Outbox, Owed, Phone, ProfileProvider, ProfileSource, Relation,
-		Role, RowSeal, Session, Site, SiteMembership, StoreMark, Team, TeamMembership,
-		Tenant []ent.Interceptor
+		Role, RowSeal, ScimDeactivation, ScimProtection, Session, Site, SiteMembership,
+		StoreMark, Team, TeamMembership, Tenant []ent.Interceptor
 	}
 )

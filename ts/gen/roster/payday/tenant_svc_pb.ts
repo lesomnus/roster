@@ -4,8 +4,10 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { ScimHistoryPageSchema, ScimOverviewSchema, ScimPolicy, ScimSelection } from "../../app/scim_pb.js";
+import { file_app_scim } from "../../app/scim_pb.js";
+import type { EmptySchema, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_empty, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_orm } from "../../orm_pb.js";
 import type { Patch } from "../../patch/patch_pb.js";
 import { file_patch_patch } from "../../patch/patch_pb.js";
@@ -17,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file roster/payday/tenant_svc.g.proto.
  */
 export const file_roster_payday_tenant_svc_g: GenFile = /*@__PURE__*/
-  fileDesc("CiByb3N0ZXIvcGF5ZGF5L3RlbmFudF9zdmMuZy5wcm90bxIGcm9zdGVyIswDChBUZW5hbnRBZGRSZXF1ZXN0EhIKAmlkGAEgASgMQgbqghYCEEASFAoFYWxpYXMYBCABKAlCBaoBAggCEhMKBG5hbWUYBSABKAlCBaoBAggCEhMKBGRlc2MYBiABKAlCBaoBAggCEjQKBmxhYmVscxgHIAMoCzIkLnJvc3Rlci5UZW5hbnRBZGRSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZxIvCgtkYXRlX2Nsb3NlZBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGF0ZV9kZXN0cm95ZWQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoEaG9sZBgMIAEoCUIFqgECCAIaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJYChBUZW5hbnRHZXRSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSJAoGc2VsZWN0GAIgASgLMhQucm9zdGVyLlRlbmFudFNlbGVjdCI5CglUZW5hbnRSZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEg8KBWFsaWFzGAQgASgJSABCBQoDa2V5IuABCgxUZW5hbnRTZWxlY3QSCwoDYWxsGAEgASgIEg0KBWFsaWFzGAQgASgIEgwKBG5hbWUYBSABKAgSDAoEZGVzYxgGIAEoCBIOCgZsYWJlbHMYByABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCBIOCgZjb25maWcYCCABKAgSEwoLZGF0ZV9jbG9zZWQYCSABKAgSFgoOZGF0ZV9kZXN0cm95ZWQYCiABKAgSEQoJZGF0ZV9oZWxkGAsgASgIEgwKBGhvbGQYDCABKAgiwAQKElRlbmFudFBhdGNoUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEg0KBWFsaWFzGAggASgJEgwKBG5hbWUYCiABKAkSDAoEZGVzYxgMIAEoCRI2CgZsYWJlbHMYDiADKAsyJi5yb3N0ZXIuVGVuYW50UGF0Y2hSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIEiQKBmNvbmZpZxgQIAEoCzIULnJvc3Rlci5UZW5hbnRDb25maWcSEwoLY29uZmlnX251bGwYESABKAgSLwoLZGF0ZV9jbG9zZWQYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEGRhdGVfY2xvc2VkX251bGwYEyABKAgSMgoOZGF0ZV9kZXN0cm95ZWQYFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE2RhdGVfZGVzdHJveWVkX251bGwYFSABKAgSLQoJZGF0ZV9oZWxkGBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5kYXRlX2hlbGRfbnVsbBgXIAEoCBIMCgRob2xkGBggASgJGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUQoSVGVuYW50QXBwbHlSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSGwoFcGF0Y2gYAiABKAsyDC5wYXRjaC5QYXRjaCKjAQoRVGVuYW50TGlzdFJlcXVlc3QSJQoHZmlsdGVycxgBIAMoCzIULnJvc3Rlci5UZW5hbnRGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCEiQKBnNlbGVjdBgGIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QiSAoSVGVuYW50TGlzdFJlc3BvbnNlEh0KBWl0ZW1zGAEgAygLMg4ucm9zdGVyLlRlbmFudBITCgRuZXh0GAIgASgJQgWqAQIIAiIuCgxUZW5hbnRGaWx0ZXISHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZiKRAgoTVGVuYW50VXBkYXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbmFtZRgFIAEoCRIMCgRkZXNjGAYgASgJEjcKBmxhYmVscxgHIAMoCzInLnJvc3Rlci5UZW5hbnRVcGRhdGVSZXF1ZXN0LkxhYmVsc0VudHJ5EiQKBmNvbmZpZxgIIAEoCzIULnJvc3Rlci5UZW5hbnRDb25maWcaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJmChJUZW5hbnRDbG9zZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImgKFFRlbmFudFJlc3RvcmVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKdAQoWVGVuYW50UHJvdmlzaW9uUmVxdWVzdBIXCgh0ZW1wbGF0ZRgBIAEoCUIFqgECCAISEQoCaWQYAiABKAxCBaoBAggCEhQKBWFsaWFzGAMgASgJQgWqAQIIAhITCgRuYW1lGAQgASgJQgWqAQIIAhIUCgVvd25lchgFIAEoDEIFqgECCAISFgoHYWRkcmVzcxgGIAEoCUIFqgECCAIijAEKF1RlbmFudFByb3Zpc2lvblJlc3BvbnNlEh4KBnRlbmFudBgBIAEoCzIOLnJvc3Rlci5UZW5hbnQSGQoKaW52aXRhdGlvbhgCIAEoCUIFqgECCAISNgoSaW52aXRhdGlvbl9leHBpcmVkGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJeChRUZW5hbnRJbnN0YWxsUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEhIKA2FwcBgCIAEoCUIFqgECCAISEgoKYWRtaW5pc3RlchgDIAMoDCI9ChVUZW5hbnRJbnN0YWxsUmVzcG9uc2USFgoHcmVsZWFzZRgBIAEoBUIFqgECCAISDAoEc2FpZBgCIAMoCTLVBAoNVGVuYW50U2VydmljZRIvCgNBZGQSGC5yb3N0ZXIuVGVuYW50QWRkUmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSLwoDR2V0Ehgucm9zdGVyLlRlbmFudEdldFJlcXVlc3QaDi5yb3N0ZXIuVGVuYW50EjMKBVBhdGNoEhoucm9zdGVyLlRlbmFudFBhdGNoUmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSMwoFQXBwbHkSGi5yb3N0ZXIuVGVuYW50QXBwbHlSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBI9CgRMaXN0Ehkucm9zdGVyLlRlbmFudExpc3RSZXF1ZXN0Ghoucm9zdGVyLlRlbmFudExpc3RSZXNwb25zZRI1CgZVcGRhdGUSGy5yb3N0ZXIuVGVuYW50VXBkYXRlUmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSMwoFQ2xvc2USGi5yb3N0ZXIuVGVuYW50Q2xvc2VSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBI3CgdSZXN0b3JlEhwucm9zdGVyLlRlbmFudFJlc3RvcmVSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBJMCglQcm92aXNpb24SHi5yb3N0ZXIuVGVuYW50UHJvdmlzaW9uUmVxdWVzdBofLnJvc3Rlci5UZW5hbnRQcm92aXNpb25SZXNwb25zZRJGCgdJbnN0YWxsEhwucm9zdGVyLlRlbmFudEluc3RhbGxSZXF1ZXN0Gh0ucm9zdGVyLlRlbmFudEluc3RhbGxSZXNwb25zZUIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_google_protobuf_timestamp, file_orm, file_patch_patch, file_roster_payday_tenant]);
+  fileDesc("CiByb3N0ZXIvcGF5ZGF5L3RlbmFudF9zdmMuZy5wcm90bxIGcm9zdGVyIswDChBUZW5hbnRBZGRSZXF1ZXN0EhIKAmlkGAEgASgMQgbqghYCEEASFAoFYWxpYXMYBCABKAlCBaoBAggCEhMKBG5hbWUYBSABKAlCBaoBAggCEhMKBGRlc2MYBiABKAlCBaoBAggCEjQKBmxhYmVscxgHIAMoCzIkLnJvc3Rlci5UZW5hbnRBZGRSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfY3JlYXRlZBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoGY29uZmlnGAggASgLMhQucm9zdGVyLlRlbmFudENvbmZpZxIvCgtkYXRlX2Nsb3NlZBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoOZGF0ZV9kZXN0cm95ZWQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWRhdGVfaGVsZBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoEaG9sZBgMIAEoCUIFqgECCAIaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJYChBUZW5hbnRHZXRSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSJAoGc2VsZWN0GAIgASgLMhQucm9zdGVyLlRlbmFudFNlbGVjdCI5CglUZW5hbnRSZWYSFAoCaWQYASABKAxCBuqCFgIQQEgAEg8KBWFsaWFzGAQgASgJSABCBQoDa2V5IuABCgxUZW5hbnRTZWxlY3QSCwoDYWxsGAEgASgIEg0KBWFsaWFzGAQgASgIEgwKBG5hbWUYBSABKAgSDAoEZGVzYxgGIAEoCBIOCgZsYWJlbHMYByABKAgSFAoMZGF0ZV91cGRhdGVkGA0gASgIEhQKDGRhdGVfY3JlYXRlZBgPIAEoCBIOCgZjb25maWcYCCABKAgSEwoLZGF0ZV9jbG9zZWQYCSABKAgSFgoOZGF0ZV9kZXN0cm95ZWQYCiABKAgSEQoJZGF0ZV9oZWxkGAsgASgIEgwKBGhvbGQYDCABKAgiwAQKElRlbmFudFBhdGNoUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEg0KBWFsaWFzGAggASgJEgwKBG5hbWUYCiABKAkSDAoEZGVzYxgMIAEoCRI2CgZsYWJlbHMYDiADKAsyJi5yb3N0ZXIuVGVuYW50UGF0Y2hSZXF1ZXN0LkxhYmVsc0VudHJ5EjAKDGRhdGVfdXBkYXRlZBgaIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZGF0ZV91cGRhdGVkX2ZvcmNlGBsgASgIEiQKBmNvbmZpZxgQIAEoCzIULnJvc3Rlci5UZW5hbnRDb25maWcSEwoLY29uZmlnX251bGwYESABKAgSLwoLZGF0ZV9jbG9zZWQYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEGRhdGVfY2xvc2VkX251bGwYEyABKAgSMgoOZGF0ZV9kZXN0cm95ZWQYFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE2RhdGVfZGVzdHJveWVkX251bGwYFSABKAgSLQoJZGF0ZV9oZWxkGBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5kYXRlX2hlbGRfbnVsbBgXIAEoCBIMCgRob2xkGBggASgJGi0KC0xhYmVsc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUQoSVGVuYW50QXBwbHlSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSGwoFcGF0Y2gYAiABKAsyDC5wYXRjaC5QYXRjaCKjAQoRVGVuYW50TGlzdFJlcXVlc3QSJQoHZmlsdGVycxgBIAMoCzIULnJvc3Rlci5UZW5hbnRGaWx0ZXISEwoEc2l6ZRgCIAEoBUIFqgECCAISFAoFYWZ0ZXIYAyABKAlCBaoBAggCEhYKB3JldmVyc2UYBCABKAhCBaoBAggCEiQKBnNlbGVjdBgGIAEoCzIULnJvc3Rlci5UZW5hbnRTZWxlY3QiSAoSVGVuYW50TGlzdFJlc3BvbnNlEh0KBWl0ZW1zGAEgAygLMg4ucm9zdGVyLlRlbmFudBITCgRuZXh0GAIgASgJQgWqAQIIAiIuCgxUZW5hbnRGaWx0ZXISHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZiJoChtUZW5hbnRTY2ltUHJvdGVjdGlvblJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIUCgVzdGF0ZRgCIAEoCUIFqgECCAISEwoEcGFnZRgDIAEoDUIFqgECCAIibAoYVGVuYW50U2NpbUhpc3RvcnlSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSGwoGcmV2aWV3GAIgASgMQguqAQIIAuqCFgIQQBITCgRwYWdlGAMgASgNQgWqAQIIAiLEAQoXVGVuYW50UmV2aWV3U2NpbVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIXCghyZXZpc2lvbhgCIAEoDUIFqgECCAISFQoGcmVhc29uGAMgASgJQgWqAQIIAhIXCghkZWNpc2lvbhgEIAEoCUIFqgECCAISJAoFaXRlbXMYBSADKAsyFS5yb3N0ZXIuU2NpbVNlbGVjdGlvbhIaCgt0dGxfc2Vjb25kcxgGIAEoDUIFqgECCAIikAEKGlRlbmFudENvbmZpZ3VyZVNjaW1SZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSFwoIcmV2aXNpb24YAiABKA1CBaoBAggCEhUKBnJlYXNvbhgDIAEoCUIFqgECCAISIgoGcG9saWN5GAQgASgLMhIucm9zdGVyLlNjaW1Qb2xpY3kingEKGFRlbmFudFJlY292ZXJTY2ltUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEhcKCHJldmlzaW9uGAIgASgNQgWqAQIIAhIVCgZyZWFzb24YAyABKAlCBaoBAggCEhsKBmhvbGRlchgEIAEoDEILqgECCALqghYCEEASFQoGYWN0aW9uGAUgASgJQgWqAQIIAiKRAgoTVGVuYW50VXBkYXRlUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEjAKDGRhdGVfdXBkYXRlZBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbmFtZRgFIAEoCRIMCgRkZXNjGAYgASgJEjcKBmxhYmVscxgHIAMoCzInLnJvc3Rlci5UZW5hbnRVcGRhdGVSZXF1ZXN0LkxhYmVsc0VudHJ5EiQKBmNvbmZpZxgIIAEoCzIULnJvc3Rlci5UZW5hbnRDb25maWcaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJmChJUZW5hbnRDbG9zZVJlcXVlc3QSHgoDcmVmGAEgASgLMhEucm9zdGVyLlRlbmFudFJlZhIwCgxkYXRlX3VwZGF0ZWQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImgKFFRlbmFudFJlc3RvcmVSZXF1ZXN0Eh4KA3JlZhgBIAEoCzIRLnJvc3Rlci5UZW5hbnRSZWYSMAoMZGF0ZV91cGRhdGVkGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKdAQoWVGVuYW50UHJvdmlzaW9uUmVxdWVzdBIXCgh0ZW1wbGF0ZRgBIAEoCUIFqgECCAISEQoCaWQYAiABKAxCBaoBAggCEhQKBWFsaWFzGAMgASgJQgWqAQIIAhITCgRuYW1lGAQgASgJQgWqAQIIAhIUCgVvd25lchgFIAEoDEIFqgECCAISFgoHYWRkcmVzcxgGIAEoCUIFqgECCAIijAEKF1RlbmFudFByb3Zpc2lvblJlc3BvbnNlEh4KBnRlbmFudBgBIAEoCzIOLnJvc3Rlci5UZW5hbnQSGQoKaW52aXRhdGlvbhgCIAEoCUIFqgECCAISNgoSaW52aXRhdGlvbl9leHBpcmVkGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJeChRUZW5hbnRJbnN0YWxsUmVxdWVzdBIeCgNyZWYYASABKAsyES5yb3N0ZXIuVGVuYW50UmVmEhIKA2FwcBgCIAEoCUIFqgECCAISEgoKYWRtaW5pc3RlchgDIAMoDCI9ChVUZW5hbnRJbnN0YWxsUmVzcG9uc2USFgoHcmVsZWFzZRgBIAEoBUIFqgECCAISDAoEc2FpZBgCIAMoCTLJBwoNVGVuYW50U2VydmljZRIvCgNBZGQSGC5yb3N0ZXIuVGVuYW50QWRkUmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSLwoDR2V0Ehgucm9zdGVyLlRlbmFudEdldFJlcXVlc3QaDi5yb3N0ZXIuVGVuYW50EjMKBVBhdGNoEhoucm9zdGVyLlRlbmFudFBhdGNoUmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSMwoFQXBwbHkSGi5yb3N0ZXIuVGVuYW50QXBwbHlSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBI9CgRMaXN0Ehkucm9zdGVyLlRlbmFudExpc3RSZXF1ZXN0Ghoucm9zdGVyLlRlbmFudExpc3RSZXNwb25zZRJLCg5TY2ltUHJvdGVjdGlvbhIjLnJvc3Rlci5UZW5hbnRTY2ltUHJvdGVjdGlvblJlcXVlc3QaFC5yb3N0ZXIuU2NpbU92ZXJ2aWV3EkgKC1NjaW1IaXN0b3J5EiAucm9zdGVyLlRlbmFudFNjaW1IaXN0b3J5UmVxdWVzdBoXLnJvc3Rlci5TY2ltSGlzdG9yeVBhZ2USRQoKUmV2aWV3U2NpbRIfLnJvc3Rlci5UZW5hbnRSZXZpZXdTY2ltUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRJLCg1Db25maWd1cmVTY2ltEiIucm9zdGVyLlRlbmFudENvbmZpZ3VyZVNjaW1SZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EkcKC1JlY292ZXJTY2ltEiAucm9zdGVyLlRlbmFudFJlY292ZXJTY2ltUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI1CgZVcGRhdGUSGy5yb3N0ZXIuVGVuYW50VXBkYXRlUmVxdWVzdBoOLnJvc3Rlci5UZW5hbnQSMwoFQ2xvc2USGi5yb3N0ZXIuVGVuYW50Q2xvc2VSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBI3CgdSZXN0b3JlEhwucm9zdGVyLlRlbmFudFJlc3RvcmVSZXF1ZXN0Gg4ucm9zdGVyLlRlbmFudBJMCglQcm92aXNpb24SHi5yb3N0ZXIuVGVuYW50UHJvdmlzaW9uUmVxdWVzdBofLnJvc3Rlci5UZW5hbnRQcm92aXNpb25SZXNwb25zZRJGCgdJbnN0YWxsEhwucm9zdGVyLlRlbmFudEluc3RhbGxSZXF1ZXN0Gh0ucm9zdGVyLlRlbmFudEluc3RhbGxSZXNwb25zZUIhWh9naXRodWIuY29tL2xlc29tbnVzL3Jvc3Rlci9yc3RyYghlZGl0aW9uc3DoBw", [file_app_scim, file_google_protobuf_empty, file_google_protobuf_timestamp, file_orm, file_patch_patch, file_roster_payday_tenant]);
 
 /**
  * @generated from message roster.TenantAddRequest
@@ -473,6 +475,171 @@ export const TenantFilterSchema: GenMessage<TenantFilter> = /*@__PURE__*/
   messageDesc(file_roster_payday_tenant_svc_g, 8);
 
 /**
+ * @generated from message roster.TenantScimProtectionRequest
+ */
+export type TenantScimProtectionRequest = Message<"roster.TenantScimProtectionRequest"> & {
+  /**
+   * @generated from field: roster.TenantRef ref = 1;
+   */
+  ref?: TenantRef | undefined;
+
+  /**
+   * @generated from field: string state = 2 [features.field_presence = IMPLICIT];
+   */
+  state: string;
+
+  /**
+   * @generated from field: uint32 page = 3 [features.field_presence = IMPLICIT];
+   */
+  page: number;
+};
+
+/**
+ * Describes the message roster.TenantScimProtectionRequest.
+ * Use `create(TenantScimProtectionRequestSchema)` to create a new message.
+ */
+export const TenantScimProtectionRequestSchema: GenMessage<TenantScimProtectionRequest> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant_svc_g, 9);
+
+/**
+ * @generated from message roster.TenantScimHistoryRequest
+ */
+export type TenantScimHistoryRequest = Message<"roster.TenantScimHistoryRequest"> & {
+  /**
+   * @generated from field: roster.TenantRef ref = 1;
+   */
+  ref?: TenantRef | undefined;
+
+  /**
+   * @generated from field: bytes review = 2 [features.field_presence = IMPLICIT];
+   */
+  review: Uint8Array;
+
+  /**
+   * @generated from field: uint32 page = 3 [features.field_presence = IMPLICIT];
+   */
+  page: number;
+};
+
+/**
+ * Describes the message roster.TenantScimHistoryRequest.
+ * Use `create(TenantScimHistoryRequestSchema)` to create a new message.
+ */
+export const TenantScimHistoryRequestSchema: GenMessage<TenantScimHistoryRequest> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant_svc_g, 10);
+
+/**
+ * @generated from message roster.TenantReviewScimRequest
+ */
+export type TenantReviewScimRequest = Message<"roster.TenantReviewScimRequest"> & {
+  /**
+   * @generated from field: roster.TenantRef ref = 1;
+   */
+  ref?: TenantRef | undefined;
+
+  /**
+   * @generated from field: uint32 revision = 2 [features.field_presence = IMPLICIT];
+   */
+  revision: number;
+
+  /**
+   * @generated from field: string reason = 3 [features.field_presence = IMPLICIT];
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string decision = 4 [features.field_presence = IMPLICIT];
+   */
+  decision: string;
+
+  /**
+   * @generated from field: repeated roster.ScimSelection items = 5;
+   */
+  items: ScimSelection[];
+
+  /**
+   * @generated from field: uint32 ttl_seconds = 6 [features.field_presence = IMPLICIT];
+   */
+  ttlSeconds: number;
+};
+
+/**
+ * Describes the message roster.TenantReviewScimRequest.
+ * Use `create(TenantReviewScimRequestSchema)` to create a new message.
+ */
+export const TenantReviewScimRequestSchema: GenMessage<TenantReviewScimRequest> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant_svc_g, 11);
+
+/**
+ * @generated from message roster.TenantConfigureScimRequest
+ */
+export type TenantConfigureScimRequest = Message<"roster.TenantConfigureScimRequest"> & {
+  /**
+   * @generated from field: roster.TenantRef ref = 1;
+   */
+  ref?: TenantRef | undefined;
+
+  /**
+   * @generated from field: uint32 revision = 2 [features.field_presence = IMPLICIT];
+   */
+  revision: number;
+
+  /**
+   * @generated from field: string reason = 3 [features.field_presence = IMPLICIT];
+   */
+  reason: string;
+
+  /**
+   * @generated from field: roster.ScimPolicy policy = 4;
+   */
+  policy?: ScimPolicy | undefined;
+};
+
+/**
+ * Describes the message roster.TenantConfigureScimRequest.
+ * Use `create(TenantConfigureScimRequestSchema)` to create a new message.
+ */
+export const TenantConfigureScimRequestSchema: GenMessage<TenantConfigureScimRequest> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant_svc_g, 12);
+
+/**
+ * @generated from message roster.TenantRecoverScimRequest
+ */
+export type TenantRecoverScimRequest = Message<"roster.TenantRecoverScimRequest"> & {
+  /**
+   * @generated from field: roster.TenantRef ref = 1;
+   */
+  ref?: TenantRef | undefined;
+
+  /**
+   * @generated from field: uint32 revision = 2 [features.field_presence = IMPLICIT];
+   */
+  revision: number;
+
+  /**
+   * @generated from field: string reason = 3 [features.field_presence = IMPLICIT];
+   */
+  reason: string;
+
+  /**
+   * @generated from field: bytes holder = 4 [features.field_presence = IMPLICIT];
+   */
+  holder: Uint8Array;
+
+  /**
+   * @generated from field: string action = 5 [features.field_presence = IMPLICIT];
+   */
+  action: string;
+};
+
+/**
+ * Describes the message roster.TenantRecoverScimRequest.
+ * Use `create(TenantRecoverScimRequestSchema)` to create a new message.
+ */
+export const TenantRecoverScimRequestSchema: GenMessage<TenantRecoverScimRequest> = /*@__PURE__*/
+  messageDesc(file_roster_payday_tenant_svc_g, 13);
+
+/**
  * @generated from message roster.TenantUpdateRequest
  */
 export type TenantUpdateRequest = Message<"roster.TenantUpdateRequest"> & {
@@ -527,7 +694,7 @@ export type TenantUpdateRequest = Message<"roster.TenantUpdateRequest"> & {
  * Use `create(TenantUpdateRequestSchema)` to create a new message.
  */
 export const TenantUpdateRequestSchema: GenMessage<TenantUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 9);
+  messageDesc(file_roster_payday_tenant_svc_g, 14);
 
 /**
  * @generated from message roster.TenantCloseRequest
@@ -553,7 +720,7 @@ export type TenantCloseRequest = Message<"roster.TenantCloseRequest"> & {
  * Use `create(TenantCloseRequestSchema)` to create a new message.
  */
 export const TenantCloseRequestSchema: GenMessage<TenantCloseRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 10);
+  messageDesc(file_roster_payday_tenant_svc_g, 15);
 
 /**
  * @generated from message roster.TenantRestoreRequest
@@ -575,7 +742,7 @@ export type TenantRestoreRequest = Message<"roster.TenantRestoreRequest"> & {
  * Use `create(TenantRestoreRequestSchema)` to create a new message.
  */
 export const TenantRestoreRequestSchema: GenMessage<TenantRestoreRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 11);
+  messageDesc(file_roster_payday_tenant_svc_g, 16);
 
 /**
  * @generated from message roster.TenantProvisionRequest
@@ -635,7 +802,7 @@ export type TenantProvisionRequest = Message<"roster.TenantProvisionRequest"> & 
  * Use `create(TenantProvisionRequestSchema)` to create a new message.
  */
 export const TenantProvisionRequestSchema: GenMessage<TenantProvisionRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 12);
+  messageDesc(file_roster_payday_tenant_svc_g, 17);
 
 /**
  * A message of its own and not the bare `Tenant`, because there is one more
@@ -678,7 +845,7 @@ export type TenantProvisionResponse = Message<"roster.TenantProvisionResponse"> 
  * Use `create(TenantProvisionResponseSchema)` to create a new message.
  */
 export const TenantProvisionResponseSchema: GenMessage<TenantProvisionResponse> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 13);
+  messageDesc(file_roster_payday_tenant_svc_g, 18);
 
 /**
  * @generated from message roster.TenantInstallRequest
@@ -711,7 +878,7 @@ export type TenantInstallRequest = Message<"roster.TenantInstallRequest"> & {
  * Use `create(TenantInstallRequestSchema)` to create a new message.
  */
 export const TenantInstallRequestSchema: GenMessage<TenantInstallRequest> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 14);
+  messageDesc(file_roster_payday_tenant_svc_g, 19);
 
 /**
  * @generated from message roster.TenantInstallResponse
@@ -737,7 +904,7 @@ export type TenantInstallResponse = Message<"roster.TenantInstallResponse"> & {
  * Use `create(TenantInstallResponseSchema)` to create a new message.
  */
 export const TenantInstallResponseSchema: GenMessage<TenantInstallResponse> = /*@__PURE__*/
-  messageDesc(file_roster_payday_tenant_svc_g, 15);
+  messageDesc(file_roster_payday_tenant_svc_g, 20);
 
 /**
  * @generated from service roster.TenantService
@@ -792,6 +959,57 @@ export const TenantService: GenService<{
     methodKind: "unary";
     input: typeof TenantListRequestSchema;
     output: typeof TenantListResponseSchema;
+  },
+  /**
+   * Inspect this tenant's directory guard and its bounded review queue.
+   *
+   * @generated from rpc roster.TenantService.ScimProtection
+   */
+  scimProtection: {
+    methodKind: "unary";
+    input: typeof TenantScimProtectionRequestSchema;
+    output: typeof ScimOverviewSchema;
+  },
+  /**
+   * The guard's operations, including reasons. No general audit access.
+   *
+   * @generated from rpc roster.TenantService.ScimHistory
+   */
+  scimHistory: {
+    methodKind: "unary";
+    input: typeof TenantScimHistoryRequestSchema;
+    output: typeof ScimHistoryPageSchema;
+  },
+  /**
+   * Acknowledge a scope change or allow a fresh, matching delivery.
+   *
+   * @generated from rpc roster.TenantService.ReviewScim
+   */
+  reviewScim: {
+    methodKind: "unary";
+    input: typeof TenantReviewScimRequestSchema;
+    output: typeof EmptySchema;
+  },
+  /**
+   * Replace only the limits. A hold survives a policy change.
+   *
+   * @generated from rpc roster.TenantService.ConfigureScim
+   */
+  configureScim: {
+    methodKind: "unary";
+    input: typeof TenantConfigureScimRequestSchema;
+    output: typeof EmptySchema;
+  },
+  /**
+   * Deployment operators designate and drill recovery administrators or
+   * suspend one holder immediately, independently of tenant sign-in.
+   *
+   * @generated from rpc roster.TenantService.RecoverScim
+   */
+  recoverScim: {
+    methodKind: "unary";
+    input: typeof TenantRecoverScimRequestSchema;
+    output: typeof EmptySchema;
   },
   /**
    * Update replaces what a tenant says about itself, under the version read.

@@ -97,6 +97,18 @@ export const Email = {
 	domain: 9,
 } as const satisfies EntityDesc
 
+/** roster.Event, as the store holds it. */
+export const Event = {
+	...orm.Event,
+	domain: 35,
+} as const satisfies EntityDesc
+
+/** roster.Fact, as the store holds it. */
+export const Fact = {
+	...orm.Fact,
+	domain: 36,
+} as const satisfies EntityDesc
+
 /** roster.Group, as the store holds it. */
 export const Group = {
 	...orm.Group,
@@ -210,6 +222,18 @@ export const RowSeal = {
 	domain: 255,
 } as const satisfies EntityDesc
 
+/** roster.ScimDeactivation, as the store holds it. */
+export const ScimDeactivation = {
+	...orm.ScimDeactivation,
+	domain: 38,
+} as const satisfies EntityDesc
+
+/** roster.ScimProtection, as the store holds it. */
+export const ScimProtection = {
+	...orm.ScimProtection,
+	domain: 37,
+} as const satisfies EntityDesc
+
 /** roster.Session, as the store holds it. */
 export const Session = {
 	...orm.Session,
@@ -257,5 +281,5 @@ export const Tenant = {
 } as const satisfies EntityDesc
 
 /** Every entity of this app, which is what a store is opened over. */
-export const entities = [Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Outbox, Owed, Phone, ProfileProvider, ProfileSource, Relation, Role, RowSeal, Session, Site, SiteMembership, StoreMark, Team, TeamMembership, Tenant] as const
+export const entities = [Access, ApiKey, Archived, Audit, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Event, Fact, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Outbox, Owed, Phone, ProfileProvider, ProfileSource, Relation, Role, RowSeal, ScimDeactivation, ScimProtection, Session, Site, SiteMembership, StoreMark, Team, TeamMembership, Tenant] as const
 

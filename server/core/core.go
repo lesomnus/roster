@@ -341,6 +341,10 @@ type Rules struct {
 	// refused rather than made. See [Administered].
 	Administered Administered
 
+	// Recovery checks the sign-in paths of the tenant's administrators
+	// inside the directory decision's transaction.
+	Recovery Recovery
+
 	// Sited is what is still a site's, which erasing one asks. Nil is a stack
 	// that cannot say, and a site is then erased as it always was. See [Sited].
 	Sited Sited

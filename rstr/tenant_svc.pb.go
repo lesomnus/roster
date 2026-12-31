@@ -11,6 +11,7 @@ import (
 	_ "github.com/protobuf-orm/protobuf-orm/ormpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	unsafe "unsafe"
@@ -1871,6 +1872,589 @@ func (b0 TenantFilter_builder) Build() *TenantFilter {
 	return m0
 }
 
+type TenantScimProtectionRequest struct {
+	state            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref   *TenantRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_State string                 `protobuf:"bytes,2,opt,name=state"`
+	xxx_hidden_Page  uint32                 `protobuf:"varint,3,opt,name=page"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *TenantScimProtectionRequest) Reset() {
+	*x = TenantScimProtectionRequest{}
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantScimProtectionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantScimProtectionRequest) ProtoMessage() {}
+
+func (x *TenantScimProtectionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *TenantScimProtectionRequest) GetRef() *TenantRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *TenantScimProtectionRequest) GetState() string {
+	if x != nil {
+		return x.xxx_hidden_State
+	}
+	return ""
+}
+
+func (x *TenantScimProtectionRequest) GetPage() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Page
+	}
+	return 0
+}
+
+func (x *TenantScimProtectionRequest) SetRef(v *TenantRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *TenantScimProtectionRequest) SetState(v string) {
+	x.xxx_hidden_State = v
+}
+
+func (x *TenantScimProtectionRequest) SetPage(v uint32) {
+	x.xxx_hidden_Page = v
+}
+
+func (x *TenantScimProtectionRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *TenantScimProtectionRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+type TenantScimProtectionRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref   *TenantRef
+	State string
+	Page  uint32
+}
+
+func (b0 TenantScimProtectionRequest_builder) Build() *TenantScimProtectionRequest {
+	m0 := &TenantScimProtectionRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_State = b.State
+	x.xxx_hidden_Page = b.Page
+	return m0
+}
+
+type TenantScimHistoryRequest struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref    *TenantRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Review []byte                 `protobuf:"bytes,2,opt,name=review"`
+	xxx_hidden_Page   uint32                 `protobuf:"varint,3,opt,name=page"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *TenantScimHistoryRequest) Reset() {
+	*x = TenantScimHistoryRequest{}
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantScimHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantScimHistoryRequest) ProtoMessage() {}
+
+func (x *TenantScimHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *TenantScimHistoryRequest) GetRef() *TenantRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *TenantScimHistoryRequest) GetReview() []byte {
+	if x != nil {
+		return x.xxx_hidden_Review
+	}
+	return nil
+}
+
+func (x *TenantScimHistoryRequest) GetPage() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Page
+	}
+	return 0
+}
+
+func (x *TenantScimHistoryRequest) SetRef(v *TenantRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *TenantScimHistoryRequest) SetReview(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Review = v
+}
+
+func (x *TenantScimHistoryRequest) SetPage(v uint32) {
+	x.xxx_hidden_Page = v
+}
+
+func (x *TenantScimHistoryRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *TenantScimHistoryRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+type TenantScimHistoryRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref    *TenantRef
+	Review []byte
+	Page   uint32
+}
+
+func (b0 TenantScimHistoryRequest_builder) Build() *TenantScimHistoryRequest {
+	m0 := &TenantScimHistoryRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Review = b.Review
+	x.xxx_hidden_Page = b.Page
+	return m0
+}
+
+type TenantReviewScimRequest struct {
+	state                 protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref        *TenantRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Revision   uint32                 `protobuf:"varint,2,opt,name=revision"`
+	xxx_hidden_Reason     string                 `protobuf:"bytes,3,opt,name=reason"`
+	xxx_hidden_Decision   string                 `protobuf:"bytes,4,opt,name=decision"`
+	xxx_hidden_Items      *[]*ScimSelection      `protobuf:"bytes,5,rep,name=items"`
+	xxx_hidden_TtlSeconds uint32                 `protobuf:"varint,6,opt,name=ttl_seconds,json=ttlSeconds"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *TenantReviewScimRequest) Reset() {
+	*x = TenantReviewScimRequest{}
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantReviewScimRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantReviewScimRequest) ProtoMessage() {}
+
+func (x *TenantReviewScimRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *TenantReviewScimRequest) GetRef() *TenantRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *TenantReviewScimRequest) GetRevision() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Revision
+	}
+	return 0
+}
+
+func (x *TenantReviewScimRequest) GetReason() string {
+	if x != nil {
+		return x.xxx_hidden_Reason
+	}
+	return ""
+}
+
+func (x *TenantReviewScimRequest) GetDecision() string {
+	if x != nil {
+		return x.xxx_hidden_Decision
+	}
+	return ""
+}
+
+func (x *TenantReviewScimRequest) GetItems() []*ScimSelection {
+	if x != nil {
+		if x.xxx_hidden_Items != nil {
+			return *x.xxx_hidden_Items
+		}
+	}
+	return nil
+}
+
+func (x *TenantReviewScimRequest) GetTtlSeconds() uint32 {
+	if x != nil {
+		return x.xxx_hidden_TtlSeconds
+	}
+	return 0
+}
+
+func (x *TenantReviewScimRequest) SetRef(v *TenantRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *TenantReviewScimRequest) SetRevision(v uint32) {
+	x.xxx_hidden_Revision = v
+}
+
+func (x *TenantReviewScimRequest) SetReason(v string) {
+	x.xxx_hidden_Reason = v
+}
+
+func (x *TenantReviewScimRequest) SetDecision(v string) {
+	x.xxx_hidden_Decision = v
+}
+
+func (x *TenantReviewScimRequest) SetItems(v []*ScimSelection) {
+	x.xxx_hidden_Items = &v
+}
+
+func (x *TenantReviewScimRequest) SetTtlSeconds(v uint32) {
+	x.xxx_hidden_TtlSeconds = v
+}
+
+func (x *TenantReviewScimRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *TenantReviewScimRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+type TenantReviewScimRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref        *TenantRef
+	Revision   uint32
+	Reason     string
+	Decision   string
+	Items      []*ScimSelection
+	TtlSeconds uint32
+}
+
+func (b0 TenantReviewScimRequest_builder) Build() *TenantReviewScimRequest {
+	m0 := &TenantReviewScimRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Revision = b.Revision
+	x.xxx_hidden_Reason = b.Reason
+	x.xxx_hidden_Decision = b.Decision
+	x.xxx_hidden_Items = &b.Items
+	x.xxx_hidden_TtlSeconds = b.TtlSeconds
+	return m0
+}
+
+type TenantConfigureScimRequest struct {
+	state               protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref      *TenantRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Revision uint32                 `protobuf:"varint,2,opt,name=revision"`
+	xxx_hidden_Reason   string                 `protobuf:"bytes,3,opt,name=reason"`
+	xxx_hidden_Policy   *ScimPolicy            `protobuf:"bytes,4,opt,name=policy"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *TenantConfigureScimRequest) Reset() {
+	*x = TenantConfigureScimRequest{}
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantConfigureScimRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantConfigureScimRequest) ProtoMessage() {}
+
+func (x *TenantConfigureScimRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *TenantConfigureScimRequest) GetRef() *TenantRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *TenantConfigureScimRequest) GetRevision() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Revision
+	}
+	return 0
+}
+
+func (x *TenantConfigureScimRequest) GetReason() string {
+	if x != nil {
+		return x.xxx_hidden_Reason
+	}
+	return ""
+}
+
+func (x *TenantConfigureScimRequest) GetPolicy() *ScimPolicy {
+	if x != nil {
+		return x.xxx_hidden_Policy
+	}
+	return nil
+}
+
+func (x *TenantConfigureScimRequest) SetRef(v *TenantRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *TenantConfigureScimRequest) SetRevision(v uint32) {
+	x.xxx_hidden_Revision = v
+}
+
+func (x *TenantConfigureScimRequest) SetReason(v string) {
+	x.xxx_hidden_Reason = v
+}
+
+func (x *TenantConfigureScimRequest) SetPolicy(v *ScimPolicy) {
+	x.xxx_hidden_Policy = v
+}
+
+func (x *TenantConfigureScimRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *TenantConfigureScimRequest) HasPolicy() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Policy != nil
+}
+
+func (x *TenantConfigureScimRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+func (x *TenantConfigureScimRequest) ClearPolicy() {
+	x.xxx_hidden_Policy = nil
+}
+
+type TenantConfigureScimRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref      *TenantRef
+	Revision uint32
+	Reason   string
+	Policy   *ScimPolicy
+}
+
+func (b0 TenantConfigureScimRequest_builder) Build() *TenantConfigureScimRequest {
+	m0 := &TenantConfigureScimRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Revision = b.Revision
+	x.xxx_hidden_Reason = b.Reason
+	x.xxx_hidden_Policy = b.Policy
+	return m0
+}
+
+type TenantRecoverScimRequest struct {
+	state               protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Ref      *TenantRef             `protobuf:"bytes,1,opt,name=ref"`
+	xxx_hidden_Revision uint32                 `protobuf:"varint,2,opt,name=revision"`
+	xxx_hidden_Reason   string                 `protobuf:"bytes,3,opt,name=reason"`
+	xxx_hidden_Holder   []byte                 `protobuf:"bytes,4,opt,name=holder"`
+	xxx_hidden_Action   string                 `protobuf:"bytes,5,opt,name=action"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *TenantRecoverScimRequest) Reset() {
+	*x = TenantRecoverScimRequest{}
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantRecoverScimRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantRecoverScimRequest) ProtoMessage() {}
+
+func (x *TenantRecoverScimRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *TenantRecoverScimRequest) GetRef() *TenantRef {
+	if x != nil {
+		return x.xxx_hidden_Ref
+	}
+	return nil
+}
+
+func (x *TenantRecoverScimRequest) GetRevision() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Revision
+	}
+	return 0
+}
+
+func (x *TenantRecoverScimRequest) GetReason() string {
+	if x != nil {
+		return x.xxx_hidden_Reason
+	}
+	return ""
+}
+
+func (x *TenantRecoverScimRequest) GetHolder() []byte {
+	if x != nil {
+		return x.xxx_hidden_Holder
+	}
+	return nil
+}
+
+func (x *TenantRecoverScimRequest) GetAction() string {
+	if x != nil {
+		return x.xxx_hidden_Action
+	}
+	return ""
+}
+
+func (x *TenantRecoverScimRequest) SetRef(v *TenantRef) {
+	x.xxx_hidden_Ref = v
+}
+
+func (x *TenantRecoverScimRequest) SetRevision(v uint32) {
+	x.xxx_hidden_Revision = v
+}
+
+func (x *TenantRecoverScimRequest) SetReason(v string) {
+	x.xxx_hidden_Reason = v
+}
+
+func (x *TenantRecoverScimRequest) SetHolder(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Holder = v
+}
+
+func (x *TenantRecoverScimRequest) SetAction(v string) {
+	x.xxx_hidden_Action = v
+}
+
+func (x *TenantRecoverScimRequest) HasRef() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Ref != nil
+}
+
+func (x *TenantRecoverScimRequest) ClearRef() {
+	x.xxx_hidden_Ref = nil
+}
+
+type TenantRecoverScimRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Ref      *TenantRef
+	Revision uint32
+	Reason   string
+	Holder   []byte
+	Action   string
+}
+
+func (b0 TenantRecoverScimRequest_builder) Build() *TenantRecoverScimRequest {
+	m0 := &TenantRecoverScimRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Ref = b.Ref
+	x.xxx_hidden_Revision = b.Revision
+	x.xxx_hidden_Reason = b.Reason
+	x.xxx_hidden_Holder = b.Holder
+	x.xxx_hidden_Action = b.Action
+	return m0
+}
+
 type TenantUpdateRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Ref         *TenantRef             `protobuf:"bytes,1,opt,name=ref"`
@@ -1887,7 +2471,7 @@ type TenantUpdateRequest struct {
 
 func (x *TenantUpdateRequest) Reset() {
 	*x = TenantUpdateRequest{}
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[9]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1899,7 +2483,7 @@ func (x *TenantUpdateRequest) String() string {
 func (*TenantUpdateRequest) ProtoMessage() {}
 
 func (x *TenantUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[9]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2093,7 +2677,7 @@ type TenantCloseRequest struct {
 
 func (x *TenantCloseRequest) Reset() {
 	*x = TenantCloseRequest{}
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[10]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2105,7 +2689,7 @@ func (x *TenantCloseRequest) String() string {
 func (*TenantCloseRequest) ProtoMessage() {}
 
 func (x *TenantCloseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[10]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2189,7 +2773,7 @@ type TenantRestoreRequest struct {
 
 func (x *TenantRestoreRequest) Reset() {
 	*x = TenantRestoreRequest{}
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[11]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2201,7 +2785,7 @@ func (x *TenantRestoreRequest) String() string {
 func (*TenantRestoreRequest) ProtoMessage() {}
 
 func (x *TenantRestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[11]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2286,7 +2870,7 @@ type TenantProvisionRequest struct {
 
 func (x *TenantProvisionRequest) Reset() {
 	*x = TenantProvisionRequest{}
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[12]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2298,7 +2882,7 @@ func (x *TenantProvisionRequest) String() string {
 func (*TenantProvisionRequest) ProtoMessage() {}
 
 func (x *TenantProvisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[12]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2432,7 +3016,7 @@ type TenantProvisionResponse struct {
 
 func (x *TenantProvisionResponse) Reset() {
 	*x = TenantProvisionResponse{}
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[13]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2444,7 +3028,7 @@ func (x *TenantProvisionResponse) String() string {
 func (*TenantProvisionResponse) ProtoMessage() {}
 
 func (x *TenantProvisionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[13]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2550,7 +3134,7 @@ type TenantInstallRequest struct {
 
 func (x *TenantInstallRequest) Reset() {
 	*x = TenantInstallRequest{}
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[14]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2562,7 +3146,7 @@ func (x *TenantInstallRequest) String() string {
 func (*TenantInstallRequest) ProtoMessage() {}
 
 func (x *TenantInstallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[14]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2649,7 +3233,7 @@ type TenantInstallResponse struct {
 
 func (x *TenantInstallResponse) Reset() {
 	*x = TenantInstallResponse{}
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[15]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2661,7 +3245,7 @@ func (x *TenantInstallResponse) String() string {
 func (*TenantInstallResponse) ProtoMessage() {}
 
 func (x *TenantInstallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[15]
+	mi := &file_roster_payday_tenant_svc_g_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2716,7 +3300,7 @@ var File_roster_payday_tenant_svc_g_proto protoreflect.FileDescriptor
 
 const file_roster_payday_tenant_svc_g_proto_rawDesc = "" +
 	"\n" +
-	" roster/payday/tenant_svc.g.proto\x12\x06roster\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\x11patch/patch.proto\x1a\x1aroster/payday/tenant.proto\"\xb7\x04\n" +
+	" roster/payday/tenant_svc.g.proto\x12\x06roster\x1a\x0eapp/scim.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\x11patch/patch.proto\x1a\x1aroster/payday/tenant.proto\"\xb7\x04\n" +
 	"\x10TenantAddRequest\x12\x16\n" +
 	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12\x1b\n" +
 	"\x05alias\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05alias\x12\x19\n" +
@@ -2792,7 +3376,34 @@ const file_roster_payday_tenant_svc_g_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x0e.roster.TenantR\x05items\x12\x19\n" +
 	"\x04next\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x04next\"3\n" +
 	"\fTenantFilter\x12#\n" +
-	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\"\xcb\x02\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\"z\n" +
+	"\x1bTenantScimProtectionRequest\x12#\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\x12\x1b\n" +
+	"\x05state\x18\x02 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05state\x12\x19\n" +
+	"\x04page\x18\x03 \x01(\rB\x05\xaa\x01\x02\b\x02R\x04page\"\x7f\n" +
+	"\x18TenantScimHistoryRequest\x12#\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\x12#\n" +
+	"\x06review\x18\x02 \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\x06review\x12\x19\n" +
+	"\x04page\x18\x03 \x01(\rB\x05\xaa\x01\x02\b\x02R\x04page\"\xf8\x01\n" +
+	"\x17TenantReviewScimRequest\x12#\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\x12!\n" +
+	"\brevision\x18\x02 \x01(\rB\x05\xaa\x01\x02\b\x02R\brevision\x12\x1d\n" +
+	"\x06reason\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06reason\x12!\n" +
+	"\bdecision\x18\x04 \x01(\tB\x05\xaa\x01\x02\b\x02R\bdecision\x12+\n" +
+	"\x05items\x18\x05 \x03(\v2\x15.roster.ScimSelectionR\x05items\x12&\n" +
+	"\vttl_seconds\x18\x06 \x01(\rB\x05\xaa\x01\x02\b\x02R\n" +
+	"ttlSeconds\"\xaf\x01\n" +
+	"\x1aTenantConfigureScimRequest\x12#\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\x12!\n" +
+	"\brevision\x18\x02 \x01(\rB\x05\xaa\x01\x02\b\x02R\brevision\x12\x1d\n" +
+	"\x06reason\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06reason\x12*\n" +
+	"\x06policy\x18\x04 \x01(\v2\x12.roster.ScimPolicyR\x06policy\"\xc5\x01\n" +
+	"\x18TenantRecoverScimRequest\x12#\n" +
+	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\x12!\n" +
+	"\brevision\x18\x02 \x01(\rB\x05\xaa\x01\x02\b\x02R\brevision\x12\x1d\n" +
+	"\x06reason\x18\x03 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06reason\x12#\n" +
+	"\x06holder\x18\x04 \x01(\fB\v\xea\x82\x16\x02\x10@\xaa\x01\x02\b\x02R\x06holder\x12\x1d\n" +
+	"\x06action\x18\x05 \x01(\tB\x05\xaa\x01\x02\b\x02R\x06action\"\xcb\x02\n" +
 	"\x13TenantUpdateRequest\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.TenantRefR\x03ref\x12=\n" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vdateUpdated\x12\x12\n" +
@@ -2830,103 +3441,136 @@ const file_roster_payday_tenant_svc_g_proto_rawDesc = "" +
 	"administer\"L\n" +
 	"\x15TenantInstallResponse\x12\x1f\n" +
 	"\arelease\x18\x01 \x01(\x05B\x05\xaa\x01\x02\b\x02R\arelease\x12\x12\n" +
-	"\x04said\x18\x02 \x03(\tR\x04said2\xd5\x04\n" +
+	"\x04said\x18\x02 \x03(\tR\x04said2\xc9\a\n" +
 	"\rTenantService\x12/\n" +
 	"\x03Add\x12\x18.roster.TenantAddRequest\x1a\x0e.roster.Tenant\x12/\n" +
 	"\x03Get\x12\x18.roster.TenantGetRequest\x1a\x0e.roster.Tenant\x123\n" +
 	"\x05Patch\x12\x1a.roster.TenantPatchRequest\x1a\x0e.roster.Tenant\x123\n" +
 	"\x05Apply\x12\x1a.roster.TenantApplyRequest\x1a\x0e.roster.Tenant\x12=\n" +
-	"\x04List\x12\x19.roster.TenantListRequest\x1a\x1a.roster.TenantListResponse\x125\n" +
+	"\x04List\x12\x19.roster.TenantListRequest\x1a\x1a.roster.TenantListResponse\x12K\n" +
+	"\x0eScimProtection\x12#.roster.TenantScimProtectionRequest\x1a\x14.roster.ScimOverview\x12H\n" +
+	"\vScimHistory\x12 .roster.TenantScimHistoryRequest\x1a\x17.roster.ScimHistoryPage\x12E\n" +
+	"\n" +
+	"ReviewScim\x12\x1f.roster.TenantReviewScimRequest\x1a\x16.google.protobuf.Empty\x12K\n" +
+	"\rConfigureScim\x12\".roster.TenantConfigureScimRequest\x1a\x16.google.protobuf.Empty\x12G\n" +
+	"\vRecoverScim\x12 .roster.TenantRecoverScimRequest\x1a\x16.google.protobuf.Empty\x125\n" +
 	"\x06Update\x12\x1b.roster.TenantUpdateRequest\x1a\x0e.roster.Tenant\x123\n" +
 	"\x05Close\x12\x1a.roster.TenantCloseRequest\x1a\x0e.roster.Tenant\x127\n" +
 	"\aRestore\x12\x1c.roster.TenantRestoreRequest\x1a\x0e.roster.Tenant\x12L\n" +
 	"\tProvision\x12\x1e.roster.TenantProvisionRequest\x1a\x1f.roster.TenantProvisionResponse\x12F\n" +
 	"\aInstall\x12\x1c.roster.TenantInstallRequest\x1a\x1d.roster.TenantInstallResponseB!Z\x1fgithub.com/lesomnus/roster/rstrb\beditionsp\xe8\a"
 
-var file_roster_payday_tenant_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_roster_payday_tenant_svc_g_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_roster_payday_tenant_svc_g_proto_goTypes = []any{
-	(*TenantAddRequest)(nil),        // 0: roster.TenantAddRequest
-	(*TenantGetRequest)(nil),        // 1: roster.TenantGetRequest
-	(*TenantRef)(nil),               // 2: roster.TenantRef
-	(*TenantSelect)(nil),            // 3: roster.TenantSelect
-	(*TenantPatchRequest)(nil),      // 4: roster.TenantPatchRequest
-	(*TenantApplyRequest)(nil),      // 5: roster.TenantApplyRequest
-	(*TenantListRequest)(nil),       // 6: roster.TenantListRequest
-	(*TenantListResponse)(nil),      // 7: roster.TenantListResponse
-	(*TenantFilter)(nil),            // 8: roster.TenantFilter
-	(*TenantUpdateRequest)(nil),     // 9: roster.TenantUpdateRequest
-	(*TenantCloseRequest)(nil),      // 10: roster.TenantCloseRequest
-	(*TenantRestoreRequest)(nil),    // 11: roster.TenantRestoreRequest
-	(*TenantProvisionRequest)(nil),  // 12: roster.TenantProvisionRequest
-	(*TenantProvisionResponse)(nil), // 13: roster.TenantProvisionResponse
-	(*TenantInstallRequest)(nil),    // 14: roster.TenantInstallRequest
-	(*TenantInstallResponse)(nil),   // 15: roster.TenantInstallResponse
-	nil,                             // 16: roster.TenantAddRequest.LabelsEntry
-	nil,                             // 17: roster.TenantPatchRequest.LabelsEntry
-	nil,                             // 18: roster.TenantUpdateRequest.LabelsEntry
-	(*timestamppb.Timestamp)(nil),   // 19: google.protobuf.Timestamp
-	(*TenantConfig)(nil),            // 20: roster.TenantConfig
-	(*patchpb.Patch)(nil),           // 21: patch.Patch
-	(*Tenant)(nil),                  // 22: roster.Tenant
+	(*TenantAddRequest)(nil),            // 0: roster.TenantAddRequest
+	(*TenantGetRequest)(nil),            // 1: roster.TenantGetRequest
+	(*TenantRef)(nil),                   // 2: roster.TenantRef
+	(*TenantSelect)(nil),                // 3: roster.TenantSelect
+	(*TenantPatchRequest)(nil),          // 4: roster.TenantPatchRequest
+	(*TenantApplyRequest)(nil),          // 5: roster.TenantApplyRequest
+	(*TenantListRequest)(nil),           // 6: roster.TenantListRequest
+	(*TenantListResponse)(nil),          // 7: roster.TenantListResponse
+	(*TenantFilter)(nil),                // 8: roster.TenantFilter
+	(*TenantScimProtectionRequest)(nil), // 9: roster.TenantScimProtectionRequest
+	(*TenantScimHistoryRequest)(nil),    // 10: roster.TenantScimHistoryRequest
+	(*TenantReviewScimRequest)(nil),     // 11: roster.TenantReviewScimRequest
+	(*TenantConfigureScimRequest)(nil),  // 12: roster.TenantConfigureScimRequest
+	(*TenantRecoverScimRequest)(nil),    // 13: roster.TenantRecoverScimRequest
+	(*TenantUpdateRequest)(nil),         // 14: roster.TenantUpdateRequest
+	(*TenantCloseRequest)(nil),          // 15: roster.TenantCloseRequest
+	(*TenantRestoreRequest)(nil),        // 16: roster.TenantRestoreRequest
+	(*TenantProvisionRequest)(nil),      // 17: roster.TenantProvisionRequest
+	(*TenantProvisionResponse)(nil),     // 18: roster.TenantProvisionResponse
+	(*TenantInstallRequest)(nil),        // 19: roster.TenantInstallRequest
+	(*TenantInstallResponse)(nil),       // 20: roster.TenantInstallResponse
+	nil,                                 // 21: roster.TenantAddRequest.LabelsEntry
+	nil,                                 // 22: roster.TenantPatchRequest.LabelsEntry
+	nil,                                 // 23: roster.TenantUpdateRequest.LabelsEntry
+	(*timestamppb.Timestamp)(nil),       // 24: google.protobuf.Timestamp
+	(*TenantConfig)(nil),                // 25: roster.TenantConfig
+	(*patchpb.Patch)(nil),               // 26: patch.Patch
+	(*Tenant)(nil),                      // 27: roster.Tenant
+	(*ScimSelection)(nil),               // 28: roster.ScimSelection
+	(*ScimPolicy)(nil),                  // 29: roster.ScimPolicy
+	(*ScimOverview)(nil),                // 30: roster.ScimOverview
+	(*ScimHistoryPage)(nil),             // 31: roster.ScimHistoryPage
+	(*emptypb.Empty)(nil),               // 32: google.protobuf.Empty
 }
 var file_roster_payday_tenant_svc_g_proto_depIdxs = []int32{
-	16, // 0: roster.TenantAddRequest.labels:type_name -> roster.TenantAddRequest.LabelsEntry
-	19, // 1: roster.TenantAddRequest.date_created:type_name -> google.protobuf.Timestamp
-	20, // 2: roster.TenantAddRequest.config:type_name -> roster.TenantConfig
-	19, // 3: roster.TenantAddRequest.date_closed:type_name -> google.protobuf.Timestamp
-	19, // 4: roster.TenantAddRequest.date_destroyed:type_name -> google.protobuf.Timestamp
-	19, // 5: roster.TenantAddRequest.date_held:type_name -> google.protobuf.Timestamp
+	21, // 0: roster.TenantAddRequest.labels:type_name -> roster.TenantAddRequest.LabelsEntry
+	24, // 1: roster.TenantAddRequest.date_created:type_name -> google.protobuf.Timestamp
+	25, // 2: roster.TenantAddRequest.config:type_name -> roster.TenantConfig
+	24, // 3: roster.TenantAddRequest.date_closed:type_name -> google.protobuf.Timestamp
+	24, // 4: roster.TenantAddRequest.date_destroyed:type_name -> google.protobuf.Timestamp
+	24, // 5: roster.TenantAddRequest.date_held:type_name -> google.protobuf.Timestamp
 	2,  // 6: roster.TenantGetRequest.ref:type_name -> roster.TenantRef
 	3,  // 7: roster.TenantGetRequest.select:type_name -> roster.TenantSelect
 	2,  // 8: roster.TenantPatchRequest.ref:type_name -> roster.TenantRef
-	17, // 9: roster.TenantPatchRequest.labels:type_name -> roster.TenantPatchRequest.LabelsEntry
-	19, // 10: roster.TenantPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
-	20, // 11: roster.TenantPatchRequest.config:type_name -> roster.TenantConfig
-	19, // 12: roster.TenantPatchRequest.date_closed:type_name -> google.protobuf.Timestamp
-	19, // 13: roster.TenantPatchRequest.date_destroyed:type_name -> google.protobuf.Timestamp
-	19, // 14: roster.TenantPatchRequest.date_held:type_name -> google.protobuf.Timestamp
+	22, // 9: roster.TenantPatchRequest.labels:type_name -> roster.TenantPatchRequest.LabelsEntry
+	24, // 10: roster.TenantPatchRequest.date_updated:type_name -> google.protobuf.Timestamp
+	25, // 11: roster.TenantPatchRequest.config:type_name -> roster.TenantConfig
+	24, // 12: roster.TenantPatchRequest.date_closed:type_name -> google.protobuf.Timestamp
+	24, // 13: roster.TenantPatchRequest.date_destroyed:type_name -> google.protobuf.Timestamp
+	24, // 14: roster.TenantPatchRequest.date_held:type_name -> google.protobuf.Timestamp
 	2,  // 15: roster.TenantApplyRequest.ref:type_name -> roster.TenantRef
-	21, // 16: roster.TenantApplyRequest.patch:type_name -> patch.Patch
+	26, // 16: roster.TenantApplyRequest.patch:type_name -> patch.Patch
 	8,  // 17: roster.TenantListRequest.filters:type_name -> roster.TenantFilter
 	3,  // 18: roster.TenantListRequest.select:type_name -> roster.TenantSelect
-	22, // 19: roster.TenantListResponse.items:type_name -> roster.Tenant
+	27, // 19: roster.TenantListResponse.items:type_name -> roster.Tenant
 	2,  // 20: roster.TenantFilter.ref:type_name -> roster.TenantRef
-	2,  // 21: roster.TenantUpdateRequest.ref:type_name -> roster.TenantRef
-	19, // 22: roster.TenantUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
-	18, // 23: roster.TenantUpdateRequest.labels:type_name -> roster.TenantUpdateRequest.LabelsEntry
-	20, // 24: roster.TenantUpdateRequest.config:type_name -> roster.TenantConfig
-	2,  // 25: roster.TenantCloseRequest.ref:type_name -> roster.TenantRef
-	19, // 26: roster.TenantCloseRequest.date_updated:type_name -> google.protobuf.Timestamp
-	2,  // 27: roster.TenantRestoreRequest.ref:type_name -> roster.TenantRef
-	19, // 28: roster.TenantRestoreRequest.date_updated:type_name -> google.protobuf.Timestamp
-	22, // 29: roster.TenantProvisionResponse.tenant:type_name -> roster.Tenant
-	19, // 30: roster.TenantProvisionResponse.invitation_expired:type_name -> google.protobuf.Timestamp
-	2,  // 31: roster.TenantInstallRequest.ref:type_name -> roster.TenantRef
-	0,  // 32: roster.TenantService.Add:input_type -> roster.TenantAddRequest
-	1,  // 33: roster.TenantService.Get:input_type -> roster.TenantGetRequest
-	4,  // 34: roster.TenantService.Patch:input_type -> roster.TenantPatchRequest
-	5,  // 35: roster.TenantService.Apply:input_type -> roster.TenantApplyRequest
-	6,  // 36: roster.TenantService.List:input_type -> roster.TenantListRequest
-	9,  // 37: roster.TenantService.Update:input_type -> roster.TenantUpdateRequest
-	10, // 38: roster.TenantService.Close:input_type -> roster.TenantCloseRequest
-	11, // 39: roster.TenantService.Restore:input_type -> roster.TenantRestoreRequest
-	12, // 40: roster.TenantService.Provision:input_type -> roster.TenantProvisionRequest
-	14, // 41: roster.TenantService.Install:input_type -> roster.TenantInstallRequest
-	22, // 42: roster.TenantService.Add:output_type -> roster.Tenant
-	22, // 43: roster.TenantService.Get:output_type -> roster.Tenant
-	22, // 44: roster.TenantService.Patch:output_type -> roster.Tenant
-	22, // 45: roster.TenantService.Apply:output_type -> roster.Tenant
-	7,  // 46: roster.TenantService.List:output_type -> roster.TenantListResponse
-	22, // 47: roster.TenantService.Update:output_type -> roster.Tenant
-	22, // 48: roster.TenantService.Close:output_type -> roster.Tenant
-	22, // 49: roster.TenantService.Restore:output_type -> roster.Tenant
-	13, // 50: roster.TenantService.Provision:output_type -> roster.TenantProvisionResponse
-	15, // 51: roster.TenantService.Install:output_type -> roster.TenantInstallResponse
-	42, // [42:52] is the sub-list for method output_type
-	32, // [32:42] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	2,  // 21: roster.TenantScimProtectionRequest.ref:type_name -> roster.TenantRef
+	2,  // 22: roster.TenantScimHistoryRequest.ref:type_name -> roster.TenantRef
+	2,  // 23: roster.TenantReviewScimRequest.ref:type_name -> roster.TenantRef
+	28, // 24: roster.TenantReviewScimRequest.items:type_name -> roster.ScimSelection
+	2,  // 25: roster.TenantConfigureScimRequest.ref:type_name -> roster.TenantRef
+	29, // 26: roster.TenantConfigureScimRequest.policy:type_name -> roster.ScimPolicy
+	2,  // 27: roster.TenantRecoverScimRequest.ref:type_name -> roster.TenantRef
+	2,  // 28: roster.TenantUpdateRequest.ref:type_name -> roster.TenantRef
+	24, // 29: roster.TenantUpdateRequest.date_updated:type_name -> google.protobuf.Timestamp
+	23, // 30: roster.TenantUpdateRequest.labels:type_name -> roster.TenantUpdateRequest.LabelsEntry
+	25, // 31: roster.TenantUpdateRequest.config:type_name -> roster.TenantConfig
+	2,  // 32: roster.TenantCloseRequest.ref:type_name -> roster.TenantRef
+	24, // 33: roster.TenantCloseRequest.date_updated:type_name -> google.protobuf.Timestamp
+	2,  // 34: roster.TenantRestoreRequest.ref:type_name -> roster.TenantRef
+	24, // 35: roster.TenantRestoreRequest.date_updated:type_name -> google.protobuf.Timestamp
+	27, // 36: roster.TenantProvisionResponse.tenant:type_name -> roster.Tenant
+	24, // 37: roster.TenantProvisionResponse.invitation_expired:type_name -> google.protobuf.Timestamp
+	2,  // 38: roster.TenantInstallRequest.ref:type_name -> roster.TenantRef
+	0,  // 39: roster.TenantService.Add:input_type -> roster.TenantAddRequest
+	1,  // 40: roster.TenantService.Get:input_type -> roster.TenantGetRequest
+	4,  // 41: roster.TenantService.Patch:input_type -> roster.TenantPatchRequest
+	5,  // 42: roster.TenantService.Apply:input_type -> roster.TenantApplyRequest
+	6,  // 43: roster.TenantService.List:input_type -> roster.TenantListRequest
+	9,  // 44: roster.TenantService.ScimProtection:input_type -> roster.TenantScimProtectionRequest
+	10, // 45: roster.TenantService.ScimHistory:input_type -> roster.TenantScimHistoryRequest
+	11, // 46: roster.TenantService.ReviewScim:input_type -> roster.TenantReviewScimRequest
+	12, // 47: roster.TenantService.ConfigureScim:input_type -> roster.TenantConfigureScimRequest
+	13, // 48: roster.TenantService.RecoverScim:input_type -> roster.TenantRecoverScimRequest
+	14, // 49: roster.TenantService.Update:input_type -> roster.TenantUpdateRequest
+	15, // 50: roster.TenantService.Close:input_type -> roster.TenantCloseRequest
+	16, // 51: roster.TenantService.Restore:input_type -> roster.TenantRestoreRequest
+	17, // 52: roster.TenantService.Provision:input_type -> roster.TenantProvisionRequest
+	19, // 53: roster.TenantService.Install:input_type -> roster.TenantInstallRequest
+	27, // 54: roster.TenantService.Add:output_type -> roster.Tenant
+	27, // 55: roster.TenantService.Get:output_type -> roster.Tenant
+	27, // 56: roster.TenantService.Patch:output_type -> roster.Tenant
+	27, // 57: roster.TenantService.Apply:output_type -> roster.Tenant
+	7,  // 58: roster.TenantService.List:output_type -> roster.TenantListResponse
+	30, // 59: roster.TenantService.ScimProtection:output_type -> roster.ScimOverview
+	31, // 60: roster.TenantService.ScimHistory:output_type -> roster.ScimHistoryPage
+	32, // 61: roster.TenantService.ReviewScim:output_type -> google.protobuf.Empty
+	32, // 62: roster.TenantService.ConfigureScim:output_type -> google.protobuf.Empty
+	32, // 63: roster.TenantService.RecoverScim:output_type -> google.protobuf.Empty
+	27, // 64: roster.TenantService.Update:output_type -> roster.Tenant
+	27, // 65: roster.TenantService.Close:output_type -> roster.Tenant
+	27, // 66: roster.TenantService.Restore:output_type -> roster.Tenant
+	18, // 67: roster.TenantService.Provision:output_type -> roster.TenantProvisionResponse
+	20, // 68: roster.TenantService.Install:output_type -> roster.TenantInstallResponse
+	54, // [54:69] is the sub-list for method output_type
+	39, // [39:54] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_roster_payday_tenant_svc_g_proto_init() }
@@ -2934,6 +3578,7 @@ func file_roster_payday_tenant_svc_g_proto_init() {
 	if File_roster_payday_tenant_svc_g_proto != nil {
 		return
 	}
+	file_app_scim_proto_init()
 	file_roster_payday_tenant_proto_init()
 	file_roster_payday_tenant_svc_g_proto_msgTypes[2].OneofWrappers = []any{
 		(*tenantRef_Id)(nil),
@@ -2945,7 +3590,7 @@ func file_roster_payday_tenant_svc_g_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_roster_payday_tenant_svc_g_proto_rawDesc), len(file_roster_payday_tenant_svc_g_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
