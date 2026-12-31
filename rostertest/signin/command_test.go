@@ -8,10 +8,13 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -595,6 +598,179 @@ func (a answering) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 
 	return &http.Response{StatusCode: a.status, Header: h, Body: io.NopCloser(strings.NewReader(a.body)), Request: r}, nil
+}
+
+// polling is the account app with something between a poll and it.
+func (p *place) polling(poll func(http.RoundTripper, *http.Request) (*http.Response, error)) (polls *atomic.Int64) {
+	there := p.a.Http
+	polls = &atomic.Int64{}
+	p.a.Http = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/device/poll" {
+			return there.Transport.RoundTrip(r)
+		}
+		polls.Add(1)
+
+		return poll(there.Transport, r)
+	})}
+	p.t.Cleanup(func() { p.a.Http = there })
+
+	return polls
+}
+
+// slow is a poll that takes a while to get there, or until it is given up on.
+func slow(d time.Duration) func(http.RoundTripper, *http.Request) (*http.Response, error) {
+	return func(to http.RoundTripper, r *http.Request) (*http.Response, error) {
+		select {
+		case <-r.Context().Done():
+			return nil, r.Context().Err()
+		case <-time.After(d):
+			return to.RoundTrip(r)
+		}
+	}
+}
+
+// TestAWaitIsOverWhenItWasSaidToBe, though the account app has not answered the
+// poll: the command exits 7, the sign-in is pending as it was, and a later run
+// finishes that one.
+func TestAWaitIsOverWhenItWasSaidToBe(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	got := p.run("", "login", "--no-wait", "--json")
+	x.NoError(got.Err)
+	begun := object(t, got)
+
+	there := p.a.Http
+	// Far past the wait, so that a loaded machine is told from a wait that
+	// went on for the answer.
+	polls := p.polling(slow(20 * time.Second))
+	began := time.Now()
+	got = p.run("", "login", "--wait", "1", "--json")
+	x.Less(time.Since(began), 10*time.Second)
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorIs(got.Err, signin.ErrPending)
+	x.Equal(begun, object(t, got), "another sign-in, or not one that is pending")
+	x.EqualValues(1, polls.Load())
+
+	p.a.Http = there
+	p.a.Approve(t, begun["userCode"].(string), p.e.Kim)
+	got = p.run("", "login", "--wait", "30")
+	x.NoError(got.Err)
+	p.introspects(p.client())
+}
+
+// TestNothingIsSentOnceAWaitIsOver.
+func TestNothingIsSentOnceAWaitIsOver(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	_, in := p.open(signin.Asking{})
+	_, err := in.Browser(t.Context())
+	x.NoError(err)
+
+	polls := p.polling(slow(0))
+	in, err = p.client().Resume()
+	x.NoError(err)
+	x.ErrorIs(in.Wait(t.Context(), time.Now().Add(-time.Second)), signin.ErrPending)
+	x.Zero(polls.Load())
+	_, err = p.client().Resume()
+	x.NoError(err)
+}
+
+// TestAWaitItsCallerGaveUpOnIsTheCallers, and not one that ran out: the
+// context's error, with the sign-in kept.
+func TestAWaitItsCallerGaveUpOnIsTheCallers(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	_, in := p.open(signin.Asking{})
+	_, err := in.Browser(t.Context())
+	x.NoError(err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	p.polling(func(to http.RoundTripper, r *http.Request) (*http.Response, error) {
+		cancel()
+
+		return slow(20*time.Second)(to, r)
+	})
+	in, err = p.client().Resume()
+	x.NoError(err)
+	err = in.Wait(ctx, time.Now().Add(time.Minute))
+	x.ErrorIs(err, context.Canceled)
+	x.NotErrorIs(err, signin.ErrPending)
+	_, err = p.client().Resume()
+	x.NoError(err)
+}
+
+// TestAKeyThatHasBegunToArriveIsKept, though the wait ends before it is all here:
+// it is handed over once, and given up on it would be nobody's, alive in the
+// person's list. One that stops in the middle does not hold the command, and is
+// no refusal of the account app's.
+func TestAKeyThatHasBegunToArriveIsKept(t *testing.T) {
+	for name, c := range map[string]struct {
+		rest time.Duration
+		kept bool
+	}{
+		"to its end":            {3200 * time.Millisecond, true},
+		"and is never all here": {time.Minute, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			p := newPlace(t)
+			_, in := p.open(signin.Asking{})
+			code, err := in.Browser(t.Context())
+			x.NoError(err)
+			p.a.Approve(t, code.Code, p.e.Kim)
+
+			// The account app's own answer, whose body comes later than its head.
+			real := p.a.Http
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				req, err := http.NewRequestWithContext(r.Context(), r.Method, p.a.At+r.URL.Path, r.Body)
+				if err != nil {
+					w.WriteHeader(http.StatusBadGateway)
+					return
+				}
+				req.Header = r.Header.Clone()
+				res, err := real.Do(req)
+				if err != nil {
+					w.WriteHeader(http.StatusBadGateway)
+					return
+				}
+				defer res.Body.Close()
+				w.Header().Set("content-type", res.Header.Get("content-type"))
+				w.WriteHeader(res.StatusCode)
+				_ = http.NewResponseController(w).Flush()
+				select {
+				case <-r.Context().Done():
+				case <-time.After(c.rest):
+					_, _ = io.Copy(w, res.Body)
+				}
+			}))
+			t.Cleanup(s.Close)
+			at, err := url.Parse(s.URL)
+			x.NoError(err)
+			p.polling(func(_ http.RoundTripper, r *http.Request) (*http.Response, error) {
+				r = r.Clone(r.Context())
+				r.URL.Host, r.Host = at.Host, at.Host
+
+				return http.DefaultTransport.RoundTrip(r)
+			})
+
+			client := p.client()
+			in, err = client.Resume()
+			x.NoError(err)
+			began := time.Now()
+			err = in.Wait(t.Context(), began.Add(3*time.Second))
+			x.Less(time.Since(began), 30*time.Second)
+			if c.kept {
+				x.NoError(err)
+				p.introspects(client)
+
+				return
+			}
+			x.ErrorIs(err, signin.ErrPending)
+			_, err = p.client().Resume()
+			x.NoError(err, "forgotten, as after a refusal")
+		})
+	}
 }
 
 // alive is whether roster answers `key` for the app.

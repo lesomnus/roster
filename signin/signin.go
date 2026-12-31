@@ -570,7 +570,8 @@ func (s *SignIn) Browser(ctx context.Context) (Code, error) {
 
 // Wait waits until the sign-in [SignIn.Browser] began is finished, and keeps it.
 // A zero until waits until its code runs out; past any other it is [ErrPending],
-// and the sign-in stays for the next call.
+// and the sign-in stays for the next call. A request in flight is given up on
+// then too, and none is made where until has passed already.
 func (s *SignIn) Wait(ctx context.Context, until time.Time) error {
 	if s.Road == Issuer {
 		return s.issuerWait(ctx, until)

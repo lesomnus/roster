@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"os"
 	"reflect"
@@ -190,8 +191,44 @@ func (s *SignIn) accountBrowser(ctx context.Context) (Code, error) {
 	}, nil
 }
 
+// arriving is how long an answer that has begun to arrive has to end, past the
+// end of what a caller said to wait.
+const arriving = 5 * time.Second
+
+// pollBy is one poll that is over by until; zero is no end but ctx's and the
+// client's own. cut says that it was ended for until, and err is then none of
+// the account app's.
+//
+// The account app hands a key over once and forgets the code with it, so an
+// answer that is given up on may be a key nobody holds, alive in the person's
+// list. So this errs towards the key: an answer whose first byte is here is read
+// to its end, a little past until where it has to be. One that is still on its
+// way when until comes is given up on, and can be such a key: the next run is
+// then told that the code is over, and the person signs in again. That is the
+// price of an end that is kept, and it is a moment wide, where no poll is begun
+// with nothing left.
+func (s *SignIn) pollBy(ctx context.Context, until time.Time, p pending) (key string, cut bool, err error) {
+	a := s.c.account(p.Way.Account)
+	if until.IsZero() {
+		key, err = a.Poll(ctx, p.Begun.DeviceCode)
+
+		return key, false, err
+	}
+	by, cancel := context.WithCancel(ctx)
+	defer cancel()
+	t := time.AfterFunc(time.Until(until), cancel)
+	defer t.Stop()
+	key, err = a.Poll(httptrace.WithClientTrace(by, &httptrace.ClientTrace{
+		GotFirstResponseByte: func() { t.Reset(arriving) },
+	}), p.Begun.DeviceCode)
+
+	return key, err != nil && by.Err() != nil, err
+}
+
 // accountWait polls no faster than it was told, whichever run polled last, as
-// `authoidc.Terminal.Finish` does at the issuer.
+// `authoidc.Terminal.Finish` does at the issuer. What is in flight is held to
+// until as the time between two polls is ([SignIn.pollBy]), and nothing is sent
+// once it has passed.
 func (s *SignIn) accountWait(ctx context.Context, until time.Time) error {
 	over := func(err error) error { return errors.Join(err, s.c.removePending()) }
 	for {
@@ -202,6 +239,9 @@ func (s *SignIn) accountWait(ctx context.Context, until time.Time) error {
 		now := time.Now()
 		if !now.Before(p.Expires) {
 			return over(terminal.ErrExpired)
+		}
+		if !until.IsZero() && !now.Before(until) {
+			return ErrPending
 		}
 
 		// No longer than the interval, whatever a clock set back says.
@@ -220,7 +260,7 @@ func (s *SignIn) accountWait(ctx context.Context, until time.Time) error {
 			}
 		}
 
-		key, err := s.c.account(p.Way.Account).Poll(ctx, p.Begun.DeviceCode)
+		key, cut, err := s.pollBy(ctx, until, p)
 		var no *terminal.Refused
 		switch {
 		case err == nil:
@@ -235,6 +275,10 @@ func (s *SignIn) accountWait(ctx context.Context, until time.Time) error {
 			return over(ErrDeclined)
 		case errors.Is(err, terminal.ErrExpired):
 			return over(err)
+		case cut:
+			// Not the account app's word, though an answer cut in its middle
+			// reads as a refusal of it. The next run asks again, no sooner than
+			// after any poll.
 		case errors.As(err, &no) && (no.Status < 500 && no.Status != http.StatusTooManyRequests || no.Status == http.StatusNotImplemented):
 			return over(accountRefusal(err))
 		default:
