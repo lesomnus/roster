@@ -555,6 +555,27 @@ func TestAFileThatCannotBeWrittenIsAFailure(t *testing.T) {
 	x.ErrorContains(got.Err, "; removing laptop from your keys at "+p.a.At+" ends it")
 }
 
+// TestALogoutSaysBothThingsThatFailed, the token that could not be removed and
+// the key that could not be ended, as two sentences.
+func TestALogoutSaysBothThingsThatFailed(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	x.NoError(p.run(p.kim(), "login", "--user", "kim", "--password-file", "-").Err)
+	x.NoError(os.MkdirAll(filepath.Join(p.file+".token", "in the way"), 0o700))
+	back := p.endless()
+	got := p.run("", "logout")
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.Regexp(`^the kept token: .*\S; the key could not be ended, and is kept: .*nobody there$`, got.Err.Error())
+
+	// Run again it is the token alone, which is a failure.
+	back()
+	got = p.run("", "logout")
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the kept token: ")
+	x.NotContains(got.Err.Error(), "; ")
+	x.NoFileExists(p.file)
+}
+
 // endless is an account app that is not reached to end a key at, until back.
 func (p *place) endless() (back func()) {
 	there := p.a.Http

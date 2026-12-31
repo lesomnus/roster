@@ -76,6 +76,12 @@ func NewCmdLogout(of Of) *xli.Command {
 					was, told = true, ended
 				}
 			}
+			if terr != nil && lerr != nil {
+				// Two things that failed, and two sentences. The code is the
+				// sign-in's where that is no answer yet: run again it is ended,
+				// and what is said then is the token.
+				return coded(worded{errors.Join(lerr, terr), fmt.Sprintf("%s; %s", terr, lerr)})
+			}
 			if err := errors.Join(terr, lerr); err != nil {
 				return coded(err)
 			}
