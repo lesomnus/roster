@@ -25,6 +25,12 @@
 //     answer by its status as well as its body.
 //   - [Account.Wait] polls until it is over, at the interval it was told and
 //     slower when it is told to be.
+//   - [Account.End] ends the key, by presenting it.
+//
+// And where a terminal signs in at all, as an app's server answers it: [Way],
+// its handler, and [AskWay], which reads one. The client that walks a whole
+// sign-in from there -- a password, a second proof, a browser -- is `signin`,
+// which is built on this and on payday.
 //
 // Begin and Wait are apart, so that an app's server can begin one, hand the
 // code to the page in front of the person, and wait for the approval in a
@@ -68,10 +74,16 @@ type Account struct {
 // does not know, and reads one that is absent as unset, so what is sent is
 // exactly what is said here.
 //
-// Allow left out is a key that allows nothing, which is asked for with App
-// alone: it says who its person is at the app, and Scope, and an app that holds
-// a key to its methods refuses it every call. For no app, and with Delegate, the
-// account app refuses it.
+// Allow left out is a key that names nothing, which is asked for with App
+// alone: it says who its person is at the app, and Scope. Without SignIn an app
+// that holds a key to its methods refuses it every call. For no app, and with
+// Delegate, the account app refuses it.
+//
+// SignIn is that a person is signing in at whatever asks, and the key is their
+// being signed in there (`ApiKey.sign_in`): it ends when they sign out
+// everywhere, and an app may take one with no Allow as them. A key made for
+// anything that is to go on after that, a script's, leaves it unset. The person
+// approving is told which it is, and with Delegate the account app refuses it.
 type Asking struct {
 	Name        string
 	App         string
@@ -79,6 +91,7 @@ type Asking struct {
 	Scope       string
 	DateExpired time.Time // zero is none
 	Delegate    bool
+	SignIn      bool
 }
 
 // Begun is what the account app answered a begin with.
@@ -177,6 +190,9 @@ func (a Account) Begin(ctx context.Context, v Asking) (Begun, error) {
 	}
 	if v.Delegate {
 		body["delegate"] = true
+	}
+	if v.SignIn {
+		body["sign_in"] = true
 	}
 
 	res, err := a.post(ctx, "/device/begin", body)
@@ -328,6 +344,14 @@ const maxBody = 64 << 10
 
 func (a Account) at() string { return strings.TrimSuffix(a.At, "/") }
 
+func (a Account) client() *http.Client {
+	if a.Http == nil {
+		return http.DefaultClient
+	}
+
+	return a.Http
+}
+
 func (a Account) post(ctx context.Context, path string, body any) (*http.Response, error) {
 	b, err := json.Marshal(body)
 	if err != nil {
@@ -339,11 +363,7 @@ func (a Account) post(ctx context.Context, path string, body any) (*http.Respons
 	}
 	req.Header.Set("content-type", "application/json")
 
-	cl := a.Http
-	if cl == nil {
-		cl = http.DefaultClient
-	}
-	res, err := cl.Do(req)
+	res, err := a.client().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", a.at(), err)
 	}

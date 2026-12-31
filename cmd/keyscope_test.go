@@ -477,7 +477,7 @@ func TestACommandSaysTheScopeOfAKeyForAnApp(t *testing.T) {
 		defer door.Close()
 		_, _, err := boxRun(t, &cmd.Config{}, "", "sign-in", "--at", door.URL, "--name", "ci", "--app", "loft", "--scope", scope)
 		x.ErrorContains(err, "not today")
-		x.Equal(map[string]any{"name": "ci", "app": "loft", "scope": scope}, sent)
+		x.Equal(map[string]any{"name": "ci", "app": "loft", "scope": scope, "sign_in": true}, sent)
 	})
 }
 

@@ -514,12 +514,13 @@ jobs:
   # The compose image is `build`'s binaries copied onto alpine -- `DIST` in
   # `docker-bake.hcl` -- and handed to the script rather than built by it.
   #
-  # Three minutes for the script, three times what it takes, for the reason
-  # `e2e` has nine; and what is fetched has limits of its own, for the reason
-  # it has those: the checkout, the binaries, the base image the dev image is
-  # copied onto, and the images `compose.yaml` runs that are nobody's here,
-  # each fetched before the script starts so that its three minutes are
-  # roster's. The job's limit is the sum of its steps'.
+  # Three minutes for the script, about twice what it takes -- 72 to 98 seconds
+  # over seven runs of 2026-12-29 to 31, the longest with a wait in the last walk
+  # that is gone since -- for the reason `e2e` has nine; and what is fetched has
+  # limits of its own, for the reason it has those: the checkout, the binaries,
+  # the base image the dev image is copied onto, and the images `compose.yaml`
+  # runs that are nobody's here, each fetched before the script starts so that
+  # its three minutes are roster's. The job's limit is the sum of its steps'.
   hydra:
     needs: build
     runs-on: ubuntu-26.04

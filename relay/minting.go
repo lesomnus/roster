@@ -44,7 +44,8 @@ import (
 //
 // `allow` may be empty or left out, since the key is always for the app: such a
 // key says who its person is there, and an app that holds a key to its methods
-// refuses it every call.
+// refuses it every call. It is a key and no sign-in, so it goes on when its
+// person signs out everywhere, and is ended by name.
 //
 // The names are the front door's (`account/device.go`), less the device code,
 // which is what a poll is answered the key by and stays on the server. `error`
@@ -143,6 +144,12 @@ func (h *minting) begin(w http.ResponseWriter, r *http.Request, who pdid.Id) {
 	ctx := r.Context()
 	door, cancel := context.WithTimeout(ctx, h.r.wait)
 	defer cancel()
+
+	// `SignIn` is left unsaid: nobody signs in here. The person is at the app's
+	// page already and makes a key for something else to hold, a script or a
+	// machine, which must go on when they sign out everywhere; and marked, one
+	// that names nothing would be its whole person at an app (`relying.Api`)
+	// in the hands of a script that was meant to be allowed nothing.
 	b, err := h.r.account.Begin(door, terminal.Asking{
 		Name: in.Name, App: h.r.app, Allow: in.Allow, Scope: in.Scope, DateExpired: ends,
 	})

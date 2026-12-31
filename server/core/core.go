@@ -294,6 +294,11 @@ type Rules struct {
 	// attempted. See [Releasing].
 	Releasing Releasing
 
+	// SigningOut says on the keys a sign-out everywhere ends when it did. Nil
+	// is a stack that cannot, and they are ended all the same, by the epoch
+	// alone. See [SigningOut].
+	SigningOut SigningOut
+
 	// Fronting writes, in a tenant just given a name, what the front doors
 	// this deployment runs need there. Nil is a stack whose deployment runs
 	// none, or that cannot say, and a name is then written alone. See
@@ -382,6 +387,12 @@ type Rules struct {
 	// the caller reads one. See [Resident].
 	Resident Resident
 
+	// Voided is when the sign-ins among some keys were ended by their
+	// holders' epoch, which reading a key answers as `date_revoked`. Nil is a
+	// stack that cannot say, and a key is then answered as its row is. See
+	// [Voided].
+	Voided Voided
+
 	// Calls is whether somebody may call a method at roster at all, as the
 	// gate answers it of them, which what a delegation of theirs names is
 	// asked: it narrows them and adds nothing. Nil is a stack that cannot
@@ -398,6 +409,16 @@ type Calls func(ctx context.Context, who, tenant pdid.Id, method string) error
 // identifier or by its alias there, and `NotFound` where it names nobody of
 // that tenant -- erased, of another, or nobody at all, told apart by nothing.
 type Resident func(ctx context.Context, tenant pdid.Id, ref *app.HolderRef) (pdid.Id, error)
+
+// Voided answers, of the keys named, those that are a sign-in somebody's
+// sign-out everywhere ended (`keys.Voided`) and whose row does not say when
+// (`keys.SignOut`), each by its identifier with its holder's epoch.
+//
+// Read past the wall, because whoever reads a key does not always read whose
+// it is: an app lists the keys that are for it and may see none of their
+// holders. What it adds to a key the caller was already answered is when that
+// key stopped working.
+type Voided func(ctx context.Context, keys [][]byte) (map[pdid.Id]time.Time, error)
 
 // Serves answers whether `pattern` covers at least one method a port of this
 // deployment registers, either plane's: what a role of roster's may name.
@@ -443,6 +464,12 @@ type Borrower func(ctx context.Context, key pdid.Id) (pdid.Id, error)
 // ordinary case, and a function that refused it would make the caller ask first,
 // which is a read that the insert already answers.
 type Releasing func(ctx context.Context, drv dialect.Driver, name string) error
+
+// SigningOut stamps `at` on the keys of `who` that are a sign-in their epoch
+// `at` ends (`keys.SignOut`), on `drv`, the transaction the epoch is written
+// in. A function and not a server for [Releasing]'s reason: whoever may sign
+// somebody out may not always read their keys.
+type SigningOut func(ctx context.Context, drv dialect.Driver, who pdid.Id, at time.Time) error
 
 // Fronting writes what the front doors this deployment runs need in a tenant
 // that has just been given a name, on `drv`, the transaction the name is

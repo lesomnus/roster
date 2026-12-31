@@ -179,7 +179,7 @@ cure a registration mismatch, and putting the registration back must cure it
 with no restart. Take `AuthStyle` out and the rig fails on that line.
 
 **Touching `login/` means running `hydra.sh`.** It stands `compose.yaml` up
-from **nothing** and walks the flow nine times. Five are `curl` against the
+from **nothing** and walks the flow ten times. Five are `curl` against the
 protocol -- once per consent mode, once for an API the client is not
 registered for, once for a command line coming back to a loopback port it was
 not registered with, and once with a second factor: to an
@@ -192,10 +192,11 @@ see has come from: `docker/behind.sh` is `oauth2-proxy` in front of a page,
 `docker/itself.sh` is `examples/product` holding its own token and building
 its own URLs -- `docs/relying-party.md` is what each of the two is and which
 defects only its own shape produces. One is that proxy shape with a real reverse
-proxy in front asking the door, `docker/door.sh`. And one is a device with no
-browser, `docker/device.sh`. `login/`'s own tests use a fake Hydra,
-deliberately, and every defect this has found was one that fake was green on.
-`--hold` leaves it up.
+proxy in front asking the door, `docker/door.sh`. One is a device with no
+browser, `docker/device.sh`, and one a password and a code typed at a terminal,
+by the package an app's command line uses, `docker/signin/`. `login/`'s own
+tests use a fake Hydra, deliberately, and every defect this has found was one
+that fake was green on. `--hold` leaves it up.
 
 **And a route added to `login/login.go` is a contract change.** That app's HTTP
 surface is what a deployment writing its own sign-in page builds against
@@ -592,8 +593,9 @@ a browser holds and `auth` reads credentials rather than making them.
   that asks what somebody may call, `bearer/`, which checks a token an app is
   handed over HTTP on the standard library alone, `door/`, which is that check
   asked by a reverse proxy for an app with no sign-in of its own, `relay/`, which answers the keys
-  somebody has for an app, and who they are, to the app's own page, and the roles an app ships and
-  widens
+  somebody has for an app, and who they are, to the app's own page, `signin/`, which signs a
+  person in from an app's command line and touches no terminal, `authcmd/`, which is that as the
+  app's `auth` command, and the roles an app ships and widens
 - `docs/README.md` — the map of all of it, by the question each page answers
 - `docs/development.md` — the mechanics above at length: generation, upgrading
   payday, the three apps, the sandbox, and what the generator refuses

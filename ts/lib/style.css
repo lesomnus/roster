@@ -616,7 +616,7 @@ dialog.sign-in-method-dialog {
  text-align: start;
 }
 .key-open:focus-visible { outline-offset: 0; }
-.key-name,.key-expiry,.key-used,.key-scope { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-name,.key-expiry,.key-used,.key-scope,.key-sign-in { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key-expiry,.key-detail-date { color: var(--ui-muted); }
 .key-expiry time,.key-details .bad time { color: inherit; }
 .key-expiry { font-size: 10px; }

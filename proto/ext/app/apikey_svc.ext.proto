@@ -136,6 +136,18 @@ message ApiKeyIssueRequest {
 
   // The key's display name.
   string name = 8 [features.field_presence = IMPLICIT];
+
+  // Whether the key is a sign-in, a terminal's, and so ends when its person
+  // signs out everywhere (`ApiKey.sign_in`). Only for a key of the caller's
+  // own, and refused for anybody else's; and refused to a caller that came with
+  // a key, which signs nobody in. **Data plane only.**
+  //
+  // A sign-in that has ended gives up its `alias`: where the one that has it
+  // is a sign-in of the same person's that expired, was revoked or was voided,
+  // it is erased and this key takes the name, so that a terminal signs in
+  // again under the name it had. One that is still good keeps it, as any key
+  // does, and this is refused.
+  bool sign_in = 9 [features.field_presence = IMPLICIT];
 }
 
 message ApiKeyIssueResponse {

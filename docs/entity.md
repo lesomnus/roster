@@ -684,6 +684,13 @@ the keys that are for it. An `rk_` is the deployment's own and is for no app.
 > revoking it is one row erased -- which is why *sign out everywhere*
 > deliberately leaves it alone.
 
+One is different, and says so: `sign_in` is a key its person's own sign-in at a
+terminal made. *Sign out everywhere* ends it, as it ends every sign-in, by the
+same comparison a 🎟️ `Delegation` is held to: made no later than the holder's
+`date_invalidated`. That comparison is what ends it, and the sign-out also writes
+its moment on the key as `date_revoked`, so that a key ended by one sign-out is
+not said to have ended at the next.
+
 ### 📛 `Badge` — what opens a station for somebody, and nothing else
 
 A card that says who it is and a PIN that says it is them, for an app's stations

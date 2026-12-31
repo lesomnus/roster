@@ -325,6 +325,9 @@ func (_u *ApiKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.DateAuthenticatedCleared() {
 		_spec.ClearField(entapikey.FieldDateAuthenticated, field.TypeTime)
 	}
+	if _u.mutation.SignInCleared() {
+		_spec.ClearField(entapikey.FieldSignIn, field.TypeBool)
+	}
 	if _u.mutation.ScopeCleared() {
 		_spec.ClearField(entapikey.FieldScope, field.TypeString)
 	}
@@ -692,6 +695,9 @@ func (_u *ApiKeyUpdateOne) sqlSave(ctx context.Context) (_node *ApiKey, err erro
 	}
 	if _u.mutation.DateAuthenticatedCleared() {
 		_spec.ClearField(entapikey.FieldDateAuthenticated, field.TypeTime)
+	}
+	if _u.mutation.SignInCleared() {
+		_spec.ClearField(entapikey.FieldSignIn, field.TypeBool)
 	}
 	if _u.mutation.ScopeCleared() {
 		_spec.ClearField(entapikey.FieldScope, field.TypeString)

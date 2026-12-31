@@ -247,8 +247,8 @@ about again: a search on a connection roster has not been asked about for
   proved, since the password is not kept and trying it again would count toward
   a lockout: suspended, erased, or signed out of everything since they bound --
   *sign out everywhere*, or a password changed or issued. Signing out
-  everywhere does not end an app password, here as anywhere else; revoking the
-  key does.
+  everywhere does not end an app password, which is no sign-in, here as anywhere
+  else; revoking the key does.
 
 **What a client sees when whoever bound is stopped.** Until the next asking,
 nothing: for at most five minutes a connection they had bound goes on

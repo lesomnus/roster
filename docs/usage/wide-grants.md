@@ -584,11 +584,20 @@ everybody holds it over their own, in the tenant's `self-service` role.
 It is meant. A terminal is signed in this way: the account page's delegation
 lists the dozen methods the page calls, and when somebody approves
 `roster sign-in` it mints the key the terminal asked for, as wide as the
-person approving and no wider
-(`TestATerminalIsNeverAllowedMoreThanWhoeverApprovesIt`). So a key that has to
+person approving and no wider, or, for an app and naming no method, as their
+sign-in there, which the page says before they approve it
+(`TestATerminalIsNeverAllowedMoreThanWhoeverApprovesIt`,
+`TestOnlyABeginThatAsksForASignInIsOne`). So a key that has to
 be narrow does not list `Issue`, and a key that has to mint is put on a holder
 bound only what it should hand out -- which is the bound that is asked
 (`TestAKeyThatMintsKeysMintsWhatItsHolderHolds`).
+
+One thing such a key does not mint is a sign-in (`sign_in`), which names no
+method and is its whole person at an app that takes it so (`relying.Api`): that
+wants the person signed in, and a call that came with a key is refused it. **A
+delegation that lists `Issue` does mint one**, since it is how the account page
+does: an app handed it can be the person at any app of the tenant
+(`TestOnlySomebodySignedInSaysAKeyIsTheirSignIn`).
 
 A **delegation** an app is handed at a sign-in (`Exchange`) is the other way
 round: it is for the methods the app may itself call, by its key's list and by

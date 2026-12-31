@@ -35,11 +35,22 @@ type (
 	// begin has no `allow`, which the front door takes for a key that is for an
 	// app: the door reads whose a key is and where it is good, so a method on
 	// one would be read by nobody.
+	//
+	// And it says `sign_in`. Whoever sends this was refused at a site and is to
+	// be let in as the person who says yes: the door reads whose the key is and
+	// passes them on (`Config.Headers`), with what they may do there left to the
+	// app, or to their bindings, and not to the key. That is somebody signed in
+	// where a cookie cannot be, so it ends when they sign out everywhere, as the
+	// browser's sign-in beside it does, and they are told that it is them there
+	// rather than that it allows nothing, which at a door is not so. A script
+	// whose key is to go on is handed one (`roster key add --app`), which no
+	// refusal proposes.
 	begin struct {
 		Name        string `json:"name"`
 		App         string `json:"app"`
 		Scope       string `json:"scope"`
 		DateExpired string `json:"date_expired"`
+		SignIn      bool   `json:"sign_in"`
 	}
 	poll struct {
 		DeviceCode string `json:"device_code"`
@@ -53,7 +64,7 @@ const help = "This site is behind a door that takes a person's key. " +
 	"Show the person the address it answers as `verification_uri_complete`, and ask them to open it and say yes. " +
 	"Send `sign_in.poll`, with the `device_code` begin answered, every `interval` seconds, which begin answers too, until it answers `token`: " +
 	"`authorization_pending` is keep asking, `slow_down` is keep asking five seconds slower, and anything else is over. " +
-	"Send the token as `Authorization: Bearer` with every request to this host, and keep it: it is good here until `date_expired`, for reading. " +
+	"Send the token as `Authorization: Bearer` with every request to this host, and keep it: it is good here until `date_expired`, or until the person signs out everywhere, for reading. " +
 	"A key that writes is asked for on purpose, by the same request without `read-only` in its `scope`, and the person is told so."
 
 // refuse says no, why, and what to do about it. Nothing is begun by it.
@@ -68,6 +79,7 @@ func (d *Door) refuse(w http.ResponseWriter, status int, a asked, reason string)
 				App:         d.app,
 				Scope:       proposed(a.host),
 				DateExpired: d.now().Add(d.life).UTC().Truncate(time.Second).Format(time.RFC3339),
+				SignIn:      true,
 			}},
 			Show: "verification_uri_complete",
 			Poll: request[poll]{http.MethodPost, d.account + "/device/poll", poll{"<device_code, from what begin answered>"}},

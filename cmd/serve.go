@@ -842,6 +842,7 @@ func build(ctx context.Context, c Config, prefix string, leaked vouch.Breached) 
 	// stream, through the queue, since nothing else says a write past the
 	// servers.
 	rules.Releasing = Releasing(client, content, queue)
+	rules.SigningOut = SigningOut(client, content, queue)
 
 	// The files rows refer to, before the stack: a person's picture is two
 	// of them (`server/core/portrait.go`), written by `core` and claimed for

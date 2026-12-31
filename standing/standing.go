@@ -436,6 +436,28 @@ func (a *Accounts) StandingOf(ctx context.Context, account pdid.Id) (Standing, e
 // a refusal of every call the account made for [HeldRetry], and two of Loft's
 // browser tests that had nothing to do with each other failed on it.
 func (a *Accounts) Held(ctx context.Context, account pdid.Id, began time.Time) error {
+	st, err := a.Known(ctx, account)
+	switch {
+	case errors.Is(err, ErrNoPerson):
+		return &answer{codes.Unauthenticated, ErrRefused, fmt.Errorf("%w: roster has %w", ErrRefused, err)}
+	case err != nil:
+		return err
+	case !st.goodAt(began, a.now()):
+		return &answer{codes.Unauthenticated, ErrRefused, fmt.Errorf("%w: suspended, erased, outside the access period, signed out everywhere or their directory closed since", ErrRefused)}
+	}
+
+	return nil
+}
+
+// Known is [Accounts.StandingOf] kept as [Accounts.Held] keeps it, and out of
+// the same store: what roster said for [HeldTtl], that it could not be asked
+// for [HeldRetry], and dropped when the stream speaks of them.
+//
+// It is for a caller that needs more than whether something holds -- whose
+// they are, or which of the facts refused them -- and decides itself
+// ([Accounts.CanSignIn], [Standing.Invalidated]). [Accounts.Held] is the
+// decision made.
+func (a *Accounts) Known(ctx context.Context, account pdid.Id) (Standing, error) {
 	now := a.now()
 	a.mu.Lock()
 	v, ok := a.held[account]
@@ -448,7 +470,7 @@ func (a *Accounts) Held(ctx context.Context, account pdid.Id, began time.Time) e
 		st, err := a.StandingOf(ctx, account)
 		if err != nil && !errors.Is(err, ErrNoPerson) && !errors.Is(err, ErrUnreachable) {
 			// The caller's doing, and nothing is kept of it.
-			return err
+			return Standing{}, err
 		}
 		v = held{st: st, err: err, at: now}
 		a.mu.Lock()
@@ -462,16 +484,7 @@ func (a *Accounts) Held(ctx context.Context, account pdid.Id, began time.Time) e
 		a.mu.Unlock()
 	}
 
-	switch {
-	case errors.Is(v.err, ErrNoPerson):
-		return &answer{codes.Unauthenticated, ErrRefused, fmt.Errorf("%w: roster has %w", ErrRefused, v.err)}
-	case v.err != nil:
-		return v.err
-	case !v.st.goodAt(began, a.now()):
-		return &answer{codes.Unauthenticated, ErrRefused, fmt.Errorf("%w: suspended, erased, outside the access period, signed out everywhere or their directory closed since", ErrRefused)}
-	}
-
-	return nil
+	return v.st, v.err
 }
 
 // Recheck drops what is known of an account, so that the next [Accounts.Held]

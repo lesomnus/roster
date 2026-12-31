@@ -146,8 +146,9 @@ type MeServiceClient interface {
 	//
 	// Their sessions and delegations are void first -- `SignOutEverywhere`, as
 	// its own act -- so a restore brings the account back and none of its old
-	// sign-ins. Their keys come back with it: an erase leaves a key where it is,
-	// and `date_invalidated` says why it never voids one.
+	// sign-ins, a terminal's among them. Their other keys come back with it: an
+	// erase leaves a key where it is, and `date_invalidated` says why it voids
+	// none but a sign-in.
 	//
 	// A holder roster declares (a front door's own) is refused before anything is
 	// written, by the rule `HolderService.Erase` refuses it with.
@@ -314,8 +315,9 @@ type MeServiceServer interface {
 	//
 	// Their sessions and delegations are void first -- `SignOutEverywhere`, as
 	// its own act -- so a restore brings the account back and none of its old
-	// sign-ins. Their keys come back with it: an erase leaves a key where it is,
-	// and `date_invalidated` says why it never voids one.
+	// sign-ins, a terminal's among them. Their other keys come back with it: an
+	// erase leaves a key where it is, and `date_invalidated` says why it voids
+	// none but a sign-in.
 	//
 	// A holder roster declares (a front door's own) is refused before anything is
 	// written, by the rule `HolderService.Erase` refuses it with.

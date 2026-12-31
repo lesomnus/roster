@@ -48,6 +48,7 @@ import { events } from '#gen/events.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { covers } from '#lib/covers.js'
 import { expiries, expiresAt, until } from '#lib/expiry.js'
+import { terminalSignIn } from '#lib/key-words.js'
 import { b64url, SignIn } from '#lib/signin.js'
 import { vendor, type Vendor } from '#lib/issuer-mark.js'
 import { Banner, Picture } from '#lib/picture.js'
@@ -61,6 +62,7 @@ import { ErrorPopover } from '#lib/presentation.js'
 import { caller } from '#lib/caller.js'
 import { letGo, open, stillHere } from '#lib/store.js'
 import { Button, Section, CopyButton, Form, PageToolbar, SectionHeading, SectionLayout, Skeleton, Table, TableBody, TableRow, TableCell } from '@lesomnus/nox'
+import { type Asked, ending, mayCall } from './asked.js'
 import { AccountUI, ChoiceField, Field, signInControls } from './ui.js'
 import { EmployeeBadge } from './badge.js'
 import '@lesomnus/nox/styles.css'
@@ -1133,7 +1135,8 @@ const appPasswordMethods = ['/roster.MeService/Get']
  * list cannot be said to have approved it. So is what the app says of the key,
  * its scope, as it will be kept -- said to be the app's own word, which roster
  * does not read -- and when the key ends, or that it does not. A key for an app
- * may allow nothing, and is said to: it says who they are there.
+ * may name nothing, and what that is depends on what asked: nothing at all, or
+ * them, signed in there (`sign_in`, `mayCall`). It is said which.
  *
  * An app may ask the same way to **act as them** at roster (`delegate`), and
  * then it is no key at all: what is drawn says the app will act as them, in
@@ -1141,7 +1144,7 @@ const appPasswordMethods = ['/roster.MeService/Get']
  */
 function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 	const [code, setCode] = useState(waiting ?? '')
-	const [asked, setAsked] = useState<{ name: string; app: string; methods: string[]; scope?: string; date_expired?: string; delegate?: boolean; life?: number } | null>(null)
+	const [asked, setAsked] = useState<Asked | null>(null)
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
 
 	const look = (v: string): void => {
@@ -1150,7 +1153,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 		void request(`/device/pending?user_code=${encodeURIComponent(v)}`)
 			.then(async (res) =>
 				res.ok
-					? setAsked((await res.json()) as { name: string; app: string; methods: string[]; scope?: string; date_expired?: string; delegate?: boolean; life?: number })
+					? setAsked((await res.json()) as Asked)
 					: setNote({ ok: false, text: await why(res) }),
 			)
 			.catch(() => setNote({ ok: false, text: 'that could not be looked up' }))
@@ -1241,11 +1244,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 							</TableRow>
 							<TableRow>
 								<TableCell>it may call</TableCell>
-								{asked.methods.length === 0 ? (
-									<TableCell>nothing at {asked.app}: the key allows nothing there, and says who you are</TableCell>
-								) : (
-									<TableCell className="mono">{asked.methods.join(', ')}</TableCell>
-								)}
+								<TableCell className={asked.methods.length === 0 ? '' : 'mono'}>{mayCall(asked)}</TableCell>
 							</TableRow>
 							{asked.app !== '' && (
 								<TableRow>
@@ -1267,9 +1266,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 							<TableRow>
 								<TableCell>it ends</TableCell>
 								<TableCell className={asked.date_expired === undefined ? 'none' : ''}>
-									{asked.date_expired === undefined
-										? 'never: it works until you revoke it'
-										: new Date(asked.date_expired).toLocaleString()}
+									{ending(asked)}
 								</TableCell>
 							</TableRow>
 						</TableBody>
@@ -1297,7 +1294,7 @@ function lasting(seconds: number): string {
 	return say(Math.round(seconds / 60), 'minute')
 }
 
-type AccountKey = Pick<SignInKey, 'id' | 'alias' | 'name' | 'appAlias' | 'methods' | 'scope' | 'dateExpired' | 'dateRevoked' | 'dateUsed'>
+type AccountKey = Pick<SignInKey, 'id' | 'alias' | 'name' | 'appAlias' | 'methods' | 'scope' | 'dateExpired' | 'dateRevoked' | 'dateUsed' | 'signIn'>
 
 function Keys(props: {
 	own: Uint8Array
@@ -1331,7 +1328,7 @@ function Keys(props: {
 				if (r.key !== undefined) {
 					setMade((was) => [
 						...was,
-						{ id: r.key!.id, alias: r.key!.alias, name: r.key!.name, appAlias: of, methods: r.key!.methods, scope: r.key!.scope, dateExpired: r.key!.dateExpired },
+						{ id: r.key!.id, alias: r.key!.alias, name: r.key!.name, appAlias: of, methods: r.key!.methods, scope: r.key!.scope, dateExpired: r.key!.dateExpired, signIn: r.key!.signIn },
 					])
 				}
 			})
@@ -1350,7 +1347,8 @@ function Keys(props: {
 								<TableCell>{k.name || k.alias}</TableCell>
 								<TableCell>{k.appAlias === '' ? '' : '@' + k.appAlias}</TableCell>
 								<TableCell className="mono">
-									{k.methods.length === 0 ? (
+									{k.signIn && <span className="none">{terminalSignIn}{k.methods.length === 0 ? '' : ' · '}</span>}
+									{k.methods.length === 0 ? !k.signIn && (
 										<span className="none">allows nothing{k.appAlias !== '' && ', and says who you are there'}</span>
 									) : (
 										k.methods.join(', ')
@@ -1359,7 +1357,7 @@ function Keys(props: {
 									{k.scope !== '' && <span className="none"> · scope at the app: {k.scope}</span>}
 								</TableCell>
 								<TableCell className={k.dateExpired === undefined && k.dateRevoked === undefined ? 'none' : ''}>
-									{k.dateRevoked === undefined ? until(k.dateExpired) : 'revoked'}
+									{k.dateRevoked === undefined ? until(k.dateExpired) : k.signIn ? 'ended' : 'revoked'}
 								</TableCell>
 								<TableCell>
 									<Button

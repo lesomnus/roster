@@ -63,7 +63,7 @@ func TestATerminalIsToldWhenRosterWouldNotMakeItsKey(t *testing.T) {
 		},
 		"a name she already uses": {
 			`{"name":"taken","allow":["/roster.MeService/Get"]}`,
-			http.StatusConflict, "you already have a key called that",
+			http.StatusConflict, "name: you already have a key called that",
 		},
 		"an app that is nobody": {
 			`{"name":"laptop","app":"nobody","allow":["/nobody.ThingService/Get"]}`,

@@ -57,7 +57,10 @@ type Account struct {
 // names [account.Calls], and the nomination between them; and the name acme
 // is reached at. What `roster account provision` writes, by hand, as
 // `account`'s tests write it.
-func (e *External) Account(t testing.TB) *Account {
+//
+// `with` is one more say over what it is configured with, for a test about a
+// setting: `account.terminal` off, say.
+func (e *External) Account(t testing.TB, with ...func(*account.Config)) *Account {
 	t.Helper()
 	x := require.New(t)
 	ctx := t.Context()
@@ -103,7 +106,7 @@ func (e *External) Account(t testing.TB) *Account {
 	sealed, err := authsession.NewSealed(seal)
 	x.NoError(err)
 
-	a, err := account.New(ctx, account.Config{
+	cfg := account.Config{
 		Roster:   e.Addr,
 		Connect:  connect,
 		Insecure: true,
@@ -114,7 +117,11 @@ func (e *External) Account(t testing.TB) *Account {
 		Sessions:       authsession.New(sealed, authsession.Insecure()),
 		InsecureCookie: true,
 		Terminal:       true,
-	})
+	}
+	for _, f := range with {
+		f(&cfg)
+	}
+	a, err := account.New(ctx, cfg)
 	x.NoError(err)
 	t.Cleanup(func() { a.Close() })
 

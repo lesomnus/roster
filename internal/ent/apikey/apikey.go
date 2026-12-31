@@ -30,6 +30,8 @@ const (
 	FieldDateRevoked = "date_revoked"
 	// FieldDateAuthenticated holds the string denoting the date_authenticated field in the database.
 	FieldDateAuthenticated = "date_authenticated"
+	// FieldSignIn holds the string denoting the sign_in field in the database.
+	FieldSignIn = "sign_in"
 	// FieldScope holds the string denoting the scope field in the database.
 	FieldScope = "scope"
 	// FieldDateUpdated holds the string denoting the date_updated field in the database.
@@ -76,6 +78,7 @@ var Columns = []string{
 	FieldDateExpired,
 	FieldDateRevoked,
 	FieldDateAuthenticated,
+	FieldSignIn,
 	FieldScope,
 	FieldDateUpdated,
 	FieldDateErased,
@@ -97,6 +100,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultName holds the default value on creation for the "name" field.
 	DefaultName string
+	// DefaultSignIn holds the default value on creation for the "sign_in" field.
+	DefaultSignIn bool
 	// DefaultScope holds the default value on creation for the "scope" field.
 	DefaultScope string
 )
@@ -142,6 +147,11 @@ func ByDateRevoked(opts ...sql.OrderTermOption) OrderOption {
 // ByDateAuthenticated orders the results by the date_authenticated field.
 func ByDateAuthenticated(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDateAuthenticated, opts...).ToFunc()
+}
+
+// BySignIn orders the results by the sign_in field.
+func BySignIn(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSignIn, opts...).ToFunc()
 }
 
 // ByScope orders the results by the scope field.

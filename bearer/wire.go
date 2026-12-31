@@ -34,6 +34,7 @@ type (
 		DateExpired  time.Time `json:"dateExpired"`
 		Scope        string    `json:"scope"`
 		CredentialId []byte    `json:"credentialId"`
+		SignIn       bool      `json:"signIn"`
 	}
 
 	// payday.Grant. Each axis is a flag and a list, and a list that is empty
@@ -335,6 +336,7 @@ func (r roster) introspect(ctx context.Context, token string) (Caller, error) {
 		Credential: formatId(v.CredentialId),
 		Scope:      v.Scope,
 		Expires:    v.DateExpired,
+		SignIn:     v.SignIn,
 		byKey:      true,
 		key:        v.Grant.Actions,
 		whole:      v.Grant.AnyAction,

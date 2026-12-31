@@ -178,7 +178,8 @@ it ends at (`stillHere`), since only the person can take it off the browser
 then.
 
 `pd gen --ts .` writes `ts/gen/`, including `entities.ts` -- one declaration per
-entity, which is what the store is built from. Nothing there is behaviour, and
+entity, which is what the store is built from: what the ORM's schema says of it,
+from `entities.g.ts` beside it, and payday's fields. Nothing there is behaviour, and
 nothing is generated per service: `ts/lib/client.ts` turns a descriptor into a
 client in one line.
 

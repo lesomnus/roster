@@ -1012,6 +1012,19 @@ such a key opens is the app's to say, by what the app asks:
   who may mint them one ([usage/wide-grants.md](usage/wide-grants.md) § *A
   person's verb, across the tenant*). An app of that kind that lets in fewer
   than everybody who may sign in asks so itself.
+- **A terminal's sign-in is told from a key made for a script** (`sign_in` at
+  `Introspect`; [usage/ways-in.md](usage/ways-in.md) § *A terminal, signed in
+  from a browser*). A server called from both reads a sign-in that allows
+  nothing as its person and refuses the other, which is what `relying.Api` does
+  ([relying-app.md](relying-app.md) § *A server called from a terminal:
+  `relying.Api`*).
+
+**A key is a sign-in only where what asks for it says so** (`sign_in`), by either
+road. An app's own command line does (`terminal.Asking.SignIn`), since a person
+signs in at it. A page making a key for a script does not, and `relay`'s
+`Minting`, below, never does: that key goes on when its person signs out
+everywhere, is ended by name, and opens nothing at `relying.Api` where it names
+nothing (`TestAKeyAPageMakesIsNoSignInAndATerminalsIs`).
 
 Nothing is minted without the person's yes at the front door, and the switch
 that opens both is the deployment's `account.terminal`.
@@ -1051,8 +1064,8 @@ the sentence, in plain text, of what it refuses. `401` is nobody signed in at th
 `502` a front door or a roster that could not be asked, and `501` an app that
 named no front door.
 
-- **The page names no app.** The key is for `Config.App`, and `app` or
-  `delegate` in the body is refused, as any field not named above is
+- **The page names no app.** The key is for `Config.App`, and `app`,
+  `delegate` or `sign_in` in the body is refused, as any field not named above is
   (`TestTheKeyIsForTheAppWhateverThePageSent`).
 - **The device code stays on the server**, in this process's memory or in the
   store an app with several replicas hands (`Config.Pending`). The page holds a
@@ -1183,9 +1196,11 @@ nothing, ends the key the call was made with whatever its list names, and
 erases it as `Erase` does, so its name is free for the next sign-in --
 `roster sign-out` is that call, and then removes the file `sign-in --out`
 wrote ([usage/ways-in.md](usage/ways-in.md) § *Signing a terminal out*). A key
-for the app is no credential at roster and is not presented there: its
-sign-out is the app's, which ends it by the identifier `Introspect` answered,
-with `Erase` as itself, and the name comes free the same way.
+for the app is no credential at roster but for that one call, and its terminal
+may know no address of roster's, so it is presented to the front door that signed
+it in, `POST /device/end`, which ends it the same way ([usage/ways-in.md](usage/ways-in.md)
+§ `POST /device/end`). The app may end one as well, by the identifier
+`Introspect` answered, with `Erase` as itself.
 
 The whole of it, as Loft:
 
@@ -1208,14 +1223,28 @@ loft   ─ as itself ─▶ TokenService/Introspect {token: rt_…}
 loft   ─ Reaches(erin) covers it, and so does the key; the share lists the asset → served
 ```
 
-**A command line of the app's** signs in one of two ways. A terminal's sign-in
-naming the app is the second road above, and what it holds afterwards is an
-`rt_` for the app, checked as any. Or it sends somebody's browser through the
-issuer and back to a loopback address, and holds the issuer's access token for
-the app's audience (§ *People's tokens*); a loopback redirect says nothing of
-the tenant, so the client registers its loopback address beside a redirect at
-the tenant's own host ([login.md](login.md) § *What changes when Hydra is in
-front*).
+**A command line of the app's** mounts one command and says its server's
+address: `authcmd` is `<app> auth login`, `logout` and `status`, ready made, and
+`signin` under it is the same with nothing printed, for one drawn otherwise
+([usage/command-line.md](usage/command-line.md)). The app writes no sign-in and
+decides none. Its server says where its people sign in, one document
+(`terminal.Way`), and the person gives a password at the terminal, with a code
+where one is asked for, or opens a browser for what a terminal cannot do. What it
+holds afterwards is one of two credentials, and the server reads either as the
+person with one handler, `relying.Api` ([relying-app.md](relying-app.md) § *A
+server called from a terminal: `relying.Api`*), and asks `reach` what they may do:
+
+- **where the document names an issuer**, the issuer's access token for the app's
+  audience (§ *People's tokens*), which renews. The client is a public one,
+  registered with a loopback address beside a redirect at the tenant's own host,
+  since a loopback redirect says nothing of the tenant
+  ([login.md](login.md) § *What changes when Hydra is in front*);
+- **where it names the account app**, an `rt_` for the app, by the second road
+  above, that says it is a sign-in. It names no method, and is its person there,
+  unless the sign-in was narrowed (`--allow`); and it has an end.
+
+`examples/widget` is such an app, whole: one server, one command line, and a test
+that signs in with nobody at it.
 
 ### Checking one over HTTP: `bearer`
 

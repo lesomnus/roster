@@ -22,6 +22,7 @@ import (
 
 	"github.com/lesomnus/roster/arrives"
 	rstr "github.com/lesomnus/roster/rstr"
+	"github.com/lesomnus/roster/rstr/wire"
 	"github.com/lesomnus/roster/server/front"
 )
 
@@ -119,6 +120,10 @@ type device struct {
 	// delegate is that what is asked for is a delegation issued to `app`,
 	// for it to act as the person at roster, and not a key.
 	delegate bool
+
+	// signIn is that what asks is somebody signing in, so that the key is
+	// marked as their sign-in (`ApiKey.sign_in`). False is any other key.
+	signIn bool
 
 	// token is the key, once somebody approved it, and is handed over once.
 	token  string
@@ -231,11 +236,12 @@ type asking struct {
 	scope    string
 	ends     time.Time
 	delegate bool
+	signIn   bool
 	expires  time.Time
 }
 
 // waiting is what the terminal a `user_code` names asked for: its name, the
-// app, the methods, whether it is a delegation, and when the code runs out.
+// app, the methods, whether it is a delegation or a sign-in, and when the code runs out.
 func (d *devices) waiting(user, tenant string) (asking, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -245,7 +251,7 @@ func (d *devices) waiting(user, tenant string) (asking, bool) {
 		return asking{}, false
 	}
 
-	return asking{name: v.name, app: v.app, methods: v.methods, scope: v.scope, ends: v.ends, delegate: v.delegate, expires: v.expires}, true
+	return asking{name: v.name, app: v.app, methods: v.methods, scope: v.scope, ends: v.ends, delegate: v.delegate, signIn: v.signIn, expires: v.expires}, true
 }
 
 // claim takes the row a `user_code` names for one answer, so that a second
@@ -485,6 +491,18 @@ func (a *App) offered(w http.ResponseWriter) bool {
 // administrator asks this way, and presents what it is handed beside its own
 // key in `roster-as`. So `app` is required, and refused at once without one.
 //
+// # Or it asks to be signed in
+//
+// With `sign_in`, the key is its person's being signed in where it is kept
+// (`ApiKey.sign_in`): it ends when they sign out everywhere, and an app may
+// take one that names no method as them. Said by whoever begins, since nothing
+// else tells the two apart -- a terminal somebody works at and an app's page
+// making a key for a script (`relay.Minting`) send the same request -- and
+// false when it is left out, which is the reading that hands out less: a key
+// wrongly taken for a sign-in is ended under a script and is its whole person at
+// an app, and one wrongly taken for a script's opens nothing there. The person
+// approving is shown which it is.
+//
 // # A key's scope and its end
 //
 // A key for an app may carry the app's own word about it, `scope` -- an
@@ -520,6 +538,7 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 		Scope       string   `json:"scope"`
 		DateExpired string   `json:"date_expired"`
 		Delegate    bool     `json:"delegate"`
+		SignIn      bool     `json:"sign_in"`
 	}
 	if err := strictly(http.MaxBytesReader(w, r.Body, 8<<10), &in); err != nil {
 		if name, ok := unknownField(err); ok {
@@ -560,6 +579,14 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Delegate && in.DateExpired != "" {
 		http.Error(w, "date_expired: a delegation lasts delegation.life, which is what the person approving is told", http.StatusBadRequest)
+		return
+	}
+
+	// A delegation is no key to mark, and signing out everywhere ends every one
+	// of them already. Refused and not passed over: whoever says both means one
+	// of two things that are approved in different words.
+	if in.Delegate && in.SignIn {
+		http.Error(w, "sign_in: a delegation is no key, and signing out everywhere ends it already; ask for one or the other", http.StatusBadRequest)
 		return
 	}
 
@@ -634,6 +661,7 @@ func (a *App) deviceBegin(w http.ResponseWriter, r *http.Request) {
 			scope:    in.Scope,
 			ends:     ends,
 			delegate: in.Delegate,
+			signIn:   in.SignIn,
 			expires:  time.Now().Add(deviceFor),
 		})
 		if full {
@@ -724,6 +752,65 @@ func (a *App) devicePoll(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"token": token})
 }
 
+// deviceEnd is a terminal signing out: `POST /device/end`, with the key it was
+// given in `Authorization: Bearer`. No body and no cookie.
+//
+// # Why it is a road of this app's, beside `ApiKeyService/Renounce`
+//
+// A key for an app is no credential at roster and its terminal may not even
+// know where roster is: it was given this app's address, and the key by this
+// app. So this presents the key at roster, where it ends itself and can do
+// nothing else (`server/keys`, `Store`), and any key of a tenant's is ended the
+// same way. It ends the key presented and no other: there is nothing in the
+// request to name one with, and the key is all the authority there is, so
+// which name the request arrived at is not asked.
+//
+// # What an answer says of a string
+//
+// `204` is that the string is no key now. It is the answer to a key this ended,
+// to one that had ended already, and to a well-formed `rt_` that was never one:
+// roster erases the row, and says of any token it does not honour only that
+// (`UNKNOWN_TOKEN`), since told apart the two say to whoever found a string
+// that it was a key once. RFC 7009 §2.2 answers a revocation the same way for
+// the same reason. So a client that hears `204` may forget its key, which is
+// all it wanted to know.
+//
+// `401` is a request with nothing of the kind to end: no bearer, or one that
+// is no tenant's key -- the deployment's own `rk_`, a delegation, an issuer's
+// token -- which is not sent on to anybody.
+//
+// `429`, with `Retry-After`, is an address past its allowance ([limited]):
+// each of these is a call at roster, whoever sends it. Nothing is said of the
+// key, which is as alive as it was, and the client keeps it to ask again.
+//
+// One thing `204` does not promise: a key whose person is suspended, or whose
+// tenant is closed, is honoured by nobody and is answered so, and its row is
+// still there if they are let back in.
+//
+// It asks for no `account.terminal`: a deployment that stops signing terminals
+// in has not stopped the ones it signed in from signing out.
+func (a *App) deviceEnd(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("cache-control", "no-store")
+
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if token = strings.TrimSpace(token); !ok || !strings.HasPrefix(token, wire.PrefixTenant) {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		http.Error(w, "the key to end, as a bearer", http.StatusUnauthorized)
+		return
+	}
+
+	_, err := a.roster.ApiKey().Renounce(withKey(r.Context(), token), rstr.ApiKeyRenounceRequest_builder{}.Build())
+	if err != nil && status.Code(err) != codes.Unauthenticated {
+		// Nothing was said about the key, so it may be alive and the client
+		// keeps it to ask again.
+		fmt.Fprintf(os.Stderr, "account: device end: %v\n", err)
+		http.Error(w, "the key could not be ended just now; try again", http.StatusServiceUnavailable)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func deviceErr(w http.ResponseWriter, why, said string) {
 	out := map[string]any{"error": why}
 	if said != "" {
@@ -782,12 +869,15 @@ func (a *App) devicePending(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("cache-control", "no-store")
 	// And the app the key is for, which is part of what they approve: empty
 	// is a key of roster's. And whether it is that app acting as them, which
-	// is not a key at all: a page draws it in words of its own.
+	// is not a key at all: a page draws it in words of its own. And whether it
+	// is their signing in, which is what a key that names nothing turns on: an
+	// app may take a sign-in as them, and any other such key opens nothing.
 	out := map[string]any{
 		"name":     v.name,
 		"app":      v.app,
 		"methods":  v.methods,
 		"delegate": v.delegate,
+		"sign_in":  v.signIn,
 		"expires":  v.expires.UTC().Format(time.RFC3339),
 	}
 	if !v.delegate {
@@ -914,6 +1004,11 @@ func (a *App) deviceApprove(w http.ResponseWriter, r *http.Request) {
 		Alias:   name,
 		Methods: v.methods,
 		Scope:   v.scope,
+
+		// The begin's word and what they were shown, and nothing decided
+		// here: a sign-in ends when they sign out everywhere, and no other key
+		// of theirs does (`ApiKey.sign_in`).
+		SignIn: v.signIn,
 	}
 	if !v.ends.IsZero() {
 		req.DateExpired = timestamppb.New(v.ends)
@@ -940,7 +1035,11 @@ func (a *App) deviceApprove(w http.ResponseWriter, r *http.Request) {
 		case codes.PermissionDenied:
 			a.refused(w, v, "a terminal cannot be allowed more than you hold", http.StatusForbidden)
 		case codes.AlreadyExists:
-			a.refused(w, v, "you already have a key called that", http.StatusConflict)
+			// Naming the field, as the begin's refusals and roster's own do. It
+			// is how a command line tells a name that is taken from the other
+			// `409` here ([App.deviceDelegate]), so no other refusal of a yes
+			// names this field (`signin.Refused`).
+			a.refused(w, v, "name: you already have a key called that", http.StatusConflict)
 		case codes.NotFound:
 			// The app the terminal named is nobody here: the words a name
 			// nobody serves is refused in.

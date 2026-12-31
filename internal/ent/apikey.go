@@ -38,6 +38,8 @@ type ApiKey struct {
 	DateRevoked *time.Time `json:"date_revoked,omitempty"`
 	// DateAuthenticated holds the value of the "date_authenticated" field.
 	DateAuthenticated *time.Time `json:"date_authenticated,omitempty"`
+	// SignIn holds the value of the "sign_in" field.
+	SignIn bool `json:"sign_in,omitempty"`
 	// Scope holds the value of the "scope" field.
 	Scope string `json:"scope,omitempty"`
 	// DateUpdated holds the value of the "date_updated" field.
@@ -96,6 +98,8 @@ func (*ApiKey) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case entapikey.FieldMethods, entapikey.FieldSecret:
 			values[i] = new([]byte)
+		case entapikey.FieldSignIn:
+			values[i] = new(sql.NullBool)
 		case entapikey.FieldAlias, entapikey.FieldName, entapikey.FieldDesc, entapikey.FieldScope:
 			values[i] = new(sql.NullString)
 		case entapikey.FieldDateUsed, entapikey.FieldDateExpired, entapikey.FieldDateRevoked, entapikey.FieldDateAuthenticated, entapikey.FieldDateUpdated, entapikey.FieldDateErased, entapikey.FieldDateCreated:
@@ -187,6 +191,12 @@ func (_m *ApiKey) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DateAuthenticated = new(time.Time)
 				*_m.DateAuthenticated = value.Time
+			}
+		case entapikey.FieldSignIn:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field sign_in", values[i])
+			} else if value.Valid {
+				_m.SignIn = value.Bool
 			}
 		case entapikey.FieldScope:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -305,6 +315,9 @@ func (_m *ApiKey) String() string {
 		builder.WriteString("date_authenticated=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("sign_in=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SignIn))
 	builder.WriteString(", ")
 	builder.WriteString("scope=")
 	builder.WriteString(_m.Scope)

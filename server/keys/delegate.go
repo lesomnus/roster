@@ -167,6 +167,10 @@ type bearer struct {
 	// minted, and empty for one that carries none and for a delegation
 	// (`ApiKey.scope`). Carried to the answer and read by nothing here.
 	Scope string
+
+	// Whether a key is its person's sign-in (`ApiKey.sign_in`), and false of a
+	// delegation.
+	SignIn bool
 }
 
 // ForRoster is whether this is a credential roster itself takes: a key of
@@ -204,8 +208,9 @@ func deadline(end time.Time, holders ...*app.Holder) time.Time {
 // than two that have to agree.
 //
 // It is not the epoch and does not read like it. `date_invalidated` voids what
-// was issued before a moment and is compared against this row's own timestamp;
-// this is a fact about the person now, so enabling them gives the token back.
+// was issued before a moment and is compared against this row's own timestamp,
+// for a key that is a sign-in and no other ([Voided]); this is a fact about
+// the person now, so enabling them gives the token back.
 func findKey(ctx context.Context, s app.Server, token string) (*bearer, error) {
 	v, err := lookup(ctx, s, token)
 	if err != nil {
@@ -222,6 +227,7 @@ func findKey(ctx context.Context, s app.Server, token string) (*bearer, error) {
 		Expires: expiryOf(v),
 		App:     v.GetApp().GetId(),
 		Scope:   v.GetScope(),
+		SignIn:  v.GetSignIn(),
 	}, nil
 }
 

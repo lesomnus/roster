@@ -1092,7 +1092,7 @@ trip or at having mail sent: the first form and its continuation, a provider's
 round trip begun, and at the Login App a device's code typed, and at the account
 app a recovery asked for, a mailed link spent (one that recovers an account,
 and the second proof that recovery may ask; one that confirms an address or
-deletes one) and a terminal's code asked for. One past
+deletes one), a terminal's code asked for and a terminal's key ended. One past
 the allowance is answered `429` with `Retry-After` and a sentence, and nothing
 else happens: roster is not asked, no secret is checked, nothing counts against
 anybody's lockout, no round trip is begun and no mail is sent. A page and its
@@ -2882,9 +2882,10 @@ a list of methods:
 
 Neither is a lockout, which is temporary, automatic and belongs to a password, and
 neither is `Erase`, which is deletion. Three things to know before handing them
-out: **`Invalidate` does not touch an API key** (a key is named, listed and
-revoked one at a time, because killing somebody's scripts silently under *sign out
-everywhere* is an outage with nothing saying why); they **do not require a
+out: **`Invalidate` ends the terminals somebody is signed in at and no other API
+key** (any other is named, listed and revoked one at a time, because killing
+somebody's scripts silently under *sign out everywhere* is an outage with nothing
+saying why); they **do not require a
 version**, because a suspension that fails when somebody edits a profile is one
 that editing a profile in a loop can prevent; and **nothing stops you suspending
 an administrator**, which is a denial of service rather than an escalation and is
@@ -3540,6 +3541,7 @@ name is. These are all of them, and the row each line is about is the one its
 | the name | what writes it | what the line is about (`object_id`) |
 | --- | --- | --- |
 | `roster.alias.free` | `roster forget`, and the sweep once `tenant.alias_hold` is past: a destroyed tenant's alias freed, or ahead of the hold with `roster forget --reuse` | the tenant |
+| `roster.apikey.signout` | what signs somebody out everywhere (`HolderService/Invalidate`, a password issued or changed, an access period that ended, `roster restore`): the terminals they were signed in at, ended | the API key, one line for each |
 | `roster.apikey.use` | a call made with a key, at most once an hour a key | the API key: its last use, by nobody |
 | `roster.consent.destroy` | the consents' sweep: a consent of somebody erased, once `consent.keep` is past | the consent |
 | `roster.continuation.expire` | the sweep of a sign-in's attempts, of one past `date_expired` | the continuation |
@@ -4106,7 +4108,8 @@ cannot be signed out everywhere first -- no verb reads them -- so the restore is
 where it is done, and one who left by themselves was signed out before the erase
 already.
 
-**A key is not ended by it.** Signing somebody out everywhere ends no key, on
+**A key is not ended by it**, unless it is a terminal's sign-in
+(`ApiKey.sign_in`). Signing somebody out everywhere ends no other key, on
 purpose ([usage/ways-in.md](usage/ways-in.md) § *Stopping one*), and a restore
 is the same: a key that was theirs answers again the moment they are back. Where an
 account was erased because somebody else was in it, revoke its keys **while it is

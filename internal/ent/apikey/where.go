@@ -96,6 +96,11 @@ func DateAuthenticated(v time.Time) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldEQ(FieldDateAuthenticated, v))
 }
 
+// SignIn applies equality check predicate on the "sign_in" field. It's identical to SignInEQ.
+func SignIn(v bool) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldSignIn, v))
+}
+
 // Scope applies equality check predicate on the "scope" field. It's identical to ScopeEQ.
 func Scope(v string) predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldEQ(FieldScope, v))
@@ -579,6 +584,26 @@ func DateAuthenticatedIsNil() predicate.ApiKey {
 // DateAuthenticatedNotNil applies the NotNil predicate on the "date_authenticated" field.
 func DateAuthenticatedNotNil() predicate.ApiKey {
 	return predicate.ApiKey(sql.FieldNotNull(FieldDateAuthenticated))
+}
+
+// SignInEQ applies the EQ predicate on the "sign_in" field.
+func SignInEQ(v bool) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldEQ(FieldSignIn, v))
+}
+
+// SignInNEQ applies the NEQ predicate on the "sign_in" field.
+func SignInNEQ(v bool) predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNEQ(FieldSignIn, v))
+}
+
+// SignInIsNil applies the IsNil predicate on the "sign_in" field.
+func SignInIsNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldIsNull(FieldSignIn))
+}
+
+// SignInNotNil applies the NotNil predicate on the "sign_in" field.
+func SignInNotNil() predicate.ApiKey {
+	return predicate.ApiKey(sql.FieldNotNull(FieldSignIn))
 }
 
 // ScopeEQ applies the EQ predicate on the "scope" field.

@@ -94,6 +94,7 @@ import (
 	app "github.com/lesomnus/roster/rstr"
 	"github.com/lesomnus/roster/server/bare"
 	"github.com/lesomnus/roster/server/expire"
+	"github.com/lesomnus/roster/server/keys"
 	"github.com/lesomnus/roster/server/pd"
 )
 
@@ -477,8 +478,9 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 // with them, as their own act, and stay erased. A key of their own comes back
 // too --
 // it is not ended by signing somebody out everywhere, on purpose
-// (`holder.ext.proto`, `date_invalidated`) -- and is an operator's to revoke,
-// which they can while its holder is erased.
+// (`holder.ext.proto`, `date_invalidated`), unless it is a sign-in, a
+// terminal's (`ApiKey.sign_in`) -- and is an operator's to revoke, which they
+// can while its holder is erased.
 //
 // # And it says which name is taken
 //
@@ -576,6 +578,11 @@ func Restore(ctx context.Context, db *ent.Client, who pdid.Id, cs audit.Contents
 		return err
 	}
 	if err := heard(ctx, q, tx.Client(), RestoredHolder, app.HolderService_Patch_FullMethodName, who); err != nil {
+		return err
+	}
+	// And the terminals they were signed in at say they ended now, as they do
+	// of every write of this moment.
+	if err := keys.SignOut(ctx, tx.Client(), cs, q, who, now); err != nil {
 		return err
 	}
 

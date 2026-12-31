@@ -35,6 +35,7 @@ type ApiKeyAddRequest struct {
 	xxx_hidden_DateExpired       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateRevoked       *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=date_revoked,json=dateRevoked"`
 	xxx_hidden_DateAuthenticated *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=date_authenticated,json=dateAuthenticated"`
+	xxx_hidden_SignIn            bool                   `protobuf:"varint,19,opt,name=sign_in,json=signIn"`
 	xxx_hidden_App               *HolderRef             `protobuf:"bytes,16,opt,name=app"`
 	xxx_hidden_Scope             *string                `protobuf:"bytes,17,opt,name=scope"`
 	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
@@ -149,6 +150,13 @@ func (x *ApiKeyAddRequest) GetDateAuthenticated() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ApiKeyAddRequest) GetSignIn() bool {
+	if x != nil {
+		return x.xxx_hidden_SignIn
+	}
+	return false
+}
+
 func (x *ApiKeyAddRequest) GetApp() *HolderRef {
 	if x != nil {
 		return x.xxx_hidden_App
@@ -178,7 +186,7 @@ func (x *ApiKeyAddRequest) SetId(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 15)
 }
 
 func (x *ApiKeyAddRequest) SetHolder(v *HolderRef) {
@@ -191,7 +199,7 @@ func (x *ApiKeyAddRequest) SetAlias(v string) {
 
 func (x *ApiKeyAddRequest) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 15)
 }
 
 func (x *ApiKeyAddRequest) SetDesc(v string) {
@@ -225,13 +233,18 @@ func (x *ApiKeyAddRequest) SetDateAuthenticated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateAuthenticated = v
 }
 
+func (x *ApiKeyAddRequest) SetSignIn(v bool) {
+	x.xxx_hidden_SignIn = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 15)
+}
+
 func (x *ApiKeyAddRequest) SetApp(v *HolderRef) {
 	x.xxx_hidden_App = v
 }
 
 func (x *ApiKeyAddRequest) SetScope(v string) {
 	x.xxx_hidden_Scope = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 14)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 15)
 }
 
 func (x *ApiKeyAddRequest) SetDateCreated(v *timestamppb.Timestamp) {
@@ -287,6 +300,13 @@ func (x *ApiKeyAddRequest) HasDateAuthenticated() bool {
 	return x.xxx_hidden_DateAuthenticated != nil
 }
 
+func (x *ApiKeyAddRequest) HasSignIn() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+}
+
 func (x *ApiKeyAddRequest) HasApp() bool {
 	if x == nil {
 		return false
@@ -298,7 +318,7 @@ func (x *ApiKeyAddRequest) HasScope() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
 }
 
 func (x *ApiKeyAddRequest) HasDateCreated() bool {
@@ -338,12 +358,17 @@ func (x *ApiKeyAddRequest) ClearDateAuthenticated() {
 	x.xxx_hidden_DateAuthenticated = nil
 }
 
+func (x *ApiKeyAddRequest) ClearSignIn() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	x.xxx_hidden_SignIn = false
+}
+
 func (x *ApiKeyAddRequest) ClearApp() {
 	x.xxx_hidden_App = nil
 }
 
 func (x *ApiKeyAddRequest) ClearScope() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
 	x.xxx_hidden_Scope = nil
 }
 
@@ -365,6 +390,7 @@ type ApiKeyAddRequest_builder struct {
 	DateExpired       *timestamppb.Timestamp
 	DateRevoked       *timestamppb.Timestamp
 	DateAuthenticated *timestamppb.Timestamp
+	SignIn            *bool
 	App               *HolderRef
 	Scope             *string
 	DateCreated       *timestamppb.Timestamp
@@ -375,13 +401,13 @@ func (b0 ApiKeyAddRequest_builder) Build() *ApiKeyAddRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 15)
 		x.xxx_hidden_Id = b.Id
 	}
 	x.xxx_hidden_Holder = b.Holder
 	x.xxx_hidden_Alias = b.Alias
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 15)
 		x.xxx_hidden_Name = b.Name
 	}
 	x.xxx_hidden_Desc = b.Desc
@@ -391,9 +417,13 @@ func (b0 ApiKeyAddRequest_builder) Build() *ApiKeyAddRequest {
 	x.xxx_hidden_DateExpired = b.DateExpired
 	x.xxx_hidden_DateRevoked = b.DateRevoked
 	x.xxx_hidden_DateAuthenticated = b.DateAuthenticated
+	if b.SignIn != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 15)
+		x.xxx_hidden_SignIn = *b.SignIn
+	}
 	x.xxx_hidden_App = b.App
 	if b.Scope != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 14)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 15)
 		x.xxx_hidden_Scope = b.Scope
 	}
 	x.xxx_hidden_DateCreated = b.DateCreated
@@ -822,6 +852,7 @@ type ApiKeySelect struct {
 	xxx_hidden_DateExpired       bool                   `protobuf:"varint,11,opt,name=date_expired,json=dateExpired"`
 	xxx_hidden_DateRevoked       bool                   `protobuf:"varint,18,opt,name=date_revoked,json=dateRevoked"`
 	xxx_hidden_DateAuthenticated bool                   `protobuf:"varint,12,opt,name=date_authenticated,json=dateAuthenticated"`
+	xxx_hidden_SignIn            bool                   `protobuf:"varint,19,opt,name=sign_in,json=signIn"`
 	xxx_hidden_App               *HolderSelect          `protobuf:"bytes,16,opt,name=app"`
 	xxx_hidden_Scope             bool                   `protobuf:"varint,17,opt,name=scope"`
 	xxx_hidden_DateUpdated       bool                   `protobuf:"varint,13,opt,name=date_updated,json=dateUpdated"`
@@ -935,6 +966,13 @@ func (x *ApiKeySelect) GetDateAuthenticated() bool {
 	return false
 }
 
+func (x *ApiKeySelect) GetSignIn() bool {
+	if x != nil {
+		return x.xxx_hidden_SignIn
+	}
+	return false
+}
+
 func (x *ApiKeySelect) GetApp() *HolderSelect {
 	if x != nil {
 		return x.xxx_hidden_App
@@ -972,7 +1010,7 @@ func (x *ApiKeySelect) GetDateCreated() bool {
 
 func (x *ApiKeySelect) SetAll(v bool) {
 	x.xxx_hidden_All = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 17)
 }
 
 func (x *ApiKeySelect) SetHolder(v *HolderSelect) {
@@ -981,47 +1019,52 @@ func (x *ApiKeySelect) SetHolder(v *HolderSelect) {
 
 func (x *ApiKeySelect) SetAlias(v bool) {
 	x.xxx_hidden_Alias = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 17)
 }
 
 func (x *ApiKeySelect) SetName(v bool) {
 	x.xxx_hidden_Name = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 17)
 }
 
 func (x *ApiKeySelect) SetDesc(v bool) {
 	x.xxx_hidden_Desc = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 17)
 }
 
 func (x *ApiKeySelect) SetMethods(v bool) {
 	x.xxx_hidden_Methods = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 17)
 }
 
 func (x *ApiKeySelect) SetSecret(v bool) {
 	x.xxx_hidden_Secret = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 17)
 }
 
 func (x *ApiKeySelect) SetDateUsed(v bool) {
 	x.xxx_hidden_DateUsed = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 17)
 }
 
 func (x *ApiKeySelect) SetDateExpired(v bool) {
 	x.xxx_hidden_DateExpired = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 17)
 }
 
 func (x *ApiKeySelect) SetDateRevoked(v bool) {
 	x.xxx_hidden_DateRevoked = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 17)
 }
 
 func (x *ApiKeySelect) SetDateAuthenticated(v bool) {
 	x.xxx_hidden_DateAuthenticated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 17)
+}
+
+func (x *ApiKeySelect) SetSignIn(v bool) {
+	x.xxx_hidden_SignIn = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 17)
 }
 
 func (x *ApiKeySelect) SetApp(v *HolderSelect) {
@@ -1030,22 +1073,22 @@ func (x *ApiKeySelect) SetApp(v *HolderSelect) {
 
 func (x *ApiKeySelect) SetScope(v bool) {
 	x.xxx_hidden_Scope = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 17)
 }
 
 func (x *ApiKeySelect) SetDateUpdated(v bool) {
 	x.xxx_hidden_DateUpdated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 17)
 }
 
 func (x *ApiKeySelect) SetDateErased(v bool) {
 	x.xxx_hidden_DateErased = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 17)
 }
 
 func (x *ApiKeySelect) SetDateCreated(v bool) {
 	x.xxx_hidden_DateCreated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 17)
 }
 
 func (x *ApiKeySelect) HasAll() bool {
@@ -1125,6 +1168,13 @@ func (x *ApiKeySelect) HasDateAuthenticated() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
 }
 
+func (x *ApiKeySelect) HasSignIn() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+}
+
 func (x *ApiKeySelect) HasApp() bool {
 	if x == nil {
 		return false
@@ -1136,28 +1186,28 @@ func (x *ApiKeySelect) HasScope() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
 }
 
 func (x *ApiKeySelect) HasDateUpdated() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
 }
 
 func (x *ApiKeySelect) HasDateErased() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 14)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
 }
 
 func (x *ApiKeySelect) HasDateCreated() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
 }
 
 func (x *ApiKeySelect) ClearAll() {
@@ -1214,27 +1264,32 @@ func (x *ApiKeySelect) ClearDateAuthenticated() {
 	x.xxx_hidden_DateAuthenticated = false
 }
 
+func (x *ApiKeySelect) ClearSignIn() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	x.xxx_hidden_SignIn = false
+}
+
 func (x *ApiKeySelect) ClearApp() {
 	x.xxx_hidden_App = nil
 }
 
 func (x *ApiKeySelect) ClearScope() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
 	x.xxx_hidden_Scope = false
 }
 
 func (x *ApiKeySelect) ClearDateUpdated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
 	x.xxx_hidden_DateUpdated = false
 }
 
 func (x *ApiKeySelect) ClearDateErased() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 14)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
 	x.xxx_hidden_DateErased = false
 }
 
 func (x *ApiKeySelect) ClearDateCreated() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
 	x.xxx_hidden_DateCreated = false
 }
 
@@ -1252,6 +1307,7 @@ type ApiKeySelect_builder struct {
 	DateExpired       *bool
 	DateRevoked       *bool
 	DateAuthenticated *bool
+	SignIn            *bool
 	App               *HolderSelect
 	Scope             *bool
 	DateUpdated       *bool
@@ -1264,61 +1320,65 @@ func (b0 ApiKeySelect_builder) Build() *ApiKeySelect {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.All != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 17)
 		x.xxx_hidden_All = *b.All
 	}
 	x.xxx_hidden_Holder = b.Holder
 	if b.Alias != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 17)
 		x.xxx_hidden_Alias = *b.Alias
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 17)
 		x.xxx_hidden_Name = *b.Name
 	}
 	if b.Desc != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 17)
 		x.xxx_hidden_Desc = *b.Desc
 	}
 	if b.Methods != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 17)
 		x.xxx_hidden_Methods = *b.Methods
 	}
 	if b.Secret != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 17)
 		x.xxx_hidden_Secret = *b.Secret
 	}
 	if b.DateUsed != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 17)
 		x.xxx_hidden_DateUsed = *b.DateUsed
 	}
 	if b.DateExpired != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 17)
 		x.xxx_hidden_DateExpired = *b.DateExpired
 	}
 	if b.DateRevoked != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 17)
 		x.xxx_hidden_DateRevoked = *b.DateRevoked
 	}
 	if b.DateAuthenticated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 17)
 		x.xxx_hidden_DateAuthenticated = *b.DateAuthenticated
+	}
+	if b.SignIn != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 17)
+		x.xxx_hidden_SignIn = *b.SignIn
 	}
 	x.xxx_hidden_App = b.App
 	if b.Scope != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 17)
 		x.xxx_hidden_Scope = *b.Scope
 	}
 	if b.DateUpdated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 17)
 		x.xxx_hidden_DateUpdated = *b.DateUpdated
 	}
 	if b.DateErased != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 17)
 		x.xxx_hidden_DateErased = *b.DateErased
 	}
 	if b.DateCreated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 17)
 		x.xxx_hidden_DateCreated = *b.DateCreated
 	}
 	return m0
@@ -2222,6 +2282,7 @@ type ApiKeyIssueRequest struct {
 	xxx_hidden_App         *HolderRef                 `protobuf:"bytes,6,opt,name=app"`
 	xxx_hidden_Scope       string                     `protobuf:"bytes,7,opt,name=scope"`
 	xxx_hidden_Name        string                     `protobuf:"bytes,8,opt,name=name"`
+	xxx_hidden_SignIn      bool                       `protobuf:"varint,9,opt,name=sign_in,json=signIn"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -2311,6 +2372,13 @@ func (x *ApiKeyIssueRequest) GetName() string {
 	return ""
 }
 
+func (x *ApiKeyIssueRequest) GetSignIn() bool {
+	if x != nil {
+		return x.xxx_hidden_SignIn
+	}
+	return false
+}
+
 func (x *ApiKeyIssueRequest) SetHolderAlias(v string) {
 	x.xxx_hidden_Whose = &apiKeyIssueRequest_HolderAlias{v}
 }
@@ -2345,6 +2413,10 @@ func (x *ApiKeyIssueRequest) SetScope(v string) {
 
 func (x *ApiKeyIssueRequest) SetName(v string) {
 	x.xxx_hidden_Name = v
+}
+
+func (x *ApiKeyIssueRequest) SetSignIn(v bool) {
+	x.xxx_hidden_SignIn = v
 }
 
 func (x *ApiKeyIssueRequest) HasWhose() bool {
@@ -2466,6 +2538,17 @@ type ApiKeyIssueRequest_builder struct {
 	Scope string
 	// The key's display name.
 	Name string
+	// Whether the key is a sign-in, a terminal's, and so ends when its person
+	// signs out everywhere (`ApiKey.sign_in`). Only for a key of the caller's
+	// own, and refused for anybody else's; and refused to a caller that came with
+	// a key, which signs nobody in. **Data plane only.**
+	//
+	// A sign-in that has ended gives up its `alias`: where the one that has it
+	// is a sign-in of the same person's that expired, was revoked or was voided,
+	// it is erased and this key takes the name, so that a terminal signs in
+	// again under the name it had. One that is still good keeps it, as any key
+	// does, and this is refused.
+	SignIn bool
 }
 
 func (b0 ApiKeyIssueRequest_builder) Build() *ApiKeyIssueRequest {
@@ -2484,6 +2567,7 @@ func (b0 ApiKeyIssueRequest_builder) Build() *ApiKeyIssueRequest {
 	x.xxx_hidden_App = b.App
 	x.xxx_hidden_Scope = b.Scope
 	x.xxx_hidden_Name = b.Name
+	x.xxx_hidden_SignIn = b.SignIn
 	return m0
 }
 
@@ -2856,7 +2940,7 @@ var File_app_apikey_svc_g_proto protoreflect.FileDescriptor
 
 const file_app_apikey_svc_g_proto_rawDesc = "" +
 	"\n" +
-	"\x16app/apikey_svc.g.proto\x12\x06roster\x1a\x10app/apikey.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"\xd6\x04\n" +
+	"\x16app/apikey_svc.g.proto\x12\x06roster\x1a\x10app/apikey.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a roster/payday/holder_svc.g.proto\"\xef\x04\n" +
 	"\x10ApiKeyAddRequest\x12\x16\n" +
 	"\x02id\x18\x01 \x01(\fB\x06\xea\x82\x16\x02\x10@R\x02id\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12\x1b\n" +
@@ -2869,7 +2953,8 @@ const file_app_apikey_svc_g_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bdateUsed\x12=\n" +
 	"\fdate_expired\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12=\n" +
 	"\fdate_revoked\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vdateRevoked\x12I\n" +
-	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x11dateAuthenticated\x12#\n" +
+	"\x12date_authenticated\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x11dateAuthenticated\x12\x17\n" +
+	"\asign_in\x18\x13 \x01(\bR\x06signIn\x12#\n" +
 	"\x03app\x18\x10 \x01(\v2\x11.roster.HolderRefR\x03app\x12\x14\n" +
 	"\x05scope\x18\x11 \x01(\tR\x05scope\x12=\n" +
 	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vdateCreated\"e\n" +
@@ -2883,7 +2968,7 @@ const file_app_apikey_svc_g_proto_rawDesc = "" +
 	"\x03key\"R\n" +
 	"\x0fApiKeyRefBySlug\x12\x14\n" +
 	"\x05alias\x18\x04 \x01(\tR\x05alias\x12)\n" +
-	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\"\xf5\x03\n" +
+	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\"\x8e\x04\n" +
 	"\fApiKeySelect\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12,\n" +
 	"\x06holder\x18\x02 \x01(\v2\x14.roster.HolderSelectR\x06holder\x12\x14\n" +
@@ -2896,7 +2981,8 @@ const file_app_apikey_svc_g_proto_rawDesc = "" +
 	" \x01(\bR\bdateUsed\x12!\n" +
 	"\fdate_expired\x18\v \x01(\bR\vdateExpired\x12!\n" +
 	"\fdate_revoked\x18\x12 \x01(\bR\vdateRevoked\x12-\n" +
-	"\x12date_authenticated\x18\f \x01(\bR\x11dateAuthenticated\x12&\n" +
+	"\x12date_authenticated\x18\f \x01(\bR\x11dateAuthenticated\x12\x17\n" +
+	"\asign_in\x18\x13 \x01(\bR\x06signIn\x12&\n" +
 	"\x03app\x18\x10 \x01(\v2\x14.roster.HolderSelectR\x03app\x12\x14\n" +
 	"\x05scope\x18\x11 \x01(\bR\x05scope\x12!\n" +
 	"\fdate_updated\x18\r \x01(\bR\vdateUpdated\x12\x1f\n" +
@@ -2933,7 +3019,7 @@ const file_app_apikey_svc_g_proto_rawDesc = "" +
 	"\fApiKeyFilter\x12#\n" +
 	"\x03ref\x18\x01 \x01(\v2\x11.roster.ApiKeyRefR\x03ref\x12)\n" +
 	"\x06holder\x18\x02 \x01(\v2\x11.roster.HolderRefR\x06holder\x12#\n" +
-	"\x03app\x18\x10 \x01(\v2\x11.roster.HolderRefR\x03app\"\xc2\x02\n" +
+	"\x03app\x18\x10 \x01(\v2\x11.roster.HolderRefR\x03app\"\xe2\x02\n" +
 	"\x12ApiKeyIssueRequest\x12#\n" +
 	"\fholder_alias\x18\x01 \x01(\tH\x00R\vholderAlias\x12+\n" +
 	"\x06holder\x18\x05 \x01(\v2\x11.roster.HolderRefH\x00R\x06holder\x12\x1b\n" +
@@ -2942,7 +3028,8 @@ const file_app_apikey_svc_g_proto_rawDesc = "" +
 	"\fdate_expired\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vdateExpired\x12#\n" +
 	"\x03app\x18\x06 \x01(\v2\x11.roster.HolderRefR\x03app\x12\x1b\n" +
 	"\x05scope\x18\a \x01(\tB\x05\xaa\x01\x02\b\x02R\x05scope\x12\x19\n" +
-	"\x04name\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x04nameB\a\n" +
+	"\x04name\x18\b \x01(\tB\x05\xaa\x01\x02\b\x02R\x04name\x12\x1e\n" +
+	"\asign_in\x18\t \x01(\bB\x05\xaa\x01\x02\b\x02R\x06signInB\a\n" +
 	"\x05whose\"T\n" +
 	"\x13ApiKeyIssueResponse\x12\x1b\n" +
 	"\x05token\x18\x01 \x01(\tB\x05\xaa\x01\x02\b\x02R\x05token\x12 \n" +

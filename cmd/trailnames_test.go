@@ -69,7 +69,7 @@ func trailNamesWritten(t *testing.T) map[string][]string {
 //
 // A line of the trail is named by the RPC that wrote it or, for an act with no
 // RPC, by a name of roster's own, named for the row the line is about. There
-// are eighteen. Five were in no page of `docs/` but the roadmap --
+// are twenty. Five were in no page of `docs/` but the roadmap --
 // `roster.holder.forget`, `roster.tenant.destroy` and three sweeps' that were
 // named for a package then -- and the others were in three places and nowhere
 // whole, so a reader of a trail who met what is `roster.delegation.expire` now

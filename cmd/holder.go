@@ -536,7 +536,7 @@ func ListKeys(ctx context.Context, w io.Writer, at *Server, by Operator) error {
 		// than one that is a moment behind.
 		vs, err := at.Ent.ApiKey.Query().
 			Where(entapikey.DateErasedIsNil()).
-			WithHolder(aliased).
+			WithHolder(func(q *ent.HolderQuery) { aliased(q); q.Select(entholder.FieldDateInvalidated) }).
 			WithApp(aliased).
 			All(ctx)
 		if err != nil {
@@ -573,6 +573,20 @@ func ListKeys(ctx context.Context, w io.Writer, at *Server, by Operator) error {
 			// is the app's and may hold anything; nothing for none.
 			if v.Scope != "" {
 				of += "\tscope=" + strconv.Quote(v.Scope)
+			}
+
+			// And a sign-in (`ApiKey.sign_in`) said to be one, with when it
+			// ended: what its row says, or its holder's epoch where a sign-out
+			// everywhere ended it and the row does not say (`keys.Voided`).
+			if v.SignIn {
+				of += "\tsign-in"
+				ended := v.DateRevoked
+				if h := v.Edges.Holder; ended == nil && h != nil && keys.Voided(v.SignIn, v.DateCreated, h.DateInvalidated) {
+					ended = h.DateInvalidated
+				}
+				if ended != nil {
+					of += "\tended=" + ended.Format(time.RFC3339)
+				}
 			}
 
 			fmt.Fprintf(&out, "%s\t@%s/%s\tused=%s%s\t%s\n",

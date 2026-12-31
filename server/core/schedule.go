@@ -121,8 +121,11 @@ func (s coreHolder) Schedule(ctx context.Context, req *app.HolderScheduleRequest
 				patch.DateInvalidated = timestamppb.New(now)
 			}
 			var err error
-			out, err = versioned(next.Holder().Patch(ctx, patch.Build()))
-			if err != nil || !retire {
+			if !retire {
+				out, err = versioned(next.Holder().Patch(ctx, patch.Build()))
+				return err
+			}
+			if out, err = in.signsOut(ctx, next, tx, patch.Build()); err != nil {
 				return err
 			}
 			return retireKeys(ctx, next, ref, now)
@@ -134,8 +137,8 @@ func (s coreHolder) Schedule(ctx context.Context, req *app.HolderScheduleRequest
 	return out, nil
 }
 
-// Sign-out everywhere deliberately preserves a named key. A period ending
-// does not. Retain the rows and their first revocation times for the audit
+// Sign-out everywhere deliberately preserves a named key that is no sign-in. A
+// period ending does not. Retain the rows and their first revocation times for the audit
 // trail. Page on the immutable creation order while changing them.
 func retireKeys(ctx context.Context, next app.Server, ref *app.HolderRef, now time.Time) error {
 	for after := ""; ; {

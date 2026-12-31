@@ -651,6 +651,7 @@ func (a *App) Handler() http.Handler {
 	// No method on the pattern: one would leave every other method to the page
 	// below, and a poll asked by its address is told so ([App.devicePoll]).
 	m.HandleFunc("/device/poll", a.devicePoll)
+	m.HandleFunc("POST /device/end", a.deviceEnd)
 	m.HandleFunc("GET /device", a.devicePage)
 	m.HandleFunc("GET /device/pending", a.devicePending)
 	m.HandleFunc("POST /device/approve", a.deviceApprove)
@@ -718,7 +719,11 @@ func (a *App) Handler() http.Handler {
 //     Each is a secret, and its page (the `GET`) spends nothing and asks
 //     roster nothing;
 //   - a terminal asking for a code, which is held here for a quarter of an
-//     hour, as many as [TerminalsWaiting], as a provider's round trip is.
+//     hour, as many as [TerminalsWaiting], as a provider's round trip is;
+//   - a terminal signing out (`/device/end`): whatever its bearer, if it
+//     begins `rt_` it is one `ApiKeyService/Renounce` at roster, from
+//     anybody. A key past the allowance is left alive, and the terminal keeps
+//     it to end later (`signin.Client.Logout`).
 //
 // Not what a signed-in person does -- `/ways`, `/verify`, `/claim`, `/prove`,
 // `/leave/link`, a terminal approved, the page's own calls to roster -- which
@@ -739,6 +744,7 @@ var limited = []string{
 	"POST /confirm",
 	"POST /leave",
 	"POST /device/begin",
+	"POST /device/end",
 }
 
 // resolve puts the tenant a request is about -- and its key -- in the context,

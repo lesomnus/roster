@@ -321,7 +321,7 @@ func TestAPageMayAskForAKeyThatAllowsNothing(t *testing.T) {
 }
 
 // TestTheKeyIsForTheAppWhateverThePageSent: a page that names an app, or asks
-// for a delegation, is refused with the front door not asked, and the key made
+// for a delegation or a sign-in, is refused with the front door not asked, and the key made
 // is for [relay.Config.App].
 func TestTheKeyIsForTheAppWhateverThePageSent(t *testing.T) {
 	x := require.New(t)
@@ -329,6 +329,7 @@ func TestTheKeyIsForTheAppWhateverThePageSent(t *testing.T) {
 	for field, body := range map[string]string{
 		"app":      `{"name":"laptop","app":"levyan","allow":["` + get + `"]}`,
 		"delegate": `{"name":"laptop","delegate":true,"allow":["` + get + `"]}`,
+		"sign_in":  `{"name":"laptop","sign_in":true}`,
 	} {
 		v := p.post(p.kim, "/begin", body)
 		x.Equal(http.StatusBadRequest, v.code, field)

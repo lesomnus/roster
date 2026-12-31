@@ -48,4 +48,23 @@ test('a terminal asks for a key that allows nothing at an app, and she is told s
 
 	await row.getByRole('button', { name: 'revoke', exact: true }).click()
 	await expect(row).toHaveCount(0)
+
+	// The same empty list from a terminal signing her in is another thing to say
+	// yes to, and one that names methods is held to them. Each is read from what
+	// the front door answers of the code, and refused here.
+	for (const [methods, words] of [
+		[[], 'it names nothing: loft is told it is you, signed in there, and may let it do what you can'],
+		[['/loft.AssetService/Get'], 'signed in as you, and only for /loft.AssetService/Get'],
+	] as const) {
+		const begun = await request.post(`${base}/device/begin`, { data: { name: 'signs-in', app: 'loft', allow: methods, sign_in: true } })
+		expect(begun.ok(), await begun.text()).toBe(true)
+		const { user_code } = await begun.json() as { user_code: string }
+		await page.goto(`${base}/device?user_code=${user_code}`)
+		await expect(terminal.locator('input[name=user_code]')).toHaveValue(user_code)
+		await terminal.getByRole('button', { name: 'look it up', exact: true }).click()
+		await expect(asked('it may call')).toHaveText(words)
+		await expect(asked('it ends')).toHaveText('when you revoke it, or sign out everywhere')
+		await terminal.getByRole('button', { name: 'no', exact: true }).click()
+		await expect(terminal.getByText('refused, and it has been told', { exact: true })).toBeVisible()
+	}
 })
