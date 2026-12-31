@@ -706,11 +706,14 @@ func TestAWaitItsCallerGaveUpOnIsTheCallers(t *testing.T) {
 // no refusal of the account app's.
 func TestAKeyThatHasBegunToArriveIsKept(t *testing.T) {
 	for name, c := range map[string]struct {
+		wait time.Duration
 		rest time.Duration
 		kept bool
 	}{
-		"to its end":            {3200 * time.Millisecond, true},
-		"and is never all here": {time.Minute, false},
+		"to its end":            {3 * time.Second, 3200 * time.Millisecond, true},
+		"and is never all here": {3 * time.Second, time.Minute, false},
+		// What an answer has past the wait is beside what is left of it.
+		"slowly, well within a long wait": {25 * time.Second, 6500 * time.Millisecond, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := require.New(t)
@@ -758,7 +761,7 @@ func TestAKeyThatHasBegunToArriveIsKept(t *testing.T) {
 			in, err = client.Resume()
 			x.NoError(err)
 			began := time.Now()
-			err = in.Wait(t.Context(), began.Add(3*time.Second))
+			err = in.Wait(t.Context(), began.Add(c.wait))
 			x.Less(time.Since(began), 30*time.Second)
 			if c.kept {
 				x.NoError(err)

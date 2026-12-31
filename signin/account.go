@@ -191,8 +191,8 @@ func (s *SignIn) accountBrowser(ctx context.Context) (Code, error) {
 	}, nil
 }
 
-// arriving is how long an answer that has begun to arrive has to end, past the
-// end of what a caller said to wait.
+// arriving is how long past the end of what a caller said to wait an answer has
+// that had begun to arrive by then.
 const arriving = 5 * time.Second
 
 // pollBy is one poll that is over by until; zero is no end but ctx's and the
@@ -219,7 +219,7 @@ func (s *SignIn) pollBy(ctx context.Context, until time.Time, p pending) (key st
 	t := time.AfterFunc(time.Until(until), cancel)
 	defer t.Stop()
 	key, err = a.Poll(httptrace.WithClientTrace(by, &httptrace.ClientTrace{
-		GotFirstResponseByte: func() { t.Reset(arriving) },
+		GotFirstResponseByte: func() { t.Reset(time.Until(until) + arriving) },
 	}), p.Begun.DeviceCode)
 
 	return key, err != nil && by.Err() != nil, err
