@@ -10,6 +10,7 @@ import (
 	"github.com/lesomnus/xli"
 	"github.com/lesomnus/xli/flg"
 
+	"github.com/lesomnus/payday/auth/authoidc"
 	"github.com/lesomnus/payday/pdcmd"
 
 	"github.com/lesomnus/roster/signin"
@@ -18,7 +19,7 @@ import (
 // statusResult is what `status --json` prints. The names are a contract with
 // whoever reads them.
 type statusResult struct {
-	Status    string   `json:"status"`           // signed_in, signed_out, failed
+	Status    string   `json:"status"`           // signed_in, unconfirmed, signed_out, failed
 	Source    string   `json:"source,omitempty"` // env, token, issuer, key
 	Account   string   `json:"account,omitempty"`
 	Issuer    string   `json:"issuer,omitempty"`
@@ -94,7 +95,8 @@ func NewCmdLogout(of Of) *xli.Command {
 //
 // It exits 4 when nobody is signed in, which is what a command would exit with
 // that was refused for it. A sign-in kept here that the server says has ended is
-// nobody signed in, and is said with why, since what was kept is still there.
+// nobody signed in, and is said with why, since what was kept is still there. One
+// the server could not be asked about is [unconfirmed], 7.
 func NewCmdStatus(of Of) *xli.Command {
 	return &xli.Command{
 		Name:  "status",
@@ -110,7 +112,7 @@ func NewCmdStatus(of Of) *xli.Command {
 			res, lines, err := statusOf(ctx, of)
 			err = coded(err)
 			if asJson {
-				if res.Status == "failed" || errors.Is(err, errEnded) {
+				if res.Status == "failed" || res.Status == unconfirmed || errors.Is(err, errEnded) {
 					res.Error = err.Error()
 				}
 				err = errors.Join(err, printJson(cmd, res))
@@ -137,6 +139,17 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 		return statusResult{Status: "signed_out"}, nil, signin.ErrNotSignedIn
 	}
 
+	// Of the credential all is said that is known here, but for the server's word.
+	notAsked := func(err error) (statusResult, []string, error) {
+		what := "token"
+		if res.Source == string(signin.Issuer) || res.Source == string(signin.Key) {
+			what = "sign-in"
+		}
+		res.Status = unconfirmed
+
+		return res, lines, unasked(err, "the server could not be asked whether it takes the "+what, "ask again in a while")
+	}
+
 	a, err := of(ctx)
 	if err != nil {
 		return failed(err)
@@ -157,12 +170,17 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 		res.Source = "token"
 		lines = append(lines, "signed in with the token kept in "+a.TokenFile)
 	case pdcmd.SourceSignIn:
+		var stale error
 		if a.Who != nil {
 			// Renewed first, if it has to be: what the issuer would not renew
 			// is a sign-in that ended, and not one the server refused.
-			if _, err := a.SignIn.Token(ctx); errors.Is(err, signin.ErrNotSignedIn) {
+			_, err := a.SignIn.Token(ctx)
+			switch {
+			case errors.Is(err, signin.ErrNotSignedIn):
 				return signedOut()
-			} else if err != nil {
+			case errors.Is(err, authoidc.ErrIssuerUnavailable):
+				stale = err
+			case err != nil:
 				return failed(err)
 			}
 		}
@@ -173,6 +191,10 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 			return failed(err)
 		}
 		lines = append(lines, signedIn(st, &res)...)
+		if stale != nil {
+			// Kept, and nothing to ask the server with until it is renewed.
+			return notAsked(stale)
+		}
 	}
 
 	ask := func(ctx context.Context) (string, error) { return a.who(ctx, l.Credentials()) }
@@ -187,12 +209,7 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	if err != nil && !refused(err) {
 		// It said nothing of the credential, which is as it was: a sign-in
 		// `login` kept and could not ask about ends here again.
-		what := "token"
-		if from == pdcmd.SourceSignIn {
-			what = "sign-in"
-		}
-
-		return failed(unasked(err, "the server could not be asked whether it takes the "+what, "ask again in a while"))
+		return notAsked(err)
 	}
 	if err != nil {
 		return failed(notTaken(err))

@@ -323,6 +323,16 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 	x.NotEqual(was, is)
 	x.NoFileExists(p.file+".token", "the commands would be sent with the token kept before")
 	x.Contains(p.run("", "status").Stdout, "signed in with the key ")
+	cmd := p.loft(func(a *authcmd.Auth) {
+		a.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "", refuse }
+	})
+	var v map[string]any
+	got = xlitest.Harness{Cmd: cmd, Ctx: t.Context()}.Run(t, "auth", "status", "--json")
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	x.NoError(json.Unmarshal([]byte(got.Stdout), &v))
+	x.Equal("unconfirmed", v["status"])
+	x.Equal("key", v["source"])
+	x.Equal(got.Err.Error(), v["error"])
 	s, err := p.client().State()
 	x.NoError(err)
 	x.Equal(signin.Key, s.Road)

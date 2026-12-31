@@ -108,7 +108,7 @@ server could not be asked, the sign-in is kept, since it has ended the one it to
 the place of by then, and `login` exits 7 and says that `auth status` asks again.
 A token kept with `--with-token` before it is removed then as well: the commands
 would be sent with it, ahead of the sign-in the person was told they have.
-`--json` answers `signed_in` with the server's words in `error`.
+`--json` answers `unconfirmed` (§ *With nobody at it*).
 
 ### An app that knows where its people sign in
 
@@ -183,6 +183,18 @@ standard error, where its secret and its recovery codes are written: with
 `<APP>_TOKEN` is ahead of anything kept, for one command or for automation, and
 `login` refuses while it is set.
 
+`status` in the object `--json` prints, of `login` and of `status`, is one of
+these. `error` is beside each that did not exit 0, but for a `pending` and for
+nobody being signed in to begin with.
+
+| `status` | exit | |
+| --- | --- | --- |
+| `signed_in` | 0 | and the server took it, where the app asks its server (`Who`) |
+| `unconfirmed` | 7 | what the commands are sent with is kept, and the server could not be asked whether it takes it. `login` has signed the person in and is not to be run again; `status` asks again |
+| `pending` | 0, 7 | of `login` alone: begun with `--no-wait`, or not yet approved at the end of `--wait` |
+| `signed_out` | 4 | of `status` alone: nobody is signed in, or the server says the sign-in has ended |
+| `failed` | any but 0 | `login` kept nothing; `status` found what is kept refused by the server, or not to be read |
+
 | exit | |
 | --- | --- |
 | 0 | signed in; for `status`, somebody is |
@@ -190,7 +202,7 @@ standard error, where its secret and its recovery codes are written: with
 | 2 | the line is wrong, or an answer was needed and nobody is there to give it |
 | 4 | refused: a wrong password or code, an address that signs in through its directory, a server that did not take the sign-in, nobody signed in |
 | 6 | not a way in here: no password, no terminals, a second proof a terminal cannot carry out or has yet to be set up, a server that names somewhere to sign in that the app did not pin |
-| 7 | no answer yet: a sign-in still pending, too many tries, nobody reached; a sign-in kept that the server could not be asked about |
+| 7 | no answer yet: a sign-in still pending, too many tries, nobody reached; a sign-in kept that the server could not be asked about (`unconfirmed`) |
 
 ## What is kept
 

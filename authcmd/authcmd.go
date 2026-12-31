@@ -49,7 +49,7 @@
 //	   did not pin
 //	7  no answer yet: a sign-in still pending, too many tries, nobody reached --
 //	   a sign-in made, kept, and not yet taken by a server that could not be
-//	   asked about it among them
+//	   asked about it among them, which `--json` calls `unconfirmed`
 package authcmd
 
 import (

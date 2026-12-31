@@ -446,13 +446,21 @@ func TestASignInTheServerCouldNotBeAskedAboutIsKept(t *testing.T) {
 		})
 	}
 
-	// As one object, it is signed in, with why the command failed.
+	// As one object, it is neither signed in nor failed, with why.
 	refuse = status.Error(codes.Unavailable, "down")
 	w.is.ApproveAfter(1)
 	got := w.run("", "login", "--device", "--json")
 	w.is.ApproveAfter(0)
 	x.Equal(7, pdcmd.ExitCode(got.Err))
-	x.Equal(map[string]any{"status": "signed_in", "error": got.Err.Error()}, w.object(got))
+	x.Equal(map[string]any{"status": "unconfirmed", "error": got.Err.Error()}, w.object(got))
+	got = w.run("", "status", "--json")
+	x.Equal(7, pdcmd.ExitCode(got.Err))
+	v := w.object(got)
+	x.NotEmpty(v["expiresAt"])
+	delete(v, "expiresAt")
+	x.Equal(map[string]any{"status": "unconfirmed", "source": "issuer", "issuer": w.is.URL, "renews": true, "error": got.Err.Error()}, v)
+	refuse = nil
+	x.Equal("signed_in", w.object(w.run("", "status", "--json"))["status"])
 
 	// Taken, and the token gives way.
 	refuse = nil
@@ -538,6 +546,36 @@ func TestAServerThatNamesSomewhereElseThanWhatTheAppPinnedIsRefused(t *testing.T
 			x.Positive(asked)
 		})
 	}
+}
+
+// TestASignInThatCouldNotBeRenewedJustNowIsUnconfirmed: it is kept, and there is
+// nothing to ask the server with until the issuer answers.
+func TestASignInThatCouldNotBeRenewedJustNowIsUnconfirmed(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	w.is.Lifetime(30 * time.Second) // within what is renewed ahead
+	w.signIn()
+	asked := 0
+	w.change = func(l *authcmd.Auth) {
+		l.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { asked++; return "alice", nil }
+	}
+	w.is.Intercept(func(rw http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/token" {
+			return false
+		}
+		rw.WriteHeader(http.StatusServiceUnavailable)
+		return true
+	})
+	got := w.run("", "status", "--json")
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	v := w.object(got)
+	x.Equal("unconfirmed", v["status"])
+	x.Equal("issuer", v["source"])
+	x.ErrorContains(got.Err, "the server could not be asked whether it takes the sign-in")
+	x.Zero(asked)
+
+	w.is.Intercept(nil)
+	x.Equal("signed_in", w.object(w.run("", "status", "--json"))["status"])
 }
 
 func TestLoginInTwoRuns(t *testing.T) {
@@ -693,6 +731,7 @@ func TestStatusSaysHowItIsSignedIn(t *testing.T) {
 	got = w.run("", "status")
 	x.Equal(7, pdcmd.ExitCode(got.Err))
 	x.EqualError(got.Err, "the server could not be asked whether it takes the token: down; ask again in a while")
+	x.Equal(map[string]any{"status": "unconfirmed", "source": "env", "error": got.Err.Error()}, w.object(w.run("", "status", "--json")))
 }
 
 // TestWhatTheServerRefusesASignInForIsSaidSoThatAPersonCanAct, by the reasons

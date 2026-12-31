@@ -23,7 +23,7 @@ import (
 // loginResult is what `login --json` prints. The names are a contract with
 // whoever reads them.
 type loginResult struct {
-	Status                  string `json:"status"` // signed_in, pending, failed
+	Status                  string `json:"status"` // signed_in, unconfirmed, pending, failed
 	VerificationUri         string `json:"verificationUri,omitempty"`
 	VerificationUriComplete string `json:"verificationUriComplete,omitempty"`
 	UserCode                string `json:"userCode,omitempty"`
@@ -31,6 +31,13 @@ type loginResult struct {
 	Account                 string `json:"account,omitempty"`
 	Error                   string `json:"error,omitempty"`
 }
+
+// unconfirmed is a status of its own, of `login` and of `status`: what the
+// commands are sent with is kept here, and the server could not be asked whether
+// it takes it. `signed_in` would be read as the server's yes by a program that
+// looks at nothing else, and `failed` as there being nothing kept. The exit code
+// is 7, and `error` says why.
+const unconfirmed = "unconfirmed"
 
 func printJson(cmd *xli.Command, v any) error {
 	e := json.NewEncoder(cmd.Writer)
@@ -102,7 +109,7 @@ func NewCmdLogin(of Of) *xli.Command {
 				switch {
 				case err != nil && res.Status == "":
 					res = loginResult{Status: "failed", Error: err.Error()}
-				case err != nil && res.Status == "signed_in":
+				case err != nil && res.Status == unconfirmed:
 					res.Error = err.Error()
 				}
 				err = errors.Join(err, printJson(cmd, res))
@@ -755,7 +762,7 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 		return loginResult{}, errors.Join(stillSent(derr), undo())
 	}
 	if err != nil {
-		return loginResult{Status: "signed_in"}, unasked(err, "you are signed in, and the server could not be asked whether it takes the sign-in", fmt.Sprintf("`%s` asks again", l.sibling("status")))
+		return loginResult{Status: unconfirmed}, unasked(err, "you are signed in, and the server could not be asked whether it takes the sign-in", fmt.Sprintf("`%s` asks again", l.sibling("status")))
 	}
 
 	return loginResult{Status: "signed_in", Account: name}, nil
