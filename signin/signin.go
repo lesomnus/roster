@@ -88,6 +88,36 @@ type Config struct {
 	// nil is the usual one. Its cookie jar is not used: each sign-in has one
 	// of its own.
 	Http *http.Client
+
+	// Pinned is where this command line's people sign in, where whoever builds
+	// it knows: an app with one deployment, or one that is told its tenant's
+	// addresses beside the server's. Zero is the server's word, whatever it is.
+	//
+	// The server's answer is where a password is typed, or read from a file and
+	// sent with nobody looking. One that is not the server the person meant can
+	// name an account app of its own, or the real issuer and another API of it,
+	// whose token is then sent to that server. With this, an answer that names
+	// anything else is [ErrElsewhere], from [Client.Open], before anything is
+	// sent to where it names.
+	//
+	// Each field that is set is held to the answer's, and one left empty is not:
+	//
+	//   - Issuer and Account are where a person is sent. Where one is pinned, a
+	//     sign-in that would go by the other is refused too, unless that is
+	//     pinned as well: a server would only have to name both.
+	//   - ClientId, Audience and App say what the credential is good for. The
+	//     address may be the real one and these not: another app's alias at the
+	//     pinned account app is a key for that app, handed to this server. An app
+	//     that pins an address pins these with it.
+	//   - Scopes are what is asked for there. The consent shows them to a person,
+	//     and nobody reads it under `--agree`.
+	//
+	// It does not say that the server is the one it is taken for. The right
+	// answer is no secret, and a server that repeats it is sent the credential
+	// the sign-in ends with: that the address is right is [Config.Server]'s, and
+	// HTTPS holds the server to it. Nor is a sign-in that was kept before this
+	// was pinned held to it.
+	Pinned terminal.Way
 }
 
 // DefaultFile is `<user config dir>/<app>/sign-in.json`.
@@ -117,6 +147,9 @@ func New(c Config) (*Client, error) {
 	}
 	if c.File == "" {
 		return nil, errors.New("signin: file: where the sign-in is kept")
+	}
+	if err := checkPinned(c.Pinned); err != nil {
+		return nil, err
 	}
 
 	return &Client{c: c}, nil
@@ -176,6 +209,10 @@ var (
 	// ErrNoKeys is a sign-in that was narrowed, at an app whose server names no
 	// account app to make a key at.
 	ErrNoKeys = errors.New("a sign-in cannot be narrowed here: the server names no account app to make a key at")
+
+	// ErrElsewhere is a server that names somewhere to sign in that is not where
+	// [Config.Pinned] says. Nothing was sent there. Its words name the hosts.
+	ErrElsewhere = errors.New("the server names somewhere this command line does not sign in at")
 
 	// ErrDeclined is the person saying no.
 	ErrDeclined = errors.New("the sign-in was turned away")
@@ -340,7 +377,8 @@ func (c Code) Best() string {
 // [Done].
 //
 // [terminal.ErrNoWay] is a server that names nowhere, and [ErrNoKeys] one that
-// can make no narrowed sign-in.
+// can make no narrowed sign-in; [ErrElsewhere] is one that names somewhere else
+// than [Config.Pinned].
 func (c *Client) Open(ctx context.Context, a Asking) (*SignIn, error) {
 	if a.Life < 0 {
 		return nil, errors.New("signin: life: a key cannot have already ended")
@@ -360,6 +398,9 @@ func (c *Client) Open(ctx context.Context, a Asking) (*SignIn, error) {
 	if road == Key && w.Account == "" {
 		return nil, ErrNoKeys
 	}
+	if err := c.elsewhere(w, road); err != nil {
+		return nil, err
+	}
 
 	return &SignIn{Road: road, c: c, way: w, asking: a}, nil
 }
@@ -370,6 +411,10 @@ func (c *Client) Open(ctx context.Context, a Asking) (*SignIn, error) {
 func (c *Client) Resume() (*SignIn, error) {
 	p, ok := c.pending()
 	if !ok || p.Walking || p.Server != c.c.Server || !time.Now().Before(p.Expires) {
+		return nil, ErrNothingPending
+	}
+	// Begun by a build that pinned something else, or nothing.
+	if c.elsewhere(p.Way, p.Road) != nil {
 		return nil, ErrNothingPending
 	}
 

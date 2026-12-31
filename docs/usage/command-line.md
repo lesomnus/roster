@@ -110,6 +110,46 @@ A token kept with `--with-token` before it is removed then as well: the commands
 would be sent with it, ahead of the sign-in the person was told they have.
 `--json` answers `signed_in` with the server's words in `error`.
 
+### An app that knows where its people sign in
+
+Where a person signs in is the server's word, and a password is sent there. A
+server that is not the one they meant -- an address mistyped, or taken from a
+message -- can name an account app of its own, or the real one and another app of
+it, whose key it is then handed. An app that is built for one deployment, or is
+told its tenant's addresses, says them, and an answer that names anything else is
+refused, exit 6, before anything is sent to where it names:
+
+```go
+a, err := authcmd.New("widget", server, authcmd.Pinned(terminal.Way{
+	Issuer:   "https://sso.example.com",
+	ClientId: "widget-cli",
+	Audience: "urn:widget:api",
+
+	Account: "https://account.example.com",
+	App:     "widget",
+}))
+```
+
+It is `Pinned` in `signin.Config` for an app that draws its own, and
+`signin.ErrElsewhere`. A field that is set is held to the answer's and one left
+out is not, but for the two addresses: with one of them pinned, a sign-in that
+would go by the other is refused until that is pinned too. Pin what goes with an
+address as well, the client and the audience, or the app: they say what the
+credential is good for. The price is that a deployment that moves its issuer or
+its account app needs a new build of the command line. An app that anybody may
+deploy pins nothing.
+
+Pinning does not say the server is the right one. What it answers is no secret, and
+one that repeats the right answer is sent the credential the sign-in ends with. The
+address of the server is the app's configuration or the person's own, never a
+link's, and `https` holds it to that name.
+
+The host `login` shows, `Sign in at Contoso (sso.contoso.com):`, is where what is
+typed after it goes: the account app's, or the Login App's that the issuer sent
+the terminal to. It is for a person who knows the name to notice one they do not.
+Nothing checks it, the name before it is whatever that host calls itself, and
+with `--user` and `--password-file` nobody is shown it.
+
 `authcmd.NewCmdLogin`, `NewCmdLogout` and `NewCmdStatus` are the three apart, for
 an app that wants them elsewhere in its tree. A process exits with
 `pdcmd.ExitCode(err)`.
@@ -149,7 +189,7 @@ standard error, where its secret and its recovery codes are written: with
 | 1 | it failed, or the person said no |
 | 2 | the line is wrong, or an answer was needed and nobody is there to give it |
 | 4 | refused: a wrong password or code, an address that signs in through its directory, a server that did not take the sign-in, nobody signed in |
-| 6 | not a way in here: no password, no terminals, a second proof a terminal cannot carry out or has yet to be set up |
+| 6 | not a way in here: no password, no terminals, a second proof a terminal cannot carry out or has yet to be set up, a server that names somewhere to sign in that the app did not pin |
 | 7 | no answer yet: a sign-in still pending, too many tries, nobody reached; a sign-in kept that the server could not be asked about |
 
 ## What is kept

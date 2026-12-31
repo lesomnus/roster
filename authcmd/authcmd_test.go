@@ -499,6 +499,47 @@ func TestATokenThatCannotBeRemovedIsWhatIsSaid(t *testing.T) {
 	}
 }
 
+// TestAServerThatNamesSomewhereElseThanWhatTheAppPinnedIsRefused, by every way
+// the command has, before a password is read or a code is begun; and the person
+// is told what to look at.
+func TestAServerThatNamesSomewhereElseThanWhatTheAppPinnedIsRefused(t *testing.T) {
+	for _, args := range [][]string{
+		{"--user", "erin", "--password-file", "-", "--agree"},
+		{"--device"},
+		{"--no-wait"},
+		{"--wait", "5"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			x := require.New(t)
+			w := newWidget(t)
+			w.is.ApproveAfter(1) // so that one that went on is not waited for
+			pinned := terminal.Way{Issuer: "https://sso.example.com", ClientId: "widget-cli"}
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			w.change = func(a *authcmd.Auth) {
+				v, err := authcmd.New("widget", w.server, authcmd.Pinned(pinned))
+				x.NoError(err)
+				*a = *v
+			}
+			asked := 0
+			w.is.Intercept(func(http.ResponseWriter, *http.Request) bool { asked++; return false })
+			got := w.run("sekret\n", append([]string{"login", "--json"}, args...)...)
+			x.ErrorIs(got.Err, signin.ErrElsewhere)
+			x.Equal(6, pdcmd.ExitCode(got.Err))
+			x.EqualError(got.Err, "the server names somewhere this command line does not sign in at: the issuer at "+strings.TrimPrefix(w.is.URL, "http://")+
+				", and not the one at sso.example.com; nothing was sent there. Check the address of the server, and if that is right, whether there is a newer version of this command line")
+			x.Equal(map[string]any{"status": "failed", "error": got.Err.Error()}, w.object(got))
+			x.Empty(got.Stderr)
+			x.Zero(asked, "the issuer it named was asked")
+
+			// The one it names is one to sign in at where it is the one pinned.
+			pinned.Issuer = w.is.URL
+			got = w.run("", "login", "--no-wait")
+			x.NoError(got.Err)
+			x.Positive(asked)
+		})
+	}
+}
+
 func TestLoginInTwoRuns(t *testing.T) {
 	x := require.New(t)
 	w := newWidget(t)

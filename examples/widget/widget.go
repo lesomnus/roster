@@ -97,6 +97,15 @@ func newCmd() *xli.Command {
 // The command line.
 
 // signIn is the whole of what this app says of signing in.
+//
+// Its server is whichever the person says, so where they sign in is that
+// server's word. An app with one deployment knows both, and pins the second, so
+// that a server which is not the one it is taken for cannot have a password
+// typed somewhere of its own (`signin.Config.Pinned`):
+//
+//	authcmd.New(app, "https://widget.acme.example", authcmd.Pinned(terminal.Way{
+//		Account: "https://account.acme.example", App: app,
+//	}))
 func signIn(context.Context) (*authcmd.Auth, error) {
 	a, err := authcmd.New(app, server())
 	if err != nil {

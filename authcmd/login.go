@@ -254,7 +254,7 @@ func (l *login) run(ctx context.Context, of Of) (loginResult, error) {
 		return no, l.usage("nobody can be asked how to sign in here: say --user with --password-file, --browser, --device, --no-wait or --with-token")
 	}
 
-	in, err := a.SignIn.Open(ctx, l.asking)
+	in, err := l.open(ctx)
 	if err != nil {
 		return no, err
 	}
@@ -705,7 +705,18 @@ func (l *login) begun(ctx context.Context) (*signin.SignIn, error) {
 		}
 	}
 
-	return l.a.SignIn.Open(ctx, l.asking)
+	return l.open(ctx)
+}
+
+// open begins a sign-in, or says what a person can do of a server that named
+// somewhere else to sign in than the app pinned.
+func (l *login) open(ctx context.Context) (*signin.SignIn, error) {
+	in, err := l.a.SignIn.Open(ctx, l.asking)
+	if errors.Is(err, signin.ErrElsewhere) {
+		return nil, worded{err, err.Error() + "; nothing was sent there. Check the address of the server, and if that is right, whether there is a newer version of this command line"}
+	}
+
+	return in, err
 }
 
 // taken is what follows a sign-in: the server is asked, and a kept token gives

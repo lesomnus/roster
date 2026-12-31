@@ -30,6 +30,7 @@ func TestWhatASignInEndedInIsAnExitCode(t *testing.T) {
 		{signin.ErrSetUp, 6},
 		{signin.ErrTerminalOff, 6},
 		{signin.ErrNoKeys, 6},
+		{signin.ErrElsewhere, 6},
 		{terminal.ErrNoWay, 6},
 		{signin.ErrPending, 7},
 		{&signin.TooMany{}, 7},

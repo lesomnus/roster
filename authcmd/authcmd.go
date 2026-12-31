@@ -45,7 +45,8 @@
 //	4  refused: a wrong password or code, an address that signs in through its
 //	   directory, a server that did not take the sign-in, nobody signed in
 //	6  this way is not one here: no password, no terminals, no second proof to be
-//	   given at a terminal
+//	   given at a terminal, a server that names somewhere to sign in that the app
+//	   did not pin
 //	7  no answer yet: a sign-in still pending, too many tries, nobody reached --
 //	   a sign-in made, kept, and not yet taken by a server that could not be
 //	   asked about it among them
@@ -77,7 +78,8 @@ import (
 // sign-in there is, as `pdcmd.Login` has it.
 type Auth struct {
 	// SignIn is how a person signs in. Nil is an app with no such way: its
-	// `login` takes a token alone.
+	// `login` takes a token alone. Where the app pins where that is, it is
+	// pinned there (`signin.Config.Pinned`, [Pinned]).
 	SignIn *signin.Client
 
 	// TokenFile is where `login --with-token` keeps what it is given. Empty is
@@ -116,10 +118,18 @@ type Auth struct {
 // read it.
 type Of func(ctx context.Context) (*Auth, error)
 
+// Option is what an app says to [New] beside its name and its server.
+type Option func(*signin.Config)
+
+// Pinned is where the app's people sign in, for an app that knows
+// (`signin.Config.Pinned`): `login` signs in there, and exits 6 at a server that
+// names anywhere else, with nothing sent to it.
+func Pinned(w terminal.Way) Option { return func(c *signin.Config) { c.Pinned = w } }
+
 // New is an [Auth] with everything where it usually is: what is kept under the
 // person's own configuration directory, by the app's name, and the variable
 // `<APP>_TOKEN`.
-func New(app, server string) (*Auth, error) {
+func New(app, server string, opts ...Option) (*Auth, error) {
 	file, err := signin.DefaultFile(app)
 	if err != nil {
 		return nil, err
@@ -128,7 +138,11 @@ func New(app, server string) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := signin.New(signin.Config{Server: server, File: file})
+	conf := signin.Config{Server: server, File: file}
+	for _, f := range opts {
+		f(&conf)
+	}
+	c, err := signin.New(conf)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +261,7 @@ func coded(err error) error {
 		return err
 	case is(signin.ErrPassword, signin.ErrCode, signin.ErrNotSignedIn), errors.As(err, &routed):
 		code = 4
-	case is(signin.ErrNoPassword, signin.ErrSetUp, signin.ErrTerminalOff, signin.ErrNoKeys, terminal.ErrNoWay):
+	case is(signin.ErrNoPassword, signin.ErrSetUp, signin.ErrTerminalOff, signin.ErrNoKeys, signin.ErrElsewhere, terminal.ErrNoWay):
 		code = 6
 	case is(signin.ErrPending), errors.As(err, &many):
 		code = 7

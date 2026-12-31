@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -320,4 +321,109 @@ func TestANameForAKeyIsOne(t *testing.T) {
 	require.NotEqual(t, a, b)
 	require.Regexp(t, `^widget[a-z0-9-]*-[a-z0-9]{5}$`, a)
 	require.LessOrEqual(t, len(a), 63)
+}
+
+// TestAServerThatNamesSomewhereElseThanWhatIsPinnedIsSentNothing, field by
+// field and road by road: the refusal comes before the address it named is asked
+// anything, and says its host and nothing else it answered.
+func TestAServerThatNamesSomewhereElseThanWhatIsPinnedIsSentNothing(t *testing.T) {
+	var asked atomic.Int64
+	at := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		http.Error(w, "no", http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(at.Close)
+	host := strings.TrimPrefix(at.URL, "http://")
+	narrowed := Asking{Allow: []string{"/widget.S/Get"}}
+
+	const sso, account = "https://sso.example.com", "https://account.example.com"
+	issuer := terminal.Way{Issuer: at.URL, ClientId: "widget-cli", Audience: "urn:widget", Scopes: []string{"openid", "offline_access"}}
+	key := terminal.Way{Account: at.URL, App: "widget"}
+	both := issuer
+	both.Account, both.App = key.Account, key.App
+	with := func(w terminal.Way, change func(*terminal.Way)) terminal.Way {
+		change(&w)
+
+		return w
+	}
+
+	for name, c := range map[string]struct {
+		pinned, answer terminal.Way
+		asking         Asking
+		says           string // empty is a sign-in that goes on
+	}{
+		"an issuer":           {with(issuer, func(w *terminal.Way) { w.Issuer = sso }), issuer, Asking{}, "the issuer at " + host + ", and not the one at sso.example.com"},
+		"a client":            {issuer, with(issuer, func(w *terminal.Way) { w.ClientId = "sekret" }), Asking{}, "another client of the issuer at " + host},
+		"an audience":         {issuer, with(issuer, func(w *terminal.Way) { w.Audience = "sekret" }), Asking{}, "another API at the issuer at " + host},
+		"no audience":         {issuer, with(issuer, func(w *terminal.Way) { w.Audience = "" }), Asking{}, "another API at the issuer at " + host},
+		"scopes":              {issuer, with(issuer, func(w *terminal.Way) { w.Scopes = []string{"openid", "sekret"} }), Asking{}, "other scopes at the issuer at " + host},
+		"an account app":      {with(key, func(w *terminal.Way) { w.Account = account }), key, Asking{}, "the account app at " + host + ", and not the one at account.example.com"},
+		"an app":              {key, with(key, func(w *terminal.Way) { w.App = "sekret" }), Asking{}, "another app at the account app at " + host},
+		"no issuer":           {with(both, func(w *terminal.Way) { w.Issuer = sso }), key, Asking{}, "no issuer, and not the one at sso.example.com"},
+		"another path":        {with(key, func(w *terminal.Way) { w.Account += "/contoso" }), key, Asking{}, "another account app at " + host},
+		"an issuer beside":    {key, both, Asking{}, "the issuer at " + host + ", and this command line knows of none"},
+		"an account beside":   {issuer, both, narrowed, "the account app at " + host + ", and this command line knows of none"},
+		"what is pinned":      {both, both, Asking{}, ""},
+		"narrowed, as pinned": {both, both, narrowed, ""},
+		"the issuer alone":    {terminal.Way{Issuer: at.URL}, issuer, Asking{}, ""},
+		"its road, and more":  {issuer, both, Asking{}, ""},
+		"a slash, an order":   {with(both, func(w *terminal.Way) { w.Account += "/"; w.Scopes = []string{"offline_access", "openid"} }), both, narrowed, ""},
+		"nothing pinned":      {terminal.Way{}, both, Asking{}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			asked.Store(0)
+			server := httptest.NewServer(c.answer.Handler())
+			t.Cleanup(server.Close)
+			client, err := New(Config{Server: server.URL, File: filepath.Join(t.TempDir(), "f"), Pinned: c.pinned})
+			x.NoError(err)
+			in, err := client.Open(t.Context(), c.asking)
+			if err == nil {
+				// What a caller does next, which is what is not to be reached.
+				_, werr := in.Password(t.Context(), "erin", "sekret")
+				x.Error(werr)
+				_, werr = in.Browser(t.Context())
+				x.Error(werr)
+			}
+			if c.says == "" {
+				x.NoError(err)
+				x.Positive(asked.Load())
+
+				return
+			}
+			x.Zero(asked.Load(), "the address it named was asked")
+			x.ErrorIs(err, ErrElsewhere)
+			x.EqualError(err, ErrElsewhere.Error()+": "+c.says)
+			x.NotContains(err.Error(), "sekret")
+		})
+	}
+}
+
+// TestWhatIsPinnedIsPinnedWithWhereItIs: a client and no issuer would leave the
+// issuer the server's to say.
+func TestWhatIsPinnedIsPinnedWithWhereItIs(t *testing.T) {
+	for _, v := range []terminal.Way{{ClientId: "widget-cli"}, {Audience: "urn:widget"}, {Scopes: []string{"openid"}}, {App: "widget"}, {Issuer: "https://sso.example.com", App: "widget"}} {
+		_, err := New(Config{Server: "https://widget.example.com", File: "f", Pinned: v})
+		require.ErrorContains(t, err, "pinned", "%v", v)
+	}
+}
+
+// TestASignInBegunSomewhereElseThanWhatIsPinnedIsNotGoneOnWith: a run of an
+// earlier build left it.
+func TestASignInBegunSomewhereElseThanWhatIsPinnedIsNotGoneOnWith(t *testing.T) {
+	x := require.New(t)
+	file := filepath.Join(t.TempDir(), "f")
+	c := Config{Server: "https://widget.example.com", File: file}
+	was, err := New(c)
+	x.NoError(err)
+	x.NoError(was.writePending(pending{
+		Server: c.Server, Way: terminal.Way{Issuer: "https://other.example.com", ClientId: "widget-cli"}, Road: Issuer, Expires: time.Now().Add(time.Minute),
+	}))
+	_, err = was.Resume()
+	x.NoError(err)
+	c.Pinned = terminal.Way{Issuer: "https://sso.example.com"}
+	is, err := New(c)
+	x.NoError(err)
+	_, err = is.Resume()
+	x.ErrorIs(err, ErrNothingPending)
 }
