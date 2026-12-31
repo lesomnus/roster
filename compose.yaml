@@ -420,6 +420,10 @@ services:
       # and a reader of the access token (RFC 9068) looks for `scope`, a string.
       # `docker/terminal.sh` checks both are there.
       STRATEGIES_JWT_SCOPE_CLAIM: both
+      # How often a device may ask whether it was approved, Hydra's own default.
+      # A client waits that long before it asks the first time, so
+      # `scripts/hydra.sh` says less for a walk that waits for two.
+      OAUTH2_DEVICE_AUTHORIZATION_TOKEN_POLLING_INTERVAL: ${DEVICE_INTERVAL:-5s}
       LOG_LEVEL: warn
     # ⚠️ `--dev` **disables critical security checks**, in Hydra's own words,
     # and the deployment runs `serve all` without it. That difference is here

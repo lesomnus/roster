@@ -362,9 +362,12 @@ FACTOR=totp walk skip "$@"
 # this one walk it is `127.0.0.1`, which the walk dials as the service it is; and
 # with `--hold` it is put back, so what is left up is what the rest of this was
 # run on.
+#
+# And it lets a device ask every second rather than every five, since the walk
+# signs in twice and waits that long each time with nothing left to happen.
 echo
 echo "== and a password and a code typed at a terminal"
-ISSUER_HOST=127.0.0.1 docker compose up -d --no-deps hydra >/dev/null
+ISSUER_HOST=127.0.0.1 DEVICE_INTERVAL=1s docker compose up -d --no-deps hydra >/dev/null
 docker compose run --rm --no-deps --entrypoint /usr/local/bin/signin-walk \
 	-e "EXPECT_SUB=${sub}" -e "INVALIDATE_KEY=${invalidate}" login "$@"
 if [ "${hold}" = "1" ]; then

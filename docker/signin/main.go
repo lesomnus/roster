@@ -52,8 +52,7 @@ func env(name, otherwise string) string {
 func step(what, came string) { fmt.Printf("%-38s %s\n", what, came) }
 
 func main() {
-	// Long enough for a second sign-in, which waits out an authenticator's step.
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	if err := walk(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, "signin:", err)
@@ -187,14 +186,6 @@ func again(ctx context.Context, c *signin.Client, file, who, password, app strin
 		return err
 	}
 
-	// A code is taken once, so the second is of another step than the first's,
-	// and not at the very end of one.
-	for now := time.Now().Unix(); now/30 <= spent || now%30 >= 27; now = time.Now().Unix() {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
 	in, err := c.Open(ctx, signin.Asking{})
 	if err != nil {
 		return err
@@ -206,7 +197,10 @@ func again(ctx context.Context, c *signin.Client, file, who, password, app strin
 	if next.Next != signin.Prove {
 		return fmt.Errorf("a password was asked no code: %s", next.Next)
 	}
-	if next, err = in.Prove(ctx, signin.Totp, app, vouch.CodeAt(seed, time.Now().Unix()/30)); err != nil {
+	// A code is taken once, so the second is of the step after the first's, which
+	// roster takes a step early, as from a phone whose clock is ahead. Waited for
+	// it was up to half a minute, of the three the script has in CI.
+	if next, err = in.Prove(ctx, signin.Totp, app, vouch.CodeAt(seed, spent+1)); err != nil {
 		return fmt.Errorf("the code: %w", err)
 	}
 	if next.Next == signin.Agree {
