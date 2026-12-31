@@ -36,6 +36,10 @@ type Tx struct {
 	Delegation *DelegationClient
 	// Email is the client for interacting with the Email builders.
 	Email *EmailClient
+	// Event is the client for interacting with the Event builders.
+	Event *EventClient
+	// Fact is the client for interacting with the Fact builders.
+	Fact *FactClient
 	// Group is the client for interacting with the Group builders.
 	Group *GroupClient
 	// GroupExposure is the client for interacting with the GroupExposure builders.
@@ -72,6 +76,10 @@ type Tx struct {
 	Role *RoleClient
 	// RowSeal is the client for interacting with the RowSeal builders.
 	RowSeal *RowSealClient
+	// ScimDeactivation is the client for interacting with the ScimDeactivation builders.
+	ScimDeactivation *ScimDeactivationClient
+	// ScimProtection is the client for interacting with the ScimProtection builders.
+	ScimProtection *ScimProtectionClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// Site is the client for interacting with the Site builders.
@@ -229,6 +237,8 @@ func (tx *Tx) init() {
 	tx.Credential = NewCredentialClient(tx.config)
 	tx.Delegation = NewDelegationClient(tx.config)
 	tx.Email = NewEmailClient(tx.config)
+	tx.Event = NewEventClient(tx.config)
+	tx.Fact = NewFactClient(tx.config)
 	tx.Group = NewGroupClient(tx.config)
 	tx.GroupExposure = NewGroupExposureClient(tx.config)
 	tx.GroupMembership = NewGroupMembershipClient(tx.config)
@@ -247,6 +257,8 @@ func (tx *Tx) init() {
 	tx.Relation = NewRelationClient(tx.config)
 	tx.Role = NewRoleClient(tx.config)
 	tx.RowSeal = NewRowSealClient(tx.config)
+	tx.ScimDeactivation = NewScimDeactivationClient(tx.config)
+	tx.ScimProtection = NewScimProtectionClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.Site = NewSiteClient(tx.config)
 	tx.SiteMembership = NewSiteMembershipClient(tx.config)

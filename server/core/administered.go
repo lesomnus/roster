@@ -36,9 +36,9 @@ import (
 // the last person who holds it -- and `Role.Patch`, which is closed on the
 // wire and checked here as `escalate.go` checks it.
 //
-// A directory's suspension is not (`Holder.Deactivate`, `directory.go`): it is
-// the directory's word about who works there, and refused, the person it
-// removed would go on signing in -- worse than a tenant an operator unlocks.
+// A directory's suspension has its own review rule ([Core.lastAdmin]).
+// It also checks who can sign in, and holds a departure for review before
+// the write. A deployment operator can still suspend that person at once.
 //
 // The deployment's own work is not held to it -- a command at the box, the
 // operators' port -- because that is who puts a tenant right, and a tenant

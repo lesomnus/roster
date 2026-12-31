@@ -7,11 +7,14 @@ import (
 	entaccess "github.com/lesomnus/roster/internal/ent/access"
 	entapikey "github.com/lesomnus/roster/internal/ent/apikey"
 	entaudit "github.com/lesomnus/roster/internal/ent/audit"
+	entevent "github.com/lesomnus/roster/internal/ent/event"
 	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	entlink "github.com/lesomnus/roster/internal/ent/link"
 	entprofileprovider "github.com/lesomnus/roster/internal/ent/profileprovider"
 	entprofilesource "github.com/lesomnus/roster/internal/ent/profilesource"
 	"github.com/lesomnus/roster/internal/ent/schema"
+	entscimdeactivation "github.com/lesomnus/roster/internal/ent/scimdeactivation"
+	entscimprotection "github.com/lesomnus/roster/internal/ent/scimprotection"
 	enttenant "github.com/lesomnus/roster/internal/ent/tenant"
 	"github.com/lesomnus/roster/rstr"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -49,6 +52,11 @@ func init() {
 	auditDescDomain := auditFields[15].Descriptor()
 	// entaudit.DefaultDomain holds the default value on creation for the domain field.
 	entaudit.DefaultDomain = auditDescDomain.Default.(uint32)
+	eventFields := schema.Event{}.Fields()
+	_ = eventFields
+	// eventDescValue is the schema descriptor for value field.
+	eventDescValue := eventFields[10].Descriptor()
+	entevent.ValueScanner.Value = eventDescValue.ValueScanner.(field.TypeValueScanner[*anypb.Any])
 	holderFields := schema.Holder{}.Fields()
 	_ = holderFields
 	// holderDescProfile is the schema descriptor for profile field.
@@ -91,6 +99,16 @@ func init() {
 	// profilesourceDescValues is the schema descriptor for values field.
 	profilesourceDescValues := profilesourceFields[4].Descriptor()
 	entprofilesource.ValueScanner.Values = profilesourceDescValues.ValueScanner.(field.TypeValueScanner[*rstr.ProfileValues])
+	scimdeactivationFields := schema.ScimDeactivation{}.Fields()
+	_ = scimdeactivationFields
+	// scimdeactivationDescData is the schema descriptor for data field.
+	scimdeactivationDescData := scimdeactivationFields[5].Descriptor()
+	entscimdeactivation.ValueScanner.Data = scimdeactivationDescData.ValueScanner.(field.TypeValueScanner[*rstr.ScimDecision])
+	scimprotectionFields := schema.ScimProtection{}.Fields()
+	_ = scimprotectionFields
+	// scimprotectionDescData is the schema descriptor for data field.
+	scimprotectionDescData := scimprotectionFields[1].Descriptor()
+	entscimprotection.ValueScanner.Data = scimprotectionDescData.ValueScanner.(field.TypeValueScanner[*rstr.ScimControl])
 	tenantFields := schema.Tenant{}.Fields()
 	_ = tenantFields
 	// tenantDescConfig is the schema descriptor for config field.

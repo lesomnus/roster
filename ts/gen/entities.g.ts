@@ -49,6 +49,8 @@ import { RelationSchema } from './app/relation_pb.js'
 import { RelationRefSchema, RelationSelectSchema, RelationService } from './app/relation_svc_pb.js'
 import { BindingSchema, RoleSchema } from './app/role_pb.js'
 import { BindingRefSchema, BindingSelectSchema, BindingService, RoleRefSchema, RoleSelectSchema, RoleService } from './app/role_svc_pb.js'
+import { ScimDeactivationSchema, ScimProtectionSchema } from './app/scim_pb.js'
+import { ScimDeactivationRefSchema, ScimDeactivationSelectSchema, ScimDeactivationService, ScimProtectionRefSchema, ScimProtectionSelectSchema, ScimProtectionService } from './app/scim_svc_pb.js'
 import { SessionSchema } from './app/session_pb.js'
 import { SessionRefSchema, SessionSelectSchema, SessionService } from './app/session_svc_pb.js'
 import { SiteSchema } from './app/site_pb.js'
@@ -61,6 +63,10 @@ import { ArchivedSchema } from './roster/payday/archived_pb.js'
 import { ArchivedService } from './roster/payday/archived_svc_pb.js'
 import { AuditSchema } from './roster/payday/audit_pb.js'
 import { AuditRefSchema, AuditSelectSchema, AuditService } from './roster/payday/audit_svc_pb.js'
+import { EventSchema } from './roster/payday/event_pb.js'
+import { EventRefSchema, EventSelectSchema, EventService } from './roster/payday/event_svc_pb.js'
+import { FactSchema } from './roster/payday/fact_pb.js'
+import { FactRefSchema, FactSelectSchema, FactService } from './roster/payday/fact_svc_pb.js'
 import { HolderSchema } from './roster/payday/holder_pb.js'
 import { HolderRefSchema, HolderSelectSchema, HolderService } from './roster/payday/holder_svc_pb.js'
 import { OutboxSchema } from './roster/payday/outbox_pb.js'
@@ -254,6 +260,36 @@ export const Email = {
 	ref: EmailRefSchema,
 	select: EmailSelectSchema,
 	service: EmailService,
+} as const satisfies EntityDesc
+
+/** roster.Event */
+export const Event = {
+	typeName: 'roster.Event',
+	schema: EventSchema,
+	key: 'id',
+	version: 'dateUpdated',
+	refs: [
+		{ field: 'tenant', to: 'roster.Tenant' },
+	],
+	ids: ['id', 'actorId', 'subjectId', 'causeId'],
+	ref: EventRefSchema,
+	select: EventSelectSchema,
+	service: EventService,
+} as const satisfies EntityDesc
+
+/** roster.Fact */
+export const Fact = {
+	typeName: 'roster.Fact',
+	schema: FactSchema,
+	key: 'id',
+	version: 'dateUpdated',
+	refs: [
+		{ field: 'tenant', to: 'roster.Tenant' },
+	],
+	ids: ['id', 'subjectId', 'eventId', 'supersededBy'],
+	ref: FactRefSchema,
+	select: FactSelectSchema,
+	service: FactService,
 } as const satisfies EntityDesc
 
 /** roster.Group */
@@ -534,6 +570,38 @@ export const RowSeal = {
 	service: RowSealService,
 } as const satisfies EntityDesc
 
+/** roster.ScimDeactivation */
+export const ScimDeactivation = {
+	typeName: 'roster.ScimDeactivation',
+	schema: ScimDeactivationSchema,
+	key: 'id',
+	version: 'dateUpdated',
+	erased: 'dateErased',
+	refs: [
+		{ field: 'tenant', to: 'roster.Tenant' },
+	],
+	ids: ['id', 'holderId', 'connectionId'],
+	ref: ScimDeactivationRefSchema,
+	select: ScimDeactivationSelectSchema,
+	service: ScimDeactivationService,
+} as const satisfies EntityDesc
+
+/** roster.ScimProtection */
+export const ScimProtection = {
+	typeName: 'roster.ScimProtection',
+	schema: ScimProtectionSchema,
+	key: 'id',
+	version: 'dateUpdated',
+	erased: 'dateErased',
+	refs: [
+		{ field: 'tenant', to: 'roster.Tenant' },
+	],
+	ids: ['id'],
+	ref: ScimProtectionRefSchema,
+	select: ScimProtectionSelectSchema,
+	service: ScimProtectionService,
+} as const satisfies EntityDesc
+
 /** roster.Session */
 export const Session = {
 	typeName: 'roster.Session',
@@ -653,6 +721,8 @@ export const entities = [
 	Credential,
 	Delegation,
 	Email,
+	Event,
+	Fact,
 	Group,
 	GroupExposure,
 	GroupMembership,
@@ -671,6 +741,8 @@ export const entities = [
 	Relation,
 	Role,
 	RowSeal,
+	ScimDeactivation,
+	ScimProtection,
 	Session,
 	Site,
 	SiteMembership,

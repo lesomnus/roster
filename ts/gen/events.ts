@@ -18,9 +18,26 @@
 
 import { createRegistry, type DescMessage } from '@bufbuild/protobuf'
 
+import { ScimChangeSchema } from './app/scim_pb.js'
+
 /** The message each kind of event holds, by kind: several kinds may hold one. */
-export const kinds = {} as const satisfies Readonly<Record<string, DescMessage>>
+export const kinds = {
+	"scim.applied": ScimChangeSchema,
+	"scim.approved": ScimChangeSchema,
+	"scim.configured": ScimChangeSchema,
+	"scim.designated": ScimChangeSchema,
+	"scim.discarded": ScimChangeSchema,
+	"scim.drilled": ScimChangeSchema,
+	"scim.expired": ScimChangeSchema,
+	"scim.held": ScimChangeSchema,
+	"scim.removed": ScimChangeSchema,
+	"scim.resumed": ScimChangeSchema,
+	"scim.reviewed": ScimChangeSchema,
+	"scim.stale": ScimChangeSchema,
+	"scim.suspended": ScimChangeSchema,
+	"scim.tripped": ScimChangeSchema,
+} as const satisfies Readonly<Record<string, DescMessage>>
 
 /** Every event message, once, for a transport's `jsonOptions` and for `anyUnpack`. */
-export const events = createRegistry()
+export const events = createRegistry(ScimChangeSchema)
 

@@ -256,6 +256,8 @@ var hookReads = []string{
 	app.HolderService_Sessions_FullMethodName,
 	app.HolderService_Consents_FullMethodName,
 	app.HolderService_ConnectedApps_FullMethodName,
+	app.TenantService_ScimProtection_FullMethodName,
+	app.TenantService_ScimHistory_FullMethodName,
 	app.MeService_Get_FullMethodName,
 	app.ProfileProviderService_Mine_FullMethodName,
 	app.ProfileProviderService_ReadDirectory_FullMethodName,
@@ -277,6 +279,8 @@ var hookDeployments = []string{
 	// Revocation is an external issuer operation with no local row to admit.
 	app.HolderService_RevokeGrant_FullMethodName,
 	app.TenantService_Install_FullMethodName,
+	// Recovery is a deployment operation even when tenant services are down.
+	app.TenantService_RecoverScim_FullMethodName,
 }
 
 // isHookRead is whether a method is a read: a generated read, or one of
@@ -505,18 +509,22 @@ func (h hooked) unanswered(ctx context.Context, c admission.Call, err error) err
 // whatever pattern a deployment writes tomorrow.
 // `TestNoSecretOfARequestReachesAHook` holds every served request to it.
 var hookSecrets = map[protoreflect.FullName][]protoreflect.FieldNumber{
-	"roster.AuthSignInRequest":       {9},
-	"roster.BadgeEnrolRequest":       {3},
-	"roster.BadgeVerifyRequest":      {2},
-	"roster.ConnectionUpdateRequest": {17},
-	"roster.CredentialSetRequest":    {3, 4},
-	"roster.DelegationRevokeRequest": {1},
-	"roster.EmailConfirmRequest":     {1},
-	"roster.VouchContinueRequest":    {9},
-	"roster.VouchDelegateRequest":    {9},
-	"roster.VouchLeaveRequest":       {1},
-	"roster.VouchRedeemRequest":      {1},
-	"roster.VouchVerifyRequest":      {9},
+	// The operator's explanation is filed in Past and may be redacted there.
+	"roster.TenantReviewScimRequest":    {3},
+	"roster.TenantConfigureScimRequest": {3},
+	"roster.TenantRecoverScimRequest":   {3},
+	"roster.AuthSignInRequest":          {9},
+	"roster.BadgeEnrolRequest":          {3},
+	"roster.BadgeVerifyRequest":         {2},
+	"roster.ConnectionUpdateRequest":    {17},
+	"roster.CredentialSetRequest":       {3, 4},
+	"roster.DelegationRevokeRequest":    {1},
+	"roster.EmailConfirmRequest":        {1},
+	"roster.VouchContinueRequest":       {9},
+	"roster.VouchDelegateRequest":       {9},
+	"roster.VouchLeaveRequest":          {1},
+	"roster.VouchRedeemRequest":         {1},
+	"roster.VouchVerifyRequest":         {9},
 }
 
 // admitting is the policy this plane is built with, and nil where none was

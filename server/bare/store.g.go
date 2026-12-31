@@ -38,6 +38,8 @@ import (
 	entCredential "github.com/lesomnus/roster/internal/ent/credential"
 	entDelegation "github.com/lesomnus/roster/internal/ent/delegation"
 	entEmail "github.com/lesomnus/roster/internal/ent/email"
+	entEvent "github.com/lesomnus/roster/internal/ent/event"
+	entFact "github.com/lesomnus/roster/internal/ent/fact"
 	entGroup "github.com/lesomnus/roster/internal/ent/group"
 	entGroupExposure "github.com/lesomnus/roster/internal/ent/groupexposure"
 	entGroupMembership "github.com/lesomnus/roster/internal/ent/groupmembership"
@@ -56,6 +58,8 @@ import (
 	entRelation "github.com/lesomnus/roster/internal/ent/relation"
 	entRole "github.com/lesomnus/roster/internal/ent/role"
 	entRowSeal "github.com/lesomnus/roster/internal/ent/rowseal"
+	entScimDeactivation "github.com/lesomnus/roster/internal/ent/scimdeactivation"
+	entScimProtection "github.com/lesomnus/roster/internal/ent/scimprotection"
 	entSession "github.com/lesomnus/roster/internal/ent/session"
 	entSite "github.com/lesomnus/roster/internal/ent/site"
 	entSiteMembership "github.com/lesomnus/roster/internal/ent/sitemembership"
@@ -552,6 +556,10 @@ func WithAdmission(check Admission, entities ...string) Option {
 		a.methods["/roster.ConsentService"] = "roster.Consent"
 		a.types["ProfileProvider"] = "roster.ProfileProvider"
 		a.methods["/roster.ProfileProviderService"] = "roster.ProfileProvider"
+		a.types["ScimProtection"] = "roster.ScimProtection"
+		a.methods["/roster.ScimProtectionService"] = "roster.ScimProtection"
+		a.types["ScimDeactivation"] = "roster.ScimDeactivation"
+		a.methods["/roster.ScimDeactivationService"] = "roster.ScimDeactivation"
 		a.types["Badge"] = "roster.Badge"
 		a.methods["/roster.BadgeService"] = "roster.Badge"
 		a.types["Connection"] = "roster.Connection"
@@ -608,6 +616,10 @@ func WithAdmission(check Admission, entities ...string) Option {
 		a.methods["/roster.ArchivedService"] = "roster.Archived"
 		a.types["Audit"] = "roster.Audit"
 		a.methods["/roster.AuditService"] = "roster.Audit"
+		a.types["Event"] = "roster.Event"
+		a.methods["/roster.EventService"] = "roster.Event"
+		a.types["Fact"] = "roster.Fact"
+		a.methods["/roster.FactService"] = "roster.Fact"
 		a.types["Outbox"] = "roster.Outbox"
 		a.methods["/roster.OutboxService"] = "roster.Outbox"
 		a.types["Owed"] = "roster.Owed"
@@ -765,6 +777,8 @@ type Scope interface {
 	ApiKeyScope(ctx context.Context) (predicate.ApiKey, error)
 	ConsentScope(ctx context.Context) (predicate.Consent, error)
 	ProfileProviderScope(ctx context.Context) (predicate.ProfileProvider, error)
+	ScimProtectionScope(ctx context.Context) (predicate.ScimProtection, error)
+	ScimDeactivationScope(ctx context.Context) (predicate.ScimDeactivation, error)
 	BadgeScope(ctx context.Context) (predicate.Badge, error)
 	ConnectionScope(ctx context.Context) (predicate.Connection, error)
 	ContinuationScope(ctx context.Context) (predicate.Continuation, error)
@@ -793,6 +807,8 @@ type Scope interface {
 	AccessScope(ctx context.Context) (predicate.Access, error)
 	ArchivedScope(ctx context.Context) (predicate.Archived, error)
 	AuditScope(ctx context.Context) (predicate.Audit, error)
+	EventScope(ctx context.Context) (predicate.Event, error)
+	FactScope(ctx context.Context) (predicate.Fact, error)
 	OutboxScope(ctx context.Context) (predicate.Outbox, error)
 	OwedScope(ctx context.Context) (predicate.Owed, error)
 	RowSealScope(ctx context.Context) (predicate.RowSeal, error)
@@ -824,6 +840,12 @@ func (Unscoped) ConsentScope(_ context.Context) (predicate.Consent, error) {
 	return nil, nil
 }
 func (Unscoped) ProfileProviderScope(_ context.Context) (predicate.ProfileProvider, error) {
+	return nil, nil
+}
+func (Unscoped) ScimProtectionScope(_ context.Context) (predicate.ScimProtection, error) {
+	return nil, nil
+}
+func (Unscoped) ScimDeactivationScope(_ context.Context) (predicate.ScimDeactivation, error) {
 	return nil, nil
 }
 func (Unscoped) BadgeScope(_ context.Context) (predicate.Badge, error) {
@@ -908,6 +930,12 @@ func (Unscoped) ArchivedScope(_ context.Context) (predicate.Archived, error) {
 	return nil, nil
 }
 func (Unscoped) AuditScope(_ context.Context) (predicate.Audit, error) {
+	return nil, nil
+}
+func (Unscoped) EventScope(_ context.Context) (predicate.Event, error) {
+	return nil, nil
+}
+func (Unscoped) FactScope(_ context.Context) (predicate.Fact, error) {
 	return nil, nil
 }
 func (Unscoped) OutboxScope(_ context.Context) (predicate.Outbox, error) {
@@ -1040,6 +1068,46 @@ func (ss Scopes) ProfileProviderScope(ctx context.Context) (predicate.ProfilePro
 	}
 
 	return entProfileProvider.And(ps...), nil
+}
+
+func (ss Scopes) ScimProtectionScope(ctx context.Context) (predicate.ScimProtection, error) {
+	ps := make([]predicate.ScimProtection, 0, len(ss))
+	for _, s := range ss {
+		p, err := s.ScimProtectionScope(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil {
+			continue
+		}
+
+		ps = append(ps, p)
+	}
+	if len(ps) == 0 {
+		return nil, nil
+	}
+
+	return entScimProtection.And(ps...), nil
+}
+
+func (ss Scopes) ScimDeactivationScope(ctx context.Context) (predicate.ScimDeactivation, error) {
+	ps := make([]predicate.ScimDeactivation, 0, len(ss))
+	for _, s := range ss {
+		p, err := s.ScimDeactivationScope(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil {
+			continue
+		}
+
+		ps = append(ps, p)
+	}
+	if len(ps) == 0 {
+		return nil, nil
+	}
+
+	return entScimDeactivation.And(ps...), nil
 }
 
 func (ss Scopes) BadgeScope(ctx context.Context) (predicate.Badge, error) {
@@ -1602,6 +1670,46 @@ func (ss Scopes) AuditScope(ctx context.Context) (predicate.Audit, error) {
 	return entAudit.And(ps...), nil
 }
 
+func (ss Scopes) EventScope(ctx context.Context) (predicate.Event, error) {
+	ps := make([]predicate.Event, 0, len(ss))
+	for _, s := range ss {
+		p, err := s.EventScope(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil {
+			continue
+		}
+
+		ps = append(ps, p)
+	}
+	if len(ps) == 0 {
+		return nil, nil
+	}
+
+	return entEvent.And(ps...), nil
+}
+
+func (ss Scopes) FactScope(ctx context.Context) (predicate.Fact, error) {
+	ps := make([]predicate.Fact, 0, len(ss))
+	for _, s := range ss {
+		p, err := s.FactScope(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil {
+			continue
+		}
+
+		ps = append(ps, p)
+	}
+	if len(ps) == 0 {
+		return nil, nil
+	}
+
+	return entFact.And(ps...), nil
+}
+
 func (ss Scopes) OutboxScope(ctx context.Context) (predicate.Outbox, error) {
 	ps := make([]predicate.Outbox, 0, len(ss))
 	for _, s := range ss {
@@ -1885,7 +1993,7 @@ func ItemError(i int, err error) error {
 // is rendered for that dialect, not just what this server writes.
 //
 // That set is also what a soft erasure needs, so this is the whole
-// check. ApiKey, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Phone, ProfileProvider, ProfileSource, Relation, Role, Session, Site, SiteMembership, Team and TeamMembership free the names they held when a row
+// check. ApiKey, Badge, Binding, Connection, Consent, Continuation, Credential, Delegation, Email, Group, GroupExposure, GroupMembership, Holder, Host, HostProof, Identity, Link, MailDomain, Nomination, Phone, ProfileProvider, ProfileSource, Relation, Role, ScimDeactivation, ScimProtection, Session, Site, SiteMembership, Team and TeamMembership free the names they held when a row
 // is erased, which is a unique index covering only the rows that are
 // still there -- a partial index, and the dialects above are the ones
 // that have one. MySQL does not, and ent writes the annotation out for
@@ -1929,6 +2037,12 @@ func (s Server) ApiKey() rstr.ApiKeyServiceServer   { return ApiKeyServiceServer
 func (s Server) Consent() rstr.ConsentServiceServer { return ConsentServiceServer{Store: s.Store} }
 func (s Server) ProfileProvider() rstr.ProfileProviderServiceServer {
 	return ProfileProviderServiceServer{Store: s.Store}
+}
+func (s Server) ScimProtection() rstr.ScimProtectionServiceServer {
+	return ScimProtectionServiceServer{Store: s.Store}
+}
+func (s Server) ScimDeactivation() rstr.ScimDeactivationServiceServer {
+	return ScimDeactivationServiceServer{Store: s.Store}
 }
 func (s Server) Badge() rstr.BadgeServiceServer { return BadgeServiceServer{Store: s.Store} }
 func (s Server) Connection() rstr.ConnectionServiceServer {
@@ -1982,6 +2096,8 @@ func (s Server) Session() rstr.SessionServiceServer   { return SessionServiceSer
 func (s Server) Access() rstr.AccessServiceServer     { return AccessServiceServer{Store: s.Store} }
 func (s Server) Archived() rstr.ArchivedServiceServer { return ArchivedServiceServer{Store: s.Store} }
 func (s Server) Audit() rstr.AuditServiceServer       { return AuditServiceServer{Store: s.Store} }
+func (s Server) Event() rstr.EventServiceServer       { return EventServiceServer{Store: s.Store} }
+func (s Server) Fact() rstr.FactServiceServer         { return FactServiceServer{Store: s.Store} }
 func (s Server) Outbox() rstr.OutboxServiceServer     { return OutboxServiceServer{Store: s.Store} }
 func (s Server) Owed() rstr.OwedServiceServer         { return OwedServiceServer{Store: s.Store} }
 func (s Server) RowSeal() rstr.RowSealServiceServer   { return RowSealServiceServer{Store: s.Store} }

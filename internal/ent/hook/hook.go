@@ -153,6 +153,30 @@ func (f EmailFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EmailMutation", m)
 }
 
+// The EventFunc type is an adapter to allow the use of ordinary
+// function as Event mutator.
+type EventFunc func(context.Context, *ent.EventMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EventMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EventMutation", m)
+}
+
+// The FactFunc type is an adapter to allow the use of ordinary
+// function as Fact mutator.
+type FactFunc func(context.Context, *ent.FactMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FactFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FactMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FactMutation", m)
+}
+
 // The GroupFunc type is an adapter to allow the use of ordinary
 // function as Group mutator.
 type GroupFunc func(context.Context, *ent.GroupMutation) (ent.Value, error)
@@ -367,6 +391,30 @@ func (f RowSealFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.RowSealMutation", m)
+}
+
+// The ScimDeactivationFunc type is an adapter to allow the use of ordinary
+// function as ScimDeactivation mutator.
+type ScimDeactivationFunc func(context.Context, *ent.ScimDeactivationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ScimDeactivationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ScimDeactivationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ScimDeactivationMutation", m)
+}
+
+// The ScimProtectionFunc type is an adapter to allow the use of ordinary
+// function as ScimProtection mutator.
+type ScimProtectionFunc func(context.Context, *ent.ScimProtectionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ScimProtectionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ScimProtectionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ScimProtectionMutation", m)
 }
 
 // The SessionFunc type is an adapter to allow the use of ordinary

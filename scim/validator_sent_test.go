@@ -191,6 +191,8 @@ func TestWhatMicrosoftsValidatorSent(t *testing.T) {
 	for name, rows := range validatorRuns(t) {
 		t.Run(name, func(t *testing.T) {
 			d := stand(t)
+			// The validator can remove every person it creates.
+			d.limits(t, 100, 100)
 			x := require.New(t)
 
 			// An id of that day, and the one made for it now.

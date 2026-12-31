@@ -46,7 +46,7 @@ of roster once, as what it is ([below](#what-says-so-when-one-is-granted)).
 | [`TenantService/Install`](#tenantserviceinstall) | *may bring an app up* | any app the deployment declares, in any tenant, and the people it names given the app's methods |
 | [`ConnectionService/Reveal`](#connectionservicereveal) | *may finish a sign-in through a directory* | the client secret of every connection a tenant keeps one for |
 | [A key that mints keys](#a-key-that-mints-keys) | a key that lists one method | everything its holder holds |
-| [A directory's key](#a-directorys-key) | a sync job | makes people, writes directory profile values, reads everybody's addresses and accounts, and suspends the last administrator |
+| [A directory's key](#a-directorys-key) | a sync job | makes people, writes directory profile values, reads everybody's addresses and accounts, and can suspend linked people within SCIM limits |
 | [The `self-service` role](#the-self-service-role) | a role nobody is bound | on for everybody the moment a method is in it |
 
 ## Becoming somebody
@@ -606,9 +606,11 @@ what it is bound, and for no other ([rules.md](rules.md)).
 ### A directory's key
 
 **Reads as** a sync job. **Is** a key on the internet that makes people in the
-tenant, and suspends whoever signs in through its connection -- the tenant's
-last administrator among them, whose word about who works there is not refused
-(`TestADirectoryMaySuspendTheLastAdministrator`).
+tenant and can suspend people linked to its connection. SCIM protection holds
+requests that exceed the tenant's limits, target a designated recovery
+administrator or take the last working path into tenant administration
+(`TestADirectoryCannotSuspendTheLastAdministrator` ·
+`TestADirectoryKeepsAWorkingAdministrator`).
 
 It makes only new people, writes no way into anybody already here, and lifts
 only a suspension it made ([scim.md](../scim.md)). It reaches more than the
@@ -626,8 +628,9 @@ people it makes and signs in, and that is decided:
   `roster scim provision` minted, except that only the holder who made a group
   manages it (`TestTheDirectoryIsWhoeverHoldsItsVerbs`).
 
-What it can do with those is enough to matter: whoever holds it can lock a
-tenant out and change an administrator's displayed name where the tenant uses SCIM for it.
+Those permissions can still disrupt access or change an administrator's
+displayed name where the tenant uses SCIM for it. Keep an administrator with
+a direct role binding and an independent sign-in path outside the directory.
 
 ## What everybody holds
 

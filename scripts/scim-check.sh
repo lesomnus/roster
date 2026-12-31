@@ -269,6 +269,9 @@ case "${1:-}" in
 	;;
 esac
 
+# Scope the validator and its limits to the disposable databases below,
+# even from a shell configured for a deployment.
+for setting in "${!ROSTER_@}"; do unset "${setting}"; done
 work="$(mktemp -d)"
 pids=()
 made=0
@@ -368,6 +371,10 @@ r() { "${work}/roster" --config "${work}/roster.yaml" "$@"; }
 echo "== a tenant, and the key its directory holds"
 head -c 24 /dev/urandom | base64 | r init --operator admin --password-stdin >/dev/null
 r --as admin tenant add @check '{"name":"Check"}' >/dev/null
+# The validator can remove every test account in one run. This fresh tenant
+# starts at revision 1. Its absolute limit matches the recorder's row bound.
+r --HAL --as admin scim protection configure --revision 1 --window 10m \
+	--maximum 5000 --percent 100 --reason 'Disposable Microsoft SCIM validator fixture' @check
 r --as admin connection add '{
 	"tenant": {"alias": "check"}, "name": "entra",
 	"issuer": "https://login.microsoftonline.com/00000000-0000-4000-8000-000000000000/v2.0",

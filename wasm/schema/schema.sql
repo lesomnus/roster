@@ -15,6 +15,8 @@ CREATE TABLE `continuation` (`id` uuid NOT NULL, `satisfied` json NULL, `secret`
 CREATE TABLE `credential` (`id` uuid NOT NULL, `name` text NOT NULL, `kind` text NOT NULL, `secret` blob NOT NULL, `failures` integer NOT NULL, `date_unlocked` datetime NULL, `date_rotated` datetime NULL, `last_step` integer NOT NULL, `previous` json NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `holder_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `credential_holder_holder` FOREIGN KEY (`holder_id`) REFERENCES `holder` (`id`) ON DELETE NO ACTION);
 CREATE TABLE `delegation` (`id` uuid NOT NULL, `methods` json NULL, `secret` blob NOT NULL, `issued_to` blob NOT NULL, `date_expired` datetime NULL, `date_authenticated` datetime NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `holder_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `delegation_holder_holder` FOREIGN KEY (`holder_id`) REFERENCES `holder` (`id`) ON DELETE NO ACTION);
 CREATE TABLE `email` (`id` uuid NOT NULL, `address` text NOT NULL, `date_verified` datetime NULL, `entered_by` blob NULL, `tenant_id` uuid NOT NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `holder_id` uuid NOT NULL, `vouched_by_id` uuid NULL, PRIMARY KEY (`id`), CONSTRAINT `email_holder_holder` FOREIGN KEY (`holder_id`) REFERENCES `holder` (`id`) ON DELETE NO ACTION, CONSTRAINT `email_identity_vouched_by` FOREIGN KEY (`vouched_by_id`) REFERENCES `identity` (`id`) ON DELETE SET NULL);
+CREATE TABLE `event` (`id` uuid NOT NULL, `kind` text NOT NULL, `actor_id` uuid NULL, `date_occurred` datetime NULL, `reason` text NOT NULL, `subject_id` uuid NULL, `date_updated` datetime NOT NULL, `date_created` datetime NULL, `trace_id` blob NULL, `cause_id` uuid NULL, `value` json NULL, `tenant_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `event_tenant_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenant` (`id`) ON DELETE NO ACTION);
+CREATE TABLE `fact` (`id` uuid NOT NULL, `subject_id` uuid NOT NULL, `key` text NOT NULL, `value` text NOT NULL, `field_number` integer NOT NULL, `date_updated` datetime NOT NULL, `date_created` datetime NULL, `domain` integer NOT NULL, `date_start` datetime NULL, `event_id` uuid NOT NULL, `date_superseded` datetime NULL, `superseded_by` uuid NULL, `tenant_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `fact_tenant_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenant` (`id`) ON DELETE NO ACTION);
 CREATE TABLE flob_blob (id TEXT PRIMARY KEY, digest TEXT UNIQUE, size BIGINT NOT NULL, chunk_size INTEGER NOT NULL, touched BIGINT NOT NULL);
 CREATE TABLE flob_chunk (blob_id TEXT NOT NULL, seq INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (blob_id, seq));
 CREATE TABLE flob_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
@@ -37,6 +39,8 @@ CREATE TABLE `profilesource` (`id` uuid NOT NULL, `tenant_id` uuid NOT NULL, `wo
 CREATE TABLE `relation` (`id` uuid NOT NULL, `labels` json NULL, `tenant_id` uuid NOT NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `holder_id` uuid NOT NULL, `other_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `relation_holder_holder` FOREIGN KEY (`holder_id`) REFERENCES `holder` (`id`) ON DELETE NO ACTION, CONSTRAINT `relation_holder_other` FOREIGN KEY (`other_id`) REFERENCES `holder` (`id`) ON DELETE NO ACTION);
 CREATE TABLE `role` (`id` uuid NOT NULL, `alias` text NOT NULL, `name` text NOT NULL, `desc` text NOT NULL, `labels` json NULL, `methods` json NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `tenant_id` uuid NOT NULL, `site_id` uuid NULL, `app_id` uuid NULL, PRIMARY KEY (`id`), CONSTRAINT `role_tenant_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenant` (`id`) ON DELETE NO ACTION, CONSTRAINT `role_site_site` FOREIGN KEY (`site_id`) REFERENCES `site` (`id`) ON DELETE SET NULL, CONSTRAINT `role_holder_app` FOREIGN KEY (`app_id`) REFERENCES `holder` (`id`) ON DELETE RESTRICT);
 CREATE TABLE `rowseal` (`id` uuid NOT NULL, `tenant_id` uuid NOT NULL, `sum` blob NOT NULL, `fields` json NULL, PRIMARY KEY (`id`));
+CREATE TABLE `scimdeactivation` (`id` uuid NOT NULL, `holder_id` uuid NOT NULL, `connection_id` uuid NOT NULL, `state` text NOT NULL, `date_applied` datetime NULL, `data` json NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `tenant_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `scimdeactivation_tenant_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenant` (`id`) ON DELETE NO ACTION);
+CREATE TABLE `scimprotection` (`id` uuid NOT NULL, `data` json NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `tenant_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `scimprotection_tenant_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenant` (`id`) ON DELETE NO ACTION);
 CREATE TABLE `session` (`id` uuid NOT NULL, `grant` blob NOT NULL, `secret` blob NOT NULL, `date_authenticated` datetime NULL, `date_expired` datetime NULL, `date_idle` datetime NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `holder_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `session_holder_holder` FOREIGN KEY (`holder_id`) REFERENCES `holder` (`id`) ON DELETE NO ACTION);
 CREATE TABLE `site` (`id` uuid NOT NULL, `alias` text NOT NULL, `name` text NOT NULL, `desc` text NOT NULL, `labels` json NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `tenant_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `site_tenant_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenant` (`id`) ON DELETE NO ACTION);
 CREATE TABLE `sitemembership` (`id` uuid NOT NULL, `date_updated` datetime NOT NULL, `date_erased` datetime NULL, `date_created` datetime NULL, `holder_id` uuid NOT NULL, `site_id` uuid NOT NULL, PRIMARY KEY (`id`), CONSTRAINT `sitemembership_holder_holder` FOREIGN KEY (`holder_id`) REFERENCES `holder` (`id`) ON DELETE NO ACTION, CONSTRAINT `sitemembership_site_site` FOREIGN KEY (`site_id`) REFERENCES `site` (`id`) ON DELETE NO ACTION);
@@ -83,6 +87,14 @@ CREATE UNIQUE INDEX `email_address` ON `email` (`holder_id`, `address`) WHERE da
 CREATE UNIQUE INDEX `email_at` ON `email` (`tenant_id`, `address`) WHERE date_erased IS NULL;
 CREATE INDEX `email_by_address` ON `email` (`address`, `date_created`, `id`);
 CREATE INDEX `email_page` ON `email` (`tenant_id`, `date_created`, `id`);
+CREATE INDEX `event_cause` ON `event` (`cause_id`);
+CREATE INDEX `event_page` ON `event` (`tenant_id`, `date_created`, `id`);
+CREATE INDEX `event_subject` ON `event` (`subject_id`, `date_occurred`);
+CREATE INDEX `fact_event` ON `fact` (`event_id`);
+CREATE INDEX `fact_field` ON `fact` (`tenant_id`, `domain`, `field_number`, `key`, `date_start`);
+CREATE INDEX `fact_page` ON `fact` (`tenant_id`, `date_created`, `id`);
+CREATE INDEX `fact_subject` ON `fact` (`subject_id`, `field_number`, `key`, `date_start`);
+CREATE INDEX `fact_superseded` ON `fact` (`superseded_by`);
 CREATE INDEX flob_ref_blob_id ON flob_ref (blob_id);
 CREATE INDEX `group_by_app` ON `group` (`app_id`);
 CREATE INDEX `group_page` ON `group` (`tenant_id`, `date_created`, `id`);
@@ -123,6 +135,11 @@ CREATE UNIQUE INDEX `relation_pair` ON `relation` (`holder_id`, `other_id`) WHER
 CREATE INDEX `role_by_app` ON `role` (`app_id`);
 CREATE INDEX `role_page` ON `role` (`tenant_id`, `date_created`, `id`);
 CREATE UNIQUE INDEX `role_slug` ON `role` (`alias`, `tenant_id`) WHERE date_erased IS NULL;
+CREATE INDEX `scimdeactivation_page` ON `scimdeactivation` (`tenant_id`, `date_created`, `id`);
+CREATE INDEX `scimdeactivation_pending` ON `scimdeactivation` (`tenant_id`, `state`, `holder_id`);
+CREATE INDEX `scimdeactivation_window` ON `scimdeactivation` (`tenant_id`, `date_applied`, `holder_id`);
+CREATE INDEX `scimprotection_page` ON `scimprotection` (`tenant_id`, `date_created`, `id`);
+CREATE UNIQUE INDEX `scimprotection_scope` ON `scimprotection` (`tenant_id`) WHERE date_erased IS NULL;
 CREATE INDEX `session_page` ON `session` (`date_created`, `id`);
 CREATE UNIQUE INDEX `session_secret` ON `session` (`secret`) WHERE date_erased IS NULL;
 CREATE INDEX `site_page` ON `site` (`tenant_id`, `date_created`, `id`);

@@ -140,6 +140,7 @@ func TestWhatIsDeclaredPersonalOrSecretIsThisList(t *testing.T) {
 		"Binding.labels",
 		"Credential.name",
 		"Email.address",
+		"Event.reason",
 		"Holder.alias",
 		"Holder.banner",
 		"Holder.data",
@@ -164,6 +165,9 @@ func TestWhatIsDeclaredPersonalOrSecretIsThisList(t *testing.T) {
 		"ProfileSource.values",
 		"ProfileSource.workspace",
 		"Relation.labels",
+		"ScimDeactivation.data",
+		"ScimDeactivation.holder_id",
+		"ScimProtection.data",
 	}
 	secret := []string{
 		"ApiKey.secret",

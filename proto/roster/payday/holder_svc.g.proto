@@ -1250,6 +1250,8 @@ enum HolderPicture {
 }
 
 message HolderProvisionRequest {
+  // Create the directory-owned suspension together with the new holder.
+  bool inactive = 9 [features.field_presence = IMPLICIT];
   TenantRef tenant = 1;
 
   // What roster calls them. Taken already, a suffix is added, as a sign-in
@@ -1276,6 +1278,11 @@ message HolderProvisionRequest {
 }
 
 message HolderDeactivateRequest {
+  // Bind this decision to the provisioning connection the caller saw.
+  bytes connection = 3 [
+    features.field_presence = IMPLICIT,
+    (orm.field) = {type: TYPE_UUID}
+  ];
   HolderRef ref = 1;
 
   // The version this caller read, or nothing, as `Disable` takes it: left
@@ -1288,6 +1295,11 @@ message HolderDeactivateRequest {
 }
 
 message HolderActivateRequest {
+  // Bind this decision to the provisioning connection the caller saw.
+  bytes connection = 3 [
+    features.field_presence = IMPLICIT,
+    (orm.field) = {type: TYPE_UUID}
+  ];
   HolderRef ref = 1;
 
   google.protobuf.Timestamp date_updated = 13;

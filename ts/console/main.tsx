@@ -70,7 +70,7 @@ async function connect(): Promise<Transport> {
 			baseUrl: ADDR,
 			fetch: (input, init) => fetch(input, { ...init, credentials: 'include' }),
 			// What an event's `Any` holds, which Connect's JSON reads only with its
-			// type registered (`ts/gen/events.ts`): empty while roster keeps no past.
+			// type registered (`ts/gen/events.ts`).
 			jsonOptions: { registry: events },
 			interceptors: [calls.interceptor],
 		})

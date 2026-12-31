@@ -285,7 +285,7 @@ func writes(method string) bool {
 
 	switch method[i+1:] {
 	// Generated reads and read-only holder overlays.
-	case "Get", "List", "Watch", "SignsIn", "Sessions", "Consents", "ConnectedApps":
+	case "Get", "List", "Watch", "SignsIn", "Sessions", "Consents", "ConnectedApps", "ScimProtection", "ScimHistory":
 		return false
 	}
 
@@ -540,7 +540,8 @@ func (s *Server) GrpcAdmin(ctx context.Context, c Config, opts ...grpc.ServerOpt
 // this build serves, which [Build] worked out once for both planes.
 //
 // And `TenantOf`, which is of whom a customer's delegation was issued to: on
-// the control plane nobody of a customer's is anybody.
+// the control plane nobody of a customer's is anybody. `Recovery` likewise
+// reads the customer's administrators and their ways into the user console.
 //
 // And `Fronting`, which is what completes a customer's tenant given a name
 // ([Completing]): this process's front doors, through the data plane; and
@@ -551,6 +552,7 @@ func adminRules(s *Server) core.Rules {
 	r.Held = HeldAt(s.Ent, s.policySources...)
 	r.Everywhere = Everywhere(s.Ent, s.policySources...)
 	r.TenantOf = TenantOf(s.Ent)
+	r.Recovery = Recovery(s.Ent)
 	r.Voided = Voided(s.Ent)
 	r.Releasing = Releasing(s.Ent, s.contents, s.Queue)
 	r.SigningOut = SigningOut(s.Ent, s.contents, s.Queue)

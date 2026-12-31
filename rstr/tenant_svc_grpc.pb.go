@@ -11,6 +11,7 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -19,16 +20,21 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TenantService_Add_FullMethodName       = "/roster.TenantService/Add"
-	TenantService_Get_FullMethodName       = "/roster.TenantService/Get"
-	TenantService_Patch_FullMethodName     = "/roster.TenantService/Patch"
-	TenantService_Apply_FullMethodName     = "/roster.TenantService/Apply"
-	TenantService_List_FullMethodName      = "/roster.TenantService/List"
-	TenantService_Update_FullMethodName    = "/roster.TenantService/Update"
-	TenantService_Close_FullMethodName     = "/roster.TenantService/Close"
-	TenantService_Restore_FullMethodName   = "/roster.TenantService/Restore"
-	TenantService_Provision_FullMethodName = "/roster.TenantService/Provision"
-	TenantService_Install_FullMethodName   = "/roster.TenantService/Install"
+	TenantService_Add_FullMethodName            = "/roster.TenantService/Add"
+	TenantService_Get_FullMethodName            = "/roster.TenantService/Get"
+	TenantService_Patch_FullMethodName          = "/roster.TenantService/Patch"
+	TenantService_Apply_FullMethodName          = "/roster.TenantService/Apply"
+	TenantService_List_FullMethodName           = "/roster.TenantService/List"
+	TenantService_ScimProtection_FullMethodName = "/roster.TenantService/ScimProtection"
+	TenantService_ScimHistory_FullMethodName    = "/roster.TenantService/ScimHistory"
+	TenantService_ReviewScim_FullMethodName     = "/roster.TenantService/ReviewScim"
+	TenantService_ConfigureScim_FullMethodName  = "/roster.TenantService/ConfigureScim"
+	TenantService_RecoverScim_FullMethodName    = "/roster.TenantService/RecoverScim"
+	TenantService_Update_FullMethodName         = "/roster.TenantService/Update"
+	TenantService_Close_FullMethodName          = "/roster.TenantService/Close"
+	TenantService_Restore_FullMethodName        = "/roster.TenantService/Restore"
+	TenantService_Provision_FullMethodName      = "/roster.TenantService/Provision"
+	TenantService_Install_FullMethodName        = "/roster.TenantService/Install"
 )
 
 // TenantServiceClient is the client API for TenantService service.
@@ -45,6 +51,17 @@ type TenantServiceClient interface {
 	Apply(ctx context.Context, in *TenantApplyRequest, opts ...grpc.CallOption) (*Tenant, error)
 	// List reads Tenants a page at a time.
 	List(ctx context.Context, in *TenantListRequest, opts ...grpc.CallOption) (*TenantListResponse, error)
+	// Inspect this tenant's directory guard and its bounded review queue.
+	ScimProtection(ctx context.Context, in *TenantScimProtectionRequest, opts ...grpc.CallOption) (*ScimOverview, error)
+	// The guard's operations, including reasons. No general audit access.
+	ScimHistory(ctx context.Context, in *TenantScimHistoryRequest, opts ...grpc.CallOption) (*ScimHistoryPage, error)
+	// Acknowledge a scope change or allow a fresh, matching delivery.
+	ReviewScim(ctx context.Context, in *TenantReviewScimRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	// Replace only the limits. A hold survives a policy change.
+	ConfigureScim(ctx context.Context, in *TenantConfigureScimRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	// Deployment operators designate and drill recovery administrators or
+	// suspend one holder immediately, independently of tenant sign-in.
+	RecoverScim(ctx context.Context, in *TenantRecoverScimRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// Update replaces what a tenant says about itself, under the version read.
 	Update(ctx context.Context, in *TenantUpdateRequest, opts ...grpc.CallOption) (*Tenant, error)
 	// Close shuts everybody of a tenant out, and destroys nothing.
@@ -199,6 +216,56 @@ func (c *tenantServiceClient) List(ctx context.Context, in *TenantListRequest, o
 	return out, nil
 }
 
+func (c *tenantServiceClient) ScimProtection(ctx context.Context, in *TenantScimProtectionRequest, opts ...grpc.CallOption) (*ScimOverview, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ScimOverview)
+	err := c.cc.Invoke(ctx, TenantService_ScimProtection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *tenantServiceClient) ScimHistory(ctx context.Context, in *TenantScimHistoryRequest, opts ...grpc.CallOption) (*ScimHistoryPage, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ScimHistoryPage)
+	err := c.cc.Invoke(ctx, TenantService_ScimHistory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *tenantServiceClient) ReviewScim(ctx context.Context, in *TenantReviewScimRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, TenantService_ReviewScim_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *tenantServiceClient) ConfigureScim(ctx context.Context, in *TenantConfigureScimRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, TenantService_ConfigureScim_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *tenantServiceClient) RecoverScim(ctx context.Context, in *TenantRecoverScimRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, TenantService_RecoverScim_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *tenantServiceClient) Update(ctx context.Context, in *TenantUpdateRequest, opts ...grpc.CallOption) (*Tenant, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Tenant)
@@ -263,6 +330,17 @@ type TenantServiceServer interface {
 	Apply(context.Context, *TenantApplyRequest) (*Tenant, error)
 	// List reads Tenants a page at a time.
 	List(context.Context, *TenantListRequest) (*TenantListResponse, error)
+	// Inspect this tenant's directory guard and its bounded review queue.
+	ScimProtection(context.Context, *TenantScimProtectionRequest) (*ScimOverview, error)
+	// The guard's operations, including reasons. No general audit access.
+	ScimHistory(context.Context, *TenantScimHistoryRequest) (*ScimHistoryPage, error)
+	// Acknowledge a scope change or allow a fresh, matching delivery.
+	ReviewScim(context.Context, *TenantReviewScimRequest) (*emptypb.Empty, error)
+	// Replace only the limits. A hold survives a policy change.
+	ConfigureScim(context.Context, *TenantConfigureScimRequest) (*emptypb.Empty, error)
+	// Deployment operators designate and drill recovery administrators or
+	// suspend one holder immediately, independently of tenant sign-in.
+	RecoverScim(context.Context, *TenantRecoverScimRequest) (*emptypb.Empty, error)
 	// Update replaces what a tenant says about itself, under the version read.
 	Update(context.Context, *TenantUpdateRequest) (*Tenant, error)
 	// Close shuts everybody of a tenant out, and destroys nothing.
@@ -381,6 +459,21 @@ func (UnimplementedTenantServiceServer) Apply(context.Context, *TenantApplyReque
 }
 func (UnimplementedTenantServiceServer) List(context.Context, *TenantListRequest) (*TenantListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method List not implemented")
+}
+func (UnimplementedTenantServiceServer) ScimProtection(context.Context, *TenantScimProtectionRequest) (*ScimOverview, error) {
+	return nil, status.Error(codes.Unimplemented, "method ScimProtection not implemented")
+}
+func (UnimplementedTenantServiceServer) ScimHistory(context.Context, *TenantScimHistoryRequest) (*ScimHistoryPage, error) {
+	return nil, status.Error(codes.Unimplemented, "method ScimHistory not implemented")
+}
+func (UnimplementedTenantServiceServer) ReviewScim(context.Context, *TenantReviewScimRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewScim not implemented")
+}
+func (UnimplementedTenantServiceServer) ConfigureScim(context.Context, *TenantConfigureScimRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfigureScim not implemented")
+}
+func (UnimplementedTenantServiceServer) RecoverScim(context.Context, *TenantRecoverScimRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecoverScim not implemented")
 }
 func (UnimplementedTenantServiceServer) Update(context.Context, *TenantUpdateRequest) (*Tenant, error) {
 	return nil, status.Error(codes.Unimplemented, "method Update not implemented")
@@ -508,6 +601,96 @@ func _TenantService_List_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TenantService_ScimProtection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantScimProtectionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantServiceServer).ScimProtection(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TenantService_ScimProtection_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantServiceServer).ScimProtection(ctx, req.(*TenantScimProtectionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TenantService_ScimHistory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantScimHistoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantServiceServer).ScimHistory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TenantService_ScimHistory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantServiceServer).ScimHistory(ctx, req.(*TenantScimHistoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TenantService_ReviewScim_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantReviewScimRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantServiceServer).ReviewScim(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TenantService_ReviewScim_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantServiceServer).ReviewScim(ctx, req.(*TenantReviewScimRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TenantService_ConfigureScim_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantConfigureScimRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantServiceServer).ConfigureScim(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TenantService_ConfigureScim_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantServiceServer).ConfigureScim(ctx, req.(*TenantConfigureScimRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TenantService_RecoverScim_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantRecoverScimRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantServiceServer).RecoverScim(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TenantService_RecoverScim_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantServiceServer).RecoverScim(ctx, req.(*TenantRecoverScimRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TenantService_Update_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(TenantUpdateRequest)
 	if err := dec(in); err != nil {
@@ -624,6 +807,26 @@ var TenantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "List",
 			Handler:    _TenantService_List_Handler,
+		},
+		{
+			MethodName: "ScimProtection",
+			Handler:    _TenantService_ScimProtection_Handler,
+		},
+		{
+			MethodName: "ScimHistory",
+			Handler:    _TenantService_ScimHistory_Handler,
+		},
+		{
+			MethodName: "ReviewScim",
+			Handler:    _TenantService_ReviewScim_Handler,
+		},
+		{
+			MethodName: "ConfigureScim",
+			Handler:    _TenantService_ConfigureScim_Handler,
+		},
+		{
+			MethodName: "RecoverScim",
+			Handler:    _TenantService_RecoverScim_Handler,
 		},
 		{
 			MethodName: "Update",

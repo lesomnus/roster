@@ -419,11 +419,9 @@ var handsOver = []handedOver{
 			app.HolderService_Deactivate_FullMethodName,
 			app.HolderService_Tell_FullMethodName,
 		},
-		readsAs: "a sync job",
-		tenant: "people made in the tenant, and whoever signs in through its connection suspended -- the " +
-			"tenant's last administrator among them",
-		deployment: "people made in any tenant, and whoever signs in through the connection that tenant " +
-			"provisions through suspended -- its last administrator among them",
+		readsAs:    "a sync job",
+		tenant:     "people made in the tenant and linked people suspended within its SCIM protection rules",
+		deployment: "people made in any tenant and linked people suspended within each tenant's SCIM protection rules",
 	},
 	{
 		// The one of what is somebody's own that is worth knowing (`own.go`).

@@ -1,0 +1,207 @@
+edition = "2023";
+
+package roster;
+
+import "roster/payday/tenant.proto";
+import "google/protobuf/timestamp.proto";
+import "orm.proto";
+import "payday.proto";
+
+option features.field_presence = IMPLICIT;
+option go_package = "github.com/lesomnus/roster/rstr";
+
+// The guard has its own version. Editing a tenant's label cannot clear a
+// hold, and changing a threshold cannot release one either. Only the scoped
+// operations on TenantService reach these rows from outside the process.
+message ScimProtection {
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID, key: true, default: ""}];
+  Tenant tenant = 2 [(orm.edge) = {immutable: true}];
+  ScimControl data = 8 [(payday.field) = {personal: true}];
+  google.protobuf.Timestamp date_updated = 13 [(orm.field) = {version: {}}];
+  google.protobuf.Timestamp date_erased = 14 [(orm.field) = {erased: {}}];
+  google.protobuf.Timestamp date_created = 15 [(orm.field) = {immutable: true, default: ""}];
+
+  option (orm.message) = {
+    rpc: {add: {} get: {} patch: {} erase: {}}
+    indexes: [
+      {name: "page" refs: [{name: "tenant", number: 2}, {name: "date_created", number: 15}, {name: "id", number: 1}]},
+      {name: "scope" refs: [{name: "tenant", number: 2}] unique: true}
+    ]
+  };
+  option (payday.entity) = {
+    domain: 37
+    list: {
+      order: [{field: {name: "date_created"}}, {field: {name: "id"}}]
+      by: [{name: "ref"}, {name: "tenant"}]
+      size: 20
+      max: 100
+    }
+  };
+}
+
+message ScimControl {
+  ScimPolicy policy = 1;
+  uint32 revision = 2;
+  google.protobuf.Timestamp date_held = 3;
+  google.protobuf.Timestamp date_resumed = 4;
+  repeated ScimDesignation recovery = 5;
+}
+
+message ScimPolicy {
+  uint32 window_seconds = 1;
+  uint32 maximum = 2;
+  uint32 percent = 3;
+}
+
+message ScimDesignation {
+  bytes holder = 1 [(orm.field) = {type: TYPE_UUID}];
+  google.protobuf.Timestamp date_drilled = 2;
+}
+
+// The live decision for one request, including routine changes. A new
+// suspension after a reactivation is a different request. Its predecessor
+// still counts until its application falls outside the rolling window.
+message ScimDeactivation {
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID, key: true, default: ""}];
+  Tenant tenant = 2 [(orm.edge) = {immutable: true}];
+  bytes holder_id = 9 [(orm.field) = {type: TYPE_UUID, immutable: true}, (payday.field) = {personal: true}];
+  bytes connection_id = 10 [(orm.field) = {type: TYPE_UUID, immutable: true}, (payday.field) = {personal: false}];
+  string state = 11 [(payday.field) = {personal: false}];
+  google.protobuf.Timestamp date_applied = 12 [(orm.field) = {nullable: true}];
+  ScimDecision data = 8 [(payday.field) = {personal: true}];
+  google.protobuf.Timestamp date_updated = 13 [(orm.field) = {version: {}}];
+  google.protobuf.Timestamp date_erased = 14 [(orm.field) = {erased: {}}];
+  google.protobuf.Timestamp date_created = 15 [(orm.field) = {immutable: true, default: ""}];
+
+  option (orm.message) = {
+    rpc: {add: {} get: {} patch: {} erase: {}}
+    indexes: [
+      {name: "page" refs: [{name: "tenant", number: 2}, {name: "date_created", number: 15}, {name: "id", number: 1}]},
+      {name: "window" refs: [{name: "tenant", number: 2}, {name: "date_applied", number: 12}, {name: "holder_id", number: 9}]},
+      {name: "pending" refs: [{name: "tenant", number: 2}, {name: "state", number: 11}, {name: "holder_id", number: 9}]}
+    ]
+  };
+  option (payday.entity) = {
+    domain: 38
+    list: {
+      order: [{field: {name: "date_created"}}, {field: {name: "id"}}]
+      by: [{name: "ref"}, {name: "tenant"}, {name: "holder_id"}, {name: "state"}]
+      size: 20
+      max: 100
+    }
+  };
+}
+
+// A retry advances date_seen. Only a decision advances revision. No SCIM
+// payload, profile attributes or operator text are kept on this row.
+message ScimDecision {
+  string action = 1;
+  string trigger = 2;
+  uint32 revision = 3;
+  uint32 retries = 4;
+  google.protobuf.Timestamp date_seen = 5;
+  google.protobuf.Timestamp date_expired = 6;
+  uint32 population = 7;
+  uint32 count = 8;
+  uint32 limit = 9;
+  google.protobuf.Timestamp holder_version = 10;
+  google.protobuf.Timestamp connection_version = 11;
+  bytes identity_id = 12 [(orm.field) = {type: TYPE_UUID}];
+  google.protobuf.Timestamp identity_version = 13;
+  uint32 policy_revision = 14;
+}
+
+// Explanation of an operation in Payday Past. A reason belongs only to the
+// parent event of a batch. A later application is linked by review ID.
+message ScimChange {
+  option (payday.event) = {
+    kinds: ["scim.tripped", "scim.held", "scim.approved", "scim.discarded",
+      "scim.expired", "scim.stale", "scim.applied", "scim.resumed", "scim.reviewed",
+      "scim.configured", "scim.designated", "scim.removed", "scim.drilled", "scim.suspended"]
+  };
+  bytes review = 1 [(orm.field) = {type: TYPE_UUID}];
+  bytes holder = 2 [(orm.field) = {type: TYPE_UUID}];
+  bytes connection = 3 [(orm.field) = {type: TYPE_UUID}];
+  string trigger = 4;
+  string action = 5;
+  uint32 affected = 6;
+  uint32 population = 7;
+  uint32 count = 8;
+  uint32 limit = 9;
+  uint32 window_seconds = 10;
+  uint32 maximum = 11;
+  uint32 percent = 12;
+  google.protobuf.Timestamp date_expired = 13;
+}
+
+message ScimOverview {
+  ScimPolicy policy = 1;
+  uint32 revision = 2;
+  google.protobuf.Timestamp date_held = 3;
+  bytes connection = 4 [(orm.field) = {type: TYPE_UUID}];
+  uint32 population = 5;
+  uint32 count = 6;
+  uint32 limit = 7;
+  uint32 held = 8;
+  uint32 approved = 9;
+  repeated ScimReview items = 10;
+  uint32 total = 11;
+  repeated ScimRecovery recovery = 12;
+  bytes tenant = 13 [(orm.field) = {type: TYPE_UUID}];
+  google.protobuf.Timestamp date_resumed = 14;
+  string connection_alias = 15;
+}
+
+message ScimReview {
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
+  bytes holder = 2 [(orm.field) = {type: TYPE_UUID}];
+  bytes connection = 3 [(orm.field) = {type: TYPE_UUID}];
+  string action = 4;
+  string trigger = 5;
+  string state = 6;
+  uint32 revision = 7;
+  uint32 retries = 8;
+  google.protobuf.Timestamp date_created = 9;
+  google.protobuf.Timestamp date_seen = 10;
+  google.protobuf.Timestamp date_applied = 11;
+  google.protobuf.Timestamp date_expired = 12;
+  uint32 population = 13;
+  uint32 count = 14;
+  uint32 limit = 15;
+  string alias = 16;
+}
+
+message ScimRecovery {
+  bytes holder = 1 [(orm.field) = {type: TYPE_UUID}];
+  string alias = 2;
+  bool designated = 3;
+  bool eligible = 4;
+  bool direct = 5;
+  bool independent = 6;
+  bool managed = 7;
+  google.protobuf.Timestamp date_drilled = 8;
+}
+
+message ScimSelection {
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
+  uint32 revision = 2;
+}
+
+message ScimHistoryPage {
+  repeated ScimEntry events = 1;
+  bool more = 2;
+}
+
+message ScimEntry {
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID}];
+  bytes parent = 2 [(orm.field) = {type: TYPE_UUID}];
+  bytes actor = 3 [(orm.field) = {type: TYPE_UUID}];
+  string kind = 4;
+  string reason = 5;
+  google.protobuf.Timestamp date_created = 6;
+  bytes review = 7 [(orm.field) = {type: TYPE_UUID}];
+  bytes holder = 8 [(orm.field) = {type: TYPE_UUID}];
+  string trigger = 9;
+  string action = 10;
+  uint32 affected = 11;
+}

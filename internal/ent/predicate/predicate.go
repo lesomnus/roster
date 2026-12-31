@@ -42,6 +42,23 @@ type Delegation func(*sql.Selector)
 // Email is the predicate function for email builders.
 type Email func(*sql.Selector)
 
+// Event is the predicate function for event builders.
+type Event func(*sql.Selector)
+
+// EventOrErr calls the predicate only if the error is not nit.
+func EventOrErr(p Event, err error) Event {
+	return func(s *sql.Selector) {
+		if err != nil {
+			s.AddError(err)
+			return
+		}
+		p(s)
+	}
+}
+
+// Fact is the predicate function for fact builders.
+type Fact func(*sql.Selector)
+
 // Group is the predicate function for group builders.
 type Group func(*sql.Selector)
 
@@ -128,6 +145,34 @@ type Role func(*sql.Selector)
 
 // RowSeal is the predicate function for rowseal builders.
 type RowSeal func(*sql.Selector)
+
+// ScimDeactivation is the predicate function for scimdeactivation builders.
+type ScimDeactivation func(*sql.Selector)
+
+// ScimDeactivationOrErr calls the predicate only if the error is not nit.
+func ScimDeactivationOrErr(p ScimDeactivation, err error) ScimDeactivation {
+	return func(s *sql.Selector) {
+		if err != nil {
+			s.AddError(err)
+			return
+		}
+		p(s)
+	}
+}
+
+// ScimProtection is the predicate function for scimprotection builders.
+type ScimProtection func(*sql.Selector)
+
+// ScimProtectionOrErr calls the predicate only if the error is not nit.
+func ScimProtectionOrErr(p ScimProtection, err error) ScimProtection {
+	return func(s *sql.Selector) {
+		if err != nil {
+			s.AddError(err)
+			return
+		}
+		p(s)
+	}
+}
 
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)

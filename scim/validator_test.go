@@ -95,6 +95,8 @@ func validatorUser(t *testing.T) map[string]any {
 
 func TestWhatMicrosoftsValidatorAsks(t *testing.T) {
 	d := stand(t)
+	// The validator can remove every person it creates.
+	d.limits(t, 100, 100)
 
 	post := func(t *testing.T, path string, body map[string]any) (int, map[string]any) {
 		t.Helper()

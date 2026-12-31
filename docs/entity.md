@@ -1013,6 +1013,22 @@ or a workspace of the app's. An erase and `forget` leave the rows, and
 > is written. The terms move to `2026-11` and the product asks for them again,
 > because a version is a document of its own.
 
+## Directory decisions
+
+[SCIM protection](scim.md#scim-protection) keeps a tenant's limits, an
+explicit hold and recovery designations together in `ScimProtection`.
+A `ScimDeactivation` records the current decision for one departure,
+including a routine suspension. The rolling count uses its indexed
+application time. Unresolved retries share a decision. A fresh departure
+after a reactivation gets a new one.
+
+Payday Past supplies `Event` and `Fact`. The guard records typed events in
+the same transaction as each decision. The operational rows are the source
+for policy checks, while events explain the decision and its parent batch.
+Field-level facts are unused. The admin console reads these through the
+tenant's scoped history method. [Retention](operating.md#scim-review-retention)
+follows the deployment's audit policy.
+
 ## The record
 
 None of these six has a foreign key, which is the one place in the schema that
@@ -1151,7 +1167,7 @@ retired number to something else makes old trail rows say the wrong word. 1 to
 entities start at 7.
 
 **Declared in** is where the schema is -- `proto/app/` for roster's own, the
-copied-in `proto/roster/payday/` for the nine it inherits, and *+ overlay* for the
+copied-in `proto/roster/payday/` for the entities it inherits, and *+ overlay* for the
 two it adds fields to in `proto/ext/payday/`. The fields are **not** listed here on purpose: a column list
 in prose is wrong on the commit that adds a field, and the declaration is two
 clicks away and carries the argument as well.
@@ -1166,7 +1182,7 @@ provider, a second factor, a key -- is stamped `date_erased` and read by nothing
 from then, and the row stays with its value: the address, the subject, the key's
 name. It goes when the whole person is forgotten (`roster forget`, or
 `holder.forget_after` after they leave), and at no moment before; the other hard
-deletes are a tenant's destruction, a consent past `consent.keep`, and the expiry
+deletes are a tenant's destruction, a consent past `consent.keep`, the SCIM retention pass, and the expiry
 sweeps of sessions, delegations, links, sign-ins half made and claims on a
 hostname. So *remove my old address* is answered by an erase and satisfied only by
 the forget of the person, and a deployment that owes somebody the destruction of
@@ -1209,6 +1225,10 @@ one datum has no verb for it short of that.
 | 🍪 `Session` | 24 | via `holder.tenant` | -- | soft | `proto/app/session.proto` |
 | 🔌 `Connection` | 25 | `tenant` edge | -- | soft | `proto/app/connection.proto` |
 | ✍️ `Consent` | 29 | via `holder.tenant`, stamped | -- | soft | `proto/app/consent.proto` |
+| `Event` | 35 | `tenant` edge | -- | hard | `proto/roster/payday/event.proto` |
+| `Fact` | 36 | `tenant` edge | -- | hard | `proto/roster/payday/fact.proto` |
+| `ScimProtection` | 37 | `tenant` edge | -- | soft | `proto/app/scim.proto` |
+| `ScimDeactivation` | 38 | `tenant` edge | -- | soft | `proto/app/scim.proto` |
 
 `id` is on everything and `date_created` on everything but 🔏 `RowSeal`, and
 both are left out above, and so are
@@ -1218,8 +1238,7 @@ everywhere. `date_created` is when the row was made, stamped as it is made: an
 (`cmd/undated.go`), since a list is in that order and a cursor is a place in it. `date_updated` is the version a `Patch` compares against, which
 📖 `Audit`, 👁️ `Access`, 📤 `Outbox`, 🧾 `Owed` and 🔏 `RowSeal` do not carry -- a
 row written once and never revised, or written over whole, has no version to
-disagree about. And 🏢 `Tenant` joins the six of
-the record in having no `date_erased`, because the seven of them erase hard.
+disagree about. 🏢 `Tenant`, `Event`, `Fact` and the record have no `date_erased`. They erase hard.
 
 Field numbers are read **by name** across every entity, which is what lets one
 generator write the same code for all of them:

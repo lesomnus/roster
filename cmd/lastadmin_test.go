@@ -326,12 +326,9 @@ func TestASuspensionIsNotATakingAway(t *testing.T) {
 	x.NoError(err)
 }
 
-// TestADirectoryMaySuspendTheLastAdministrator: a directory's suspension is
-// its word about who works there, and refused, the person it removed would go
-// on signing in -- so it is not held to the tenant keeping an administrator,
-// and a tenant whose directory removes its last one is an operator's to put
-// right.
-func TestADirectoryMaySuspendTheLastAdministrator(t *testing.T) {
+// Keep even the last binding in a tenant whose user console has no
+// configured way in. A deployment operator can arrange a recovery.
+func TestADirectoryCannotSuspendTheLastAdministrator(t *testing.T) {
 	x := require.New(t)
 	b, ctx := build(t)
 	as := b.directory(t, ctx)
@@ -344,13 +341,21 @@ func TestADirectoryMaySuspendTheLastAdministrator(t *testing.T) {
 	_, err = b.Ungated.Binding().Erase(ctx, b.bindingOf(t, ctx, b.holder(t, ctx, b.Contoso, core.Administers)))
 	x.NoError(err)
 
-	_, err = b.Walled.Holder().Deactivate(as, app.HolderDeactivateRequest_builder{
+	_, refusal := b.Walled.Holder().Deactivate(as, app.HolderDeactivateRequest_builder{
 		Ref: app.HolderRef_builder{Id: erin.Bytes()}.Build(),
 	}.Build())
+	x.Equal(codes.FailedPrecondition, status.Code(refusal), "%v", refusal)
+
+	held, err := b.Ent.ScimDeactivation.Query().Only(ctx)
 	x.NoError(err)
+	x.Equal("held", held.State)
+	x.Equal("last_admin", held.Data.GetTrigger())
+	x.Equal(erin.Uuid(), held.HolderId)
+	x.ErrorContains(refusal, pdid.Id(held.Id).String())
+
 	ok, err := cmd.Administered(b.Ent)(ctx, nil, b.Contoso, core.EveryMethod)
 	x.NoError(err)
-	x.False(ok, "and the tenant is the operator's to put right")
+	x.True(ok, "the hold left nobody administering the tenant")
 }
 
 // TestAnErasedRoleGrantsNothing: a role erased takes its methods from

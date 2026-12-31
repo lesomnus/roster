@@ -88,6 +88,9 @@ func TestEveryAnswerThatNamesSomebodyIsOnTheRecordOrSaysWhy(t *testing.T) {
 		"SignInKey.name":         {signsIn, "the key's display name. In SignsIn, " + said + ". In MeService/Get, " + own},
 		"SignInCredential.name":  {signsIn, "what a factor is called, as a key is; the same two answers"},
 
+		"ScimReview.alias":    {[]string{app.TenantService_ScimProtection_FullMethodName}, "the holder, recorded through access.Saw in ScimProtection"},
+		"ScimRecovery.alias":  {[]string{app.TenantService_ScimProtection_FullMethodName}, "the administrator, recorded through access.Saw in ScimProtection"},
+		"ScimEntry.reason":    {[]string{app.TenantService_ScimHistory_FullMethodName}, "the event, recorded through access.Saw by past.Events"},
 		"MeGetResponse.alias": {me, own},
 		"MeGetResponse.name":  {me, own},
 		"MeEmail.address":     {me, own},

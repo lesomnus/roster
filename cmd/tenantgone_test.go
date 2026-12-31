@@ -30,6 +30,8 @@ import (
 	"github.com/lesomnus/roster/cmd"
 	"github.com/lesomnus/roster/internal/ent"
 	entconnection "github.com/lesomnus/roster/internal/ent/connection"
+	entevent "github.com/lesomnus/roster/internal/ent/event"
+	entfact "github.com/lesomnus/roster/internal/ent/fact"
 	entgroup "github.com/lesomnus/roster/internal/ent/group"
 	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	enthost "github.com/lesomnus/roster/internal/ent/host"
@@ -38,6 +40,8 @@ import (
 	entmigrate "github.com/lesomnus/roster/internal/ent/migrate"
 	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
 	entrole "github.com/lesomnus/roster/internal/ent/role"
+	entscimdeactivation "github.com/lesomnus/roster/internal/ent/scimdeactivation"
+	entscimprotection "github.com/lesomnus/roster/internal/ent/scimprotection"
 	entsite "github.com/lesomnus/roster/internal/ent/site"
 	entteam "github.com/lesomnus/roster/internal/ent/team"
 	app "github.com/lesomnus/roster/rstr"
@@ -55,6 +59,14 @@ func under(t *testing.T, ctx context.Context, db *ent.Client, in pdid.Id) map[st
 	n := map[string]int{}
 	var err error
 	n["Holder"], err = db.Holder.Query().Where(entholder.TenantId(k), entholder.AliasNEQ("")).Count(ctx)
+	x.NoError(err)
+	n["ScimDeactivation"], err = db.ScimDeactivation.Query().Where(entscimdeactivation.TenantId(k)).Count(ctx)
+	x.NoError(err)
+	n["ScimProtection"], err = db.ScimProtection.Query().Where(entscimprotection.TenantId(k)).Count(ctx)
+	x.NoError(err)
+	n["Fact"], err = db.Fact.Query().Where(entfact.TenantId(k)).Count(ctx)
+	x.NoError(err)
+	n["Event"], err = db.Event.Query().Where(entevent.TenantId(k)).Count(ctx)
 	x.NoError(err)
 	n["Site"], err = db.Site.Query().Where(entsite.TenantId(k)).Count(ctx)
 	x.NoError(err)
@@ -184,6 +196,27 @@ func TestNothingIsWrittenIntoATenantThatIsGone(t *testing.T) {
 		},
 	}
 
+	// The guard and Payday Past own their storage, even for an operator.
+	// Only the scoped review and directory operations may write these rows.
+	private := map[string]func(grpc.ClientConnInterface, context.Context, *app.TenantRef) error{
+		"ScimDeactivation": func(c grpc.ClientConnInterface, ctx context.Context, at *app.TenantRef) error {
+			_, err := app.NewScimDeactivationServiceClient(c).Add(ctx, app.ScimDeactivationAddRequest_builder{Tenant: at}.Build())
+			return err
+		},
+		"ScimProtection": func(c grpc.ClientConnInterface, ctx context.Context, at *app.TenantRef) error {
+			_, err := app.NewScimProtectionServiceClient(c).Add(ctx, app.ScimProtectionAddRequest_builder{Tenant: at}.Build())
+			return err
+		},
+		"Fact": func(c grpc.ClientConnInterface, ctx context.Context, at *app.TenantRef) error {
+			_, err := app.NewFactServiceClient(c).Add(ctx, app.FactAddRequest_builder{Tenant: at}.Build())
+			return err
+		},
+		"Event": func(c grpc.ClientConnInterface, ctx context.Context, at *app.TenantRef) error {
+			_, err := app.NewEventServiceClient(c).Add(ctx, app.EventAddRequest_builder{Tenant: at}.Build())
+			return err
+		},
+	}
+
 	// Every kind the schema has, and none this forgot: an `Add` that takes
 	// the tenant it writes into.
 	t.Run("every kind of row that names its tenant is asked", func(t *testing.T) {
@@ -211,6 +244,9 @@ func TestNothingIsWrittenIntoATenantThatIsGone(t *testing.T) {
 		for kind := range adds {
 			asked = append(asked, kind)
 		}
+		for kind := range private {
+			asked = append(asked, kind)
+		}
 		slices.Sort(asked)
 
 		require.NotEmpty(t, named, "the walk found no kind at all, so it holds nothing")
@@ -225,6 +261,17 @@ func TestNothingIsWrittenIntoATenantThatIsGone(t *testing.T) {
 	}.Build())
 	require.NoError(t, err)
 	somebody := addHolder(t, ctx, b.Server, bolt, "somebody")
+	checkPrivate := func() {
+		t.Helper()
+		for _, w := range ways {
+			for kind, write := range private {
+				err := write(w.conn, w.as, at)
+				// Past can refuse a raw add before it reaches the service.
+				require.Contains(t, []codes.Code{codes.Unimplemented, codes.PermissionDenied}, status.Code(err), "%s, %s: %v", kind, w.name, err)
+			}
+		}
+	}
+	checkPrivate()
 	closes(t, ctx, b.Ungated, bolt)
 
 	t.Run("a closed tenant is still the deployment's to write in", func(t *testing.T) {
@@ -246,6 +293,7 @@ func TestNothingIsWrittenIntoATenantThatIsGone(t *testing.T) {
 
 	_, err = forget.DestroyTenant(ctx, b.Ent, b.Assets, bolt, trail.Policy{}, audit.Contents{}, nil)
 	require.NoError(t, err)
+	checkPrivate()
 	for kind, n := range under(t, ctx, b.Ent, bolt) {
 		require.Zero(t, n, "a destroyed tenant still has its %s, so this proves nothing", kind)
 	}

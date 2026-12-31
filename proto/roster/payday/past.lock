@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "kinds": {
+    "scim.applied": "roster.ScimChange",
+    "scim.approved": "roster.ScimChange",
+    "scim.configured": "roster.ScimChange",
+    "scim.designated": "roster.ScimChange",
+    "scim.discarded": "roster.ScimChange",
+    "scim.drilled": "roster.ScimChange",
+    "scim.expired": "roster.ScimChange",
+    "scim.held": "roster.ScimChange",
+    "scim.removed": "roster.ScimChange",
+    "scim.resumed": "roster.ScimChange",
+    "scim.reviewed": "roster.ScimChange",
+    "scim.stale": "roster.ScimChange",
+    "scim.suspended": "roster.ScimChange",
+    "scim.tripped": "roster.ScimChange"
+  },
+  "messages": {
+    "roster.ScimChange": {
+      "1": {
+        "json": "review",
+        "kind": "bytes"
+      },
+      "2": {
+        "json": "holder",
+        "kind": "bytes"
+      },
+      "3": {
+        "json": "connection",
+        "kind": "bytes"
+      },
+      "4": {
+        "json": "trigger",
+        "kind": "string"
+      },
+      "5": {
+        "json": "action",
+        "kind": "string"
+      },
+      "6": {
+        "json": "affected",
+        "kind": "uint32"
+      },
+      "7": {
+        "json": "population",
+        "kind": "uint32"
+      },
+      "8": {
+        "json": "count",
+        "kind": "uint32"
+      },
+      "9": {
+        "json": "limit",
+        "kind": "uint32"
+      },
+      "10": {
+        "json": "windowSeconds",
+        "kind": "uint32"
+      },
+      "11": {
+        "json": "maximum",
+        "kind": "uint32"
+      },
+      "12": {
+        "json": "percent",
+        "kind": "uint32"
+      },
+      "13": {
+        "json": "dateExpired",
+        "kind": "message",
+        "type": "google.protobuf.Timestamp"
+      }
+    }
+  }
+}

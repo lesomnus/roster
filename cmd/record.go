@@ -31,6 +31,7 @@ import (
 	entbinding "github.com/lesomnus/roster/internal/ent/binding"
 	entcredential "github.com/lesomnus/roster/internal/ent/credential"
 	entemail "github.com/lesomnus/roster/internal/ent/email"
+	"github.com/lesomnus/roster/internal/ent/event"
 	entholder "github.com/lesomnus/roster/internal/ent/holder"
 	entidentity "github.com/lesomnus/roster/internal/ent/identity"
 	entnomination "github.com/lesomnus/roster/internal/ent/nomination"
@@ -39,6 +40,8 @@ import (
 	"github.com/lesomnus/roster/internal/ent/profilesource"
 	entrelation "github.com/lesomnus/roster/internal/ent/relation"
 	entrole "github.com/lesomnus/roster/internal/ent/role"
+	"github.com/lesomnus/roster/internal/ent/scimdeactivation"
+	"github.com/lesomnus/roster/internal/ent/scimprotection"
 	"github.com/lesomnus/roster/server/pd"
 )
 
@@ -223,6 +226,30 @@ var whoseTenant = map[pdid.Domain]func(context.Context, *ent.Client, []uuid.UUID
 	},
 	pd.ProfileProviderDomain: func(ctx context.Context, db *ent.Client, ks []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 		rs, err := db.ProfileProvider.Query().Where(profileprovider.IdIn(ks...)).Select(profileprovider.FieldTenantId).All(ctx)
+		out := make(map[uuid.UUID]uuid.UUID, len(rs))
+		for _, r := range rs {
+			out[r.Id] = r.TenantId
+		}
+		return out, err
+	},
+	pd.EventDomain: func(ctx context.Context, db *ent.Client, ks []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+		rs, err := db.Event.Query().Where(event.IdIn(ks...)).Select(event.FieldTenantId).All(ctx)
+		out := make(map[uuid.UUID]uuid.UUID, len(rs))
+		for _, r := range rs {
+			out[r.Id] = r.TenantId
+		}
+		return out, err
+	},
+	pd.ScimProtectionDomain: func(ctx context.Context, db *ent.Client, ks []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+		rs, err := db.ScimProtection.Query().Where(scimprotection.IdIn(ks...)).Select(scimprotection.FieldTenantId).All(ctx)
+		out := make(map[uuid.UUID]uuid.UUID, len(rs))
+		for _, r := range rs {
+			out[r.Id] = r.TenantId
+		}
+		return out, err
+	},
+	pd.ScimDeactivationDomain: func(ctx context.Context, db *ent.Client, ks []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+		rs, err := db.ScimDeactivation.Query().Where(scimdeactivation.IdIn(ks...)).Select(scimdeactivation.FieldTenantId).All(ctx)
 		out := make(map[uuid.UUID]uuid.UUID, len(rs))
 		for _, r := range rs {
 			out[r.Id] = r.TenantId

@@ -86,6 +86,7 @@ import (
 	"github.com/lesomnus/roster/internal/ent/profileprovider"
 	"github.com/lesomnus/roster/internal/ent/profilesource"
 	"github.com/lesomnus/roster/internal/ent/relation"
+	"github.com/lesomnus/roster/internal/ent/scimdeactivation"
 	"github.com/lesomnus/roster/internal/ent/session"
 	"github.com/lesomnus/roster/internal/ent/sitemembership"
 	"github.com/lesomnus/roster/internal/ent/teammembership"
@@ -315,6 +316,10 @@ func forget(ctx context.Context, db *ent.Client, files *asset.Store, who pdid.Id
 	}
 	if in.DateHeld != nil {
 		out.Under = &Holding{Tenant: pdid.Id(in.Id), Alias: in.Alias, Since: *in.DateHeld, Why: in.Hold}
+	}
+
+	if err := forgetSCIM(ctx, tx.Client(), in, who, cs); err != nil {
+		return out, fmt.Errorf("SCIM: %w", err)
 	}
 
 	// Every identifier whose trail rows are about this person. Not the holder
@@ -658,7 +663,13 @@ func mine(ctx context.Context, tx *ent.Client, who pdid.Id) (person, *ent.Tenant
 	if err != nil {
 		return person{}, nil, err
 	}
-	in, err := tx.Tenant.Get(ctx, v.TenantId)
+	// Removing a recovery designation and its undecided reviews races the
+	// same decisions as a directory write. Take the tenant second.
+	home := tx.Tenant.Query().Where(tenant.IdEQ(v.TenantId))
+	if tx.Dialect() != dialect.SQLite {
+		home.Modify(func(s *sql.Selector) { s.ForUpdate() })
+	}
+	in, err := home.Only(ctx)
 	if err != nil {
 		return person{}, nil, err
 	}
@@ -891,6 +902,16 @@ type subject struct {
 
 func subjects() []subject {
 	return []subject{
+		// A decision about this person can never apply to anyone else.
+		{
+			name: "scim deactivation",
+			ids: func(ctx context.Context, db *ent.Client, k uuid.UUID) ([]uuid.UUID, error) {
+				return db.ScimDeactivation.Query().Where(scimdeactivation.HolderId(k)).Ids(ctx)
+			},
+			remove: func(ctx context.Context, db *ent.Client, k uuid.UUID) (int, error) {
+				return db.ScimDeactivation.Delete().Where(scimdeactivation.HolderId(k)).Exec(ctx)
+			},
+		},
 		// The links, before the addresses, and by both of a link's edges: the
 		// ones that act for this person, and the ones that name an address of
 		// theirs whoever they are for.

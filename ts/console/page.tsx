@@ -145,7 +145,8 @@ function Workspace(props: WorkspaceProps & { tenantName?: string }): React.React
 
 	// UI capabilities only. The server checks each operation independently.
 	const picked = alias !== null
-	const settings = may('/roster.TenantService/Get') || (local && ['Host', 'HostProof', 'Connection', 'MailDomain'].some(service => may(`/roster.${service}Service/List`)))
+	const settings = may('/roster.TenantService/Get') || (local && (may('/roster.TenantService/ScimProtection')
+		|| ['Host', 'HostProof', 'Connection', 'MailDomain'].some(service => may(`/roster.${service}Service/List`))))
 	const tabs: Tab<Screen>[] = [
 		{
 			at: 'tenant',

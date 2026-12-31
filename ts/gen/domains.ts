@@ -48,6 +48,12 @@ export const DelegationDomain = 19
 /** The domain identifiers of roster.Email carry. */
 export const EmailDomain = 9
 
+/** The domain identifiers of roster.Event carry. */
+export const EventDomain = 35
+
+/** The domain identifiers of roster.Fact carry. */
+export const FactDomain = 36
+
 /** The domain identifiers of roster.Group carry. */
 export const GroupDomain = 16
 
@@ -102,6 +108,12 @@ export const RoleDomain = 15
 /** The domain identifiers of roster.RowSeal carry. */
 export const RowSealDomain = 255
 
+/** The domain identifiers of roster.ScimDeactivation carry. */
+export const ScimDeactivationDomain = 38
+
+/** The domain identifiers of roster.ScimProtection carry. */
+export const ScimProtectionDomain = 37
+
 /** The domain identifiers of roster.Session carry. */
 export const SessionDomain = 24
 
@@ -137,6 +149,8 @@ pdid.register("roster.Continuation", ContinuationDomain, "continuation")
 pdid.register("roster.Credential", CredentialDomain, "credential")
 pdid.register("roster.Delegation", DelegationDomain, "delegation")
 pdid.register("roster.Email", EmailDomain, "email")
+pdid.register("roster.Event", EventDomain, "event")
+pdid.register("roster.Fact", FactDomain, "fact")
 pdid.register("roster.Group", GroupDomain, "group")
 pdid.register("roster.GroupExposure", GroupExposureDomain, "group-exposure")
 pdid.register("roster.GroupMembership", GroupMembershipDomain, "group-membership")
@@ -155,6 +169,8 @@ pdid.register("roster.ProfileSource", ProfileSourceDomain, "profile-source")
 pdid.register("roster.Relation", RelationDomain, "relation")
 pdid.register("roster.Role", RoleDomain, "role")
 pdid.register("roster.RowSeal", RowSealDomain, "row-seal")
+pdid.register("roster.ScimDeactivation", ScimDeactivationDomain, "scim-deactivation")
+pdid.register("roster.ScimProtection", ScimProtectionDomain, "scim-protection")
 pdid.register("roster.Session", SessionDomain, "session")
 pdid.register("roster.Site", SiteDomain, "site")
 pdid.register("roster.SiteMembership", SiteMembershipDomain, "site-membership")
