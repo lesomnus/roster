@@ -169,6 +169,32 @@ func TestAPersonAtATerminalIsAskedHowAndSignsIn(t *testing.T) {
 	p.introspects(p.client())
 }
 
+// TestAPersonIsToldTheNameIsKeptHereBeforeTheyAreAsked, once, with a list to
+// choose from and with a name given ahead, and is asked all the same.
+func TestAPersonIsToldTheNameIsKeptHereBeforeTheyAreAsked(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	password := p.kim()
+	x.NoError(p.run(password, "login", "--user", "kim", "--password-file", "-", "--name", "laptop").Err)
+	const says = "The sign-in kept here is called laptop already"
+
+	v := p.at("login", "--user", "kim", "--name", "laptop")
+	x.Contains(v.sees("Sign in at "), says)
+	v.sees("Password: ")
+	v.types("not-hers")
+	v.sees("not a name and a password")
+	x.NotContains(v.sees("Password: "), says, "said once a run")
+	v.types(password)
+	x.ErrorContains(v.ends(), "--name: the sign-in kept here is called that, and has not ended")
+
+	v = p.at("login", "--name", "laptop")
+	x.Contains(v.sees("Sign in at "), says)
+	v.sees("Which [1]: ")
+
+	v = p.at("login", "--name", "desk")
+	x.NotContains(v.sees("Which [1]: "), says)
+}
+
 // TestAPersonSetsAnAuthenticatorAppUpAtATerminal: shown what the app needs, and
 // the recovery codes once its first code was good and not before.
 func TestAPersonSetsAnAuthenticatorAppUpAtATerminal(t *testing.T) {

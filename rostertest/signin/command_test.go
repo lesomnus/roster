@@ -361,14 +361,26 @@ func TestANameInUseIsSaidAsWhichItIs(t *testing.T) {
 	was := p.kept()
 
 	got := p.run(password, login...)
+	x.Equal(ahead, got.Stderr)
 	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
 	x.EqualError(got.Err, "--name: the sign-in kept here is called that, and has not ended: sign out first (`loft auth logout`), or leave --name out")
 	x.Equal(was, p.kept())
 	x.True(p.alive(was))
 
+	// As one object it is on standard error all the same, and before a password
+	// was looked for; and once where the sign-in is in two runs.
+	got = p.run("", append(login, "--json")...)
+	x.Equal(ahead, got.Stderr)
+	x.Equal("failed", object(t, got)["status"])
+	got = p.run("", "login", "--no-wait", "--name", "laptop")
+	x.True(strings.HasPrefix(got.Stderr, ahead), "%s", got.Stderr)
+	got = p.run("", "login", "--wait", "1")
+	x.NotContains(got.Stderr, ahead)
+
 	// The kept file gone, the key is one this machine does not keep.
 	x.NoError(os.Remove(p.file))
 	got = p.run(password, login...)
+	x.Empty(got.Stderr)
 	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
 	x.EqualError(got.Err, "--name: a key of yours is called that already: say another --name, or leave it out")
 	x.True(p.alive(was))
@@ -376,6 +388,39 @@ func TestANameInUseIsSaidAsWhichItIs(t *testing.T) {
 	// Another name, or none, is no conflict.
 	x.NoError(p.run(password, "login", "--user", "kim", "--password-file", "-").Err)
 	x.True(p.alive(was))
+	got = p.run(password, "login", "--user", "kim", "--password-file", "-")
+	x.NoError(got.Err)
+	x.Empty(got.Stderr)
+}
+
+// ahead is what is said of a name the sign-in kept here has.
+const ahead = "The sign-in kept here is called laptop already, and this one is refused at the end unless that one has ended. Sign out first (`loft auth logout`), or leave --name out.\n"
+
+// TestANameOfASignInThatEndedElsewhereIsSaidAndTaken: nothing kept here can tell
+// that it ended, so the person is told, and the sign-in is made.
+func TestANameOfASignInThatEndedElsewhereIsSaidAndTaken(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	login := []string{"login", "--user", "kim", "--password-file", "-", "--name", "laptop"}
+	x.NoError(p.run(p.kim(), login...).Err)
+	was := p.kept()
+
+	// A password issued now signs her out of everything before it.
+	password := p.kim()
+	x.False(p.alive(was))
+	got := p.run(password, login...)
+	x.NoError(got.Err)
+	x.Equal(ahead, got.Stderr)
+	x.Equal("signed in\n", got.Stdout)
+	x.NotEqual(was, p.kept())
+}
+
+func object(t *testing.T, got xlitest.Result) map[string]any {
+	t.Helper()
+	var v map[string]any
+	require.NoError(t, json.Unmarshal([]byte(got.Stdout), &v), "%q", got.Stdout)
+
+	return v
 }
 
 // TestANameInUseIsSaidThoughABrowserApprovedIt: the refusal comes by the poll

@@ -716,13 +716,25 @@ func (l *login) begun(ctx context.Context) (*signin.SignIn, error) {
 
 // open begins a sign-in, or says what a person can do of a server that named
 // somewhere else to sign in than the app pinned.
+//
+// Where the name asked for is the sign-in's that is kept here, the person is told
+// before they type or approve anything, once a run. It is told and not refused:
+// that one may have ended somewhere else, which nothing here can see, and then
+// this one is made.
 func (l *login) open(ctx context.Context) (*signin.SignIn, error) {
 	in, err := l.a.SignIn.Open(ctx, l.asking)
 	if errors.Is(err, signin.ErrElsewhere) {
 		return nil, worded{err, err.Error() + "; nothing was sent there. Check the address of the server, and if that is right, whether there is a newer version of this command line"}
 	}
+	if err != nil {
+		return nil, err
+	}
+	if in.HoldsName() {
+		l.say("The sign-in kept here is called %s already, and this one is refused at the end unless that one has ended. Sign out first (`%s`), or leave --name out.\n",
+			clean(l.asking.Name), l.sibling("logout"))
+	}
 
-	return in, err
+	return in, nil
 }
 
 // taken is what follows a sign-in: the server is asked, and a kept token gives
