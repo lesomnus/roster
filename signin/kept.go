@@ -139,6 +139,8 @@ func (c *Client) here() (kept, error) {
 // client's to revoke, and its refresh token is good until its own end or until
 // its person signs out everywhere; and a revocation the issuer did not take is
 // not said, since the person is signed in all the same.
+//
+// One that cannot be written is ended where it was made ([Client.unkept]).
 func (c *Client) keep(ctx context.Context, k kept) error {
 	was, werr := c.read()
 
@@ -148,7 +150,7 @@ func (c *Client) keep(ctx context.Context, k kept) error {
 		return err
 	}
 	if err := pdcmd.WriteSecretFile(c.c.File, b); err != nil {
-		return fmt.Errorf("the sign-in could not be kept: %w", err)
+		return c.unkept(ctx, k, fmt.Errorf("the sign-in could not be kept: %w", err))
 	}
 	if err := c.removePending(); err != nil {
 		return fmt.Errorf("the sign-in is kept, and what was pending could not be removed: %w", err)
@@ -171,6 +173,34 @@ func (c *Client) keep(ctx context.Context, k kept) error {
 	}
 
 	return nil
+}
+
+// unkept ends `k`, which was made and could not be kept for `err`, and answers
+// err: no machine holds it, so nothing would end it before its own end but the
+// person finding it in their list. Done though the caller was cancelled, as the
+// sign-in is made by then.
+//
+// What could not be ended is said beside err, with what ends it by hand, and is
+// not in the chain: what failed is the file, whatever the far side said after.
+func (c *Client) unkept(ctx context.Context, k kept, err error) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*authoidc.IssuerTimeout)
+	defer cancel()
+	if k.Road == Key {
+		if eerr := c.endKey(ctx, k); eerr != nil {
+			return fmt.Errorf("%w; the key made for it could not be ended: %v; removing %s from your keys at %s ends it", err, accountRefusal(eerr), k.Name, k.Way.Account)
+		}
+
+		return err
+	}
+	// payday has written its tokens beside, and revokes them as it removes them.
+	switch revoked, eerr := c.endIssuer(ctx, k); {
+	case eerr != nil:
+		return fmt.Errorf("%w; the tokens made for it could not be removed: %v", err, eerr)
+	case !revoked:
+		return fmt.Errorf("%w; the issuer at %s was not told, and the sign-in lasts there until it expires", err, k.Way.Issuer)
+	}
+
+	return err
 }
 
 func (c *Client) endKey(ctx context.Context, k kept) error {

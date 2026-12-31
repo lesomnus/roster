@@ -3,6 +3,7 @@ package signin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -200,6 +201,35 @@ func TestAKeyIsPresentedToTheServerItWasMadeForUntilItEnds(t *testing.T) {
 	_, err = c.Logout(ctx)
 	x.NoError(err)
 	x.NoFileExists(file)
+}
+
+// TestAKeyThatCouldNotBeKeptIsEnded: no machine holds it, so it is ended where
+// it was made, though the caller has gone; and where that fails too, what ends
+// it by hand is said beside why it was not kept.
+func TestAKeyThatCouldNotBeKeptIsEnded(t *testing.T) {
+	x := require.New(t)
+	a := newAccountApp(t)
+	// A directory with something in it is no file to write over, for root too.
+	file := filepath.Join(t.TempDir(), "sign-in.json")
+	x.NoError(os.MkdirAll(filepath.Join(file, "in the way"), 0o700))
+	c := clientOf(t, "https://widget.example.com", file)
+	k := kept{Road: Key, Way: terminal.Way{Account: a.URL, App: "widget"}, Key: "rt_one", Name: "widget-laptop", Ends: time.Now().Add(time.Hour)}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err := c.keep(ctx, k)
+	x.ErrorContains(err, "the sign-in could not be kept: ")
+	x.NotContains(err.Error(), "ends it")
+	x.Equal([]string{"rt_one"}, a.ended)
+
+	a.status = http.StatusServiceUnavailable
+	err = c.keep(t.Context(), k)
+	x.ErrorContains(err, "the sign-in could not be kept: ")
+	x.ErrorContains(err, "; the key made for it could not be ended: ")
+	x.ErrorContains(err, "; removing widget-laptop from your keys at "+a.URL+" ends it")
+	x.NotContains(err.Error(), "rt_one")
+	var no *Refused
+	x.False(errors.As(err, &no), "it is the file that failed")
 }
 
 // TestAKeptSignInOthersMayReadIsNotPassedOver: neither used, nor taken for

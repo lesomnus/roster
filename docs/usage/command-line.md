@@ -233,6 +233,10 @@ issuer's tokens by revoking them there, which ends that one grant and not the
 new one. Where the issuer could not be told, nothing is said: the new sign-in
 stands, and the tokens before it are good until their own end.
 
+A sign-in that was made and cannot be written here is ended where it was made, and
+`login` exits 1. Where that fails too it says so, with the key to remove from the
+person's list or the issuer that was not told.
+
 `logout` ends the sign-in where it was made. The issuer's tokens are removed here
 first and then revoked there, and it says when the issuer was not told, since what
 was not revoked is good until its own end. A key is ended at the account app

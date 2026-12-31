@@ -740,6 +740,32 @@ func TestASignInThatCouldNotBeRenewedJustNowIsUnconfirmed(t *testing.T) {
 	x.Equal("signed_in", w.object(w.run("", "status", "--json"))["status"])
 }
 
+// TestASignInThatCouldNotBeKeptIsEndedAtTheIssuer: payday has kept its tokens by
+// then, beside the file that could not be written, and nobody is told of them.
+func TestASignInThatCouldNotBeKeptIsEndedAtTheIssuer(t *testing.T) {
+	x := require.New(t)
+	w := newWidget(t)
+	// A directory with something in it is no file to write over, for root too.
+	x.NoError(os.MkdirAll(filepath.Join(w.login, "in the way"), 0o700))
+	w.is.ApproveAfter(1)
+	got := w.run("", "login", "--device")
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the sign-in could not be kept: ")
+	x.NotContains(got.Err.Error(), "the issuer")
+	x.Len(w.is.Revocations(), 2, "the refresh token and the access token")
+
+	w.is.Intercept(func(rw http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/revoke" {
+			return false
+		}
+		rw.WriteHeader(http.StatusServiceUnavailable)
+		return true
+	})
+	got = w.run("", "login", "--device")
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "; the issuer at "+w.is.URL+" was not told, and the sign-in lasts there until it expires")
+}
+
 func TestLoginInTwoRuns(t *testing.T) {
 	x := require.New(t)
 	w := newWidget(t)

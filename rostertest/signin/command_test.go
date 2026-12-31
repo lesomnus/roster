@@ -520,15 +520,39 @@ func TestARefusalIsWhatIsSaidThoughTheKeyCouldNotBeEnded(t *testing.T) {
 	x.Equal("failed", v["status"])
 }
 
-// TestAFileThatCannotBeWrittenIsAFailure, and not somebody to ask again.
+// TestAFileThatCannotBeWrittenIsAFailure, and not somebody to ask again. The key
+// was made by then and nobody holds it, so it is ended; and where it cannot be,
+// the person is told which one to remove.
 func TestAFileThatCannotBeWrittenIsAFailure(t *testing.T) {
 	x := require.New(t)
 	p := newPlace(t)
 	// A file where the directory is to be, which root is refused too.
 	x.NoError(os.WriteFile(filepath.Dir(p.file), nil, 0o600))
-	got := p.run(p.kim(), "login", "--user", "kim", "--password-file", "-")
-	x.Error(got.Err)
+	var ended []string
+	there := p.a.Http
+	p.a.Http = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/device/end" {
+			ended = append(ended, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		}
+
+		return there.Transport.RoundTrip(r)
+	})}
+	password := p.kim()
+	login := []string{"login", "--user", "kim", "--password-file", "-", "--name", "laptop"}
+	got := p.run(password, login...)
 	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the sign-in could not be kept: ")
+	x.NotContains(got.Err.Error(), "ends it")
+	x.Len(ended, 1)
+	x.False(p.alive(ended[0]))
+
+	// The name is free again, which it is of a key that has ended.
+	p.endless()
+	got = p.run(password, login...)
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the sign-in could not be kept: ")
+	x.ErrorContains(got.Err, "; the key made for it could not be ended: ")
+	x.ErrorContains(got.Err, "; removing laptop from your keys at "+p.a.At+" ends it")
 }
 
 // endless is an account app that is not reached to end a key at, until back.
