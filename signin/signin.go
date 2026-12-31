@@ -116,8 +116,12 @@ type Config struct {
 	// It does not say that the server is the one it is taken for. The right
 	// answer is no secret, and a server that repeats it is sent the credential
 	// the sign-in ends with: that the address is right is [Config.Server]'s, and
-	// HTTPS holds the server to it. Nor is a sign-in that was kept before this
-	// was pinned held to it.
+	// HTTPS holds the server to it.
+	//
+	// Nor is a sign-in kept before this was pinned held to it: until it is
+	// signed out or signed in over, its credential is presented to
+	// [Config.Server] and to nobody else, and it is renewed and ended at the
+	// issuer or the account app it was made at, whichever that was.
 	Pinned terminal.Way
 }
 
