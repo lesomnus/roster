@@ -200,7 +200,7 @@ nobody being signed in to begin with.
 | `unconfirmed` | 7 | a credential is kept, and the server could not be asked whether it takes it: the one in `waiting` where that is there, and what the commands are sent with where it is not. `login` has signed the person in and is not to be run again; `status` asks again |
 | `pending` | 0, 7 | of `login` alone: begun with `--no-wait`, or not yet approved at the end of `--wait` |
 | `signed_out` | 4 | of `status` alone: nobody is signed in, or the server says the sign-in has ended |
-| `failed` | any but 0 | `login` kept nothing; `status` found what is kept refused by the server, or not to be read |
+| `failed` | any but 0 | `login` kept nothing, or says that what it kept could not be ended; `status` found what is kept refused by the server, or not to be read |
 
 `source` is what the next command is sent with: `env`, `token`, `issuer` or `key`.
 `login` says it of a sign-in it made, `signed_in` and `unconfirmed`. `waiting` is
@@ -217,9 +217,9 @@ what `status` says of one:
 | exit | |
 | --- | --- |
 | 0 | signed in; for `status`, somebody is |
-| 1 | it failed, or the person said no |
+| 1 | it failed, or the person said no; a file on this machine that could not be read or written is a failure |
 | 2 | the line is wrong, or an answer was needed and nobody is there to give it |
-| 4 | refused: a wrong password or code, an address that signs in through its directory, a server that did not take the sign-in, nobody signed in |
+| 4 | refused: a wrong password or code, an address that signs in through its directory, a server that did not take the sign-in, nobody signed in. Where the sign-in it did not take could not be ended after, it is 4 still, and the words say so and what ends it: `logout` again, or the person's own list of keys |
 | 6 | not a way in here: no password, no terminals, a second proof a terminal cannot carry out or has yet to be set up, a server that names somewhere to sign in that the app did not pin |
 | 7 | no answer yet: a sign-in still pending, too many tries, nobody reached; a sign-in kept that the server could not be asked about (`unconfirmed`) |
 

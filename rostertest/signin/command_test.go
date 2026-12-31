@@ -439,6 +439,100 @@ func TestATokenIsNotKeptBesideAKeyThatCouldNotBeEnded(t *testing.T) {
 	x.NoError(p.run(p.kim(), "login", "--user", "kim", "--password-file", "-").Err)
 	is := p.kept()
 
+	back := p.endless()
+	got := p.run("rt_pasted", "login", "--with-token")
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the token is not kept, since the sign-in here could not be ended: ")
+	x.NoFileExists(p.file + ".token")
+	x.Equal(is, p.kept())
+
+	back()
+	x.NoError(p.run("rt_pasted", "login", "--with-token").Err)
+	x.FileExists(p.file + ".token")
+	x.NoFileExists(p.file)
+	x.False(p.alive(is))
+}
+
+// TestARefusalIsWhatIsSaidThoughTheKeyCouldNotBeEnded: the server's no is the
+// answer and the exit code, from `login` and from `status`, and the key that is
+// left alive is said beside it, with what ends it.
+func TestARefusalIsWhatIsSaidThoughTheKeyCouldNotBeEnded(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	password := p.kim()
+	token := p.file + ".token"
+	var refuse error
+	run := func(args ...string) (xlitest.Result, map[string]any) {
+		cmd := p.loft(func(a *authcmd.Auth) {
+			a.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "kim", refuse }
+		})
+		got := xlitest.Harness{Cmd: cmd, Ctx: t.Context(), Stdin: password}.Run(t, append([]string{"auth"}, append(args, "--json")...)...)
+		p.quiet(got, password)
+
+		return got, object(t, got)
+	}
+	login := []string{"login", "--user", "kim", "--password-file", "-", "--name", "laptop"}
+	no := status.Error(codes.PermissionDenied, "nobody here")
+	const undone = "; the key could not be ended, and is kept: "
+	ends := "; `loft auth logout` ends it, or removing laptop from your keys at " + p.a.At
+
+	back := p.endless()
+	refuse = no
+	got, v := run(login...)
+	x.Equal(4, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the server did not take the sign-in: nobody here"+undone)
+	x.ErrorContains(got.Err, ends)
+	x.Equal("failed", v["status"])
+	is := p.kept()
+	x.True(p.alive(is))
+	// What it says to do is what does it.
+	back()
+	x.NoError(p.run("", "logout").Err)
+	x.False(p.alive(is))
+
+	// And the same where `status` is who is told.
+	refuse = status.Error(codes.Unavailable, "down")
+	x.NoError(pdcmd.WriteSecretFile(token, []byte("rt_before")))
+	got, _ = run(login...)
+	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	back = p.endless()
+	refuse = no
+	got, v = run("status")
+	x.Equal(4, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "the server did not take the sign-in: nobody here; the commands are sent with the token kept in "+token+", which is as it was"+undone)
+	x.ErrorContains(got.Err, ends)
+	x.Equal("failed", v["status"])
+	x.Contains(v, "waiting", "it is still kept")
+	x.FileExists(token)
+
+	// The other way to be undone: the server took it, and the token before it
+	// cannot be removed. That is a failure, and not an account app to try again.
+	refuse = nil
+	x.NoError(os.Remove(token))
+	back()
+	x.NoError(p.run("", "logout").Err)
+	x.NoError(os.MkdirAll(filepath.Join(token, "in the way"), 0o700))
+	p.endless()
+	got, v = run(login...)
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+	x.ErrorContains(got.Err, "could not be removed, so you are not signed in: ")
+	x.ErrorContains(got.Err, ends)
+	x.Equal("failed", v["status"])
+}
+
+// TestAFileThatCannotBeWrittenIsAFailure, and not somebody to ask again.
+func TestAFileThatCannotBeWrittenIsAFailure(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	// A file where the directory is to be, which root is refused too.
+	x.NoError(os.WriteFile(filepath.Dir(p.file), nil, 0o600))
+	got := p.run(p.kim(), "login", "--user", "kim", "--password-file", "-")
+	x.Error(got.Err)
+	x.Equal(1, pdcmd.ExitCode(got.Err), "%v", got.Err)
+}
+
+// endless is an account app that is not reached to end a key at, until back.
+func (p *place) endless() (back func()) {
 	there := p.a.Http
 	away := *there
 	away.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
@@ -449,17 +543,8 @@ func TestATokenIsNotKeptBesideAKeyThatCouldNotBeEnded(t *testing.T) {
 		return there.Transport.RoundTrip(r)
 	})
 	p.a.Http = &away
-	got := p.run("rt_pasted", "login", "--with-token")
-	x.Equal(7, pdcmd.ExitCode(got.Err), "%v", got.Err)
-	x.ErrorContains(got.Err, "the token is not kept, since the sign-in here could not be ended: ")
-	x.NoFileExists(p.file + ".token")
-	x.Equal(is, p.kept())
 
-	p.a.Http = there
-	x.NoError(p.run("rt_pasted", "login", "--with-token").Err)
-	x.FileExists(p.file + ".token")
-	x.NoFileExists(p.file)
-	x.False(p.alive(is))
+	return func() { p.a.Http = there }
 }
 
 type roundTrip func(*http.Request) (*http.Response, error)

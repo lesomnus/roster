@@ -40,10 +40,12 @@
 //
 // As `pdcmd.ExitCode` has it:
 //
-//	1  it failed, or the person said no
+//	1  it failed, or the person said no -- a file of this machine's that could
+//	   not be read or written among them
 //	2  what was asked is wrong, or an answer was needed and nobody is there to give it
 //	4  refused: a wrong password or code, an address that signs in through its
-//	   directory, a server that did not take the sign-in, nobody signed in
+//	   directory, a server that did not take the sign-in, though the sign-in
+//	   could then not be ended, nobody signed in
 //	6  this way is not one here: no password, no terminals, no second proof to be
 //	   given at a terminal, a server that names somewhere to sign in that the app
 //	   did not pin
@@ -67,10 +69,14 @@ package authcmd
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
+	"syscall"
 	"unicode"
 
 	"github.com/lesomnus/xli"
@@ -223,6 +229,36 @@ func (a *Auth) undo(ctx context.Context) error {
 	return err
 }
 
+// undone is err, for which the sign-in that is kept is undone, and whether it
+// was. One that was not is said beside err, with what ends it: it is still kept
+// here, and a key is alive in the person's list.
+//
+// The exit code is err's, so what undoing failed with is in the words and not in
+// the chain. An account app that was not reached is no answer yet, 7, and a
+// program told that asks again, when the answer it is waiting for has come: the
+// server refused the sign-in, 4, and will again.
+func (a *Auth) undone(ctx context.Context, err error) (bool, error) {
+	uerr := a.undo(ctx)
+	if uerr == nil {
+		return true, err
+	}
+	ends := fmt.Sprintf("`%s` ends it", sibling(xli.From(ctx), "logout"))
+	if st, serr := a.SignIn.State(); serr == nil && st.Road == signin.Key {
+		ends += fmt.Sprintf(", or removing %s from your keys at %s", clean(st.Name), clean(st.Account))
+	}
+
+	return false, worded{err, fmt.Sprintf("%s; %s; %s", err, uerr, ends)}
+}
+
+// sibling is the command beside cmd, by its path: `widget auth status`.
+func sibling(cmd *xli.Command, name string) string {
+	if p := cmd.Parent(); p != nil {
+		return (&xli.UsageError{Cmd: p}).Path() + " " + name
+	}
+
+	return "auth " + name
+}
+
 func (a *Auth) env() bool { return a.Env != "" && strings.TrimSpace(os.Getenv(a.Env)) != "" }
 
 // clean is a name or a sentence of somebody else's on its way to a terminal:
@@ -255,6 +291,31 @@ type said struct {
 func (e said) Error() string { return clean(e.error.Error()) }
 func (e said) Unwrap() error { return e.error }
 
+// unreached is whether err is that somebody else was not reached: a connection
+// that was refused, a name nobody has, a time that ran out, a request the HTTP
+// client could not have answered. gRPC's are statuses, which `pdcmd.ExitCode`
+// reads itself.
+//
+// It is a [net.Error], but for one that is this machine's own. A [syscall.Errno]
+// has the methods of a net.Error whatever it is of, so a file that may not be
+// written would be a server to try again. So the errors a file or a system call
+// is told with end the look, and what the network wraps them in -- which comes
+// first, from the outside -- is found before them.
+func unreached(err error) bool {
+	switch v := err.(type) {
+	case nil, *fs.PathError, *os.LinkError, *os.SyscallError, syscall.Errno:
+		return false
+	case net.Error:
+		return true
+	case interface{ Unwrap() error }:
+		return unreached(v.Unwrap())
+	case interface{ Unwrap() []error }:
+		return slices.ContainsFunc(v.Unwrap(), unreached)
+	}
+
+	return false
+}
+
 // coded gives an error of a sign-in its exit code, where it has one, and takes
 // out of its words what somebody else may have put there. Which it was is in the
 // package's own document.
@@ -277,7 +338,6 @@ func coded(err error) error {
 		many   *signin.TooMany
 		routed *signin.Routed
 		no     *signin.Refused
-		off    net.Error
 		code   int
 	)
 	switch {
@@ -293,7 +353,7 @@ func coded(err error) error {
 		code = 1
 	case errors.As(err, &no) && (no.Status == http.StatusUnauthorized || no.Status == http.StatusForbidden):
 		code = 4
-	case errors.As(err, &no) && no.Status >= 500, errors.As(err, &off):
+	case errors.As(err, &no) && no.Status >= 500, unreached(err):
 		code = 7
 	default:
 		return said{err}

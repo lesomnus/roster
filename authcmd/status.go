@@ -255,14 +255,13 @@ func (a *Auth) waited(ctx context.Context, st signin.State) (statusResult, []str
 	now := "the commands are sent with the token kept in " + a.TokenFile
 	res := statusResult{credential: credential{Source: "token"}, Waiting: &c}
 	undone := func(err error) (statusResult, []string, error) {
-		err = worded{err, err.Error() + "; " + now + ", which is as it was"}
-		uerr := a.undo(ctx)
-		if uerr == nil {
+		ok, err := a.undone(ctx, err)
+		if ok {
 			res.Waiting = nil
 		}
 		res.Status = "failed"
 
-		return res, nil, errors.Join(err, uerr)
+		return res, nil, err
 	}
 
 	// Renewed first, as statusOf has it, and what is said is of what came of it.
@@ -270,9 +269,10 @@ func (a *Auth) waited(ctx context.Context, st signin.State) (statusResult, []str
 	if st, serr := a.SignIn.State(); err == nil && serr == nil {
 		of = signedIn(st, &c)
 	}
+	left := func(err error) error { return worded{err, err.Error() + "; " + now + ", which is as it was"} }
 	switch {
 	case errors.Is(err, signin.ErrNotSignedIn):
-		return undone(worded{err, "the sign-in ended before the server had taken it"})
+		return undone(left(worded{err, "the sign-in ended before the server had taken it"}))
 	case errors.Is(err, authoidc.ErrIssuerUnavailable):
 	case err != nil:
 		res.Status = "failed"
@@ -285,7 +285,7 @@ func (a *Auth) waited(ctx context.Context, st signin.State) (statusResult, []str
 	}
 	switch {
 	case refused(err):
-		return undone(notTaken(err))
+		return undone(left(notTaken(err)))
 	case err != nil:
 		res.Status = unconfirmed
 
@@ -293,13 +293,7 @@ func (a *Auth) waited(ctx context.Context, st signin.State) (statusResult, []str
 			unasked(err, "the server could not be asked whether it takes the sign-in", now+" until it has; ask again in a while")
 	}
 	if _, err := a.Login().UseSignIn(); err != nil {
-		uerr := a.undo(ctx)
-		if uerr == nil {
-			res.Waiting = nil
-		}
-		res.Status = "failed"
-
-		return res, nil, errors.Join(stillSent(err), uerr)
+		return undone(stillSent(err))
 	}
 
 	of = append(of, "the token kept before it gave way to it, and is removed")

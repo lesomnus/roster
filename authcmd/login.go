@@ -311,13 +311,7 @@ func (l *login) named(in *signin.SignIn, err error) error {
 }
 
 // sibling is the command beside this one, by its path: `widget auth status`.
-func (l *login) sibling(name string) string {
-	if p := l.cmd.Parent(); p != nil {
-		return (&xli.UsageError{Cmd: p}).Path() + " " + name
-	}
-
-	return "auth " + name
-}
+func (l *login) sibling(name string) string { return sibling(l.cmd, name) }
 
 // ask1 lists the ways and asks which.
 func (l *login) ask1(ctx context.Context, in *signin.SignIn) error {
@@ -768,7 +762,9 @@ func (l *login) open(ctx context.Context) (*signin.SignIn, error) {
 func (l *login) taken(ctx context.Context) (loginResult, error) {
 	name, err := l.a.whoSignedIn(ctx)
 	if refused(err) {
-		return loginResult{}, errors.Join(notTaken(err), l.a.undo(ctx))
+		_, err := l.a.undone(ctx, notTaken(err))
+
+		return loginResult{}, err
 	}
 	var c credential
 	if st, serr := l.a.SignIn.State(); serr == nil {
@@ -794,17 +790,18 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 	// Whether the variable is ahead of the sign-in is not looked at: every road
 	// here is through [login.run], which refuses while it is set.
 	if _, err := l.a.Login().UseSignIn(); err != nil {
-		return loginResult{}, errors.Join(stillSent(err), l.a.undo(ctx))
+		_, err := l.a.undone(ctx, stillSent(err))
+
+		return loginResult{}, err
 	}
 
 	return loginResult{Status: "signed_in", Source: c.Source, Account: name}, nil
 }
 
 // stillSent is a kept token that could not be removed for the sign-in made
-// beside it. It failed, 1, said here: an error of the file system reads as one
-// of a network to [coded].
+// beside it.
 func stillSent(err error) error {
-	return exitError{said{worded{err, fmt.Sprintf("the commands are still sent with the token kept here before, which could not be removed, so you are not signed in: %s", err)}}, 1}
+	return worded{err, fmt.Sprintf("the commands are still sent with the token kept here before, which could not be removed, so you are not signed in: %s", err)}
 }
 
 // pasted is a token nobody has kept yet, to ask the server about.
