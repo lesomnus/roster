@@ -738,7 +738,10 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 	}
 	// Asked first and dropped after: a sign-in the server refused leaves the
 	// token that was there.
-	if _, derr := l.a.Login().DropToken(); derr != nil {
+	//
+	// Whether the variable is ahead of the sign-in is not looked at: every road
+	// here is through [login.run], which refuses while it is set.
+	if _, derr := l.a.Login().UseSignIn(); derr != nil {
 		return loginResult{}, errors.Join(stillSent(derr), undo())
 	}
 	if err != nil {

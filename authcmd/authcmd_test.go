@@ -277,6 +277,9 @@ func TestLoginRefusesWhatItCannotBeAsked(t *testing.T) {
 		"nor for a yes":        {func(*authcmd.Auth) {}, []string{"--user", "erin", "--password-file", "-"}, "--agree"},
 		"the variable":         {func(*authcmd.Auth) { t.Setenv(tokenEnv, "from-env") }, nil, tokenEnv},
 		"the variable, pasted": {func(*authcmd.Auth) { t.Setenv(tokenEnv, "from-env") }, []string{"--with-token"}, tokenEnv},
+		"the variable, begun":  {func(*authcmd.Auth) { t.Setenv(tokenEnv, "from-env") }, []string{"--no-wait"}, tokenEnv},
+		"the variable, waited": {func(*authcmd.Auth) { t.Setenv(tokenEnv, "from-env") }, []string{"--wait", "5"}, tokenEnv},
+		"the variable, here":   {func(*authcmd.Auth) { t.Setenv(tokenEnv, "from-env") }, []string{"--device"}, tokenEnv},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := require.New(t)
