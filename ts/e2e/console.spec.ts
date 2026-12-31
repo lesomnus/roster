@@ -1189,7 +1189,7 @@ test('holder status follows the access period and a suspension takes precedence'
 // the fields it changed: a display name saved here keeps the time zone, the
 // accounts and the links the person wrote, which this form drew and the next
 // field added to a profile will not be.
-test('a terminal somebody is signed in at is told from their other keys', async ({ page, browser }) => {
+test('a terminal somebody is signed in at is told from their other keys, and signing them out ends it on the page', async ({ page, browser }) => {
 	test.setTimeout(60_000)
 	await page.goto(base)
 	await page.locator('input[name=alias]').fill(operator)
@@ -1247,6 +1247,15 @@ test('a terminal somebody is signed in at is told from their other keys', async 
 		await details.getByRole('button', { name: 'Close', exact: true }).click()
 		await expect(details).toHaveCount(0)
 	}
+
+	// On the page as it stands: nothing here loads it again.
+	await page.evaluate("globalThis.stood = true")
+	await page.getByRole('group', { name: 'Holder controls' }).getByRole('button', { name: 'Sign out everywhere' }).click()
+	await expect(row('laptop')).toContainText('Ended')
+	await expect(row('desk')).toContainText('Ended')
+	await expect(row('script')).toContainText('Never expires')
+	await expect(row('script')).not.toContainText('Ended')
+	expect(await page.evaluate('globalThis.stood')).toBe(true)
 })
 
 test('profile tables preserve existing entries and save new entries with the profile draft', async ({ page }) => {

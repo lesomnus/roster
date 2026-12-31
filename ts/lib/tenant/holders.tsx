@@ -553,7 +553,8 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 					onClick={(event) => {
 						const anchor = event.currentTarget
 						setFailure(null)
-						void invalidate({ ref: ref(holder.id) }).catch((error: unknown) => setFailure(actionFailure(anchor, error)))
+						// Asked again, for the terminals it ended among their keys.
+						void invalidate({ ref: ref(holder.id) }).then(onCredentialsChanged).catch((error: unknown) => setFailure(actionFailure(anchor, error)))
 					}}>
 					<HolderControlIcon kind="sign-out" />
 				</Section>
