@@ -2310,6 +2310,32 @@ func (v *doors) wait(ctx context.Context) {
 	}
 }
 
+// Bounded is an HTTP server for h with a bound on each thing a stranger
+// controls before anything of h is reached: how long a request's headers may
+// take to arrive, how long a connection may sit idle, and how much header is
+// read. Without them a connection opened and left half way through a header was
+// kept for ever, each one a descriptor of the process, and a header could be
+// the standard library's megabyte.
+//
+// Every HTTP server of `cmd` and `cli` is made here -- roster's own three, those
+// of the account app, the Login App, the SCIM endpoint and the door -- but for
+// the one that takes Slack's events (`cli/profile_sync.go`), which serves no
+// stream and names stricter bounds of its own.
+//
+// It bounds neither a whole request nor an answer, so there is no `ReadTimeout`
+// and no `WriteTimeout`: these listeners carry answers that are streams, a
+// `Watch` over gRPC-Web and a page of people read from roster while it is
+// written, and a clock on either would cut one that is well. A body is bounded
+// by each route that takes one.
+func Bounded(h http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
+	}
+}
+
 // ServeUntil answers on `l` with `srv` until ctx is done, and then stops it as
 // every listener of roster's stops: it takes no new connection, a request in
 // flight is answered, and what is still open [ShutdownGrace] after the signal
@@ -2928,7 +2954,7 @@ func (s *Server) http(ctx context.Context, name string, c config.HttpConfig, mux
 		return nil, err
 	}
 
-	srv := &http.Server{Handler: Arrived(h)}
+	srv := Bounded(Arrived(h))
 	go func() {
 		if err := srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.From(ctx).ErrorContext(ctx, name, slog.Any("err", err))

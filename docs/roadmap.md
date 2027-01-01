@@ -1303,6 +1303,7 @@ is not a request* -- which survives because the generated check sits in the
 | #926 | [Pasted tokens](usage/command-line.md#what-is-kept) | **done** — `authcmd.New` selects a separate token file for each server and leaves the former file unread. |
 | — | [Issuer login](usage/command-line.md#what-is-kept) | **done** — Payday v0.3.0 distinguishes a spent device code from a resumable request and reports the outcome of replacing an issuer login. |
 | #929 | [No sign-in this time](usage/command-line.md#when-there-is-no-sign-in-this-time) | **done** — an app that signs people in and cannot make a sign-in says why (`authcmd.Auth.NoSignIn`). `auth login` refuses with that reason and `auth status` gives it where nobody is signed in. |
+| #931 | [Bounds on roster's own HTTP listeners](scim.md) | **done** — `server.http`, `control.http` and `admin.http` give a request's headers ten seconds and 64 KiB and an idle connection two minutes, as the listeners of roster's consumers do. All of them read `cmd.Bounded`, and a listener made without it fails a test. |
 
 ## Open, for whoever picks this up next
 
