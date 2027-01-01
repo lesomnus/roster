@@ -1307,6 +1307,7 @@ is not a request* -- which survives because the generated check sits in the
 | #935 | [A Hydra that says nothing](relying-party.md#the-gates-and-what-each-can-see) | **done** — `roster login doctor` gives each question to Hydra ten seconds, on either port, and reports one that was not answered. A probe of `urls.post_logout_redirect` or `urls.login` that could not be made is a finding and no longer passes unsaid. The check Job in `deploy/` ends within five minutes. |
 | #928 | [The login an earlier version kept](usage/command-line.md#what-is-kept) | **done** — `auth login` and `auth logout` end the login payday's `authoidc.Terminal` kept for an earlier version of the app, where it is of the issuer and client of the sign-in kept here. Any other is left and warned about (`authcmd.Auth.FormerLoginFile`). |
 | #930 | [Profile sync past a limit](profile-sync.md#missing-values-and-errors) | **done** — a pass asks first about people with no snapshot, waits out a limit of a minute or less once, and in interval mode each integration goes on where its limit stopped it. `--github-token-file` gives the worker a GitHub token of the deployment's. |
+| #925 | [Where only a page has the answer](usage/ways-in.md#where-only-a-page-has-the-answer) | **done** — the front door's contract lists the routes that answer a page alone, with the reason for each, and the five words connecting a provider ends with. Key lives and scope words are the pages' own. JSON from the mailed links' routes waits for its first client. |
 
 ## Open, for whoever picks this up next
 

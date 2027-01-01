@@ -691,6 +691,13 @@ and the made-up server in `ts/vite.login.ts` on one side, `ts/lib/signin.tsx` an
 `frontdoor/web/frontdoor.js` on the other -- and nothing had said what they were
 all implementing. To write one against nothing, `npm --prefix ts run dev:login`.
 
+**What a scope is called is the page's to say.** `GET /flow` answers the scopes
+a client asked for, by name, and never a line to render. The page in `ts/login/`
+has words for `openid`, `profile`, `email`, `identities`, `credentials`,
+`offline` and `offline_access`, and shows any other by its name; no route
+answers those words, and a page of your own writes its own
+([usage/ways-in.md](usage/ways-in.md#where-only-a-page-has-the-answer)).
+
 Every pattern below is mounted by `App.Handler()` (`login/login.go`), except the
 four marked `frontdoor`, which are `Door.Handler()`'s and are the same four the
 account app serves. `login/contract_test.go` fails when this table and those two

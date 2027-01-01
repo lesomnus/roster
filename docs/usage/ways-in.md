@@ -766,6 +766,50 @@ there if they are let back in.
 It needs no `account.terminal`: a deployment that has stopped signing terminals
 in has not stopped the ones it signed in from signing out.
 
+#### Where only a page has the answer
+
+The routes above were written under one rule: **nothing is on a screen of
+roster's that a route does not answer**, so that a client that is not the page
+can show it as well. These are the places where that does not hold, each with
+its reason. No client but a browser reads any of them today.
+
+| route | what it answers | why |
+| --- | --- | --- |
+| `GET /redeem`, `GET /confirm`, `GET /leave`, `GET /invited` | a page that says what the link does and asks | where a mailed link lands. It spends nothing and asks nobody, so there is no value to answer |
+| `POST /redeem`, `POST /redeem/second`, `POST /confirm`, `POST /leave` | a page: the new password, shown once; a second proof asked for; the address that was confirmed; the account deleted, and when it is forgotten; or why not. A link that is not one, and a failure, are plain text | what the page before it posts. They answer no JSON, so a screen of an app's own that recovers an account, confirms an address or deletes one has nothing to read. That is not built, and waits for its first client |
+| `POST /invited` | this front door's session cookie and `303` to `/`, or a page | its result is a browser's session here |
+| `GET /callback/{tenant}/{connection}` | a redirect, or a refusal as plain text | the end of a browser's round trip through a provider, and nothing else is ever where it arrives |
+
+`POST /leave/link`, which mails the link that deletes an account, answers JSON
+as the routes above do: `202`, with the `address` and `date_expired`.
+
+**Connecting a provider, once the provider's answer is taken, ends at this front
+door's own page**, whichever way it went: `302` to
+`/?link=<how>&at=<connection>`, where `at` is the connection's name. The page
+reads how it went from its own address.
+
+| `link` | what happened |
+| --- | --- |
+| `ok` | the account is connected |
+| `taken` | that account is somebody's way in here already, theirs or another person's |
+| `already` | they have another account at that provider connected |
+| `routed` | they are one of a domain's people, who sign in through their domain's connection alone, and this is another |
+| `error` | anything else; why is in this front door's log |
+
+A client that is not the page is never where this arrives. That it went well is
+also in the person's identities (`IdentityService/List`); why it did not is
+nowhere else.
+
+**Two things a page shows are the page's own**, and no route answers them:
+
+- **How long a key may last.** The key form offers never, 30 days, 90 days and
+  a year (`ts/lib/expiry.ts`). The wire takes an instant, `date_expired`, so
+  any life is one, and a command line offers its own (`auth login --days`).
+- **What a scope is called.** The consent page has words for the scopes it
+  knows and shows any other by its name (`ts/login/main.tsx`). The Login App
+  answers the names a client asked for and never a line to render:
+  [../login.md](../login.md#a-page-of-your-own-and-the-contract-it-writes-against).
+
 ## A delegation — `rd_`
 
 For an app that is drawing a person their own record and should not do it with

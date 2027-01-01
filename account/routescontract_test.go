@@ -159,3 +159,33 @@ func TestWhoIsSignedInIsWhatTheManualSays(t *testing.T) {
 	x.Contains(body, `http.Error(w, "nobody is signed in", http.StatusUnauthorized)`)
 	x.Contains(section, "| `401` | `nobody is signed in` |")
 }
+
+// TestHowConnectingAProviderWentIsWhatTheManualSays is the same for the word a
+// link's round trip ends with, `/?link=…`: the page reads it from its own
+// address, so a word the callback writes and the manual does not have is a way
+// it went that nobody was told of, and one the page has no sentence for.
+func TestHowConnectingAProviderWentIsWhatTheManualSays(t *testing.T) {
+	x := require.New(t)
+	doc, err := os.ReadFile(filepath.Join("..", "docs", "usage", "ways-in.md"))
+	x.NoError(err)
+	_, table, ok := strings.Cut(string(doc), "\n| `link` | what happened |\n| --- | --- |\n")
+	x.True(ok, "docs/usage/ways-in.md has no table of them")
+	table, _, _ = strings.Cut(table, "\n\n")
+
+	app, err := os.ReadFile("account.go")
+	x.NoError(err)
+	body := funcOf(string(app), "func (a *App) callback(")
+	x.NotEmpty(body)
+	x.Contains(body, `http.Redirect(w, r, "/?link="+why+"&at="+url.QueryEscape(who.Provider), http.StatusFound)`,
+		"it does not end where the manual says")
+
+	written, documented := map[string]bool{}, map[string]bool{}
+	for _, m := range regexp.MustCompile(`\bwhy :?= "(\w+)"`).FindAllStringSubmatch(body, -1) {
+		written[m[1]] = true
+	}
+	for _, m := range regexp.MustCompile("(?m)^\\| `(\\w+)` \\| [^|]+\\|$").FindAllStringSubmatch(table, -1) {
+		documented[m[1]] = true
+	}
+	x.NotEmpty(written, "this test no longer finds a word in the source")
+	x.Equal(written, documented, "the ways the manual names are not the callback's")
+}
