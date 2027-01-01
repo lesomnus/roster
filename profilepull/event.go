@@ -49,7 +49,7 @@ func NewSlackEvents(team string, secret []byte) (*SlackEvents, error) {
 	return &SlackEvents{team: team, secret: bytes.Clone(secret), now: time.Now, members: make(chan string, 64)}, nil
 }
 
-// Members supplies work for [SyncSlackMember]. A full queue leaves Slack
+// Members supplies work for [Job.SyncSlackMember]. A full queue leaves Slack
 // free to retry. The regular full pass covers missed notifications.
 func (s *SlackEvents) Members() <-chan string { return s.members }
 
