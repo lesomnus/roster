@@ -17,8 +17,10 @@ owns the records they both ask about, and owns `sub`.
 > **roster stores facts and verifies claims about them. It never issues anything
 > a third party verifies.**
 
-So it checks a password and a second factor, and it does not mint a session for
-somebody else's browser or sign a token another system verifies alone.
+So it checks a password and a second factor, and its servers do not mint a
+session for somebody else's browser or sign a token another system verifies
+alone. That is for what stands in front of them: Hydra, your app, or the `door`
+this binary ships for a site with no sign-in of its own.
 [docs/position.md](docs/position.md) is that line applied, including what it
 means you still have to run.
 

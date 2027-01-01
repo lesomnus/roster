@@ -167,7 +167,8 @@ And a wrong one:
 
 `ok:false` and not an error — the request was fine, the answer is no. There is
 no session, no token and no cookie in that response, and there will not be:
-**roster never issues anything a third party verifies.** What your app does with
+**roster never issues anything a third party verifies**
+([position.md](../position.md#the-line-in-one-sentence)). What your app does with
 `ok:true` is your app's.
 
 `connect-protocol-version: 1` is required by the transcoder; leave it off and

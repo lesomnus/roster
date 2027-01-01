@@ -12,7 +12,8 @@ Ask **who checks this?** If only roster can — a password, a TOTP code, a key
 somebody introspects here — it is roster's to hold. If somebody else has to be
 able to check it without asking — a signed token, a session cookie for another
 app's browser — it is not roster's to make, and the answer is Hydra or the app's
-own session.
+own session. [position.md](../position.md#the-line-in-one-sentence) is the line
+applied, and says what the apps roster ships in front of itself may make.
 
 So there is no "roster login token". What roster answers is *yes, that was
 them*, and what an app does with the answer is the app's.
