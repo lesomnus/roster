@@ -1303,6 +1303,7 @@ is not a request* -- which survives because the generated check sits in the
 | #926 | [Pasted tokens](usage/command-line.md#what-is-kept) | **done** — `authcmd.New` selects a separate token file for each server and leaves the former file unread. |
 | — | [Issuer login](usage/command-line.md#what-is-kept) | **done** — Payday v0.3.0 distinguishes a spent device code from a resumable request and reports the outcome of replacing an issuer login. |
 | #929 | [No sign-in this time](usage/command-line.md#when-there-is-no-sign-in-this-time) | **done** — an app that signs people in and cannot make a sign-in says why (`authcmd.Auth.NoSignIn`). `auth login` refuses with that reason and `auth status` gives it where nobody is signed in. |
+| #928 | [The login an earlier version kept](usage/command-line.md#what-is-kept) | **done** — `auth login` and `auth logout` end the login payday's `authoidc.Terminal` kept for an earlier version of the app, where it is of the issuer and client of the sign-in kept here. Any other is left and warned about (`authcmd.Auth.FormerLoginFile`). |
 
 ## Open, for whoever picks this up next
 

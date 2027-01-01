@@ -64,6 +64,16 @@
 // In `--json`, `source` is what the next command is sent with, and `waiting` is
 // the sign-in where that is kept behind a token. So `unconfirmed` with no
 // `waiting` is a sign-in the commands are sent with already.
+//
+// # The sign-in an earlier version kept
+//
+// An app that signed people in with payday's `authoidc.Terminal` before it took
+// this left that login in a file of its own, which nothing here reads as a
+// sign-in and whose refresh token may be good still ([Auth.FormerLoginFile]).
+// `login`, once the server has taken the sign-in, and `logout` end it where it
+// is of the issuer and the client of the sign-in kept here, and leave it
+// otherwise; `status` leaves it always. Each says so on standard error, and
+// neither standard output nor the exit code is another for it.
 package authcmd
 
 import (
@@ -121,6 +131,19 @@ type Auth struct {
 	TokenFile string
 
 	legacyTokenFile string
+
+	// FormerLoginFile is where an earlier version of the app, one that signed
+	// people in with payday's `authoidc.Terminal`, kept its login. [New] sets
+	// it to `authoidc.DefaultLoginFile` of the app's name; an app that gave
+	// `authoidc.TerminalConfig.File` a path of its own sets that path.
+	//
+	// `login` and `logout` end what is in it, where it is of the issuer and the
+	// client of the sign-in kept here (`signin.Client.EndFormer`), and say what
+	// came of it. Any other is left as it is and warned about, as all are where
+	// SignIn is nil. `status` only warns.
+	//
+	// Empty turns this off: no file is looked at, and nothing is said.
+	FormerLoginFile string
 
 	// Env names the environment variable a token is read from ahead of
 	// anything kept, `WIDGET_TOKEN` for an app named widget. Empty reads none,
@@ -187,6 +210,10 @@ func New(app, server string, opts ...Option) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
+	former, err := authoidc.DefaultLoginFile(app)
+	if err != nil {
+		return nil, err
+	}
 	conf := signin.Config{Server: server, File: file}
 	for _, f := range opts {
 		f(&conf)
@@ -202,6 +229,7 @@ func New(app, server string, opts ...Option) (*Auth, error) {
 		SignIn:          c,
 		TokenFile:       fmt.Sprintf("%s-%x", token, sha256.Sum256([]byte(conf.Server))),
 		legacyTokenFile: token,
+		FormerLoginFile: former,
 		Env:             strings.ToUpper(strings.ReplaceAll(app, "-", "_")) + "_TOKEN",
 	}, nil
 }
@@ -213,6 +241,52 @@ func (a *Auth) warnLegacyToken(ctx context.Context) {
 	// The old file names no server. Never open, move or remove it.
 	if _, err := os.Lstat(a.legacyTokenFile); err == nil {
 		fmt.Fprintf(xli.From(ctx).ErrWriter, "Ignoring the old token file %q because it names no server. Sign in to the intended server and remove the old file.\n", a.legacyTokenFile)
+	}
+}
+
+// formerKept is whether there is a file where an earlier version kept its login.
+func (a *Auth) formerKept() bool {
+	if a.FormerLoginFile == "" {
+		return false
+	}
+	_, err := os.Lstat(a.FormerLoginFile)
+
+	return err == nil
+}
+
+// warnFormer says that there is one, and neither opens it nor asks anybody.
+func (a *Auth) warnFormer(ctx context.Context) {
+	if !a.formerKept() {
+		return
+	}
+	cmd := xli.From(ctx)
+	fmt.Fprintf(cmd.ErrWriter, "An earlier version of this command line kept a sign-in in %q, which may still work. `%s` and `%s` end it where it is of the issuer and client signed in through here.\n",
+		a.FormerLoginFile, sibling(cmd, "login"), sibling(cmd, "logout"))
+}
+
+// endFormer ends the login an earlier version kept, where it can be told to be
+// of the sign-in kept here, and says what came of it. In fixed words: nothing of
+// the file and nothing of the issuer's answer is in them. That it could not be
+// ended is a warning and no failure of the command's.
+func (a *Auth) endFormer(ctx context.Context) {
+	was, err := signin.FormerNone, error(nil)
+	if a.SignIn != nil {
+		was, err = a.SignIn.EndFormer(ctx, a.FormerLoginFile)
+	} else if a.formerKept() {
+		// No sign-in to hold it against.
+		was = signin.FormerLeft
+	}
+
+	w := xli.From(ctx).ErrWriter
+	switch {
+	case err != nil:
+		fmt.Fprintf(w, "The sign-in an earlier version of this command line kept in %q could not be removed: %s. It may still work until it expires.\n", a.FormerLoginFile, clean(err.Error()))
+	case was == signin.FormerEnded:
+		fmt.Fprintf(w, "The sign-in an earlier version of this command line kept in %q was ended at the issuer, and the file removed.\n", a.FormerLoginFile)
+	case was == signin.FormerUntold:
+		fmt.Fprintf(w, "The sign-in an earlier version of this command line kept in %q was removed here, and the issuer did not confirm that it ended: it may still work there until it expires. Revoking this app under Connected apps at your account page, or signing out everywhere, ends it.\n", a.FormerLoginFile)
+	case was == signin.FormerLeft:
+		fmt.Fprintf(w, "An earlier version of this command line kept a sign-in in %q. It is not of the issuer and client signed in through here, or does not read, so it is left as it is and nothing was sent anywhere. It may still work until it expires. To end it, sign out with the earlier version, revoke this app under Connected apps at your account page, or sign out everywhere; then remove the file.\n", a.FormerLoginFile)
 	}
 }
 

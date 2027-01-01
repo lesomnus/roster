@@ -326,6 +326,26 @@ commands warn on standard error and leave it untouched. Sign in again at
 the intended server, then remove the old file. An explicit `<APP>_TOKEN`
 still takes precedence for any server. Set it only for the intended command.
 
+An app whose earlier version signed people in with payday's
+`authoidc.Terminal` left that login in `<user config dir>/<app>/login.json`:
+the issuer, the client, an access token and, as a rule, a refresh token. An app
+that never used it has no such file. `auth login`, once the server has taken the
+sign-in, and `auth logout` end it where it is of the issuer and client of the
+sign-in kept here. The file is removed, that issuer is asked to revoke its
+tokens, and standard error says whether it took the revocation. Any other file
+is left as it is, with nothing sent anywhere, and warned about: one of another
+issuer or client, one that does not read, and any where the sign-in kept here is
+a key or there is none. What ends such a login is signing out with the earlier
+version, revoking the app under *Connected apps* at the account page, or signing
+out everywhere; the file is then removed by hand. `auth status` only warns.
+Standard output and the exit code are the same with the file as without it.
+
+`authcmd.New` sets that default path, and no other is looked for. An app that
+kept the login somewhere else sets `Auth.FormerLoginFile` to it, and an empty one
+turns all of this off. A login of another issuer or client is never ended here,
+and the empty `.lock` file beside it stays. Whether this stays past v1.0.0 is for
+[#273](https://github.com/lesomnus/roster/issues/273) to decide.
+
 `<user config dir>/<app>/sign-in.json`, readable by the person alone, and two
 files beside it: the issuer's tokens, and a sign-in begun and not finished. It is
 one sign-in for one server, and is presented to no other. Signing in again ends
