@@ -67,7 +67,7 @@ flowchart TB
 it: there is no binding that makes somebody see another customer.
 
 **👤 `Holder` is who.** A credential resolves to one, the trail names one on
-every line, and twenty-two foreign keys point at one.
+every line, and more foreign keys point at one than at anything else.
 
 **📍 `Site` is the second axis.** A tenant is the wall between customers and a
 site is the wall inside one -- a factory, a region, an environment. An entity
@@ -1122,11 +1122,12 @@ policy ([operating.md](operating.md#scim-review-retention)).
 
 ## The record
 
-None of these six has a foreign key, which is the one place in the schema that
-is true: `tenant_id`, `actor_id` and `object_id` are plain columns, because a
-record has to outlive what it names. A foreign key would mean either
-that a tenant can never be destroyed, or that destroying one destroys the record
-of what was done in it.
+None of these has a foreign key but 📰 `Event` and 🧩 `Fact`, which is the one
+place in the schema that is true: `tenant_id`, `actor_id` and `object_id` are
+plain columns, because a record has to outlive what it names. A foreign key
+would mean either that a tenant can never be destroyed, or that destroying one
+destroys the record of what was done in it. The two that have one are a tenant's
+history of its own doings, and leave when they expire or with their tenant.
 
 ### 📖 `Audit` — one write that happened, and who made it
 
