@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -341,18 +340,10 @@ func serveAccount(ctx context.Context, ac cmd.AccountConfig, life time.Duration,
 	log.From(ctx).InfoContext(ctx, "account", slog.String("addr", l.Addr().String()),
 		slog.Int("tenants", a.Fronts()))
 
-	// With clocks on what a stranger controls: how long a request's headers
-	// may take to arrive, and how long a connection may sit idle. The server
-	// had none, and this is the listener that faces the internet -- a
-	// connection opened and left half way through a header was kept for ever.
-	// Nothing bounds the answer, which for the page's road to roster may be a
-	// stream.
-	srv := &http.Server{
-		Handler:           a.Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-		MaxHeaderBytes:    64 << 10,
-	}
+	// With clocks on what a stranger controls ([cmd.Bounded]): this is the
+	// listener that faces the internet. Nothing bounds the answer, which for
+	// the page's road to roster may be a stream.
+	srv := cmd.Bounded(a.Handler())
 
 	// Stopped as roster's own listeners stop: a request in flight is answered,
 	// under the one grace from the signal.

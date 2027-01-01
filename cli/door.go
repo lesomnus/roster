@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"time"
 
 	"github.com/lesomnus/otx/log"
 	"github.com/lesomnus/xli"
@@ -123,12 +122,7 @@ func serveDoor(ctx context.Context, dc cmd.DoorConfig) error {
 	g, ctx := errgroup.WithContext(ctx)
 	start := func(name string, l net.Listener, handler http.Handler) {
 		log.From(ctx).InfoContext(ctx, name, slog.String("addr", l.Addr().String()))
-		srv := &http.Server{
-			Handler:           handler,
-			ReadHeaderTimeout: 10 * time.Second,
-			IdleTimeout:       2 * time.Minute,
-			MaxHeaderBytes:    64 << 10,
-		}
+		srv := cmd.Bounded(handler)
 		g.Go(func() error { return cmd.ServeUntil(ctx, srv, l) })
 	}
 	start("door", private, d.ForwardAuth)
