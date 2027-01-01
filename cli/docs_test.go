@@ -398,6 +398,51 @@ func TestTheDocumentationLinksResolve(t *testing.T) {
 	}
 }
 
+// TestTheDocumentationMapNamesEveryPage holds `docs/README.md` to the files: every
+// page under `docs/`, at any depth, is linked from it.
+//
+// The links resolving is the other direction, and says nothing of a page nobody
+// linked. Three were on no part of the map (#934), two of them something an
+// operator has to run before a feature shows anything.
+func TestTheDocumentationMapNamesEveryPage(t *testing.T) {
+	x := require.New(t)
+	dir := filepath.Join(repoRoot(t), "docs")
+
+	src, err := os.ReadFile(filepath.Join(dir, "README.md"))
+	x.NoError(err)
+
+	linked := map[string]bool{}
+	for _, m := range regexp.MustCompile(`\[[^\]]*\]\(([^)]+)\)`).FindAllStringSubmatch(string(src), -1) {
+		linked[strings.SplitN(m[1], "#", 2)[0]] = true
+	}
+
+	pages := 0
+	missing := []string{}
+	x.NoError(filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() || !strings.HasSuffix(p, ".md") {
+			return err
+		}
+
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if rel == "README.md" {
+			return nil
+		}
+
+		pages++
+		if !linked[rel] {
+			missing = append(missing, "docs/"+rel)
+		}
+
+		return nil
+	}))
+	x.NotZero(pages, "no page under docs/, which is this test reading nothing")
+	x.Empty(missing, "docs/README.md links to none of these; give each an entry under the question it answers")
+}
+
 // comment reports whether a line of source is one.
 func comment(line string) bool {
 	s := strings.TrimSpace(line)
