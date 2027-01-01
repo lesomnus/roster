@@ -1303,7 +1303,7 @@ is not a request* -- which survives because the generated check sits in the
 | #926 | [Pasted tokens](usage/command-line.md#what-is-kept) | **done** — `authcmd.New` selects a separate token file for each server and leaves the former file unread. |
 | — | [Issuer login](usage/command-line.md#what-is-kept) | **done** — Payday v0.3.0 distinguishes a spent device code from a resumable request and reports the outcome of replacing an issuer login. |
 | #929 | [No sign-in this time](usage/command-line.md#when-there-is-no-sign-in-this-time) | **done** — an app that signs people in and cannot make a sign-in says why (`authcmd.Auth.NoSignIn`). `auth login` refuses with that reason and `auth status` gives it where nobody is signed in. |
-| #930 | [Profile sync past a limit](profile-sync.md#missing-values-and-errors) | **done** — a pass asks first about people with no snapshot, waits out a limit of a minute or less once, and in interval mode goes on where a limit stopped the last one. `--github-token-file` gives the worker a GitHub token of the deployment's. |
+| #930 | [Profile sync past a limit](profile-sync.md#missing-values-and-errors) | **done** — a pass asks first about people with no snapshot, waits out a limit of a minute or less once, and in interval mode each integration goes on where its limit stopped it. `--github-token-file` gives the worker a GitHub token of the deployment's. |
 
 ## Open, for whoever picks this up next
 

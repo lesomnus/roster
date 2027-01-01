@@ -92,16 +92,16 @@ exits unsuccessfully. In interval mode the next pass retries.
 When a provider answers that its limit is reached and asks for a wait of
 a minute or less, the worker waits and sends the request once more. Any
 other limit, or a second one, pauses that integration for the rest of the
-pass, and the pairs not asked about are counted failed. People with no
-snapshot are asked about first.
+pass, and the pairs not asked about are counted failed.
 
-In interval mode the next pass goes on where this one was stopped and
-comes round to the start, so people past the limit are reached across
-passes. People with no snapshot still go first in each of them, those the
-provider has no account for included. Where they alone use up what a
-provider allows in every pass, the snapshots already made are not
-refreshed.
+In interval mode people with no snapshot whom this worker has not asked
+about yet go first. Each integration then goes on where its limit stopped
+it in the last pass and comes round to the start, so everybody is reached
+across passes. Somebody whose first request failed waits for their turn
+in that round.
 
-A single run has nowhere to remember where it stopped. It exits
-unsuccessfully and begins at the start next time. A tenant that meets a
-limit in every run wants `--interval`, or for GitHub a token.
+A single run has nowhere to remember either. It exits unsuccessfully when
+it meets a limit, and the next one begins at the start and asks first
+about everybody with no snapshot, those a provider has nothing for among
+them. A tenant that meets a limit in every run wants `--interval`, or for
+GitHub a token.
