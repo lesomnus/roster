@@ -885,6 +885,9 @@ func (l *login) taken(ctx context.Context) (loginResult, error) {
 
 		return loginResult{}, err
 	}
+	// Here and on no other way out: a sign-in that is undone, or that the server
+	// has yet to take, is none to give up an earlier one for.
+	l.a.endFormer(ctx)
 
 	return loginResult{Status: "signed_in", Source: c.Source, person: who}, nil
 }

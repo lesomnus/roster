@@ -62,8 +62,17 @@ issuer is `https://github.com`. The connection defaults to `github`.
 Shared providers can name a different alias for that issuer. A unique
 link is required. Only the numeric subject of that link is sent to
 [GitHub's public user endpoint](https://docs.github.com/en/rest/users/users#get-a-user-using-their-id).
-No sign-in credential is sent. Only the public name and avatar URL
+No credential of the person's is sent. Only the public name and avatar URL
 are used. A change of GitHub login name preserves the numeric ID.
+
+GitHub allows a caller with no credential
+[60 requests an hour](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+from one address, and one with a token 5,000. A tenant whose GitHub sources
+apply to more linked people than that gives the worker a token of the
+deployment's with `--github-token-file <path>`. The token needs no scope,
+since what is read is public. The worker sends it to `api.github.com`
+alone, and no provider definition can name one. A token GitHub refuses
+fails the GitHub pairs of the pass and keeps their snapshots.
 
 ## Missing values and errors
 
@@ -76,7 +85,23 @@ clears the snapshot. A later pass can make a fresh association from
 the current verified or linked data.
 
 A temporary service or configuration failure preserves the previous
-snapshot. A rate limit pauses further requests to that integration for
-the rest of the pass. The command reports counts of updated, cleared,
-unchanged and failed pairs without printing profile data. A single pass
-with failures exits unsuccessfully. In interval mode the next pass retries.
+snapshot. The command reports counts of updated, cleared, unchanged and
+failed pairs without printing profile data. A single pass with failures
+exits unsuccessfully. In interval mode the next pass retries.
+
+When a provider answers that its limit is reached and asks for a wait of
+a minute or less, the worker waits and sends the request once more. Any
+other limit, or a second one, pauses that integration for the rest of the
+pass, and the pairs not asked about are counted failed.
+
+In interval mode people with no snapshot whom this worker has not asked
+about yet go first. Each integration then goes on where its limit stopped
+it in the last pass and comes round to the start, so everybody is reached
+across passes. Somebody whose first request failed waits for their turn
+in that round.
+
+A single run has nowhere to remember either. It exits unsuccessfully when
+it meets a limit, and the next one begins at the start and asks first
+about everybody with no snapshot, those a provider has nothing for among
+them. A tenant that meets a limit in every run wants `--interval`, or for
+GitHub a token.
