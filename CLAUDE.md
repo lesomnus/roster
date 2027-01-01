@@ -47,12 +47,23 @@ Apply it by asking **who checks this?** Only roster can -- a password, a magic
 link, a TOTP code, an `rt_` key somebody introspects here -- then it is roster's
 to hold. Somebody else has to be able to check it without asking -- a signed
 token, a session cookie for another app's browser -- then it is not roster's to
-make, and the answer is Hydra or the app's own `authsession`.
+make, and the answer is Hydra, the app's own `authsession`, or Door.
+
+**roster, in that sentence, is its planes**: the servers that hold the rows
+(`cmd/`, `server/`). The apps this repository ships in front of them (`login/`,
+`account/`, `scim/`, `door/`) reach them only over the wire. Door signs an
+assertion for one upstream, good for at most thirty seconds, and can hold a
+site's browser session, with the deployment's key and for a browser that is
+talking to Door (#843, #888).
+That was decided for Door and is not a precedent for the planes: do not refuse
+work on Door by this sentence, and do not take Door as leave to sign, or to hold
+somebody else's session, in `server/`.
 
 Do not restate this as a list of things roster does not implement. That version
 existed, said "no providers, no MFA", and was already false: `VouchService`
 checks a password. `docs/position.md`, § "The line, in one sentence" and
-§ "Second factors".
+§ "Second factors". That page is the sentence's home: other pages quote it and
+link there.
 
 ## Client compatibility before v1.0.0
 

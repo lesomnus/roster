@@ -37,6 +37,23 @@ The two columns are not the same kind of thing, and that is the whole of it:
 **verifying is a question answered in one place, now. Issuing is a credential
 that outlives the answer and has to be believed by people who cannot ask.**
 
+**roster, in that sentence and in that table, is its planes**: the servers
+that hold the rows, and what they answer. The binary also ships apps that stand
+in front of them and reach them only over the wire, in one process or in five,
+as anybody's app would: the Login App, the account app, the SCIM endpoint and
+Door. What one of those makes
+for the site it fronts is made in front, by an app, and the right-hand column is
+somebody's to do: Hydra's, an app's, and for its last two rows Door's as well.
+Where a deployment turns it on, Door
+[signs an assertion](door-assertions.md), good for at most thirty seconds, that
+one upstream verifies alone, and it can
+[hold a site's browser session](relying-party.md#browser-sign-in-at-the-door).
+The signing key is the deployment's, the browser is talking to Door, and the
+planes behind it still only answer.
+[What bounds it](#a-reverse-proxy-still-routes-the-traffic) is below. It is not
+a precedent for the planes: a proposal that has them sign, or keep a session for
+somebody else's browser, is measured by the sentence as before.
+
 ## What roster owns
 
 | | |
@@ -76,6 +93,9 @@ code says otherwise: roster **does** hold a session for its own consoles, throug
 by the server the browser is talking to, and for the admin console that server is
 roster. What roster does not do is mint a session for **somebody else's**
 browser — Loft's cookie is Loft's, and login.md draws where the split falls.
+Door, where it signs a site's people in, is the same answer and not a second
+qualification: the browser is talking to Door, which is an app in front of the
+planes ([above](#the-line-in-one-sentence)).
 
 **Not a product's own database.** Loft keeps its own rows and anchors them to
 roster's identifiers. What roster holds is what every product would otherwise

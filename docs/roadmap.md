@@ -1303,6 +1303,7 @@ is not a request* -- which survives because the generated check sits in the
 | #926 | [Pasted tokens](usage/command-line.md#what-is-kept) | **done** — `authcmd.New` selects a separate token file for each server and leaves the former file unread. |
 | — | [Issuer login](usage/command-line.md#what-is-kept) | **done** — Payday v0.3.0 distinguishes a spent device code from a resumable request and reports the outcome of replacing an issuer login. |
 | #929 | [No sign-in this time](usage/command-line.md#when-there-is-no-sign-in-this-time) | **done** — an app that signs people in and cannot make a sign-in says why (`authcmd.Auth.NoSignIn`). `auth login` refuses with that reason and `auth status` gives it where nobody is signed in. |
+| #933 | [The line, and what stands in front of it](position.md#the-line-in-one-sentence) | **done** — the sentence is about roster's planes, and `position.md` says so once: the apps the binary ships reach them over the wire, and Door is the one that may sign an assertion and hold a site's session. The README and `CLAUDE.md` no longer say the binary signs nothing; the other pages quote the sentence and link there. |
 
 ## Open, for whoever picks this up next
 
