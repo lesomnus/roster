@@ -1303,6 +1303,7 @@ is not a request* -- which survives because the generated check sits in the
 | #926 | [Pasted tokens](usage/command-line.md#what-is-kept) | **done** — `authcmd.New` selects a separate token file for each server and leaves the former file unread. |
 | — | [Issuer login](usage/command-line.md#what-is-kept) | **done** — Payday v0.3.0 distinguishes a spent device code from a resumable request and reports the outcome of replacing an issuer login. |
 | #929 | [No sign-in this time](usage/command-line.md#when-there-is-no-sign-in-this-time) | **done** — an app that signs people in and cannot make a sign-in says why (`authcmd.Auth.NoSignIn`). `auth login` refuses with that reason and `auth status` gives it where nobody is signed in. |
+| #925 | [Where only a page has the answer](usage/ways-in.md#where-only-a-page-has-the-answer) | **done** — the front door's contract lists the routes that answer a page alone, with the reason for each, and the five words connecting a provider ends with. Key lives and scope words are the pages' own. JSON from the mailed links' routes waits for its first client. |
 
 ## Open, for whoever picks this up next
 
