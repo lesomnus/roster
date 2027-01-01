@@ -98,9 +98,22 @@ import (
 // sign-in there is, as `pdcmd.Login` has it.
 type Auth struct {
 	// SignIn is how a person signs in. Nil is an app with no such way: its
-	// `login` takes a token alone. Where the app pins where that is, it is
+	// `login` takes a token alone. An app that has one, and cannot make it this
+	// time, says why in NoSignIn. Where the app pins where that is, it is
 	// pinned there (`signin.Config.Pinned`, [Pinned]).
 	SignIn *signin.Client
+
+	// NoSignIn is why there is no sign-in this time, of an app that does sign
+	// people in and left SignIn nil: "needs the server's HTTPS address
+	// (WIDGET_SERVER=https://host)", say. `login` refuses with it, as it is
+	// written here, and `status` says it where nobody is signed in. Without it
+	// the person is told that this command line takes a token alone, when it is
+	// one setting that is missing. An error from [Of] would say it too, and
+	// would take `status`, `logout` and `login --with-token` with it.
+	//
+	// Empty is an app that takes a token alone by design. Beside a SignIn it is
+	// not read.
+	NoSignIn string
 
 	// TokenFile is where `login --with-token` keeps what it is given. Empty is
 	// a command line that keeps none. When overriding the path chosen by New,

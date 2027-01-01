@@ -140,6 +140,33 @@ own credential. Strip it from failures of calls the server makes with its
 own credentials. Other refusals, including a tenant outside the grant,
 remain failures. A refused paste leaves the previous credential in place.
 
+### When there is no sign-in this time
+
+An app may be run where it cannot make a sign-in: with no server address
+configured, or with one that is not `https`. It leaves `SignIn` nil and says why
+in `NoSignIn`, and returns no error, so that `status`, `logout` and
+`login --with-token` go on working:
+
+```go
+if !strings.HasPrefix(server, "https://") {
+	return &authcmd.Auth{
+		TokenFile: tokenFile, // one for each server
+		Env:       "WIDGET_TOKEN",
+		NoSignIn:  fmt.Sprintf("needs the server's HTTPS address (WIDGET_SERVER=https://host); %q is not one", server),
+	}, nil
+}
+```
+
+```console
+$ widget auth login
+widget auth login: there is no sign-in here: needs the server's HTTPS address (WIDGET_SERVER=https://host); "localhost:50051" is not one; --with-token still takes a token made elsewhere
+```
+
+It exits 2. Where the app keeps no token, `--with-token` is not named. `status`
+says the same reason where nobody is signed in, and exits 4 as ever. With
+`NoSignIn` empty a nil `SignIn` is an app that takes a token alone, and `login`
+says that. Beside a `SignIn` it is not read.
+
 ### An app that knows where its people sign in
 
 Where a person signs in is the server's word, and a password is sent there. A
@@ -238,7 +265,8 @@ standard error, where its secret and its recovery codes are written: with
 
 `status` in the object `--json` prints, of `login` and of `status`, is one of
 these. `error` is beside each that did not exit 0, but for a `pending` and for
-nobody being signed in to begin with.
+nobody being signed in to begin with, unless the app says why there is no sign-in
+(`NoSignIn`).
 
 | `status` | exit | |
 | --- | --- | --- |
