@@ -345,7 +345,7 @@ func TestWhyThereIsNoSignInIsSaid(t *testing.T) {
 		w := newWidget(t)
 		w.change = none
 
-		said := signin.ErrNotSignedIn.Error() + "; there is no sign-in here: " + why
+		said := "not signed in; there is no sign-in here: " + why
 		got := w.run("", "status")
 		x.ErrorIs(got.Err, signin.ErrNotSignedIn)
 		x.EqualError(got.Err, said)

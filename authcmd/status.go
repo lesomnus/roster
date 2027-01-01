@@ -186,8 +186,9 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	switch from {
 	case pdcmd.SourceNone:
 		if a.NoSignIn != "" {
-			// Else the person is sent to a `login` that refuses them.
-			err := worded{signin.ErrNotSignedIn, fmt.Sprintf("%s; there is no sign-in here: %s", signin.ErrNotSignedIn, a.NoSignIn)}
+			// In words of its own: [signin.ErrNotSignedIn] says to sign in
+			// again, which is a `login` that refuses them.
+			err := worded{signin.ErrNotSignedIn, "not signed in; there is no sign-in here: " + a.NoSignIn}
 
 			return statusResult{Status: "signed_out", Error: clean(err.Error())}, nil, err
 		}
