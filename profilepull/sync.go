@@ -23,31 +23,73 @@ type Report struct {
 	Updated, Cleared, Unchanged, Failed int
 }
 
-// Sync runs one pass through the operator's local, recorded RPC connection.
-// The optional domain narrows which verified addresses Slack may see.
-func Sync(ctx context.Context, conn grpc.ClientConnInterface, tenant, domain string, secret func(string) (string, error)) (Report, error) {
-	w := newWorker(conn, domain, secret)
-	return w.run(ctx, tenant)
+// Job is one tenant's refresh as the operator asked for it, and what one pass
+// leaves the next: where a provider's limit stopped it. That is in the
+// process's memory and nowhere else, so a command that runs one pass and exits
+// begins at the first holder every time. A Job is for one goroutine.
+type Job struct {
+	Tenant string
+	// Domain narrows which verified addresses Slack may see. It is optional.
+	Domain string
+	// Secret resolves the reference a shared Slack definition names.
+	Secret func(string) (string, error)
+	// GithubToken is the deployment's own, and optional. It is sent to
+	// api.github.com alone, and no provider definition can name one.
+	GithubToken string
+
+	resume [walks][]byte // per walk, the holder the last pass was stopped at
 }
 
-func newWorker(conn grpc.ClientConnInterface, domain string, secret func(string) (string, error)) *worker {
-	return &worker{conn: conn, domain: domain, secret: secret, client: &http.Client{
-		Timeout:       10 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}
+// A pass is two walks over the tenant's holders. Whoever has no snapshot is
+// asked about first, so that the requests a provider allows are not spent on
+// people who have one while somebody has none.
+const (
+	walkMissing = iota // the pairs with no snapshot
+	walkPresent        // the pairs with one, but for those walkMissing added
+	walks
+)
+
+// Sync runs one pass through the operator's local, recorded RPC connection.
+// A pass that reached its end and left somebody unasked for a provider's limit
+// answers [ErrLimited], and the next pass of this Job goes on from there.
+func (j *Job) Sync(ctx context.Context, conn grpc.ClientConnInterface) (Report, error) {
+	w := j.worker(conn)
+	w.resume = j.resume
+	report, err := w.run(ctx, j.Tenant)
+	j.resume = w.resume
+	return report, err
+}
+
+func (j *Job) worker(conn grpc.ClientConnInterface) *worker {
+	return &worker{
+		conn: conn, domain: j.Domain, secret: j.Secret, githubToken: j.GithubToken, now: time.Now, wait: wait,
+		client: &http.Client{
+			Timeout:       10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+	}
 }
 
 type worker struct {
 	conn          grpc.ClientConnInterface
 	client        *http.Client
+	now           func() time.Time
+	wait          func(context.Context, time.Duration) error
 	secret        func(string) (string, error)
+	githubToken   string
 	domain        string
 	tenant        *rstr.Tenant
 	limited       map[string]bool
 	shared        map[string]*rstr.ProfileProvider
 	slackReadings map[pair]slackReading
+	added         map[pair]bool // what this pass made a snapshot for, or tried to
+	resume        [walks][]byte
 	report        Report
 }
+
+// ErrLimited is a pass that a provider's limit kept from asking about
+// everybody. Whoever was not asked about is counted failed.
+var ErrLimited = errors.New("profile sync: a provider's limit was reached before everybody was asked about")
 
 var (
 	errRead    = errors.New("profile sync: could not read the tenant directory")
@@ -68,6 +110,7 @@ func (w *worker) open(ctx context.Context, tenant string) error {
 	w.tenant = v
 	w.limited = make(map[string]bool)
 	w.slackReadings = make(map[pair]slackReading)
+	w.added = make(map[pair]bool)
 	return nil
 }
 
@@ -125,56 +168,114 @@ func (w *worker) run(ctx context.Context, tenant string) (Report, error) {
 	if len(shared) == 0 && len(owned) == 0 {
 		return w.report, nil
 	}
-	for after := ""; ; {
-		page, err := rstr.NewHolderServiceClient(w.conn).List(ctx, rstr.HolderListRequest_builder{
-			Filters: []*rstr.HolderFilter{rstr.HolderFilter_builder{Tenant: at}.Build()},
-			Select:  selectedHolder(),
-			// One source filter per holder. A list admits at most 32.
-			Size: 32, After: after,
-		}.Build())
-		if err != nil {
-			return w.report, errRead
-		}
-		var filters []*rstr.ProfileSourceFilter
-		for _, h := range page.GetItems() {
-			if !bytes.Equal(h.GetTenant().GetId(), v.GetId()) || len(h.GetId()) == 0 {
-				return w.report, errRead
-			}
-			if len(shared) > 0 || len(owned[string(h.GetId())]) > 0 {
-				filters = append(filters, rstr.ProfileSourceFilter_builder{TenantId: v.GetId(), Holder: h.Ref()}.Build())
-			}
-		}
-		previous, err := w.sources(ctx, filters, false)
+	var stopped [walks][]byte
+	for walk := range stopped {
+		at, err := w.walk(ctx, walk, shared, owned)
 		if err != nil {
 			return w.report, err
 		}
-		for _, h := range page.GetItems() {
-			clear(w.slackReadings)
-			for _, p := range append(slices.Clip(shared), owned[string(h.GetId())]...) {
-				if ctx.Err() != nil {
-					return w.report, ctx.Err()
-				}
-				if err := w.refresh(ctx, h, p, previous[pair{string(h.GetId()), string(p.GetId())}]); err != nil {
-					w.report.Failed++
-				}
-			}
-		}
-		if after = page.GetNext(); after == "" {
-			break
-		}
+		stopped[walk] = at
 	}
-	if w.report.Failed != 0 {
+	// Only a pass that reached its end moves where the next one begins.
+	w.resume = stopped
+	switch {
+	case stopped[walkMissing] != nil || stopped[walkPresent] != nil:
+		return w.report, ErrLimited
+	case w.report.Failed != 0:
 		return w.report, errPartial
 	}
 	return w.report, nil
 }
 
+// walk handles one of the two kinds of pair for every holder, beginning at the
+// holder the last pass was stopped at and going round. It answers the first
+// holder that has a pair left unasked for a provider's limit, if any.
+func (w *worker) walk(ctx context.Context, walk int, shared []*rstr.ProfileProvider, owned map[string][]*rstr.ProfileProvider) ([]byte, error) {
+	var stopped []byte
+	handled := map[string]bool{}
+	// One listing from the start. It handles nobody before begin, and ends at a
+	// holder an earlier listing handled.
+	list := func(begin []byte) error {
+		met := begin == nil
+		for after := ""; ; {
+			page, err := rstr.NewHolderServiceClient(w.conn).List(ctx, rstr.HolderListRequest_builder{
+				Filters: []*rstr.HolderFilter{rstr.HolderFilter_builder{Tenant: w.tenant.Ref()}.Build()},
+				Select:  selectedHolder(),
+				// One source filter per holder. A list admits at most 32.
+				Size: 32, After: after,
+			}.Build())
+			if err != nil {
+				return errRead
+			}
+			var (
+				due     []*rstr.Holder
+				filters []*rstr.ProfileSourceFilter
+				round   bool
+			)
+			for _, h := range page.GetItems() {
+				if !bytes.Equal(h.GetTenant().GetId(), w.tenant.GetId()) || len(h.GetId()) == 0 {
+					return errRead
+				}
+				id := string(h.GetId())
+				met = met || bytes.Equal(h.GetId(), begin)
+				round = round || handled[id]
+				if !met || round {
+					continue
+				}
+				handled[id] = true
+				if len(shared) > 0 || len(owned[id]) > 0 {
+					due = append(due, h)
+					filters = append(filters, rstr.ProfileSourceFilter_builder{TenantId: w.tenant.GetId(), Holder: h.Ref()}.Build())
+				}
+			}
+			previous, err := w.sources(ctx, filters, false)
+			if err != nil {
+				return err
+			}
+			for _, h := range due {
+				clear(w.slackReadings)
+				for _, p := range append(slices.Clip(shared), owned[string(h.GetId())]...) {
+					if ctx.Err() != nil {
+						return ctx.Err()
+					}
+					k := pair{string(h.GetId()), string(p.GetId())}
+					prev := previous[k]
+					if (prev != nil) != (walk == walkPresent) || walk == walkPresent && w.added[k] {
+						continue
+					}
+					err := w.refresh(ctx, h, p, prev)
+					if err != nil {
+						w.report.Failed++
+					}
+					if stopped == nil && errors.Is(err, errLimited) {
+						stopped = h.GetId()
+					}
+				}
+			}
+			if after = page.GetNext(); after == "" || round {
+				return nil
+			}
+		}
+	}
+	if begin := w.resume[walk]; begin != nil {
+		if err := list(begin); err != nil {
+			return nil, err
+		}
+	}
+	// From the start up to where that one began, which is everybody where the
+	// holder to begin at is no longer listed.
+	if err := list(nil); err != nil {
+		return nil, err
+	}
+	return stopped, nil
+}
+
 // SyncSlackMember handles a directory notification only for an existing
 // workspace/member pair. A notification never supplies a profile or establishes
 // a new association. The worker still checks the original address and reads
-// the current member from Slack.
-func SyncSlackMember(ctx context.Context, conn grpc.ClientConnInterface, tenant, domain, workspace, subject string, secret func(string) (string, error)) (Report, error) {
-	return newWorker(conn, domain, secret).member(ctx, tenant, workspace, subject)
+// the current member from Slack. Where the next pass begins is left as it was.
+func (j *Job) SyncSlackMember(ctx context.Context, conn grpc.ClientConnInterface, workspace, subject string) (Report, error) {
+	return j.worker(conn).member(ctx, j.Tenant, workspace, subject)
 }
 
 func (w *worker) member(ctx context.Context, tenant, workspace, subject string) (Report, error) {
@@ -264,6 +365,9 @@ func (w *worker) refresh(ctx context.Context, h *rstr.Holder, p *rstr.ProfilePro
 			Holder: h.Ref(), Provider: p.Ref(), TenantId: w.tenant.GetId(),
 			Workspace: ob.workspace, Subject: ob.subject, AnchorId: ob.anchor, Values: ob.values,
 		}.Build())
+		// Even where the answer is an error: a write whose answer was lost may
+		// have made the row, and the pair is already counted.
+		w.added[pair{string(h.GetId()), string(p.GetId())}] = true
 	case proto.Equal(prev.GetValues(), ob.values):
 		w.report.Unchanged++
 		return nil
@@ -308,7 +412,7 @@ func (w *worker) fetch(ctx context.Context, h *rstr.Holder, p *rstr.ProfileProvi
 		if w.limited["github"] {
 			return nil, errLimited
 		}
-		ob, err := github(ctx, w.client, id)
+		ob, err := w.github(ctx, id)
 		if errors.Is(err, errLimited) {
 			w.limited["github"] = true
 		}
