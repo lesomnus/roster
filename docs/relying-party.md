@@ -1483,7 +1483,9 @@ roster login doctor --hydra …
 three of the four defects a person found in a browser: a missing
 `post_logout_redirect_uris`, a `token_endpoint_auth_method` nothing here sends, a
 client whose redirects no tenant answers at. It reports and
-changes nothing -- the fix is in a declaration this app cannot reach.
+changes nothing -- the fix is in a declaration this app cannot reach. A Hydra
+that does not answer within ten seconds is reported, on either port, and a probe
+that could not be made is reported as not checked.
 
 `compose.yaml` runs Hydra with `--dev`, which **disables critical security
 checks** in Hydra's own words, and that is on purpose: taking it out is a

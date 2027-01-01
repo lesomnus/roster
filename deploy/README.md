@@ -161,7 +161,8 @@ before the write -- and pass on what it read. And an apply that changes a Job
 within the hour its `ttlSecondsAfterFinished` keeps it is refused, *field is
 immutable*, since a Job's template cannot change. Without Argo, delete both Jobs
 and apply, wait for the clients' Job to finish, then delete the check and apply
-again, which is what `scripts/cluster.sh` does (`resync`).
+again, which is what `scripts/cluster.sh` does (`resync`). The check ends within
+five minutes whatever holds it (`activeDeadlineSeconds`).
 
 **The namespace is `roster`, in fourteen addresses.** The base names none, and
 an overlay chooses it; but the full names a relying party and the issuer are

@@ -454,12 +454,12 @@ connections, which are keys of `ldap:` and default to the constants.
 
 Not a call's: what `roster scim serve` holds for a request, which is anybody's
 until its key is accepted ([scim.md](../scim.md)). The clocks and the body's
-bound are constants with their reason beside them, in `cli/scim.go` and `scim`;
+bound are constants with their reason beside them, in `cmd/serve.go` and `scim`;
 how many requests are worked on at once is `scim.concurrency`.
 
 | | written in | held to it by |
 | --- | --- | --- |
-| A request's headers have ten seconds to arrive and 64 KiB to be said in, and a connection may sit idle two minutes; nothing bounds the answer | `cli/scim.go` | `TestTheEndpointsListenerHasClocks` |
+| A request's headers have ten seconds to arrive and 64 KiB to be said in, and a connection may sit idle two minutes; nothing bounds the answer. So it is at `server.http`, `control.http` and `admin.http` | `cmd/serve.go` | `TestTheEndpointsListenerHasClocks` · `TestRostersOwnListenersHaveClocks` |
 | Nothing of a body is read before its key is accepted: under no key, or a key nobody has, the answer is `401` at once and the connection ends with it | `scim/scim.go` | `TestNothingOfABodyIsReadUnderNoKey` |
 | A body is read once its key is accepted and before a turn is taken: it has thirty seconds and a megabyte, `408` and `413` past them, and one that is slow to come holds nothing anybody else waits for | `scim/scim.go` | `TestABodyIsWaitedForOutsideATurn` · `TestABodyPastTheBoundIs413` |
 | A turn is a tenant's: `scim.concurrency` requests of one tenant's directory are worked on at once, four unless it says, and one tenant's requests do not hold another's turns. Asking roster who a key is, for a key not remembered, is held to the same number for the process. A number below nought is refused at start | `scim/scim.go`, `cmd/consumers.go` | `TestOneTenantsRequestsDoNotHoldAnothersTurns` · `TestAConcurrencyBelowNoughtIsRefusedAtStart` |
