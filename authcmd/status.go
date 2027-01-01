@@ -50,6 +50,10 @@ type credential struct {
 // key is ended first, and where that could not be asked it is kept, and this
 // fails, 7: nobody was signed out, and it is to be run again. A token made
 // elsewhere is only forgotten: it is whoever made it that ends it.
+//
+// A login an earlier version of the app kept ([Auth.FormerLoginFile]) is ended
+// with them where it is of the same issuer and client, and is said on standard
+// error alone.
 func NewCmdLogout(of Of) *xli.Command {
 	return &xli.Command{
 		Name:  "logout",
@@ -63,6 +67,8 @@ func NewCmdLogout(of Of) *xli.Command {
 			}
 
 			a.warnLegacyToken(ctx)
+			// Before the sign-in goes, which is what says whose that file is.
+			a.endFormer(ctx)
 
 			// Each is tried though the other failed.
 			was, terr := a.Login().DropToken()
@@ -177,6 +183,7 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 		return failed(err)
 	}
 	a.warnLegacyToken(ctx)
+	a.warnFormer(ctx)
 	l := a.Login()
 	from, err := l.Source()
 	if err != nil {
