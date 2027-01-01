@@ -2,9 +2,11 @@ package cli_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +16,7 @@ import (
 
 	"github.com/lesomnus/roster/cli"
 	"github.com/lesomnus/roster/cmd"
+	entmigrate "github.com/lesomnus/roster/internal/ent/migrate"
 )
 
 // The documentation is checked rather than re-read.
@@ -396,6 +399,144 @@ func TestTheDocumentationLinksResolve(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestTheDocumentationMapNamesEveryPage holds `docs/README.md` to the files: every
+// page under `docs/`, at any depth, is linked from it.
+//
+// The links resolving is the other direction, and says nothing of a page nobody
+// linked. Three were on no part of the map (#934), two of them something an
+// operator has to run before a feature shows anything.
+func TestTheDocumentationMapNamesEveryPage(t *testing.T) {
+	x := require.New(t)
+	dir := filepath.Join(repoRoot(t), "docs")
+
+	src, err := os.ReadFile(filepath.Join(dir, "README.md"))
+	x.NoError(err)
+
+	linked := map[string]bool{}
+	for _, m := range regexp.MustCompile(`\[[^\]]*\]\(([^)]+)\)`).FindAllStringSubmatch(string(src), -1) {
+		linked[strings.SplitN(m[1], "#", 2)[0]] = true
+	}
+
+	pages := 0
+	missing := []string{}
+	x.NoError(filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() || !strings.HasSuffix(p, ".md") {
+			return err
+		}
+
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if rel == "README.md" {
+			return nil
+		}
+
+		pages++
+		if !linked[rel] {
+			missing = append(missing, "docs/"+rel)
+		}
+
+		return nil
+	}))
+	x.NotZero(pages, "no page under docs/, which is this test reading nothing")
+	x.Empty(missing, "docs/README.md links to none of these; give each an entry under the question it answers")
+}
+
+// TestTheEntityPageIsTheSchema holds `docs/entity.md` to the tables `migrate`
+// makes: a row of its glance table for each, a section for each row, and the
+// number it says, in words.
+//
+// Without it six entities were added and the page went on saying thirty-five
+// (#932). Four of them had a row and no section, and two were nowhere on the one
+// page that gives an entity's domain number in prose.
+func TestTheEntityPageIsTheSchema(t *testing.T) {
+	x := require.New(t)
+
+	src, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "entity.md"))
+	x.NoError(err)
+	page := string(src)
+
+	_, glance, ok := strings.Cut(page, "\n## Every entity at a glance\n")
+	x.True(ok, "docs/entity.md has no section *Every entity at a glance*")
+	glance, _, _ = strings.Cut(glance, "\n## ")
+
+	// A table is named as its entity, lower-cased with nothing between the words.
+	tables := map[string]bool{}
+	for _, v := range entmigrate.Tables {
+		tables[v.Name] = true
+	}
+	x.NotEmpty(tables, "the schema has no table, which is this test reading nothing")
+
+	count := func(re, in string) map[string]int {
+		out := map[string]int{}
+		for _, m := range regexp.MustCompile(re).FindAllStringSubmatch(in, -1) {
+			out[m[1]]++
+		}
+
+		return out
+	}
+	rows := count("(?m)^\\|[^|`]*`(\\w+)`[^|]*\\| *\\d+ *\\|", glance)
+	sections := count("(?m)^### [^`\n]*`(\\w+)`", page)
+
+	// Every difference is said at once, each by name.
+	wrong := []string{}
+	rowed := map[string]bool{}
+	for name, n := range rows {
+		rowed[strings.ToLower(name)] = true
+		if n > 1 {
+			wrong = append(wrong, fmt.Sprintf("%s has %d rows in the glance table", name, n))
+		}
+		if !tables[strings.ToLower(name)] {
+			wrong = append(wrong, fmt.Sprintf("%s has a row in the glance table, and the schema has no such table", name))
+		}
+		if sections[name] == 0 {
+			wrong = append(wrong, fmt.Sprintf("%s has a row in the glance table and no `###` section", name))
+		}
+	}
+	for name := range tables {
+		if !rowed[name] {
+			wrong = append(wrong, fmt.Sprintf("the table %s has no row in the glance table", name))
+		}
+	}
+	for name, n := range sections {
+		if n > 1 {
+			wrong = append(wrong, fmt.Sprintf("%s has %d sections", name, n))
+		}
+		if rows[name] == 0 {
+			wrong = append(wrong, fmt.Sprintf("%s has a section and no row in the glance table", name))
+		}
+	}
+	slices.Sort(wrong)
+	x.Empty(wrong, "docs/entity.md is not the schema")
+
+	number, ok := spelled(len(entmigrate.Tables))
+	x.True(ok, "the schema has %d tables, and this test spells 21 to 99; teach `spelled` the number", len(entmigrate.Tables))
+	for _, said := range []string{
+		"\nroster is " + number + " tables ",
+		"\n## One story, told " + number + " times\n",
+	} {
+		x.True(strings.Contains(page, said),
+			"docs/entity.md does not say %q, and the schema has %s tables", strings.TrimSpace(said), number)
+	}
+}
+
+// spelled is a number in words, from 21 to 99, and false outside that rather
+// than a guess.
+func spelled(n int) (string, bool) {
+	if n < 21 || n > 99 {
+		return "", false
+	}
+
+	tens := []string{"twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"}[n/10-2]
+	if n%10 == 0 {
+		return tens, true
+	}
+
+	return tens + "-" + []string{"one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}[n%10-1], true
 }
 
 // comment reports whether a line of source is one.
