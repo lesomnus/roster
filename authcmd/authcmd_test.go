@@ -370,7 +370,8 @@ func TestWhyThereIsNoSignInIsSaid(t *testing.T) {
 		// An app that takes a token alone has no reason to give.
 		w.change = func(l *authcmd.Auth) { l.SignIn = nil }
 		got = w.run("", "status")
-		x.EqualError(got.Err, signin.ErrNotSignedIn.Error())
+		x.ErrorIs(got.Err, signin.ErrNotSignedIn)
+		x.EqualError(got.Err, "not signed in; `widget auth login --with-token` takes a token")
 		x.Equal(4, pdcmd.ExitCode(got.Err))
 		x.Equal(map[string]any{"status": "signed_out"}, w.object(w.run("", "status", "--json")))
 	})
@@ -380,7 +381,8 @@ func TestWhyThereIsNoSignInIsSaid(t *testing.T) {
 		w := newWidget(t)
 		w.change = func(l *authcmd.Auth) { l.NoSignIn = why }
 		got := w.run("", "status")
-		x.EqualError(got.Err, signin.ErrNotSignedIn.Error())
+		x.ErrorIs(got.Err, signin.ErrNotSignedIn)
+		x.EqualError(got.Err, "not signed in; `widget auth login` signs in")
 		w.signIn()
 		x.NoError(w.run("", "status").Err)
 	})
@@ -993,7 +995,7 @@ func TestStatusSaysHowItIsSignedIn(t *testing.T) {
 
 	got := w.run("", "status")
 	x.ErrorIs(got.Err, signin.ErrNotSignedIn)
-	x.ErrorContains(got.Err, "not signed in")
+	x.EqualError(got.Err, "not signed in; `widget auth login` signs in")
 	x.Equal(4, pdcmd.ExitCode(got.Err))
 	got = w.run("", "status", "--json")
 	x.Equal(4, pdcmd.ExitCode(got.Err))
@@ -1052,6 +1054,62 @@ func TestStatusSaysHowItIsSignedIn(t *testing.T) {
 	x.Equal(7, pdcmd.ExitCode(got.Err))
 	x.EqualError(got.Err, "the server could not be asked whether it takes the token: down; ask again in a while")
 	x.Equal(map[string]any{"status": "unconfirmed", "source": "env", "error": got.Err.Error()}, w.object(w.run("", "status", "--json")))
+}
+
+// TestNobodySignedInIsSaidInTheCommandsOwnWords: what `status` says then is not
+// the library's sentence, which names its package and says to sign in again to
+// somebody who may never have. It names the command that signs in where the app
+// has one, and is the same of a sign-in the issuer will not renew (#938).
+func TestNobodySignedInIsSaidInTheCommandsOwnWords(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*authcmd.Auth)
+		says   string
+	}{
+		"an app that signs people in":    {nil, "not signed in; `widget auth login` signs in"},
+		"an app that takes a token only": {func(l *authcmd.Auth) { l.SignIn = nil }, "not signed in; `widget auth login --with-token` takes a token"},
+		"an app that keeps nothing":      {func(l *authcmd.Auth) { l.SignIn, l.TokenFile = nil, "" }, "not signed in"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := require.New(t)
+			w := newWidget(t)
+			w.change = c.change
+
+			got := w.run("", "status")
+			x.ErrorIs(got.Err, signin.ErrNotSignedIn)
+			x.EqualError(got.Err, c.says)
+			x.Equal(4, pdcmd.ExitCode(got.Err))
+			x.Empty(got.Stdout)
+			got = w.run("", "status", "--json")
+			x.Equal(4, pdcmd.ExitCode(got.Err))
+			x.Equal(map[string]any{"status": "signed_out"}, w.object(got))
+		})
+	}
+
+	t.Run("a sign-in the issuer will not renew", func(t *testing.T) {
+		x := require.New(t)
+		w := newWidget(t)
+		w.change = func(l *authcmd.Auth) {
+			l.Who = func(context.Context, credentials.PerRPCCredentials) (string, error) { return "kim", nil }
+		}
+		w.is.Lifetime(30 * time.Second) // within what is renewed ahead
+		w.signIn()
+		w.is.Intercept(func(rw http.ResponseWriter, r *http.Request) bool {
+			if r.URL.Path != "/token" {
+				return false
+			}
+			rw.Header().Set("content-type", "application/json")
+			rw.WriteHeader(http.StatusBadRequest)
+			_, _ = rw.Write([]byte(`{"error":"invalid_grant"}`))
+
+			return true
+		})
+
+		got := w.run("", "status")
+		x.ErrorIs(got.Err, signin.ErrNotSignedIn)
+		x.EqualError(got.Err, "not signed in; `widget auth login` signs in")
+		x.Equal(4, pdcmd.ExitCode(got.Err))
+		x.Equal(map[string]any{"status": "signed_out"}, w.object(w.run("", "status", "--json")))
+	})
 }
 
 // TestWhatTheServerRefusesASignInForIsSaidSoThatAPersonCanAct, by the reasons

@@ -118,10 +118,11 @@ func NewCmdLogout(of Of) *xli.Command {
 // when, and as whom where the app can ask. It never prints a token or a key.
 //
 // It exits 4 when nobody is signed in, which is what a command would exit with
-// that was refused for it. A sign-in kept here that the server says has ended is
-// nobody signed in, and is said with why, since what was kept is still there. So
-// is nobody signed in where there is no sign-in this time ([Auth.NoSignIn]). One
-// the server could not be asked about is [unconfirmed], 7.
+// that was refused for it, and says so in its own words, with the command that
+// signs in. A sign-in kept here that the server says has ended is nobody signed
+// in, and is said with why, since what was kept is still there. So is nobody
+// signed in where there is no sign-in this time ([Auth.NoSignIn]). One the
+// server could not be asked about is [unconfirmed], 7.
 //
 // It is also what finishes a `login` that could not ask: a sign-in kept behind a
 // token is asked about again, and takes the token's place or is undone.
@@ -163,10 +164,6 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	failed := func(err error) (statusResult, []string, error) {
 		return statusResult{Status: "failed", credential: credential{Source: res.Source}, Waiting: res.Waiting}, lines, err
 	}
-	signedOut := func() (statusResult, []string, error) {
-		return statusResult{Status: "signed_out"}, nil, signin.ErrNotSignedIn
-	}
-
 	// Of the credential all is said that is known here, but for the server's word.
 	notAsked := func(err error) (statusResult, []string, error) {
 		what := "token"
@@ -184,6 +181,9 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	}
 	a.warnLegacyToken(ctx)
 	a.warnFormer(ctx)
+	signedOut := func() (statusResult, []string, error) {
+		return statusResult{Status: "signed_out"}, nil, a.notSignedIn(ctx)
+	}
 	l := a.Login()
 	from, err := l.Source()
 	if err != nil {
@@ -277,6 +277,23 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	lines = append(lines, who.lines()...)
 
 	return res, lines, nil
+}
+
+// notSignedIn is nobody being signed in, in this command's words.
+// [signin.ErrNotSignedIn] is still what it is, and its own sentence is not said:
+// that names the package it is of, and tells somebody to sign in again who may
+// never have signed in here. The command that signs in is said with it where
+// this app has one.
+func (a *Auth) notSignedIn(ctx context.Context) error {
+	words := "not signed in"
+	switch {
+	case a.SignIn != nil:
+		words += fmt.Sprintf("; `%s` signs in", sibling(xli.From(ctx), "login"))
+	case a.TokenFile != "":
+		words += fmt.Sprintf("; `%s --with-token` takes a token", sibling(xli.From(ctx), "login"))
+	}
+
+	return worded{signin.ErrNotSignedIn, words}
 }
 
 // waited is a sign-in kept behind a token, asked about again: what [login.taken]
