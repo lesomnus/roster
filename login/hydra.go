@@ -354,7 +354,7 @@ func (a admin) getClient(ctx context.Context, id string) (*hydraClient, error) {
 
 	v := &hydraClient{}
 	if err := json.NewDecoder(res.Body).Decode(v); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("login: hydra: GET clients/%s: %w", id, err)
 	}
 
 	return v, nil
@@ -400,7 +400,7 @@ func (a admin) listClients(ctx context.Context) ([]string, error) {
 		link := res.Header.Get("link")
 		res.Body.Close()
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("login: hydra: GET clients: %w", err)
 		}
 		for _, v := range page {
 			out = append(out, v.Id)

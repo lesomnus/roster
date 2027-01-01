@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -180,7 +181,7 @@ type hydraClient struct {
 // are theirs. What comes back is every finding, worst first, and an empty slice
 // is a deployment with nothing wrong that this can see.
 func Doctor(ctx context.Context, hydra, public string, header http.Header, whose Whose) ([]Finding, error) {
-	a := admin{base: strings.TrimSuffix(hydra, "/"), header: header, client: http.DefaultClient}
+	a := hydraAt(strings.TrimSuffix(hydra, "/"), header)
 	public = strings.TrimSuffix(public, "/")
 
 	// One registered client, for the probes below: what Hydra was **told** can
@@ -474,13 +475,23 @@ func check(id string, v *hydraClient) []Finding {
 //
 // Both are on Hydra's **public** port; its admin port serves neither. Nothing
 // here is followed: what is being read is where it points.
+//
+// One that could not be asked, whatever it failed with, is **said** and not
+// passed by: a setting nobody read is not a setting that is right. It is
+// [Fragile], as public endpoints that do not answer at all are.
 func told(ctx context.Context, public string, sample *hydraClient) []Finding {
 	if public == "" {
 		return nil
 	}
 
 	// A client that does not follow anything: the Location **is** the answer.
-	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	//
+	// With the clock the admin API is asked under ([adminTimeout]), which fits
+	// here for its reason: each probe is one question and one answer.
+	c := &http.Client{
+		Timeout:       adminTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	at := func(u string) (string, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		if err != nil {
@@ -500,6 +511,11 @@ func told(ctx context.Context, public string, sample *hydraClient) []Finding {
 		out = append(out, Finding{Severity: s, What: what, Costs: costs})
 	}
 
+	silent := func() {
+		add(Fragile, fmt.Sprintf("its public endpoints did not answer at %s", public),
+			"nothing here could be checked about what hydra was told; pass --public if it is somewhere else")
+	}
+
 	// Discovery first, because it is also the thing that says the rest of this
 	// is worth trying.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, public+"/.well-known/openid-configuration", nil)
@@ -508,8 +524,7 @@ func told(ctx context.Context, public string, sample *hydraClient) []Finding {
 	}
 	res, err := c.Do(req)
 	if err != nil {
-		add(Fragile, fmt.Sprintf("its public endpoints did not answer at %s", public),
-			"nothing here could be checked about what hydra was told; pass --public if it is somewhere else")
+		silent()
 
 		return out
 	}
@@ -520,7 +535,15 @@ func told(ctx context.Context, public string, sample *hydraClient) []Finding {
 		EndSession string   `json:"end_session_endpoint"`
 		Methods    []string `json:"token_endpoint_auth_methods_supported"`
 	}
-	if err := json.NewDecoder(res.Body).Decode(&doc); err != nil || doc.Issuer == "" {
+	// Read before it is parsed: an answer that stopped half way is one that did
+	// not come, and not a document that is something else.
+	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		silent()
+
+		return out
+	}
+	if err := json.Unmarshal(b, &doc); err != nil || doc.Issuer == "" {
 		add(Fragile, fmt.Sprintf("%s answered something that is not a discovery document", public),
 			"nothing here could be checked about what hydra was told")
 
@@ -535,7 +558,10 @@ func told(ctx context.Context, public string, sample *hydraClient) []Finding {
 	if doc.EndSession == "" {
 		add(Broken, "it publishes no end_session_endpoint",
 			"an app can end its own session and nothing else, so the next page signs the person straight back in")
-	} else if to, err := at(doc.EndSession); err == nil && isFallback(to) {
+	} else if to, err := at(doc.EndSession); err != nil {
+		add(Fragile, fmt.Sprintf("its end_session_endpoint did not answer at %s", doc.EndSession),
+			"a urls.post_logout_redirect that is not set is not found here")
+	} else if isFallback(to) {
 		add(Broken, "urls.post_logout_redirect is not set",
 			"a sign-out that asked to come back nowhere ends on hydra's own page, which tells the person who clicked it to contact an administrator")
 	}
@@ -559,7 +585,10 @@ func told(ctx context.Context, public string, sample *hydraClient) []Finding {
 	u := fmt.Sprintf("%s/oauth2/auth?client_id=%s&response_type=code&scope=openid&state=%s&redirect_uri=%s&code_challenge=%s&code_challenge_method=S256",
 		public, url.QueryEscape(sample.Id), "roster-login-doctor-probe", url.QueryEscape(sample.Redirects[0]),
 		base64.RawURLEncoding.EncodeToString(sum[:]))
-	if to, err := at(u); err == nil && isFallback(to) {
+	if to, err := at(u); err != nil {
+		add(Fragile, fmt.Sprintf("its authorization endpoint did not answer at %s", public),
+			"a urls.login that does not point at this app is not found here")
+	} else if isFallback(to) {
 		add(Broken, "urls.login does not point at this app",
 			"a browser sent here to sign in lands on hydra's fallback page instead of a form")
 	}

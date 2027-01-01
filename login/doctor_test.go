@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lesomnus/roster/login"
 	"github.com/stretchr/testify/require"
@@ -518,6 +521,196 @@ func TestDoctorSaysWhenItCouldNotLook(t *testing.T) {
 	x.Equal(login.Fragile, found[0].Severity)
 	x.Contains(found[0].What, "did not answer")
 	x.Contains(found[0].Costs, "--public")
+}
+
+// silent is a Hydra that takes a connection and a question and answers nothing:
+// a pod still starting behind a Service that already routes to it.
+func silent(t *testing.T) string {
+	t.Helper()
+
+	return routed(t, map[string]http.HandlerFunc{"/": holds})
+}
+
+// holds answers nothing for as long as it is asked.
+func holds(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
+
+// stalls sends its headers and the first byte of a body, and no more.
+func stalls(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("content-type", "application/json")
+	_, _ = io.WriteString(w, "[")
+	_ = http.NewResponseController(w).Flush()
+	<-r.Context().Done()
+}
+
+// discovers answers a discovery document whose end_session_endpoint is `end`,
+// or `/end` of the server that is asked where that is empty.
+func discovers(end string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		at := end
+		if at == "" {
+			at = "http://" + r.Host + "/end"
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"issuer":                                "https://issuer.test",
+			"end_session_endpoint":                  at,
+			"token_endpoint_auth_methods_supported": []string{login.AuthMethod},
+		})
+	}
+}
+
+// routed is a server of these routes alone.
+func routed(t *testing.T, routes map[string]http.HandlerFunc) string {
+	t.Helper()
+
+	m := http.NewServeMux()
+	for at, h := range routes {
+		m.HandleFunc(at, h)
+	}
+	s := httptest.NewServer(m)
+	t.Cleanup(s.Close)
+
+	return s.URL
+}
+
+// impatient is a context that outlasts the clock one question to Hydra has, and
+// a check that what was asked under it did not need to: about ten seconds, and
+// not the twenty-five the context has.
+func impatient(t *testing.T) (context.Context, func()) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+	t.Cleanup(cancel)
+	began := time.Now()
+
+	return ctx, func() {
+		t.Helper()
+		require.Less(t, time.Since(began), 20*time.Second, "a Hydra that says nothing was waited for")
+	}
+}
+
+// TestDoctorWaitsForNoHydraThatSaysNothing, on either of its ports. It asked
+// with no clock, so the check Job of a deployment neither passed nor failed for
+// as long as the connection stayed open (#935).
+func TestDoctorWaitsForNoHydraThatSaysNothing(t *testing.T) {
+	t.Run("the admin port", func(t *testing.T) {
+		t.Parallel()
+		x := require.New(t)
+
+		at := silent(t)
+		ctx, soon := impatient(t)
+		_, err := login.Doctor(ctx, at, "", nil, at_(t, "app.test", "contoso"))
+		soon()
+		x.ErrorContains(err, at)
+	})
+
+	t.Run("the public port", func(t *testing.T) {
+		t.Parallel()
+		x := require.New(t)
+
+		at, public := clients(t, map[string]map[string]any{"app": good()}), silent(t)
+		ctx, soon := impatient(t)
+		found, err := login.Doctor(ctx, at, public, nil, at_(t, "app.test", "contoso"))
+		soon()
+		x.NoError(err)
+		x.Len(found, 1)
+		x.Equal(login.Fragile, found[0].Severity)
+		x.Contains(found[0].What, "did not answer at "+public)
+	})
+
+	// Here and not beside `DoctorCallbacks`'s other tests, so that the three
+	// wait together.
+	t.Run("the admin port, asked about callbacks", func(t *testing.T) {
+		t.Parallel()
+		x := require.New(t)
+
+		at := silent(t)
+		ctx, soon := impatient(t)
+		_, err := login.DoctorCallbacks(ctx, at, nil, []login.Callback{{Client: "loft"}}, nil)
+		soon()
+		x.ErrorContains(err, at)
+	})
+
+	// An answer that begins and does not end is not one: the clock is on the
+	// whole of it.
+	for _, tc := range []struct {
+		name string
+		list http.HandlerFunc
+		says string
+	}{
+		{"the admin port, half way through its clients", stalls, "GET clients:"},
+		{"the admin port, half way through one client", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, `[{"client_id":"app"}]`)
+		}, "GET clients/app:"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			x := require.New(t)
+
+			at := routed(t, map[string]http.HandlerFunc{"GET /admin/clients": tc.list, "GET /admin/clients/{id}": stalls})
+			ctx, soon := impatient(t)
+			_, err := login.Doctor(ctx, at, "", nil, at_(t, "app.test", "contoso"))
+			soon()
+			x.ErrorContains(err, tc.says)
+		})
+	}
+
+	// A probe that could not be made is a setting nobody read, and is said. It
+	// was passed by, so a run that had asked neither was a clean one.
+	const discovery, end, auth = "GET /.well-known/openid-configuration", "GET /end", "GET /oauth2/auth"
+	onward := func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://login.test/login", http.StatusFound)
+	}
+	for _, tc := range []struct {
+		name   string
+		routes map[string]http.HandlerFunc
+		says   string
+	}{
+		{"the public port, half way through its discovery document",
+			map[string]http.HandlerFunc{discovery: stalls},
+			"its public endpoints did not answer at "},
+		{"the public port, asked to end a session",
+			map[string]http.HandlerFunc{discovery: discovers(""), end: holds, auth: onward},
+			"its end_session_endpoint did not answer at "},
+		{"the public port, asked to start a flow",
+			map[string]http.HandlerFunc{discovery: discovers(""), end: onward, auth: holds},
+			"its authorization endpoint did not answer at "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			x := require.New(t)
+
+			at, public := clients(t, map[string]map[string]any{"app": good()}), routed(t, tc.routes)
+			ctx, soon := impatient(t)
+			found, err := login.Doctor(ctx, at, public, nil, at_(t, "app.test", "contoso"))
+			soon()
+			x.NoError(err)
+			x.Len(found, 1, "%v", found)
+			x.Equal(login.Fragile, found[0].Severity)
+			x.Contains(found[0].What, tc.says+public)
+		})
+	}
+
+	// Whatever it failed with: nobody is listening here, and nothing is waited
+	// for.
+	t.Run("a probe that is refused", func(t *testing.T) {
+		t.Parallel()
+		x := require.New(t)
+
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		x.NoError(err)
+		gone := "http://" + l.Addr().String() + "/end"
+		x.NoError(l.Close())
+
+		at := clients(t, map[string]map[string]any{"app": good()})
+		public := routed(t, map[string]http.HandlerFunc{discovery: discovers(gone), auth: onward})
+		began := time.Now()
+		found, err := login.Doctor(t.Context(), at, public, nil, at_(t, "app.test", "contoso"))
+		x.Less(time.Since(began), 5*time.Second)
+		x.NoError(err)
+		x.Len(found, 1, "%v", found)
+		x.Equal(login.Fragile, found[0].Severity)
+		x.Contains(found[0].What, "its end_session_endpoint did not answer at "+gone)
+	})
 }
 
 // device is a client with no browser, registered the way one has to be.

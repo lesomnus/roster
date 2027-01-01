@@ -30,7 +30,7 @@ client for exactly the RPC of that name.
 | --- | --- |
 | [usage/cli.md](usage/cli.md) | the two modes, how anything is named, what a reference looks like in JSON, and its short form as a string |
 | [usage/customers.md](usage/customers.md) | a tenant, the people in it, standing one up |
-| [profile-providers.md](profile-providers.md) | shared and personal display profiles, field preferences and synchronization |
+| [profile-providers.md](profile-providers.md) | shared and personal display profiles, field preferences and synchronization, which is a job somebody has to run: [profile-sync.md](profile-sync.md) |
 | [connected-apps.md](connected-apps.md) | review and revoke OAuth client grants at an external issuer |
 | [usage/ways-in.md](usage/ways-in.md) | passwords, keys, delegations, provider accounts, second factors -- and stopping one |
 | [usage/command-line.md](usage/command-line.md) | an app's command line: the `auth` command to mount, where its server says people sign in, and drawing one of your own; `examples/widget` is one, run |
@@ -54,6 +54,14 @@ and nothing else.
 [scim.md](scim.md) is the other direction: a directory provisioning its people
 into roster -- Entra, Okta -- and their leaving.
 
+[profile-sync.md](profile-sync.md) is the job an operator schedules so that a
+Slack or GitHub profile source shows anything, `roster profile sync`: what it
+asks each of them, and what clears what it kept.
+
+[profile-events.md](profile-events.md) is that job listening for Slack's events,
+so that a change there is seen between two passes. It is off until it is asked
+for.
+
 ## 5. Sign people in
 
 [login.md](login.md) -- the path a password takes, what changes when Hydra is in
@@ -63,6 +71,10 @@ your own is written against.
 [relying-party.md](relying-party.md) -- the two shapes an app in front takes, with
 a runnable example of each, what a reverse proxy that asks roster's door is told,
 and which gate can see what.
+
+[door-assertions.md](door-assertions.md) -- the signed identity the door makes for
+a scoped key, for an upstream that checks a signature: its configuration, its
+keys, and what the upstream has to check.
 
 [apps.md](apps.md) -- what an app's author arrives asking, as **[four
 questions](apps.md#four-questions-and-where-each-is-answered)** at the top of the
@@ -75,7 +87,9 @@ which tenant it is about, whose name lands in the trail, and `tenancy`, the
 one client an app calls roster through in any of them, with what it cannot hide
 about the difference. `bearer`, which checks a token an app is handed over HTTP,
 for one that does not dial roster; and `door`, which is that check for an app
-with no sign-in of its own, run as `roster door serve`. `relay`, which answers the keys somebody has
+with no sign-in of its own, run as `roster door serve`, and which can hand an app that
+checks a signature an assertion of whose scoped key it was
+([door-assertions.md](door-assertions.md)). `relay`, which answers the keys somebody has
 for the app, and who they are, to the app's own page. And `embedded`, roster inside an app's own process: its
 connection, the deployment's own door and what it is not for, the stream the
 app names, and who runs roster's loops there.
@@ -108,7 +122,7 @@ own server.
 
 | | |
 | --- | --- |
-| [entity.md](entity.md) | the thirty-five tables, drawn, with a paragraph each |
+| [entity.md](entity.md) | the tables, drawn, with a paragraph each |
 | [glossary.md](glossary.md) | the words -- the wall, the gate, a grant, a layer, a plane -- and the four that name two things |
 | [baseline.md](baseline.md) | the promises a normal user relies on, each pinned to the tests that hold it |
 | [development.md](development.md) | working on roster: generation, upgrading payday, the pages, the sandbox, releasing the package in `npm/` |
