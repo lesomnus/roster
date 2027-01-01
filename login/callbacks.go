@@ -359,7 +359,7 @@ func appends(v *hydraClient, redirects, afterLogout []string) ([]patchOp, []stri
 //     that names none passes it by, and the Login App never takes one away, so
 //     a person prunes it
 func DoctorCallbacks(ctx context.Context, hydra string, header http.Header, cs []Callback, names []string) ([]Finding, error) {
-	a := admin{base: strings.TrimSuffix(hydra, "/"), header: header, client: http.DefaultClient}
+	a := hydraAt(strings.TrimSuffix(hydra, "/"), header)
 
 	out := []Finding{}
 	for _, c := range cs {
