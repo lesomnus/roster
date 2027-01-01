@@ -41,9 +41,8 @@ const (
 //
 // An error is a file that is this sign-in's whose lock could not be had, or that
 // could not be removed, it or what was begun beside it; nothing was sent then.
-// The empty `.lock` beside the
-// file stays: another command may be waiting on it, and one that made it again
-// would hold another lock.
+// The empty `.lock` beside the file stays: another command may be waiting on
+// it, and one that made it again would hold another lock.
 func (c *Client) EndFormer(ctx context.Context, file string) (Former, error) {
 	if file == "" || file == c.issuerFile() {
 		return FormerNone, nil
