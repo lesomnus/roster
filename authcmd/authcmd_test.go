@@ -297,6 +297,95 @@ func TestLoginRefusesWhatItCannotBeAsked(t *testing.T) {
 	}
 }
 
+// TestWhyThereIsNoSignInIsSaid: an app that signs people in, and cannot make a
+// sign-in this time, has its reason said by what would otherwise send the person
+// looking for a token; and what needs no sign-in goes on working.
+func TestWhyThereIsNoSignInIsSaid(t *testing.T) {
+	const why = `needs the server's HTTPS address (WIDGET_SERVER=https://host); "localhost:50051" is not one`
+	none := func(l *authcmd.Auth) { l.SignIn, l.NoSignIn = nil, why }
+
+	t.Run("login", func(t *testing.T) {
+		for name, c := range map[string]struct {
+			change func(*authcmd.Auth)
+			args   []string
+			says   string
+		}{
+			"a token kept":         {none, nil, "there is no sign-in here: " + why + "; --with-token still takes a token made elsewhere"},
+			"a token kept, in two": {none, []string{"--no-wait"}, "there is no sign-in here: " + why + "; --with-token still takes a token made elsewhere"},
+			"no token kept":        {func(l *authcmd.Auth) { none(l); l.TokenFile = "" }, nil, "there is no sign-in here: " + why},
+			"no reason":            {func(l *authcmd.Auth) { l.SignIn = nil }, nil, "this command line signs in with --with-token"},
+			"no reason, no token":  {func(l *authcmd.Auth) { l.SignIn, l.TokenFile = nil, "" }, nil, "this command line has nothing to sign in with"},
+			"--with-token, unkept": {func(l *authcmd.Auth) { none(l); l.TokenFile = "" }, []string{"--with-token"}, "--with-token: this command line keeps no token"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				x := require.New(t)
+				w := newWidget(t)
+				w.change = c.change
+				got := w.run("", append([]string{"login"}, c.args...)...)
+				x.EqualError(got.Err, "widget auth login: "+c.says)
+				x.Equal(2, pdcmd.ExitCode(got.Err))
+			})
+		}
+	})
+
+	t.Run("login, as one object", func(t *testing.T) {
+		x := require.New(t)
+		w := newWidget(t)
+		w.change = none
+		got := w.run("", "login", "--json")
+		x.Equal(2, pdcmd.ExitCode(got.Err))
+		x.Equal(map[string]any{
+			"status": "failed",
+			"error":  "widget auth login: there is no sign-in here: " + why + "; --with-token still takes a token made elsewhere",
+		}, w.object(got))
+	})
+
+	t.Run("status and logout", func(t *testing.T) {
+		x := require.New(t)
+		w := newWidget(t)
+		w.change = none
+
+		said := signin.ErrNotSignedIn.Error() + "; there is no sign-in here: " + why
+		got := w.run("", "status")
+		x.ErrorIs(got.Err, signin.ErrNotSignedIn)
+		x.EqualError(got.Err, said)
+		x.Equal(4, pdcmd.ExitCode(got.Err))
+		got = w.run("", "status", "--json")
+		x.Equal(4, pdcmd.ExitCode(got.Err))
+		x.Equal(map[string]any{"status": "signed_out", "error": said}, w.object(got))
+		got = w.run("", "logout")
+		x.NoError(got.Err)
+		x.Equal("not signed in\n", got.Stdout)
+
+		// A token is kept, told of and forgotten as ever.
+		x.NoError(w.run("pasted", "login", "--with-token").Err)
+		got = w.run("", "status")
+		x.NoError(got.Err)
+		x.Equal("signed in with the token kept in "+w.token+"\n", got.Stdout)
+		got = w.run("", "logout")
+		x.NoError(got.Err)
+		x.Equal("signed out\n", got.Stdout)
+		x.NoFileExists(w.token)
+
+		// An app that takes a token alone has no reason to give.
+		w.change = func(l *authcmd.Auth) { l.SignIn = nil }
+		got = w.run("", "status")
+		x.EqualError(got.Err, signin.ErrNotSignedIn.Error())
+		x.Equal(4, pdcmd.ExitCode(got.Err))
+		x.Equal(map[string]any{"status": "signed_out"}, w.object(w.run("", "status", "--json")))
+	})
+
+	t.Run("beside a sign-in", func(t *testing.T) {
+		x := require.New(t)
+		w := newWidget(t)
+		w.change = func(l *authcmd.Auth) { l.NoSignIn = why }
+		got := w.run("", "status")
+		x.EqualError(got.Err, signin.ErrNotSignedIn.Error())
+		w.signIn()
+		x.NoError(w.run("", "status").Err)
+	})
+}
+
 func TestOneSignInTakesThePlaceOfTheOther(t *testing.T) {
 	x := require.New(t)
 	w := newWidget(t)

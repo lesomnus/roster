@@ -113,7 +113,8 @@ func NewCmdLogout(of Of) *xli.Command {
 //
 // It exits 4 when nobody is signed in, which is what a command would exit with
 // that was refused for it. A sign-in kept here that the server says has ended is
-// nobody signed in, and is said with why, since what was kept is still there. One
+// nobody signed in, and is said with why, since what was kept is still there. So
+// is nobody signed in where there is no sign-in this time ([Auth.NoSignIn]). One
 // the server could not be asked about is [unconfirmed], 7.
 //
 // It is also what finishes a `login` that could not ask: a sign-in kept behind a
@@ -184,6 +185,13 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	res.Status = "signed_in"
 	switch from {
 	case pdcmd.SourceNone:
+		if a.NoSignIn != "" {
+			// Else the person is sent to a `login` that refuses them.
+			err := worded{signin.ErrNotSignedIn, fmt.Sprintf("%s; there is no sign-in here: %s", signin.ErrNotSignedIn, a.NoSignIn)}
+
+			return statusResult{Status: "signed_out", Error: clean(err.Error())}, nil, err
+		}
+
 		return signedOut()
 	case pdcmd.SourceEnv:
 		// A sign-in kept here is not asked about under it, one that waits behind

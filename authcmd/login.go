@@ -299,6 +299,14 @@ func (l *login) run(ctx context.Context, of Of) (loginResult, error) {
 		return no, l.usage("--with-token: this command line keeps no token")
 	case withToken:
 		return l.withToken(ctx)
+	case a.SignIn == nil && a.NoSignIn != "":
+		// The reason first: a token is a way around it, and not what is wrong.
+		or := ""
+		if a.TokenFile != "" {
+			or = "; --with-token still takes a token made elsewhere"
+		}
+
+		return no, l.usage("there is no sign-in here: %s%s", a.NoSignIn, or)
 	case a.SignIn == nil && a.TokenFile == "":
 		return no, l.usage("this command line has nothing to sign in with")
 	case a.SignIn == nil:
