@@ -131,6 +131,13 @@ nothing changes and it exits 7. While `<APP>_TOKEN` is set, `status` speaks of t
 and leaves both. `--with-token` ends the sign-in before it keeps the token, and
 where a key could not be ended it keeps nothing.
 
+With nobody signed in, `auth status` exits 4 and says so in its own words, with
+the command that signs in: ``not signed in; `widget auth login` signs in``. An
+app that takes a token alone is told ``not signed in; `widget auth login
+--with-token` takes a token``, and one that keeps nothing `not signed in` and no
+more. A sign-in the issuer will not renew is said the same way. `--json` answers
+`signed_out` with no `error` in each (§ *With nobody at it*).
+
 **A key can be valid without permission to call the method `Who` uses.**
 For a key supplied through `--with-token`, a key made here or the token in
 `<APP>_TOKEN`, only a `PermissionDenied` carrying payday's
