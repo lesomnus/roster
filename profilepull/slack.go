@@ -59,8 +59,8 @@ type slackReading struct {
 }
 
 // All the definitions using one workspace for one holder see the same
-// observation, even during an outage. Never share a result across holders
-// or across different shared providers.
+// observation within one walk of a pass, even during an outage. Never share a
+// result across holders or across different shared providers.
 func (w *worker) slackProfile(ctx context.Context, h *rstr.Holder, p *rstr.ProfileProvider, prev *rstr.ProfileSource) (*observation, error) {
 	shared, err := w.slackProvider(ctx, h, p)
 	if err != nil || shared == nil {
@@ -97,14 +97,17 @@ func (w *worker) readSlack(ctx context.Context, h *rstr.Holder, ref string, prev
 	if err != nil || mail == nil {
 		return nil, err
 	}
-	if w.limited[ref] || w.secret == nil {
+	if w.secret == nil {
 		return nil, errProvider
+	}
+	if w.limited[ref] {
+		return nil, errLimited
 	}
 	token, err := w.secret(ref)
 	if err != nil {
 		return nil, errProvider
 	}
-	ob, err := slack(ctx, w.client, token, mail, prev)
+	ob, err := w.slack(ctx, token, mail, prev)
 	if errors.Is(err, errLimited) {
 		w.limited[ref] = true
 	}

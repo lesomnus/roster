@@ -29,12 +29,70 @@ var (
 	errLimited  = errors.New("profile sync: provider rate limit")
 )
 
+// maxWait is the longest a provider may ask for and be waited for. A longer
+// wait would hold everybody else's refresh for one integration.
+const maxWait = time.Minute
+
+func wait(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+// retryAfter reads how long a provider asked to be left alone. It answers
+// false where no time was given, or one longer than maxWait. An HTTP date in
+// Retry-After is not read.
+func retryAfter(h http.Header, now time.Time) (time.Duration, bool) {
+	var d time.Duration
+	if n, err := strconv.ParseUint(h.Get("Retry-After"), 10, 64); err == nil {
+		if n > uint64(maxWait/time.Second) {
+			return 0, false
+		}
+		d = time.Duration(n) * time.Second
+	} else if h.Get("X-RateLimit-Remaining") == "0" {
+		n, err := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64)
+		if err != nil {
+			return 0, false
+		}
+		d = time.Unix(n, 0).Sub(now)
+	} else {
+		return 0, false
+	}
+	return max(d, time.Second), d <= maxWait
+}
+
+// remote asks once, and once more where the answer is a limit with a short
+// wait on it.
+func (w *worker) remote(ctx context.Context, endpoint, token string, out any) (bool, error) {
+	found, header, err := send(ctx, w.client, endpoint, token, out)
+	if !errors.Is(err, errLimited) {
+		return found, err
+	}
+	d, ok := retryAfter(header, w.now())
+	if !ok {
+		return false, errLimited
+	}
+	if w.wait(ctx, d) != nil {
+		// The pass was cancelled, which is no limit.
+		return false, errProvider
+	}
+	found, _, err = send(ctx, w.client, endpoint, token, out)
+	return found, err
+}
+
+// The header is answered for a limit alone.
+//
 // Never report request URLs, transport errors, directory replies or tokens.
 // In particular a Slack lookup URL contains a person's address.
-func remote(ctx context.Context, c *http.Client, endpoint, token string, out any) (bool, error) {
+func send(ctx context.Context, c *http.Client, endpoint, token string, out any) (bool, http.Header, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return false, errProvider
+		return false, nil, errProvider
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -43,23 +101,25 @@ func remote(ctx context.Context, c *http.Client, endpoint, token string, out any
 	req.Header.Set("User-Agent", "roster-profile-sync")
 	res, err := c.Do(req)
 	if err != nil {
-		return false, errProvider
+		return false, nil, errProvider
 	}
 	defer res.Body.Close()
 	switch {
 	case res.StatusCode == http.StatusNotFound && req.URL.Host == "api.github.com":
-		return false, nil
-	case res.StatusCode == http.StatusTooManyRequests || res.StatusCode == http.StatusForbidden && res.Header.Get("X-RateLimit-Remaining") == "0":
-		return false, errLimited
+		return false, nil, nil
+	case res.StatusCode == http.StatusTooManyRequests,
+		// GitHub answers its secondary limits with Retry-After and no count.
+		res.StatusCode == http.StatusForbidden && (res.Header.Get("X-RateLimit-Remaining") == "0" || res.Header.Get("Retry-After") != ""):
+		return false, res.Header, errLimited
 	case res.StatusCode != http.StatusOK:
-		return false, errProvider
+		return false, nil, errProvider
 	}
 	const limit = 1 << 20
 	body, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil || len(body) > limit || json.Unmarshal(body, out) != nil {
-		return false, errProvider
+		return false, nil, errProvider
 	}
-	return true, nil
+	return true, nil, nil
 }
 
 // Keep a public image reference only. No authenticated image fetch, storage
@@ -99,7 +159,7 @@ type slackReply struct {
 	} `json:"user"`
 }
 
-func slack(ctx context.Context, c *http.Client, token string, email *rstr.Email, prev *rstr.ProfileSource) (*observation, error) {
+func (w *worker) slack(ctx context.Context, token string, email *rstr.Email, prev *rstr.ProfileSource) (*observation, error) {
 	if token == "" {
 		return nil, errProvider
 	}
@@ -109,7 +169,7 @@ func slack(ctx context.Context, c *http.Client, token string, email *rstr.Email,
 		endpoint = api + "users.info?include_locale=true&user=" + url.QueryEscape(prev.GetSubject())
 	}
 	var reply slackReply
-	if _, err := remote(ctx, c, endpoint, token, &reply); err != nil {
+	if _, err := w.remote(ctx, endpoint, token, &reply); err != nil {
 		return nil, err
 	}
 	u := reply.User
@@ -149,7 +209,7 @@ func slack(ctx context.Context, c *http.Client, token string, email *rstr.Email,
 
 // Account names can change. The only GitHub selector is the immutable ID
 // already linked to this holder by a github.com connection.
-func github(ctx context.Context, c *http.Client, id *rstr.Identity) (*observation, error) {
+func (w *worker) github(ctx context.Context, id *rstr.Identity) (*observation, error) {
 	n, err := strconv.ParseInt(id.GetSubject(), 10, 64)
 	if err != nil || n <= 0 || strconv.FormatInt(n, 10) != id.GetSubject() {
 		return nil, nil
@@ -161,7 +221,7 @@ func github(ctx context.Context, c *http.Client, id *rstr.Identity) (*observatio
 		Picture   string `json:"avatar_url"`
 		Suspended string `json:"suspended_at"`
 	}
-	found, err := remote(ctx, c, "https://api.github.com/user/"+id.GetSubject(), "", &u)
+	found, err := w.remote(ctx, "https://api.github.com/user/"+id.GetSubject(), w.githubToken, &u)
 	switch {
 	case err != nil || !found:
 		return nil, err

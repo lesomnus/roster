@@ -2,10 +2,14 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -33,6 +37,31 @@ func TestProfileSyncRunsOnTheBox(t *testing.T) {
 	x.ErrorContains(NewCmdProfileSync(c).Run(ctx, []string{"--tenant", "acme", "--slack-team", "T123", "--slack-signing-secret-file", "/no-file", "--slack-listen", "localhost:0"}), "--interval")
 	c.Client.Addr = "roster.example.org:443"
 	x.ErrorContains(NewCmdProfileSync(c).Run(ctx, []string{"--tenant", "acme"}), "--HAL")
+}
+
+func TestProfileSyncRefusesAGitHubTokenFileWithoutSayingWhatItHolds(t *testing.T) {
+	dir := t.TempDir()
+	const held = "synthetic"
+	for _, tc := range []struct{ name, content, want string }{
+		{"missing", "", "--github-token-file: cannot open file"},
+		{".", "", "--github-token-file: cannot read file"},
+		{"empty", " \n", "--github-token-file: expected one token"},
+		{"two-lines", held + "\n" + held + "\n", "--github-token-file: expected one token"},
+		{"control", held + "\x00" + held, "--github-token-file: expected one token"},
+		{"long", strings.Repeat(held, 500), "--github-token-file: expected one token"},
+		{"long-by-space", strings.Repeat(" ", 4090) + held, "--github-token-file: expected one token"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := require.New(t)
+			path := filepath.Join(dir, tc.name)
+			if tc.content != "" {
+				x.NoError(os.WriteFile(path, []byte(tc.content), 0o600))
+			}
+			err := NewCmdProfileSync(&cmd.Config{}).Run(t.Context(), []string{"--tenant", "acme", "--github-token-file", path})
+			x.ErrorContains(err, tc.want)
+			x.NotContains(err.Error(), held)
+		})
+	}
 }
 
 func TestProfileSyncKeepsLocalDataAndPinsTheWorkspace(t *testing.T) {
@@ -113,9 +142,10 @@ func TestProfileSyncKeepsLocalDataAndPinsTheWorkspace(t *testing.T) {
 	conn, close, err := local{&c}.Connect(ctx)
 	x.NoError(err)
 	defer close()
+	job := profilepull.Job{Tenant: "profiles", Domain: "office.example", Secret: account.EnvSecret}
 	refresh := func(team, user string) profilepull.Report {
 		t.Helper()
-		report, err := profilepull.SyncSlackMember(ctx, conn, "profiles", "office.example", team, user, account.EnvSecret)
+		report, err := job.SyncSlackMember(ctx, conn, team, user)
 		x.NoError(err)
 		return report
 	}
@@ -184,4 +214,58 @@ func TestProfileSyncUsesOnlyAnExistingGitHubLink(t *testing.T) {
 	x.Equal(1, requests)
 	_, err = s.Ungated.ProfileSource().Get(ctx, source.Pick())
 	x.Equal(codes.NotFound, status.Code(err))
+}
+
+// until ends a command that runs on, once it has said something.
+type until struct {
+	bytes.Buffer
+	said string
+	end  func()
+}
+
+func (u *until) Write(b []byte) (int, error) {
+	n, err := u.Buffer.Write(b)
+	if strings.Contains(u.String(), u.said) {
+		u.end()
+	}
+	return n, err
+}
+
+func TestProfileSyncSaysTheNextPassGoesOnPastALimit(t *testing.T) {
+	x := require.New(t)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	c, _ := initialised(t)
+	s, err := cmd.Build(ctx, c)
+	x.NoError(err)
+	t.Cleanup(func() { s.Close() })
+	tenant := rstr.TenantById(tenantCalled(t, s, "profiles"))
+	_, err = s.Ungated.Connection().Add(ctx, rstr.ConnectionAddRequest_builder{
+		Tenant: tenant, Name: "github", Issuer: "https://github.com", ClientId: "test-client",
+	}.Build())
+	x.NoError(err)
+	_, err = s.Ungated.Identity().Add(ctx, rstr.IdentityAddRequest_builder{
+		Holder: rstr.HolderById(erinOf(t, s, tenant.GetId())), Provider: "github", Subject: "42",
+	}.Build())
+	x.NoError(err)
+	_, err = s.Ungated.ProfileProvider().Add(ctx, rstr.ProfileProviderAddRequest_builder{
+		Tenant: tenant, Alias: "public", Name: "Public", Spec: rstr.ProfileProviderSpec_builder{Kind: "github"}.Build(),
+	}.Build())
+	x.NoError(err)
+	token := filepath.Join(t.TempDir(), "token")
+	x.NoError(os.WriteFile(token, []byte("synthetic-token\n"), 0o600))
+	saved := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = saved })
+	http.DefaultTransport = profileTransport(func(r *http.Request) (*http.Response, error) {
+		x.Equal("Bearer synthetic-token", r.Header.Get("Authorization"))
+		return &http.Response{StatusCode: 429, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})
+	args := []string{"--tenant", "profiles", "--github-token-file", token}
+	x.ErrorIs(NewCmdProfileSync(&c).Run(ctx, args), profilepull.ErrLimited)
+	out := &until{said: "goes on where this one stopped.\n", end: cancel}
+	cl := NewCmdProfileSync(&c)
+	cl.Writer = out
+	x.NoError(cl.Run(ctx, append(args, "--interval", "1h")))
+	x.Contains(out.String(), "failed 1\nprofile sync: a provider's limit was reached. The next scheduled pass goes on where this one stopped.\n")
+	x.NotContains(out.String(), "synthetic-token")
 }

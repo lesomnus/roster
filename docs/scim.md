@@ -88,12 +88,12 @@ remembered, is held to the same number for the whole process, since no tenant
 is known until it is asked. A number below nought is refused at start.
 
 A request's headers have ten seconds to arrive and 64 KiB to be said in, and a
-connection may sit idle two minutes, as at the account app and the Login App. A
-body is read once the key is accepted and before a turn is taken, so one that is
-slow to come holds nothing anybody else waits for: it has thirty seconds and a
-megabyte, and is answered `408` or `413` past them. Nothing of a body is read
-under no key or a key nobody has: that is `401`, at once, and the connection
-ends with it.
+connection may sit idle two minutes, as at the account app, the Login App and
+roster's own `server.http`, `control.http` and `admin.http`. A body is read once
+the key is accepted and before a turn is taken, so one that is slow to come
+holds nothing anybody else waits for: it has thirty seconds and a megabyte, and
+is answered `408` or `413` past them. Nothing of a body is read under no key or
+a key nobody has: that is `401`, at once, and the connection ends with it.
 
 ### Entra
 

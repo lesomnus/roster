@@ -82,28 +82,52 @@ func (p *place) atWith(errs *os.File, args ...string) *person {
 
 // sees waits for words that were not there when it was last asked, and answers
 // what came with them.
+//
+// A command that printed the words and ended at once did not end before them.
+// What it wrote last is read off the terminal by a goroutine of its own, and
+// the screen looked at here is a copy made before the end was asked about. So
+// once the command has ended the screen is looked at for a little longer
+// ([settles]), and the end is kept for [person.ends].
 func (v *person) sees(words string) string {
 	v.t.Helper()
-	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	var over *error
+	end := time.Now().Add(30 * time.Second)
+	for ; time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		v.mu.Lock()
 		all := v.screen.String()
 		v.mu.Unlock()
 		if i := strings.Index(all[v.read:], words); i >= 0 {
 			came := all[v.read : v.read+i+len(words)]
 			v.read += i + len(words)
+			if over != nil {
+				v.ended <- *over
+			}
 
 			return came
 		}
+		if over != nil {
+			continue
+		}
 		select {
 		case err := <-v.ended:
-			v.t.Fatalf("it ended before %q: %v", words, err)
+			over = &err
+			if last := time.Now().Add(settles); last.Before(end) {
+				end = last
+			}
 		default:
 		}
+	}
+	if over != nil {
+		v.t.Fatalf("it ended before %q: %v", words, *over)
 	}
 	v.t.Fatalf("never saw %q", words)
 
 	return ""
 }
+
+// settles is how long after a command ended its last words may take to reach
+// the screen, on a machine that is doing a great deal else.
+const settles = 2 * time.Second
 
 func (v *person) types(s string) {
 	v.t.Helper()

@@ -250,6 +250,10 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   backoffLimit: 1
+  # The check from the other side. Each question it asks Hydra has ten seconds
+  # of its own; this is for whatever else may hold it -- a pod that cannot be
+  # scheduled, an image that is not pulled -- and it covers both tries.
+  activeDeadlineSeconds: 300
   ttlSecondsAfterFinished: 3600
   template:
     metadata:

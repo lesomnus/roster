@@ -79,7 +79,7 @@ func TestSlackSyncResolvesTheChosenWorkspaceOncePerHolder(t *testing.T) {
 	}}
 	calls := map[string]int{}
 	makeWorker := func() *worker {
-		w := newWorker(conn, "", func(ref string) (string, error) {
+		w := (&Job{Secret: func(ref string) (string, error) {
 			switch ref {
 			case "env:FIRST":
 				return "T1", nil
@@ -88,7 +88,7 @@ func TestSlackSyncResolvesTheChosenWorkspaceOncePerHolder(t *testing.T) {
 			}
 			t.Fatalf("unexpected credential reference")
 			return "", nil
-		})
+		}}).worker(conn)
 		w.client.Transport = transport(func(r *http.Request) (*http.Response, error) {
 			team := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			calls[team]++

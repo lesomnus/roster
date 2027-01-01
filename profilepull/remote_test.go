@@ -1,11 +1,14 @@
 package profilepull
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -33,7 +36,7 @@ func TestSlackKeepsTheWorkspaceAndSubject(t *testing.T) {
 		return answer(200, result), nil
 	})}
 	read := func() (*observation, error) {
-		return slack(t.Context(), c, "workspace-credential", anchor, previous)
+		return (&worker{client: c}).slack(t.Context(), "workspace-credential", anchor, previous)
 	}
 	result = user
 	ob, err := read()
@@ -84,7 +87,7 @@ func TestGitHubReadsOnlyPublicValuesByNumericID(t *testing.T) {
 		x.Empty(req.Header.Get("Authorization"))
 		return answer(code, body), nil
 	})}
-	read := func() (*observation, error) { return github(t.Context(), c, id) }
+	read := func() (*observation, error) { return (&worker{client: c, now: time.Now}).github(t.Context(), id) }
 	got, err := read()
 	x.NoError(err)
 	x.Equal("42", got.subject)
@@ -126,8 +129,90 @@ func TestLookupFailuresAreRedacted(t *testing.T) {
 	c := &http.Client{Transport: transport(func(req *http.Request) (*http.Response, error) {
 		return nil, errors.New(req.Header.Get("Authorization") + " " + req.URL.String())
 	})}
-	_, err := slack(t.Context(), c, "private-credential", rstr.Email_builder{Address: "person@example.org"}.Build(), nil)
+	_, err := (&worker{client: c}).slack(t.Context(), "private-credential", rstr.Email_builder{Address: "person@example.org"}.Build(), nil)
 	x.ErrorIs(err, errProvider)
 	x.NotContains(err.Error(), "private-credential")
 	x.NotContains(err.Error(), "person")
+}
+
+func TestALimitWithAShortWaitOnItIsWaitedOutOnce(t *testing.T) {
+	now := time.Unix(1777777777, 0)
+	in := func(d time.Duration) string { return strconv.FormatInt(now.Add(d).Unix(), 10) }
+	limit := func(code int, header ...string) *http.Response {
+		res := answer(code, "")
+		res.Header = http.Header{}
+		for i := 0; i < len(header); i += 2 {
+			res.Header.Set(header[i], header[i+1])
+		}
+		return res
+	}
+	const left, reset, after = "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After"
+	for _, tc := range []struct {
+		name   string
+		first  *http.Response
+		waited time.Duration // zero is no wait, and no second request
+		second *http.Response
+		want   error
+	}{
+		{"seconds", limit(429, after, "2"), 2 * time.Second, answer(200, `{}`), nil},
+		{"a minute", limit(429, after, "60"), time.Minute, answer(200, `{}`), nil},
+		{"less than a second", limit(429, after, "0"), time.Second, answer(200, `{}`), nil},
+		{"limited twice", limit(429, after, "2"), 2 * time.Second, limit(429, after, "2"), errLimited},
+		{"an outage after the wait", limit(429, after, "2"), 2 * time.Second, answer(500, ""), errProvider},
+		{"longer than a minute", limit(429, after, "61"), 0, nil, errLimited},
+		{"longer than a minute with a reset sooner", limit(429, after, "61", left, "0", reset, in(time.Second)), 0, nil, errLimited},
+		{"no time", limit(429), 0, nil, errLimited},
+		{"a date", limit(429, after, now.Add(2*time.Second).UTC().Format(http.TimeFormat)), 0, nil, errLimited},
+		{"a reset soon", limit(403, left, "0", reset, in(30*time.Second)), 30 * time.Second, answer(200, `{}`), nil},
+		{"a reset already past", limit(403, left, "0", reset, in(-time.Minute)), time.Second, answer(200, `{}`), nil},
+		{"a reset an hour off", limit(403, left, "0", reset, in(time.Hour)), 0, nil, errLimited},
+		{"a reset with requests left", limit(429, left, "5", reset, in(time.Second)), 0, nil, errLimited},
+		{"a secondary limit", limit(403, after, "3"), 3 * time.Second, answer(200, `{}`), nil},
+		{"a secondary limit for long", limit(403, after, "300"), 0, nil, errLimited},
+		{"no limit", limit(403), 0, nil, errProvider},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := require.New(t)
+			var waited time.Duration
+			answers := []*http.Response{tc.first, tc.second}
+			requests := 0
+			w := worker{
+				now:  func() time.Time { return now },
+				wait: func(_ context.Context, d time.Duration) error { waited += d; return nil },
+				client: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+					x.Equal("https://api.github.com/user/42", r.URL.String())
+					requests++
+					return answers[requests-1], nil
+				})},
+			}
+			found, err := w.remote(t.Context(), "https://api.github.com/user/42", "", &struct{}{})
+			x.ErrorIs(err, tc.want)
+			x.Equal(tc.want == nil, found)
+			x.Equal(tc.waited, waited)
+			if tc.waited == 0 {
+				x.Equal(1, requests)
+			} else {
+				x.Equal(2, requests)
+			}
+		})
+	}
+}
+
+func TestACancelledPassDoesNotWaitOutALimit(t *testing.T) {
+	x := require.New(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	requests := 0
+	w := (&Job{}).worker(nil)
+	w.client.Transport = transport(func(*http.Request) (*http.Response, error) {
+		requests++
+		time.AfterFunc(time.Millisecond, cancel)
+		res := answer(429, "")
+		res.Header = http.Header{"Retry-After": {"60"}}
+		return res, nil
+	})
+	begun := time.Now()
+	_, err := w.remote(ctx, "https://api.github.com/user/42", "", nil)
+	x.ErrorIs(err, errProvider)
+	x.Less(time.Since(begun), 30*time.Second)
+	x.Equal(1, requests)
 }
