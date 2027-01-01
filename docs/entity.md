@@ -1,6 +1,6 @@
 # The entities
 
-roster is thirty-five tables and the arguments for why each is a table. This
+roster is forty-one tables and the arguments for why each is a table. This
 file is the map: the shape they make, and a paragraph on each.
 
 It is **not** where the reasoning lives. Every entity is declared in a `.proto`
@@ -11,7 +11,7 @@ is short enough to read in one sitting and points at them.
 `docs/position.md` is what roster is for and where it stops. `docs/roadmap.md`
 is the order it was built in.
 
-## One story, told thirty-five times
+## One story, told forty-one times
 
 Every entity below ends with a line or two about the same deployment, so that
 what a row is **next to** is visible from its own section. Read them in order
@@ -993,6 +993,64 @@ stranger under the old claim -- so going back is the deployment's.
 > secret their Okta issued: `secret_ref` says `roster:kept`, and the Login App
 > asks `Reveal` for it at each sign-in, at the exchange.
 
+## Where a profile comes from
+
+What somebody is shown as -- a name, a picture, a title -- may come from
+somewhere other than their own row: a Slack workspace, a GitHub account, the
+directory that provisions them. Their 👤 `Holder` stays as it is, and choosing
+another source changes what is displayed and nothing else: it links no account,
+proves no address and grants no access.
+[profile-providers.md](profile-providers.md) is how one is set up and chosen.
+
+### 🪞 `ProfileProvider` — a place display values are read from, or a composition of several
+
+Its `spec` says which: a Slack workspace, the GitHub account somebody has
+already linked, the directory behind a 🔌 `Connection`, or a composition, which
+has an optional base and, for each field, the sources to ask in order. The
+built-in source `roster`, which is the person's own row, needs no row here. No
+credential is in one: a Slack definition holds a reference the deployment
+resolves, and only a shared one may. The one a provisioning connection needs is
+roster's to make, and follows the connection by its identifier, so an alias used
+again for another directory does not inherit what the first one said
+(`proto/app/profile_provider.proto`).
+
+**It is the tenant's, or one person's own, and the wall is the same for both.**
+Every row has its own `tenant` edge, and that is how the wall is reached. A
+shared definition has nothing more; a personal one also has an `owner`, a 👤
+`Holder`, set when it is made and never changed. So an owner says whose a
+definition is and never which tenant it is in. Which kinds a person may define
+is the tenant's to list, and an empty list is none.
+
+> contoso has a shared provider, **office**, which reads its Slack workspace, and
+> lets its people compose their own. erin composes one that takes her picture
+> from **office** and the rest from whatever contoso's default is: a second row in
+> contoso's tenant, with erin as its `owner`. alice may choose **office** too, and
+> a composition of hers that names erin's is refused.
+
+### 📷 `ProfileSource` — what one provider last said of one person
+
+One row a 👤 `Holder` and a 🪞 `ProfileProvider`: the last observation that
+succeeded, and not a history of them. It is its holder's, so the wall is reached
+through them, and `tenant_id` is their tenant, stamped. `anchor_id` is what
+justified the lookup, the proved 📧 `Email`, the linked 🪪 `Identity` or the
+provisioning 🔌 `Connection`, so that a snapshot stands on that one and on no
+other (`proto/app/profile_source.proto`).
+The deployment's worker keeps the Slack and GitHub ones
+([profile-sync.md](profile-sync.md)) and the directory writes its own, so
+showing a profile reads what is here and asks nobody outside.
+
+**Losing what it stood on clears it, and an outage does not.** An inactive
+person, a link that is gone, an address changed or no longer proved, another
+workspace, an integration revoked or an account confirmed missing clears the
+snapshot, and turning provisioning off retires the directory's. A field that
+came back empty clears that field, and the next source in a composition supplies
+it. A service that failed to answer leaves the last snapshot as it was.
+
+> A pass finds erin in contoso's Slack by her proved address and keeps what
+> **office** said of her in one row; alice's is another. Slack is down for an
+> afternoon and both rows stay. The address erin was found by stops being a
+> proved one, and the next pass clears hers and leaves alice's.
+
 ## What an app keeps here
 
 roster stores facts about people for the apps in front of it, and one kind of
@@ -1023,19 +1081,44 @@ or a workspace of the app's. An erase and `forget` leave the rows, and
 
 ## Directory decisions
 
-[SCIM protection](scim.md#scim-protection) keeps a tenant's limits, an
-explicit hold and recovery designations together in `ScimProtection`.
-A `ScimDeactivation` records the current decision for one departure,
-including a routine suspension. The rolling count uses its indexed
-application time. Unresolved retries share a decision. A fresh departure
-after a reactivation gets a new one.
+[SCIM protection](scim.md#scim-protection) is what stands between a directory's
+mistake and everybody it provisions, and it keeps two kinds of row. What was
+decided and why is told by the typed events it records beside them, in
+[📰 `Event`](#-event--one-operation-what-was-done-by-whom-and-why), with
+[🧩 `Fact`](#-fact--one-field-of-one-row-from-a-moment-on) unused.
 
-Payday Past supplies `Event` and `Fact`. The guard records typed events in
-the same transaction as each decision. The operational rows are the source
-for policy checks, while events explain the decision and its parent batch.
-Field-level facts are unused. The admin console reads these through the
-tenant's scoped history method. [Retention](operating.md#scim-review-retention)
-follows the deployment's audit policy.
+### 🛟 `ScimProtection` — how many departures a directory may make before somebody looks
+
+A tenant's limits, an explicit hold and its recovery designations, together in
+one row, and one row a tenant. It is not a part of the 🏢 `Tenant` row because
+the guard has a version of its own: editing a tenant's label cannot clear a
+hold, and changing a threshold cannot release one. Nothing outside the process
+reaches it but the scoped operations on `TenantService`
+(`proto/app/scim.proto`).
+
+> contoso's Entra provisions forty people, and contoso has the limits every
+> tenant starts with. Somebody breaks the filter at Entra: within ten minutes
+> four of the forty are suspended, and the fifth is not, and puts contoso on
+> hold. fabrikam's directory goes on as it was, since the hold is in contoso's
+> row.
+
+### 🚪 `ScimDeactivation` — the current decision for one departure
+
+One request of the directory's that somebody leave, and where it has got to,
+including a routine suspension nobody had to look at. The rolling count uses its
+indexed application time. Unresolved retries share a decision, and a fresh
+departure after a reactivation gets a new one, while the one before still counts
+until it falls out of the window. This row and 🛟 `ScimProtection` are the
+source for policy checks, and never the events that explain them. No SCIM
+payload, no profile and no operator's words are kept on it
+(`proto/app/scim.proto`), and a resolved one goes under the deployment's audit
+policy ([operating.md](operating.md#scim-review-retention)).
+
+> erin was the fifth, and she is in fact leaving. Her row says `held`, and she is
+> as she was; Entra asks again and it is the same row, seen once more. **admin**
+> approves it, Entra asks again before the approval runs out, and she is
+> suspended and the row says so. Brought back, and suspended again a year later,
+> she is a new row.
 
 ## The record
 
@@ -1087,6 +1170,33 @@ The wall is the OR of `tenant_id` and `actor_tenant_id`.
 > **admin** opens alice's row at the admin console, and a row here says so: who,
 > from where, which RPC, and that the answer carried alice. contoso, asked who
 > looked at her record, reads it under their own tenant.
+
+### 📰 `Event` — one operation: what was done, by whom and why
+
+It comes with payday's Past, and `proto/roster/payday/event.proto` is the
+argument for it. roster has one writer of them today, the guard of
+[SCIM protection](scim.md#scim-protection), which records a typed event in the
+same transaction as each decision. The rows it decides by are 🛟
+`ScimProtection` and 🚪 `ScimDeactivation`; an event explains the decision and
+its parent batch, and no policy is checked against one. The admin console reads
+them through the tenant's scoped history method, `TenantService/ScimHistory`, and
+how long they are kept follows the deployment's audit policy
+([operating.md](operating.md#scim-review-retention)).
+
+> **admin** discards four of contoso's held departures at once, with one reason.
+> That is an event for the decision, which has the reason, and a child of it for
+> each of the four. contoso's history at the admin console is where they are
+> read.
+
+### 🧩 `Fact` — one field of one row, from a moment on
+
+The other half of payday's Past, which comes with 📰 `Event`:
+`proto/roster/payday/fact.proto` is the argument for it. **roster writes none**:
+field-level facts are unused, and the table is there because the two come
+together.
+
+> erin moves desks and her 📞 `Phone` changes. 📖 `Audit` has the write, and
+> there is no row here about it, nor about anything else of contoso's.
 
 ### 📤 `Outbox` — a write that has to be published even if this process dies
 
@@ -1172,7 +1282,8 @@ entity, and the key a per-kind retention policy is written against. It is chosen
 once and never reused -- an identifier outlives the row it named, so handing a
 retired number to something else makes old trail rows say the wrong word. 1 to
 6 are payday's, and so are the last three a byte holds, which is why an app's own
-entities start at 7.
+entities start at 7. 📰 `Event` and 🧩 `Fact` are payday's too, and 35 and 36 are
+the numbers roster gave them, since payday leaves theirs to the app.
 
 **Declared in** is where the schema is -- `proto/app/` for roster's own, the
 copied-in `proto/roster/payday/` for the entities it inherits, and *+ overlay* for the
@@ -1233,10 +1344,12 @@ one datum has no verb for it short of that.
 | 🍪 `Session` | 24 | via `holder.tenant` | -- | soft | `proto/app/session.proto` |
 | 🔌 `Connection` | 25 | `tenant` edge | -- | soft | `proto/app/connection.proto` |
 | ✍️ `Consent` | 29 | via `holder.tenant`, stamped | -- | soft | `proto/app/consent.proto` |
-| `Event` | 35 | `tenant` edge | -- | hard | `proto/roster/payday/event.proto` |
-| `Fact` | 36 | `tenant` edge | -- | hard | `proto/roster/payday/fact.proto` |
-| `ScimProtection` | 37 | `tenant` edge | -- | soft | `proto/app/scim.proto` |
-| `ScimDeactivation` | 38 | `tenant` edge | -- | soft | `proto/app/scim.proto` |
+| 🪞 `ProfileProvider` | 33 | `tenant` edge | -- | soft | `proto/app/profile_provider.proto` |
+| 📷 `ProfileSource` | 34 | via `holder.tenant`, stamped | -- | soft | `proto/app/profile_source.proto` |
+| 📰 `Event` | 35 | `tenant` edge | -- | hard | `proto/roster/payday/event.proto` |
+| 🧩 `Fact` | 36 | `tenant` edge | -- | hard | `proto/roster/payday/fact.proto` |
+| 🛟 `ScimProtection` | 37 | `tenant` edge | -- | soft | `proto/app/scim.proto` |
+| 🚪 `ScimDeactivation` | 38 | `tenant` edge | -- | soft | `proto/app/scim.proto` |
 
 `id` is on everything and `date_created` on everything but 🔏 `RowSeal`, and
 both are left out above, and so are
@@ -1268,7 +1381,7 @@ spending them on something else.
 | | |
 | --- | --- |
 | `proto/app/*.proto` | the entity, and the whole argument for it |
-| `proto/roster/payday/*.proto` | payday's eight, **copied in** — do not edit; write an overlay in `proto/ext/payday/` |
+| `proto/roster/payday/*.proto` | payday's own, **copied in** — do not edit; write an overlay in `proto/ext/payday/` |
 | `internal/ent/migrate/schema.go` | the tables as they are actually created |
 | `docs/baseline.md` | what a normal user may rely on, and the test that pins each promise |
 | `docs/operating.md` | what an operator does with these |
