@@ -92,6 +92,7 @@ type Delegation struct {
 	xxx_hidden_DateUpdated       *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=date_updated,json=dateUpdated"`
 	xxx_hidden_DateErased        *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=date_erased,json=dateErased"`
 	xxx_hidden_DateCreated       *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=date_created,json=dateCreated"`
+	xxx_hidden_Ended             bool                   `protobuf:"varint,16,opt,name=ended"`
 	unknownFields                protoimpl.UnknownFields
 	sizeCache                    protoimpl.SizeCache
 }
@@ -191,6 +192,13 @@ func (x *Delegation) GetDateCreated() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Delegation) GetEnded() bool {
+	if x != nil {
+		return x.xxx_hidden_Ended
+	}
+	return false
+}
+
 func (x *Delegation) SetId(v []byte) {
 	if v == nil {
 		v = []byte{}
@@ -238,6 +246,10 @@ func (x *Delegation) SetDateErased(v *timestamppb.Timestamp) {
 
 func (x *Delegation) SetDateCreated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_DateCreated = v
+}
+
+func (x *Delegation) SetEnded(v bool) {
+	x.xxx_hidden_Ended = v
 }
 
 func (x *Delegation) HasHolder() bool {
@@ -389,10 +401,16 @@ type Delegation_builder struct {
 	// is the one thing that writes it.
 	DateAuthenticated *timestamppb.Timestamp
 	DateUpdated       *timestamppb.Timestamp
-	// Revoking is an erase, and it is what "sign out everywhere" reaches for
-	// first. Softly, so that a trail naming this row still finds something.
+	// Ending one delegation by reference or token is a soft erase.
+	// Signing out everywhere instead advances the holder's invalidation time.
 	DateErased  *timestamppb.Timestamp
 	DateCreated *timestamppb.Timestamp
+	// Get and List report whether this delegation has expired or was
+	// invalidated by a sign-out everywhere. The original expiry stays put.
+	// This is computed for each returned row, even with a partial selection.
+	// It has no database column or selector. Temporary restrictions on the
+	// holder or tenant can also prevent use of a delegation that has not ended.
+	Ended bool
 }
 
 func (b0 Delegation_builder) Build() *Delegation {
@@ -409,6 +427,7 @@ func (b0 Delegation_builder) Build() *Delegation {
 	x.xxx_hidden_DateUpdated = b.DateUpdated
 	x.xxx_hidden_DateErased = b.DateErased
 	x.xxx_hidden_DateCreated = b.DateCreated
+	x.xxx_hidden_Ended = b.Ended
 	return m0
 }
 
@@ -416,7 +435,7 @@ var File_app_delegation_proto protoreflect.FileDescriptor
 
 const file_app_delegation_proto_rawDesc = "" +
 	"\n" +
-	"\x14app/delegation.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xce\x05\n" +
+	"\x14app/delegation.proto\x12\x06roster\x1a\x1aroster/payday/holder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\torm.proto\x1a\fpayday.proto\"\xec\x05\n" +
 	"\n" +
 	"Delegation\x12\x1b\n" +
 	"\x02id\x18\x01 \x01(\fB\v\xea\x82\x16\a\x10@(\x01\x82\x01\x00R\x02id\x12.\n" +
@@ -430,7 +449,8 @@ const file_app_delegation_proto_rawDesc = "" +
 	"\fdate_updated\x18\r \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x8a\x01\x00R\vdateUpdated\x12D\n" +
 	"\vdate_erased\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\a\xea\x82\x16\x03\x92\x01\x00R\n" +
 	"dateErased\x12H\n" +
-	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated:|\xca\xfc\x150\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
+	"\fdate_created\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\t\xea\x82\x16\x05@\x01\x82\x01\x00R\vdateCreated\x12\x1c\n" +
+	"\x05ended\x18\x10 \x01(\bB\x06\xea\x82\x16\x02\b\x01R\x05ended:|\xca\xfc\x150\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a \x12\x04page\x1a\x10\n" +
 	"\fdate_created\x10\x0f\x1a\x06\n" +
 	"\x02id\x10\x01\x8a\xbb\x16D\b\x132/\n" +
 	"\x10\n" +

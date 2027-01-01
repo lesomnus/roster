@@ -533,6 +533,11 @@ empty. Omitting both or setting both fails at startup. A client ID names
 the registered client. It does not identify an installation of a public CLI
 or grant the person any method.
 
+An app that publishes a [terminal sign-in](usage/command-line.md)
+also calls `terminal.Way.Check` with its other client IDs. This catches an
+audience equal to the browser's client ID even when that client has no
+place in the API's `ClientIDs`.
+
 Without an issuer omit `Issuer`, `Audience`, `ClientIDs` and `AnyClient`.
 The app's role holds `relying.ApiMethods`: `payday.TokenService/Introspect`
 and `HolderService/Get`.

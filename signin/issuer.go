@@ -78,6 +78,7 @@ func (s *SignIn) issuerWays(ctx context.Context) (waysAnswer, error) {
 	if err != nil {
 		return no, err
 	}
+	s.issuerExpires = d.Expires
 	w, err := s.c.walk()
 	if err != nil {
 		return no, err
@@ -199,13 +200,21 @@ func (s *SignIn) agree(ctx context.Context, yes bool) (Step, error) {
 	if _, err := s.redirected(ctx, a, ""); err != nil {
 		return Step{}, err
 	}
-	if err := t.Finish(ctx, time.Now().Add(handedOver)); err != nil {
+	// Earlier, the user code had been entered but no consent was given, so
+	// another run had nothing it could finish. Now it can resume the poll
+	// without repeating the password or offering the spent user code.
+	if err := s.c.writePending(pending{
+		Server: s.c.c.Server, Way: s.way, Road: Issuer, Asking: s.asking, Expires: s.issuerExpires, Approved: true,
+	}); err != nil {
 		s.c.forgetWalk(ctx, t)
-
+		return Step{}, err
+	}
+	s.AwaitingIssuer = s.issuerExpires
+	if err := s.issuerWait(ctx, time.Now().Add(handedOver)); err != nil {
 		return Step{}, fmt.Errorf("the issuer did not hand the sign-in over: %w", err)
 	}
 
-	return Step{Next: Done}, s.c.keep(ctx, kept{Road: Issuer, Way: s.way})
+	return Step{Next: Done}, nil
 }
 
 // forgetWalk drops a grant whose code is spent, with what says so.
@@ -222,12 +231,13 @@ func (s *SignIn) issuerBrowser(ctx context.Context) (Code, error) {
 	}
 	// One whose code a sign-in at a terminal has spent, this one's or an
 	// earlier run's that ended half way, is none to show anybody.
-	if p, ok := s.c.pending(); ok && p.Walking {
+	if p, ok := s.c.pending(); ok && (p.Walking || p.Approved) {
 		if err := t.Forget(ctx); err != nil {
 			return Code{}, err
 		}
 	}
 	s.w, s.ways = nil, nil
+	s.AwaitingIssuer = time.Time{}
 	d, err := t.Begin(ctx)
 	if err != nil {
 		return Code{}, err
@@ -248,16 +258,17 @@ func (s *SignIn) issuerWait(ctx context.Context, until time.Time) error {
 	if err != nil {
 		return err
 	}
-	if err := t.Finish(ctx, until); err != nil {
-		if !errors.Is(err, ErrPending) && ctx.Err() == nil {
-			// Over, and payday forgot it.
-			err = errors.Join(err, s.c.removePending())
-		}
-
+	err = t.Finish(ctx, until)
+	if err == nil || errors.Is(err, authoidc.ErrLoginKept) {
+		return s.keepIssuer(ctx, t, err)
+	}
+	// A cancellation while waiting can be resumed. Cancellation while
+	// checking a token is different, as the issuer has spent the code.
+	if errors.Is(err, ErrPending) || (ctx.Err() != nil && errors.Is(err, ctx.Err()) && !errors.Is(err, authoidc.ErrDeviceCodeSpent)) {
 		return err
 	}
-
-	return s.c.keep(ctx, kept{Road: Issuer, Way: s.way})
+	s.AwaitingIssuer = time.Time{}
+	return errors.Join(err, s.c.removePending())
 }
 
 // issuerLocal is payday's sign-in on loopback, whose printing goes nowhere and
@@ -269,9 +280,24 @@ func (s *SignIn) issuerLocal(ctx context.Context, open func(Code) error) error {
 	if err != nil {
 		return err
 	}
-	if err := t.Login(ctx, authoidc.LoginOptions{Out: io.Discard}); err != nil {
+	err = t.Login(ctx, authoidc.LoginOptions{Out: io.Discard})
+	if err != nil && !errors.Is(err, authoidc.ErrLoginKept) {
 		return err
 	}
+	return s.keepIssuer(ctx, t, err)
+}
 
-	return s.c.keep(ctx, kept{Road: Issuer, Way: s.way})
+// The issuer file and the app's marker have separate commits. A cleanup
+// warning from either one must leave the new login usable. A marker write
+// failure still ends the new issuer login through Client.unkept.
+func (s *SignIn) keepIssuer(ctx context.Context, t *authoidc.Terminal, cleanup error) error {
+	s.AwaitingIssuer = time.Time{}
+	err := s.c.keep(ctx, kept{Road: Issuer, Way: s.way})
+	pendingErr := s.c.removePending()
+	if err != nil {
+		return errors.Join(err, pendingErr)
+	}
+	s.Replacement = t.Replacement()
+	s.PendingCleanup = errors.Join(cleanup, pendingErr)
+	return nil
 }

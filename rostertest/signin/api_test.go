@@ -416,3 +416,47 @@ func TestABarePermissionDeniedIsTheAppsNo(t *testing.T) {
 	x.Empty(got.Stdout)
 	x.NoFileExists(p.file)
 }
+
+// TestAPastedKeyMayBeNarrowerThanWho exercises the real credential check
+// over gRPC. Neither kind of pasted key comes with a local list of methods.
+func TestAPastedKeyMayBeNarrowerThanWho(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.e.Bind(t, p.e.Role(t, "staff", get, whoIs), p.e.Kim, nil)
+	t.Setenv("LOFT_TOKEN", "")
+	script := p.e.KeyFor(t, p.e.Kim, get)
+	signIn := p.e.SignInFor(t, p.e.Kim, get)
+	for _, key := range []string{script, signIn} {
+		got := p.asked(key, "login", "--with-token")
+		x.NoError(got.Err)
+		x.Contains(got.Stdout, "the app itself was not asked about the person")
+		x.NotContains(got.Stdout, key)
+		x.NoFileExists(p.file)
+
+		got = p.asked("", "status")
+		x.NoError(got.Err)
+		x.Contains(got.Stdout, "the app itself was not asked about the person")
+		x.NotContains(got.Stdout, "it may call")
+		got = p.asked("", "status", "--json")
+		x.NoError(got.Err)
+		x.Equal(map[string]any{"status": "signed_in", "source": "token", "methodNotGranted": true}, object(t, got))
+	}
+
+	// A key that can ask still has to pass the app's own policy. The old
+	// token stays when the app declines the new one.
+	wider := p.e.KeyFor(t, p.e.Kim, get, whoIs)
+	got := p.askedOf(nil, status.Error(codes.PermissionDenied, "no seat"), wider, "login", "--with-token")
+	x.Equal(4, pdcmd.ExitCode(got.Err))
+	kept := &pdcmd.Login{TokenFile: p.file + ".token"}
+	md, err := kept.Credentials().GetRequestMetadata(t.Context())
+	x.NoError(err)
+	x.Equal(auth.BearerScheme+" "+signIn, md[auth.Header])
+	got = p.asked(wider, "login", "--with-token")
+	x.NoError(got.Err)
+	x.Equal("signed in as "+p.e.Kim.String()+"\n", got.Stdout)
+
+	t.Setenv("LOFT_TOKEN", script)
+	got = p.asked("", "status", "--json")
+	x.NoError(got.Err)
+	x.Equal(map[string]any{"status": "signed_in", "source": "env", "methodNotGranted": true}, object(t, got))
+}

@@ -21,8 +21,8 @@ import (
 type statusResult struct {
 	Status string `json:"status"` // signed_in, unconfirmed, signed_out, failed
 	credential
-	Account string `json:"account,omitempty"`
-	Error   string `json:"error,omitempty"`
+	person
+	Error string `json:"error,omitempty"`
 
 	// Waiting is a sign-in kept behind the token the commands are sent with,
 	// until the server has taken it.
@@ -61,6 +61,8 @@ func NewCmdLogout(of Of) *xli.Command {
 			if err != nil {
 				return coded(err)
 			}
+
+			a.warnLegacyToken(ctx)
 
 			// Each is tried though the other failed.
 			was, terr := a.Login().DropToken()
@@ -173,6 +175,7 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 	if err != nil {
 		return failed(err)
 	}
+	a.warnLegacyToken(ctx)
 	l := a.Login()
 	from, err := l.Source()
 	if err != nil {
@@ -243,9 +246,18 @@ func statusOf(ctx context.Context, of Of) (res statusResult, lines []string, err
 		return notAsked(err)
 	}
 	if err != nil {
+		// Keep the source visible without announcing a refused credential
+		// as signed in.
+		lines = nil
+		switch from {
+		case pdcmd.SourceEnv:
+			lines = []string{"the commands are sent with the token in " + a.Env}
+		case pdcmd.SourceToken:
+			lines = []string{"the commands are sent with the token kept in " + a.TokenFile}
+		}
 		return failed(notTaken(err))
 	}
-	res.Account = who.name
+	res.person = who
 	lines = append(lines, who.lines()...)
 
 	return res, lines, nil
@@ -303,7 +315,7 @@ func (a *Auth) waited(ctx context.Context, st signin.State) (statusResult, []str
 
 	of = append(of, "the token kept before it gave way to it, and is removed")
 
-	return statusResult{Status: "signed_in", credential: c, Account: who.name}, append(of, who.lines()...), nil
+	return statusResult{Status: "signed_in", credential: c, person: who}, append(of, who.lines()...), nil
 }
 
 // signedIn is what a sign-in's state says, into `res` and in words.

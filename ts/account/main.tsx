@@ -47,7 +47,7 @@ import { MeService, type SignInKey } from '#gen/app/me_pb.js'
 import { events } from '#gen/events.js'
 import { HolderService } from '#gen/roster/payday/holder_svc_pb.js'
 import { covers } from '#lib/covers.js'
-import { expiries, expiresAt, until } from '#lib/expiry.js'
+import { delegationState, expiries, expiresAt, until, useDelegationClock } from '#lib/expiry.js'
 import { terminalSignIn } from '#lib/key-words.js'
 import { b64url, SignIn } from '#lib/signin.js'
 import { vendor, type Vendor } from '#lib/issuer-mark.js'
@@ -203,7 +203,7 @@ function Account(props: { of: Providers; onSignOut: () => void; onLeft: (forgott
 					asked={props.of.secondFactor === true && (v.credentials.some((c) => c.kind === 'password') || v.identities.length === 0)}
 					codes={props.of.recoveryCodes === true}
 				/>
-				<Sessions own={own} may={may} />
+				<Sessions own={own} may={may} onSignOut={props.onSignOut} />
 				{props.of.terminal === true && <Terminal may={may} />}
 				<Keys own={own} tenant={v.tenant} keys={v.keys} may={may} />
 				{v.connectedAppsEnabled && <ConnectedApps key={'apps-' + uuid(own)} holder={own} may={may} />}
@@ -1043,66 +1043,66 @@ function Factors(props: { own: Uint8Array; alias: string; brand: string; may: (m
 	)
 }
 
-/** Sessions is where you are signed in -- your delegations -- and ending one, or all. */
-function Sessions(props: { own: Uint8Array; may: (m: string) => boolean }): React.ReactNode {
-	const allowed = props.may('/roster.DelegationService/List')
-	const vs = useQuery(DelegationService.method.list, allowed ? { filters: [{ holder: ref(props.own) }] } : {})
+// Older, ended delegations can fill an entire page. Start with the
+// newest and keep reading so every remaining sign-in is reachable.
+function ActiveDelegations({ own, mayEnd }: { own: Uint8Array; mayEnd: boolean }) {
+	const { items, more, pending, error, retry } = useList(DelegationService.method.list, {
+		filters: [{ holder: ref(own) }], reverse: true, size: 100,
+		select: { dateCreated: true, dateExpired: true, methods: true },
+	})
 	const erase = useCall(DelegationService.method.erase)
-	const everywhere = useCall(MeService.method.signOutEverywhere)
 	const [gone, setGone] = useState<string[]>([])
-	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+	const now = useDelegationClock(items)
+	const active = items.filter(v => !gone.includes(uuid(v.id)) && delegationState(v, now) === 'Active')
+	useEffect(() => {
+		if (!pending && error === undefined) more?.()
+	}, [more, pending, error])
 
-	const items = (vs.data?.items ?? []).filter((v) => !gone.includes(uuid(v.id)))
+	return <>
+		{active.length > 0 && <Table aria-label="Active delegations">
+			<TableBody>
+				{active.map(v => <TableRow key={uuid(v.id)}>
+					<TableCell className="dim">since {when(v.dateCreated)}</TableCell>
+					<TableCell className="dim">until {when(v.dateExpired)}</TableCell>
+					<TableCell className="mono">{v.methods.length} method(s)</TableCell>
+					<TableCell>
+						<Button disabled={!mayEnd || erase.state === 'pending'} onClick={() => {
+							if (delegationState(v) !== 'Active') return
+							void erase.call(ref(v.id)).then(() => setGone(was => [...was, uuid(v.id)])).catch(() => {})
+						}}>end</Button>
+					</TableCell>
+				</TableRow>)}
+			</TableBody>
+		</Table>}
+		{error !== undefined ? <div role="alert" className="bad">
+			Could not load all sign-ins. {retry && <Button type="button" onClick={retry}>Retry</Button>}
+		</div> : pending || more ? (
+			<p className="dim" role="status">Loading sign-ins…</p>
+		) : active.length === 0 && <p className="none">nowhere but here</p>}
+		{erase.state === 'error' && <p className="bad" role="alert">{said(erase.error)}</p>}
+	</>
+}
+
+/** Sessions is where you are signed in -- your delegations -- and ending one, or all. */
+function Sessions(props: { own: Uint8Array; may: (m: string) => boolean; onSignOut: () => void }): React.ReactNode {
+	const everywhere = useCall(MeService.method.signOutEverywhere)
 
 	return (
 		<Section className="account-section">
 			<SectionHeading title="where you are signed in" />
-			{!allowed && <Needs method="/roster.DelegationService/List" />}
-			{allowed && items.length === 0 && <p className="none">nowhere but here</p>}
-			{allowed && items.length > 0 && (
-				<Table>
-					<TableBody>
-						{items.map((v) => (
-							<TableRow key={uuid(v.id)}>
-								<TableCell className="dim">since {when(v.dateCreated)}</TableCell>
-								<TableCell className="dim">until {when(v.dateExpired)}</TableCell>
-								<TableCell className="mono">{v.methods.length} method(s)</TableCell>
-								<TableCell>
-									<Button
-										disabled={!props.may('/roster.DelegationService/Erase')}
-										onClick={() => {
-											setNote(null)
-											void erase
-												.call(ref(v.id))
-												.then(() => setGone((was) => [...was, uuid(v.id)]))
-												.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
-										}}
-									>
-										end
-									</Button>
-								</TableCell>
-							</TableRow>
-						))}
-					</TableBody>
-				</Table>
-			)}
+			{props.may('/roster.DelegationService/List')
+				? <ActiveDelegations own={props.own} mayEnd={props.may('/roster.DelegationService/Erase')} />
+				: <Needs method="/roster.DelegationService/List" />}
 			<p className="acts">
-				{/* Waived: nobody may be refused this for want of a role. It voids
-				    everything issued before now, including this session's
-				    delegation -- the page reloads into the sign-in form. */}
-				<Button
-					onClick={() => {
-						setNote(null)
-						void everywhere
-							.call({})
-							.then(() => location.reload())
-							.catch((e: unknown) => setNote({ ok: false, text: said(e) }))
-					}}
-				>
+				{/* No role is required. End the account app's local session and
+				    forget this browser's store after roster ends the delegations. */}
+				<Button disabled={everywhere.state === 'pending'} onClick={() => {
+					void everywhere.call({}).then(props.onSignOut).catch(() => {})
+				}}>
 					sign out everywhere
 				</Button>
 			</p>
-			{note !== null && <p className={note.ok ? 'note' : 'bad'}>{note.text}</p>}
+			{everywhere.state === 'error' && <p className="bad" role="alert">{said(everywhere.error)}</p>}
 		</Section>
 	)
 }
@@ -1143,6 +1143,7 @@ const appPasswordMethods = ['/roster.MeService/Get']
  * words of its own, and the yes mints a delegation issued to it.
  */
 function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
+	const { queries } = useApp()
 	const [code, setCode] = useState(waiting ?? '')
 	const [asked, setAsked] = useState<Asked | null>(null)
 	const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
@@ -1168,6 +1169,7 @@ function Terminal(props: { may: (m: string) => boolean }): React.ReactNode {
 
 					return
 				}
+				if (!deny && asked?.delegate) queries.forget(DelegationService.method.list)
 				setAsked(null)
 				setCode('')
 				setNote({

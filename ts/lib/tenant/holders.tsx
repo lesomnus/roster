@@ -56,6 +56,8 @@ import { create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate, type Timestamp } from '@bufbuild/protobuf/wkt'
 
 import type { ApiKey } from '#gen/app/apikey_pb.js'
+import { DelegationService } from '#gen/app/delegation_svc_pb.js'
+import { boundary, useBoundary } from '#lib/expiry.js'
 import { SignInKeySchema } from '#gen/app/me_pb.js'
 import type { SignInCredential, SignInIdentity, SignInKey } from '#gen/app/me_pb.js'
 import type { Holder } from '#gen/roster/payday/holder_pb.js'
@@ -335,12 +337,6 @@ export function useChangeHolderStanding(): (holder: Holder, suspend: boolean) =>
 	}
 }
 
-// Date.now() counts whole milliseconds. Use the first tick at or after
-// the bound, even when roster has stored a fraction of a millisecond.
-function boundary(value: Timestamp): number {
-	return Number(value.seconds) * 1000 + Math.ceil(value.nanos / 1_000_000)
-}
-
 function instant(value: Timestamp): string {
 	const second = new Date(Number(value.seconds) * 1000).toISOString().slice(0, 19).replace('T', ' ')
 	const fraction = String(value.nanos).padStart(9, '0').replace(/0+$/, '')
@@ -355,18 +351,7 @@ export function HolderStatus({ holder, detail = false }: { holder: Holder; detai
 	const scheduled = dateStarted !== undefined && now < boundary(dateStarted)
 	const expired = dateExpired !== undefined && now >= boundary(dateExpired)
 	const next = dateDisabled ? undefined : scheduled ? dateStarted : expired ? undefined : dateExpired
-	const [tick, setTick] = useState(0)
-	useEffect(() => {
-		if (!next) return
-		const refresh = () => setTick(value => value + 1)
-		const delay = Math.max(0, boundary(next) - Date.now())
-		const timer = window.setTimeout(refresh, Math.min(delay, 2_147_483_647))
-		document.addEventListener('visibilitychange', refresh)
-		return () => {
-			window.clearTimeout(timer)
-			document.removeEventListener('visibilitychange', refresh)
-		}
-	}, [next, tick])
+	useBoundary(next && boundary(next))
 
 	if (dateDisabled) return detail ? `Suspended since ${when(dateDisabled)} UTC` : 'Suspended'
 	if (scheduled) return detail ? `Scheduled for ${instant(dateStarted)}` : 'Scheduled'
@@ -527,6 +512,7 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 	onCredentialsChanged: () => void
 	onErased?: (() => void) | undefined
 }): React.ReactNode {
+	const { queries } = useApp()
 	const { call: invalidate, state: invalidateState } = useCall(HolderService.method.invalidate)
 	const [adding, setAdding] = useState(false)
 	const [confirmErase, setConfirmErase] = useState(false)
@@ -553,8 +539,12 @@ function HolderAccountControls({ holder, may, writes, onCredentialsChanged, onEr
 					onClick={(event) => {
 						const anchor = event.currentTarget
 						setFailure(null)
-						// Asked again, for the terminals it ended among their keys.
-						void invalidate({ ref: ref(holder.id) }).then(onCredentialsChanged).catch((error: unknown) => setFailure(actionFailure(anchor, error)))
+						void invalidate({ ref: ref(holder.id) }).then(() => {
+							onCredentialsChanged()
+							// The holder changed. A delegation's own version need not move.
+							queries.forget(DelegationService.method.list)
+							queries.forget(HolderService.method.sessions)
+						}).catch((error: unknown) => setFailure(actionFailure(anchor, error)))
 					}}>
 					<HolderControlIcon kind="sign-out" />
 				</Section>

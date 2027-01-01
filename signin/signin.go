@@ -225,8 +225,8 @@ var (
 	// ErrNothingPending is [Client.Resume] with nothing to go on with.
 	ErrNothingPending = errors.New("no sign-in has been begun here")
 
-	// ErrPending is a sign-in in a browser nobody has finished yet. It is kept,
-	// and a later [SignIn.Wait] goes on with it.
+	// ErrPending means [SignIn.Wait] can continue this request later, even
+	// when the issuer is temporarily unavailable after consent.
 	ErrPending = authoidc.ErrLoginPending
 
 	// ErrNotSignedIn is that nobody is signed in to this server here, or that
@@ -430,9 +430,9 @@ func (c *Client) Open(ctx context.Context, a Asking) (*SignIn, error) {
 	return &SignIn{Road: road, c: c, way: w, asking: a}, nil
 }
 
-// Resume answers the sign-in in a browser that an earlier run began with
-// [SignIn.Browser], for its [SignIn.Wait]; [ErrNothingPending] where there is
-// none, or its code has run out.
+// Resume answers the sign-in an earlier run began in a browser or approved
+// through [SignIn.Agree], for [SignIn.Wait]. It returns [ErrNothingPending]
+// when there is none or the code has run out.
 func (c *Client) Resume() (*SignIn, error) {
 	p, ok := c.pending()
 	if !ok || p.Walking || p.Server != c.c.Server || !time.Now().Before(p.Expires) {
@@ -443,7 +443,11 @@ func (c *Client) Resume() (*SignIn, error) {
 		return nil, ErrNothingPending
 	}
 
-	return &SignIn{Road: p.Road, c: c, way: p.Way, asking: p.Asking}, nil
+	s := &SignIn{Road: p.Road, c: c, way: p.Way, asking: p.Asking}
+	if p.Road == Issuer && p.Approved {
+		s.AwaitingIssuer = p.Expires
+	}
+	return s, nil
 }
 
 // SignIn is one sign-in on its way. It is one person's and one goroutine's.
@@ -461,13 +465,24 @@ type SignIn struct {
 	// side is, which the app's server named and nobody else checked.
 	Host string
 
+	// AwaitingIssuer is the deadline of a grant the person has already
+	// approved at the terminal. Continue with Wait without showing a code.
+	AwaitingIssuer time.Time
+
+	// Replacement reports what the issuer did with the previous login.
+	// PendingCleanup reports a failure to remove pending files. Both are
+	// meaningful after an issuer login was stored and neither undoes it.
+	Replacement    authoidc.LoginReplacement
+	PendingCleanup error
+
 	c      *Client
 	way    terminal.Way
 	asking Asking
 
-	w      *walk // the browser this is being, from the first question on
-	ways   []Way // empty is not asked yet: there is always the browser
-	issuer *authoidc.Terminal
+	w             *walk // the browser this is being, from the first question on
+	ways          []Way // empty is not asked yet: there is always the browser
+	issuer        *authoidc.Terminal
+	issuerExpires time.Time
 }
 
 // Ways is what the person may choose among, in the order to offer them: a

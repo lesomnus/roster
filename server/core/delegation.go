@@ -64,6 +64,15 @@ func (s coreDelegation) Revoke(ctx context.Context, req *app.DelegationRevokeReq
 	return &app.DelegationRevokeResponse{}, nil
 }
 
+// delegationLifetime selects just the fields needed by keys.DelegationEnded.
+func delegationLifetime() *app.DelegationSelect {
+	return app.DelegationSelect_builder{
+		DateExpired: z.Ptr(true),
+		DateCreated: z.Ptr(true),
+		Holder:      app.HolderSelect_builder{DateInvalidated: z.Ptr(true)}.Build(),
+	}.Build()
+}
+
 // Get, List and Erase are served now, which the file comment above said they
 // were not: what closed them was the token in the `secret` column, and the
 // answer to that is the layer roster already has for every secret -- the
@@ -79,12 +88,10 @@ func (s coreDelegation) Revoke(ctx context.Context, req *app.DelegationRevokeReq
 // everybody's ([Core.mayReadOf]) -- and the app's that issued it, which is
 // reading what it holds.
 func (s coreDelegation) Get(ctx context.Context, req *app.DelegationGetRequest) (*app.Delegation, error) {
+	read := delegationLifetime()
+	read.SetIssuedTo(true)
 	v, err := s.DelegationServiceServer.Get(ctx, app.DelegationGetRequest_builder{
-		Ref: req.GetRef(),
-		Select: app.DelegationSelect_builder{
-			IssuedTo: z.Ptr(true),
-			Holder:   app.HolderSelect_builder{}.Build(),
-		}.Build(),
+		Ref: req.GetRef(), Select: read,
 	}.Build())
 	if err != nil {
 		return nil, err
@@ -99,7 +106,14 @@ func (s coreDelegation) Get(ctx context.Context, req *app.DelegationGetRequest) 
 		}
 	}
 
-	return s.DelegationServiceServer.Get(ctx, req)
+	// The ownership check already reads this holder. Reuse that read so
+	// even an ID-only answer carries the status without exposing the epoch.
+	out, err := s.DelegationServiceServer.Get(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	out.SetEnded(keys.DelegationEnded(v, time.Now()))
+	return out, nil
 }
 
 func (s coreDelegation) List(ctx context.Context, req *app.DelegationListRequest) (*app.DelegationListResponse, error) {
@@ -107,10 +121,11 @@ func (s coreDelegation) List(ctx context.Context, req *app.DelegationListRequest
 	if err != nil {
 		return nil, err
 	}
+	sel := req.GetSelect()
+	req = proto.CloneOf(req)
 	if mine != nil {
 		// Their own, whatever was asked for, as a list of keys is
 		// ([coreApiKey.List]).
-		req = proto.CloneOf(req)
 		fs := req.GetFilters()
 		if len(fs) == 0 {
 			fs = []*app.DelegationFilter{{}}
@@ -130,7 +145,38 @@ func (s coreDelegation) List(ctx context.Context, req *app.DelegationListRequest
 		req.SetFilters(fs)
 	}
 
-	return s.DelegationServiceServer.List(ctx, req)
+	// Load the holder edge once for the page, under the same wall. No
+	// additional call per delegation and no change to the page's cursor.
+	if !req.HasSelect() {
+		req.SetSelect(app.DelegationSelect_builder{All: z.Ptr(true)}.Build())
+	}
+	proto.Merge(req.GetSelect(), delegationLifetime())
+
+	page, err := s.DelegationServiceServer.List(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	for _, v := range page.GetItems() {
+		v.SetEnded(keys.DelegationEnded(v, now))
+		// Put back the caller's selection. By default and with all, an
+		// unselected holder is its reference alone.
+		if sel != nil && !sel.GetAll() {
+			if !sel.GetDateExpired() {
+				v.ClearDateExpired()
+			}
+			if !sel.GetDateCreated() {
+				v.ClearDateCreated()
+			}
+			if !sel.HasHolder() {
+				v.ClearHolder()
+			}
+		}
+		if h := sel.GetHolder(); v.HasHolder() && !h.GetAll() && !h.GetDateInvalidated() {
+			v.GetHolder().ClearDateInvalidated()
+		}
+	}
+	return page, nil
 }
 
 func (s coreDelegation) Erase(ctx context.Context, req *app.DelegationRef) (*app.DelegationEraseResponse, error) {

@@ -320,17 +320,7 @@ func findDelegation(ctx context.Context, s app.Server, token string) (*bearer, e
 		return nil, status.Error(codes.NotFound, "no such token")
 	}
 
-	u := v.GetDateExpired()
-	if u == nil || !time.Now().Before(u.AsTime()) {
-		return nil, status.Error(codes.NotFound, "no such token")
-	}
-
-	// Everything issued before the holder's epoch is void, which is what "sign
-	// out everywhere" writes and what a password reset will. Not before or
-	// equal: two writes in the same millisecond are a delegation minted by the
-	// sign-in that the invalidation was about, and the safe reading of a tie is
-	// that it is too old.
-	if w := v.GetHolder().GetDateInvalidated(); w != nil && !v.GetDateCreated().AsTime().After(w.AsTime()) {
+	if DelegationEnded(v, time.Now()) {
 		return nil, status.Error(codes.NotFound, "no such token")
 	}
 
@@ -344,9 +334,23 @@ func findDelegation(ctx context.Context, s app.Server, token string) (*bearer, e
 		Id:      v.GetId(),
 		Holder:  v.GetHolder(),
 		Methods: v.GetMethods(),
-		Expires: u.AsTime(),
+		Expires: v.GetDateExpired().AsTime(),
 		Issuer:  v.GetIssuedTo(),
 	}, nil
+}
+
+// DelegationEnded is the common lifetime check for presenting a delegation
+// and listing it. Read date_expired, date_created and the holder's current
+// date_invalidated. An absent expiry is invalid. An issue tied with the
+// invalidation belongs to the sign-in that ended. The holder's current
+// permission to sign in is checked separately by signable.
+func DelegationEnded(v *app.Delegation, now time.Time) bool {
+	until := v.GetDateExpired()
+	if until == nil || !now.Before(until.AsTime()) {
+		return true
+	}
+	at := v.GetHolder().GetDateInvalidated()
+	return at != nil && !v.GetDateCreated().AsTime().After(at.AsTime())
 }
 
 // issued says whether this is the caller the delegation was minted for.

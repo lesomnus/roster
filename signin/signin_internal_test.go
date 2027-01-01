@@ -337,7 +337,7 @@ func TestWhatASignInIsRefusedForIsSaidApart(t *testing.T) {
 		require.ErrorIs(t, err, ErrNoPassword)
 	})
 	t.Run("nowhere to be narrowed", func(t *testing.T) {
-		at := httptest.NewServer(terminal.Way{Issuer: "https://sso.example.com", ClientId: "widget-cli"}.Handler())
+		at := httptest.NewServer(terminal.Way{Issuer: "https://sso.example.com", ClientId: "widget-cli", Audience: "urn:widget"}.Handler())
 		t.Cleanup(at.Close)
 		_, err := clientOf(t, at.URL, "f").Open(t.Context(), Asking{Allow: []string{"/widget.S/Get"}})
 		require.ErrorIs(t, err, ErrNoKeys)
@@ -377,6 +377,26 @@ func TestAServerThatNamesSomewhereElseThanWhatIsPinnedIsSentNothing(t *testing.T
 		return w
 	}
 
+	// A document missing the audience now fails validation before it
+	// reaches the pin. A stored answer still has to pass the pin itself.
+	t.Run("no audience", func(t *testing.T) {
+		asked.Store(0)
+		answer := issuer
+		answer.Audience = ""
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_ = json.NewEncoder(w).Encode(answer)
+		}))
+		t.Cleanup(server.Close)
+		client, err := New(Config{Server: server.URL, File: filepath.Join(t.TempDir(), "f"), Pinned: issuer})
+		require.NoError(t, err)
+		_, err = client.Open(t.Context(), Asking{})
+		require.ErrorContains(t, err, "audience")
+		require.Zero(t, asked.Load())
+		err = client.elsewhere(answer, Issuer)
+		require.ErrorIs(t, err, ErrElsewhere)
+		require.EqualError(t, err, ErrElsewhere.Error()+": another API at the issuer at "+host)
+	})
+
 	for name, c := range map[string]struct {
 		pinned, answer terminal.Way
 		asking         Asking
@@ -385,7 +405,6 @@ func TestAServerThatNamesSomewhereElseThanWhatIsPinnedIsSentNothing(t *testing.T
 		"an issuer":           {with(issuer, func(w *terminal.Way) { w.Issuer = sso }), issuer, Asking{}, "the issuer at " + host + ", and not the one at sso.example.com"},
 		"a client":            {issuer, with(issuer, func(w *terminal.Way) { w.ClientId = "sekret" }), Asking{}, "another client of the issuer at " + host},
 		"an audience":         {issuer, with(issuer, func(w *terminal.Way) { w.Audience = "sekret" }), Asking{}, "another API at the issuer at " + host},
-		"no audience":         {issuer, with(issuer, func(w *terminal.Way) { w.Audience = "" }), Asking{}, "another API at the issuer at " + host},
 		"scopes":              {issuer, with(issuer, func(w *terminal.Way) { w.Scopes = []string{"openid", "sekret"} }), Asking{}, "other scopes at the issuer at " + host},
 		"an account app":      {with(key, func(w *terminal.Way) { w.Account = account }), key, Asking{}, "the account app at " + host + ", and not the one at account.example.com"},
 		"an app":              {key, with(key, func(w *terminal.Way) { w.App = "sekret" }), Asking{}, "another app at the account app at " + host},

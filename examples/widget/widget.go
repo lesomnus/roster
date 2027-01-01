@@ -187,6 +187,9 @@ func calls(c config) []string {
 // serving is the server as one handler, and what runs beside it: the API and,
 // at the same address, where a terminal signs in to it.
 func serving(ctx context.Context, c config) (http.Handler, []spin.Spinner, error) {
+	if err := c.Way.Check(); err != nil {
+		return nil, nil, err
+	}
 	conn, err := tenancy.Dial(c.Roster, tenancy.Dialing{Insecure: c.RosterInsecure})
 	if err != nil {
 		return nil, nil, err

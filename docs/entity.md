@@ -737,6 +737,14 @@ may do. Or the person hands an app one of their own
 (`DelegationService/Issue`), issued to that app's holder, which lives up to
 `delegation.life`, a day unless said, so that the app's page writes as them.
 
+`DelegationService/Get` and `List` compute `ended` even for a partial
+selection. A delegation ends at `date_expired` or when the holder's
+`date_invalidated` reaches or passes its creation time. Signing out everywhere
+leaves the original expiry and version intact. The same rule covers rows
+issued before this field was added. A delegation that has not ended still
+requires the right app and a holder allowed to sign in. Ending one directly
+with `Revoke` or `Erase` removes it from the list.
+
 > alice signs in at the product contoso serves her, and that app gets an `rd_`
 > valid for minutes. It sends it in `roster-as` **beside** its own key, so the
 > call says who is asking and who it is about, and what it may do is the app's

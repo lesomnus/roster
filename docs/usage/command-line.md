@@ -26,22 +26,35 @@ One document, at `/.well-known/roster-terminal`, by a handler on the standard
 library alone:
 
 ```go
-mux.Handle(terminal.WayPath, terminal.Way{
+way := terminal.Way{
 	Issuer:   "https://sso.example.com", // where there is an issuer
 	ClientId: "widget-cli",              // a public client of it
 	Audience: "urn:widget:api",
 
 	Account: "https://account.example.com", // the tenant's account app, and
 	App:     "widget",                      // the app's alias in the tenant
-}.Handler())
+}
+if err := way.Check("widget-web", "widget-server"); err != nil {
+	return err
+}
+mux.Handle(terminal.WayPath, way.Handler())
 ```
+
+Call `Check` at startup. Give it the deployment's **other** OAuth client
+IDs, including any used for browser sign-in. With only the terminal client,
+call `way.Check()`. The terminal needs its own public client ID, and the API
+audience must differ from every client ID. The extra names stay on the
+server and grant no access. An API accepting only the terminal uses
+`ClientIDs: []string{way.ClientId}` in `relying.ApiConfig`.
 
 Either half may be left out. With an issuer a plain sign-in ends with the
 issuer's access token, and a refresh token that renews it. With none it ends with
 a key of roster's for the app, which says it is a sign-in, names no method and
 lasts ninety days. With both, the account app is for a sign-in that is narrowed (`--allow`):
 an issuer's token is not narrowed to methods. An app with several tenants answers
-by the request, with `terminal.WayOf`.
+by the request, with `terminal.WayOf`. Check each tenant's settings with
+its own client IDs when loading them. Both handlers check the document
+before replying, and `terminal.AskWay` checks it on receipt.
 
 What the terminal then calls the server with, either of the two, the server reads
 with one handler, `relying.Api`, as the person who signed in
@@ -68,20 +81,21 @@ issuer or an account app, or both.
 | --- | --- |
 | `issuer` | the address of the issuer, `https` |
 | `client_id` | the public client a terminal is there; always with `issuer` |
-| `audience` | what the app's API is called there, for the access token to be for it |
-| `scopes` | what to ask for; absent is the client's usual ones |
+| `audience` | the API identifier, required with `issuer` and distinct from each client ID |
+| `scopes` | one OAuth scope per entry, only with `issuer`. Omit for the client's defaults |
 | `account` | the address of the tenant's account app, `https` |
 | `app` | the app the key is for, by its alias in the tenant; always with `account` |
 
 | status | words | when |
 | --- | --- | --- |
-| `404` | `nobody signs in from a terminal here` | it would name neither |
+| `404` | `nobody signs in from a terminal here` | an empty `Way` disables sign-in |
 | `405` | `GET or HEAD` | any other method |
-| `500` | `where a terminal signs in could not be read` | the server could not say; not a server with nowhere to sign in |
+| `500` | `where a terminal signs in could not be read` | lookup failed or the settings are incomplete or invalid |
 
-`http` is taken for an address of the machine that asks, and nowhere else, since a
-password goes to what is named here. `terminal/waycontract_test.go` holds this
-section to `terminal.Way`.
+Use HTTPS for both addresses. HTTP works on `localhost` and loopback IPs.
+Paths are allowed. Leave credentials, queries and fragments out. Client
+IDs, the audience and the app alias must contain no whitespace.
+`terminal/waycontract_test.go` holds this section to `terminal.Way`.
 
 ## Mounting it
 
@@ -116,6 +130,15 @@ sign-in is undone, the token is left as it was, and it exits 4. Not asked again,
 nothing changes and it exits 7. While `<APP>_TOKEN` is set, `status` speaks of that
 and leaves both. `--with-token` ends the sign-in before it keeps the token, and
 where a key could not be ended it keeps nothing.
+
+**A key can be valid without permission to call the method `Who` uses.**
+For a key supplied through `--with-token`, a key made here or the token in
+`<APP>_TOKEN`, only a `PermissionDenied` carrying payday's
+`METHOD_NOT_GRANTED` means the server took the credential and could not
+answer who it belongs to. Pass through that reason only for the caller's
+own credential. Strip it from failures of calls the server makes with its
+own credentials. Other refusals, including a tenant outside the grant,
+remain failures. A refused paste leaves the previous credential in place.
 
 ### An app that knows where its people sign in
 
@@ -221,9 +244,24 @@ nobody being signed in to begin with.
 | --- | --- | --- |
 | `signed_in` | 0 | and the server took it, where the app asks its server (`Who`). `account` is who the app said it is; without it the app was not asked about the person, since it gave no `Who` or the key may not call what it asks |
 | `unconfirmed` | 7 | a credential is kept, and the server could not be asked whether it takes it: the one in `waiting` where that is there, and what the commands are sent with where it is not. `login` has signed the person in and is not to be run again; `status` asks again |
-| `pending` | 0, 7 | of `login` alone: begun with `--no-wait`, or not yet approved at the end of `--wait` |
+| `pending` | 0, 7 | `login` began with `--no-wait`, approval is pending, or an approved request is waiting for the issuer to deliver the login |
 | `signed_out` | 4 | of `status` alone: nobody is signed in, or the server says the sign-in has ended |
 | `failed` | any but 0 | `login` kept nothing, or says that what it kept could not be ended; `status` found what is kept refused by the server, or not to be read |
+
+After approval, a temporary issuer failure returns `pending` with only
+`expiresAt` beside it and exits 7. Run `auth login --wait 60` before that
+time to continue without entering the password or user code again.
+
+For a kept token that cannot call `Who`, `auth status --json` reports
+
+```json
+{"status":"signed_in","source":"token","methodNotGranted":true}
+```
+
+There is no `account`. This establishes neither membership in the app nor
+permission to call any other method. A pasted token can allow no methods
+at all. When the app supplies no `Who`, both `account` and
+`methodNotGranted` are absent.
 
 `source` is what the next command is sent with: `env`, `token`, `issuer` or `key`.
 `login` says it of a sign-in it made, `signed_in` and `unconfirmed`. `waiting` is
@@ -248,17 +286,36 @@ what `status` says of one:
 
 ## What is kept
 
+By default, `auth login --with-token` saves a separate token for each
+server in `<user config dir>/<app>/token-<digest>`. The digest is SHA-256
+of the exact server address, including its path and port. Switching back to
+that address selects its token again. `auth logout` removes the pasted
+token for the selected server. An app that overrides `Auth.TokenFile`
+must choose a separate file for each server itself.
+
+The old file `<user config dir>/<app>/token` identifies no server. The auth
+commands warn on standard error and leave it untouched. Sign in again at
+the intended server, then remove the old file. An explicit `<APP>_TOKEN`
+still takes precedence for any server. Set it only for the intended command.
+
 `<user config dir>/<app>/sign-in.json`, readable by the person alone, and two
 files beside it: the issuer's tokens, and a sign-in begun and not finished. It is
 one sign-in for one server, and is presented to no other. Signing in again ends
 the one before, once the new one is kept: a key at the account app, and the
 issuer's tokens by revoking them there, which ends that one grant and not the
-new one. Where the issuer could not be told, nothing is said: the new sign-in
-stands, and the tokens before it are good until their own end.
+new one. If revocation is unconfirmed, or the old login belongs to a
+different issuer or client, the new sign-in succeeds with a warning on
+standard error. The previous grant may remain valid until it expires.
 
 A sign-in that was made and cannot be written here is ended where it was made, and
 `login` exits 1. Where that fails too it says so, with the key to remove from the
 person's list or the issuer that was not told.
+
+If the issuer has already exchanged a device code and checking or saving
+the new login fails, start a new sign-in. A temporary issuer error before
+that exchange leaves the request available to `login --wait 60`. If the login
+was saved but removing the pending request failed, the command warns and
+uses the new login.
 
 `logout` ends the sign-in where it was made. The issuer's tokens are removed here
 first and then revoked there, and it says when the issuer was not told, since what
@@ -308,6 +365,11 @@ characters out before printing one. `in.Tenant` is what the far side says it is,
 and `in.Host` where it is -- the account app, or the issuer's Login App, which the
 password and the code are sent to -- known once `Ways` was asked; `login` shows
 both before it asks anything.
+
+When `SignIn.AwaitingIssuer` is set, it gives the expiry of a request
+already approved. Resume with `Wait`. After a successful issuer login use
+`SignIn.Replacement` and `SignIn.PendingCleanup` to tell the person about
+any remaining cleanup.
 
 `*signin.Client` is a `pdcmd.SignIn`, so `pdcmd.Login{SignIn: c}` is what the
 app's commands are sent as, with a token and a variable ahead of it.

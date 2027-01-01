@@ -81,7 +81,9 @@ func unasked(err error, what, again string) error {
 // words, with the status left for the exit code.
 func notTaken(err error) error {
 	words := wordsOf(err)
-	if rosterReason(err) == rosterNotAdmitted {
+	if status.Code(err) == pderr.TenantNotGranted.Code() && pderr.ReasonOf(err) == pderr.TenantNotGranted {
+		words += ". Use a credential issued for this tenant"
+	} else if rosterReason(err) == rosterNotAdmitted {
 		words += "; signing in again does not help"
 	}
 
