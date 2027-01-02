@@ -357,8 +357,8 @@ Standard output and the exit code are the same with the file as without it.
 `authcmd.New` sets that default path, and no other is looked for. An app that
 kept the login somewhere else sets `Auth.FormerLoginFile` to it, and an empty one
 turns all of this off. A login of another issuer or client is never ended here,
-and the empty `.lock` file beside it stays. Whether this stays past v1.0.0 is for
-[#273](https://github.com/lesomnus/roster/issues/273) to decide.
+and the empty `.lock` file beside it stays. Whether this stays past v1.0.0 is
+decided with the client contracts that release supports.
 
 `<user config dir>/<app>/sign-in.json`, readable by the person alone, and two
 files beside it: the issuer's tokens, and a sign-in begun and not finished. It is
