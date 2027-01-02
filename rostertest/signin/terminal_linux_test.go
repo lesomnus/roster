@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/lesomnus/payday/pdcmd"
 
@@ -170,7 +171,7 @@ func TestAPersonAtATerminalIsAskedHowAndSignsIn(t *testing.T) {
 	x.Contains(ways, "Sign in at ")
 	x.Contains(ways, " ("+p.host()+"):", "where the password goes is not said")
 	x.Contains(ways, "1  with a password, here")
-	x.Contains(ways, "2  in a browser")
+	x.Contains(ways, "2  in a browser, with a security key or any other way")
 	v.types("9")
 	v.sees("A number from 1 to 2.")
 	v.sees("Which [1]: ")
@@ -191,6 +192,158 @@ func TestAPersonAtATerminalIsAskedHowAndSignsIn(t *testing.T) {
 	x.False(v.saw(password), "the password is on the screen")
 	x.False(v.saw("not-hers"), "the password is on the screen")
 	p.introspects(p.client())
+}
+
+// directories are two of acme's, by the names and addresses the account app
+// answers them with.
+func (p *place) directories() {
+	p.t.Helper()
+	for name, issuer := range map[string]string{"corp": "https://login.example.com/0f3c/v2.0", "github": "https://github.com"} {
+		_, err := p.e.Server.Ungated.Connection().Add(p.t.Context(), rstr.ConnectionAddRequest_builder{
+			Tenant: rstr.TenantRef_builder{Id: p.e.Acme.Bytes()}.Build(), Name: name, Issuer: issuer, ClientId: "acme",
+		}.Build())
+		require.NoError(p.t, err)
+	}
+}
+
+// elsewhere is a machine with no browser to open, as one reached over SSH is.
+func elsewhere(t *testing.T) { t.Setenv("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22") }
+
+// opens is a machine with a browser, and the file the address it was opened at
+// is written to.
+func opens(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	at := filepath.Join(dir, "opened")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "xdg-open"), []byte("#!/bin/sh\nprintf %s \"$1\" >'"+at+"'\n"), 0o755))
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("SSH_CONNECTION", "")
+	t.Setenv("SSH_TTY", "")
+	t.Setenv("DISPLAY", ":0")
+
+	return at
+}
+
+// all is the screen so far, with a line's end as it was written.
+func (v *person) all() string {
+	time.Sleep(50 * time.Millisecond)
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	return strings.ReplaceAll(v.screen.String(), "\r\n", "\n")
+}
+
+// userCode is a code as the command shows it.
+var userCode = regexp.MustCompile(`approve the code ([A-Z0-9]+(?:-[A-Z0-9]+)*)`)
+
+// approved is Kim approving the code on the screen, signed in at the account
+// app by a password, which their tenant takes by then whatever it said before.
+func (p *place) approved(v *person) string {
+	p.t.Helper()
+	p.tenant(rstr.TenantConfig_builder{}.Build())
+	m := userCode.FindStringSubmatch(v.all())
+	require.Len(p.t, m, 2, "%s", v.all())
+	p.a.Approve(p.t, m[1], p.e.Kim)
+
+	return m[1]
+}
+
+// TestNothingIsAskedWhereABrowserIsAllThereIs: whichever were answered, the
+// person would pick on the page, so they are sent there, with the words the flag
+// for it has.
+func TestNothingIsAskedWhereABrowserIsAllThereIs(t *testing.T) {
+	t.Run("elsewhere", func(t *testing.T) {
+		x := require.New(t)
+		p := newPlace(t)
+		p.tenant(rstr.TenantConfig_builder{Password: proto.Bool(false)}.Build())
+		p.directories()
+		elsewhere(t)
+
+		v := p.at("login")
+		v.sees("and approve the code ")
+		v.sees("\r\n\r\n")
+		code := p.approved(v)
+		x.NoError(v.ends())
+		x.Equal("Open this address in a browser, anywhere:\n\n  "+p.a.At+"/device?user_code="+code+"\n\nand approve the code "+code+"\n\n", v.all())
+		x.Equal("signed in\n", v.out.String())
+		p.introspects(p.client())
+	})
+	t.Run("on this machine", func(t *testing.T) {
+		x := require.New(t)
+		p := newPlace(t)
+		p.tenant(rstr.TenantConfig_builder{Password: proto.Bool(false)}.Build())
+		p.directories()
+		opened := opens(t)
+
+		v := p.at("login")
+		v.sees("open this address:")
+		v.sees("\r\n\r\n")
+		v.sees("\r\n\r\n")
+		code := p.approved(v)
+		x.NoError(v.ends())
+		at := p.a.At + "/device?user_code=" + code
+		x.Equal("Sign in in the browser that was opened and approve the code "+code+". If none was, open this address:\n\n  "+at+"\n\n", v.all())
+		x.Eventually(func() bool {
+			b, err := os.ReadFile(opened)
+			return err == nil && string(b) == at
+		}, 30*time.Second, 10*time.Millisecond, "no browser was opened at it")
+		x.Equal("signed in\n", v.out.String())
+		p.introspects(p.client())
+	})
+}
+
+// TestTheBrowserIsOneLineOfWhatIsAsked, however many ways are its, and it says
+// them by name. It can be chosen after a password too, where the address typed
+// is a directory's.
+func TestTheBrowserIsOneLineOfWhatIsAsked(t *testing.T) {
+	x := require.New(t)
+	p := newPlace(t)
+	p.tenant(rstr.TenantConfig_builder{RoutedOnly: true}.Build())
+	p.directories()
+	_, err := p.e.Server.Ungated.MailDomain().Add(t.Context(), rstr.MailDomainAddRequest_builder{
+		Tenant: rstr.TenantRef_builder{Id: p.e.Acme.Bytes()}.Build(), Name: "acme.example", Provider: "corp",
+	}.Build())
+	x.NoError(err)
+	elsewhere(t)
+
+	_, in := p.open(signin.Asking{})
+	_, err = in.Ways(t.Context())
+	x.NoError(err)
+
+	v := p.at("login")
+	v.sees("Which [1]: ")
+	x.Regexp(`^Sign in at `+regexp.QuoteMeta(in.Tenant+" ("+p.host()+")")+`:
+
+  1  with a password, here
+  2  in a browser: (corp, github|github, corp), a security key or any other way
+
+Which \[1\]: $`, v.all())
+	v.types("3")
+	v.sees("A number from 1 to 2.")
+	v.sees("Which [1]: ")
+	v.types("")
+	v.sees("Name or address: ")
+	v.types("kim@acme.example")
+	v.sees("Password: ")
+	v.types("whatever")
+	v.sees("Which [1]: ")
+	v.types("2")
+	v.sees("and approve the code ")
+	v.sees("\r\n\r\n")
+	p.approved(v)
+	x.NoError(v.ends())
+	x.NotContains(v.all(), "https://login.example.com", "a directory's address")
+	x.NotContains(v.all(), "https://github.com", "a directory's address")
+	p.introspects(p.client())
+
+	v = p.at("login")
+	v.sees("Which [1]: ")
+	v.types("1")
+	v.sees("Name or address: ")
+	v.types("kim")
+	v.sees("Password: ")
+	v.types(p.kim())
+	x.NoError(v.ends())
 }
 
 // TestAPersonIsToldTheNameIsKeptHereBeforeTheyAreAsked, once, with a list to
