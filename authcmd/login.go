@@ -61,8 +61,9 @@ const tries = 3
 
 // NewCmdLogin is `<app> auth login`: a sign-in kept for the commands after it.
 //
-// With no flag, at a terminal, it lists the ways in and asks. A flag says the
-// way instead, and nothing of it is asked twice:
+// With no flag, at a terminal, it asks which way in, where one of them is carried
+// out here, and goes on to a browser where none is. A flag says the way instead,
+// and nothing of it is asked twice:
 //
 //   - `--user` signs in here, with a name or an address and a password, which
 //     `--password-file` says where to find; and with a second proof where one is
@@ -368,23 +369,77 @@ func (l *login) named(in *signin.SignIn, err error) error {
 // sibling is the command beside this one, by its path: `widget auth status`.
 func (l *login) sibling(name string) string { return sibling(l.cmd, name) }
 
-// ask1 lists the ways and asks which.
+// choice is one line of the list [login.ask1] asks from.
+type choice struct {
+	words string
+	here  bool
+}
+
+// choices is the ways as far as there is something to choose here: a line for
+// each that is carried out here, and one for the browser, however many ways are
+// its. They all go to the one sign-in page, where the person picks, so the line
+// says what is there, by name. It stands where the first of them stood: the
+// order of the ways says what the first line is.
+//
+// A directory's address is not in it, which is long and tells nobody which to
+// pick. An app that wants it has it from `signin` ([signin.Way]).
+func choices(ways []signin.Way) []choice {
+	var vs []choice
+	var names []string
+	at, other := -1, false
+	for _, w := range ways {
+		if w.Here {
+			vs = append(vs, choice{"with a password, here", true})
+
+			continue
+		}
+		if at < 0 {
+			at = len(vs)
+			vs = append(vs, choice{})
+		}
+		if w.Kind != signin.Directory {
+			other = true
+
+			continue
+		}
+		name := clean(w.Name)
+		if name == "" {
+			name = "(no name)"
+		}
+		names = append(names, name)
+	}
+	if at < 0 {
+		return vs
+	}
+
+	switch there := strings.Join(names, ", "); {
+	case there == "":
+		vs[at].words = "in a browser, with a security key or any other way"
+	case other:
+		vs[at].words = "in a browser: " + there + ", a security key or any other way"
+	default:
+		vs[at].words = "in a browser: " + there
+	}
+
+	return vs
+}
+
+// ask1 lists what there is to choose and asks which. Where no way is carried
+// out here there is nothing to choose, and it goes on to the browser with
+// nothing asked, as `--device` or `--browser` would.
 func (l *login) ask1(ctx context.Context, in *signin.SignIn) error {
 	ways, err := in.Ways(ctx)
 	if err != nil {
 		return err
 	}
+	if !slices.ContainsFunc(ways, func(w signin.Way) bool { return w.Here }) {
+		return l.browser(ctx, in)
+	}
 	l.say("Sign in at %s (%s):\n\n", clean(in.Tenant), clean(in.Host))
 	l.told = true
-	for i, w := range ways {
-		words := "in a browser, with a security key or any other way"
-		switch w.Kind {
-		case signin.Password:
-			words = "with a password, here"
-		case signin.Directory:
-			words = fmt.Sprintf("with %s (%s), in a browser", clean(w.Name), clean(w.Issuer))
-		}
-		l.say("  %d  %s\n", i+1, words)
+	vs := choices(ways)
+	for i, v := range vs {
+		l.say("  %d  %s\n", i+1, v.words)
 	}
 	l.say("\n")
 
@@ -395,18 +450,14 @@ func (l *login) ask1(ctx context.Context, in *signin.SignIn) error {
 		}
 		n := 1
 		if v != "" {
-			if n, err = strconv.Atoi(v); err != nil || n < 1 || n > len(ways) {
-				l.say("A number from 1 to %d.\n", len(ways))
+			if n, err = strconv.Atoi(v); err != nil || n < 1 || n > len(vs) {
+				l.say("A number from 1 to %d.\n", len(vs))
 
 				continue
 			}
 		}
-		if !ways[n-1].Here {
-			if authoidc.Headless() {
-				return l.device(ctx, in)
-			}
-
-			return l.local(ctx, in, false)
+		if !vs[n-1].here {
+			return l.browser(ctx, in)
 		}
 
 		err = l.here(ctx, in)
@@ -417,6 +468,15 @@ func (l *login) ask1(ctx context.Context, in *signin.SignIn) error {
 		l.say("%s\n", clean(routed.Said))
 		l.user = ""
 	}
+}
+
+// browser is a browser, on this machine where there is one to open.
+func (l *login) browser(ctx context.Context, in *signin.SignIn) error {
+	if authoidc.Headless() {
+		return l.device(ctx, in)
+	}
+
+	return l.local(ctx, in, false)
 }
 
 // where says where the person signs in, by the name the far side gives and by

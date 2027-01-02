@@ -23,11 +23,13 @@
 //
 // # Asked, or told
 //
-// At a terminal, `login` lists the ways the person's tenant lets them sign in
-// and asks. Everything it asks can be said ahead instead, by a flag, or a file,
-// or standard input for the secrets, and where standard input is no terminal
-// nothing is ever asked: what is missing is refused, by the flag's name. A
-// secret is never a flag's value, which is in the shell's history and in `ps`.
+// At a terminal, `login` asks whether the person signs in here or in a browser,
+// where their tenant lets them do either; where a browser is all there is, it
+// goes on to that and asks nothing. Everything it asks can be said ahead
+// instead, by a flag, or a file, or standard input for the secrets, and where
+// standard input is no terminal nothing is ever asked: what is missing is
+// refused, by the flag's name. A secret is never a flag's value, which is in the
+// shell's history and in `ps`.
 //
 // What a person is told and asked goes to standard error, and what came of it to
 // standard output. Nothing a sign-in carries is printed anywhere, but for what

@@ -10,8 +10,7 @@ $ widget auth login
 Sign in at Contoso (sso.contoso.com):
 
   1  with a password, here
-  2  with entra (https://login.microsoftonline.com/…), in a browser
-  3  in a browser, with a security key or any other way
+  2  in a browser: entra, a security key or any other way
 
 Which [1]: 
 Name or address: erin
@@ -19,6 +18,13 @@ Password:
 Code from your authenticator app: 
 signed in as erin
 ```
+
+There is a line for what is carried out at the terminal, a password, and one for
+the browser, which names what is there: whichever of those it is, the person
+picks it on the sign-in page. Enter takes the first. Where the tenant offers no
+password a browser is all there is, and nothing is asked: `login` opens one on
+this machine, as `--browser` does, or shows an address and a code to approve
+anywhere, as `--device` does, where there is none to open, as over SSH.
 
 ## What the server says
 
@@ -212,7 +218,8 @@ The host `login` shows, `Sign in at Contoso (sso.contoso.com):`, is where what i
 typed after it goes: the account app's, or the Login App's that the issuer sent
 the terminal to. It is for a person who knows the name to notice one they do not.
 Nothing checks it, the name before it is whatever that host calls itself, and
-with `--user` and `--password-file` nobody is shown it.
+where nothing is asked nobody is shown it: with `--user` and `--password-file`,
+or on the way to a browser with no question before it.
 
 `authcmd.NewCmdLogin`, `NewCmdLogout` and `NewCmdStatus` are the three apart, for
 an app that wants them elsewhere in its tree. A process exits with
@@ -419,7 +426,8 @@ apart. Every name in an answer was chosen by somebody else: take the control
 characters out before printing one. `in.Tenant` is what the far side says it is,
 and `in.Host` where it is -- the account app, or the issuer's Login App, which the
 password and the code are sent to -- known once `Ways` was asked; `login` shows
-both before it asks anything.
+both before it asks anything. `Ways` answers each directory apart, with its name
+and its address; `login` puts them all on the browser's line, by name alone.
 
 When `SignIn.AwaitingIssuer` is set, it gives the expiry of a request
 already approved. Resume with `Wait`. After a successful issuer login use
